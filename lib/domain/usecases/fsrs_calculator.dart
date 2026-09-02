@@ -1,0 +1,114 @@
+import 'dart:math';
+
+class FSRSCalculator {
+  static const double _minStability = 1.0;
+  static const double _maxStability = 36500.0;
+  static const double _minDifficulty = 0.0;
+  static const double _maxDifficulty = 1.0;
+  static const double _minRetention = 0.0;
+  static const double _maxRetention = 1.0;
+  static const double _defaultInitialStability = 2.2;
+  static const double _retentionDecay = 0.05;
+
+  static double calculateStability(
+    double stability,
+    int score,
+    double difficulty,
+    double retention,
+  ) {
+    double multiplier;
+    switch (score) {
+      case 5:
+        multiplier = 2.0 - 0.5 * difficulty - 0.2 * retention;
+        break;
+      case 4:
+        multiplier = 1.6 - 0.4 * difficulty - 0.15 * retention;
+        break;
+      case 3:
+        multiplier = 1.26;
+        break;
+      case 2:
+        multiplier = 1.0;
+        break;
+      case 1:
+        multiplier = 0.6;
+        break;
+      case 0:
+      default:
+        multiplier = 0.1;
+        break;
+    }
+
+    if (stability < 0) {
+      return _clamp(
+        _defaultInitialStability * multiplier,
+        _minStability,
+        _maxStability,
+      );
+    }
+
+    return _clamp(stability * multiplier, _minStability, _maxStability);
+  }
+
+  static double calculateDifficulty(double difficulty, int score) {
+    double delta;
+    switch (score) {
+      case 5:
+        delta = -0.08;
+        break;
+      case 4:
+        delta = -0.04;
+        break;
+      case 3:
+        delta = 0.0;
+        break;
+      case 2:
+        delta = 0.05;
+        break;
+      case 1:
+        delta = 0.1;
+        break;
+      case 0:
+      default:
+        delta = 0.15;
+        break;
+    }
+
+    return _clamp(
+      difficulty + delta,
+      _minDifficulty,
+      _maxDifficulty,
+    );
+  }
+
+  static double calculateRetention(
+    double retention,
+    double elapsedDays,
+    double stability,
+  ) {
+    if (stability <= 0) {
+      return retention;
+    }
+
+    final double decayed =
+        retention * exp(-elapsedDays / stability) - _retentionDecay;
+
+    return _clamp(decayed, _minRetention, _maxRetention);
+  }
+
+  static int calculateInterval(int score, double stability) {
+    int interval;
+
+    if (score < 3) {
+      interval = 1;
+    } else {
+      interval = max(1, stability.round());
+    }
+
+    return interval;
+  }
+
+  static double _clamp<T extends num>(T value, T min, T max) {
+    return value.clamp(min, max).toDouble();
+  }
+}

@@ -1,9 +1,8 @@
-import 'dart:math' show Random;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../../services/device_info_service.dart';
 
@@ -107,7 +106,7 @@ class DatabaseInit {
     final int nowUnix = now.millisecondsSinceEpoch ~/ 1000;
 
     await db.insert('settings', <String, Object?>{
-      'id': _generateUuid(),
+      'id': const Uuid().v4(),
       'user_id': _defaultUserId,
       'autoplay_qari_audio': 1,
       'fsrs_target_retention': 0.9,
@@ -121,16 +120,4 @@ class DatabaseInit {
     });
   }
 
-  static String _generateUuid() {
-    final Random random = Random.secure();
-    final List<int> data =
-        List<int>.generate(16, (_) => random.nextInt(256));
-    data[6] = (data[6] & 0x0f) | 0x40;
-    data[8] = (data[8] & 0x3f) | 0x80;
-    final String hex =
-        data.map((int b) => b.toRadixString(16).padLeft(2, '0')).join();
-    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
-        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-'
-        '${hex.substring(20)}';
-  }
 }
