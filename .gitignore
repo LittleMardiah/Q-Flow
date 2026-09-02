@@ -12,6 +12,9 @@
 .swiftpm/
 migrate_working_dir/
 
+# sqflite_common_ffi runtime on Windows host (native sqlite3.dll, not for repo)
+/tools/sqlite3/
+
 # IntelliJ related
 *.iml
 *.ipr

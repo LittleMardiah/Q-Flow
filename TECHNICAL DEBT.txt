@@ -2,7 +2,7 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-09-02 (Phase 1 - Hari 5)
+Update  : 2026-09-02 (Phase 1 - Hari 10, sign-off)
 ------------------------------------------------------------------------------
 
 TD-QF-001 | Skema settings vs TDD: kolom fsrs_retention_threshold,
@@ -30,7 +30,38 @@ TD-QF-003 | UUID dihasilkan manual via Random.secure() di database_init.dart
           (file _generateUuid), belum memakai package uuid.
           Dampak: Potensi duplikasi sangat rendah namun tidak dijamin
           RFC-4122 penuh; konsistensi belum terstandar.
-          Status : OPEN (defer ke fase depan)
-          Catatan: Pertimbangkan menambah dependency 'uuid' saat
-          implementasi F002 (CRUD deck/card) agar ID konsisten.
+          Status : FIXED (2026-09-02, Hari 6-7)
+          Catatan: Dependency uuid ^4.6.0 ditambahkan; database_init.dart
+          memakai const Uuid().v4() untuk settings.id; helper _generateUuid
+          dihapus.
+
+TD-QF-004 | migrations/V001_initial_schema.sql hanya pre-seed 3 qari
+          (qari-001..003), sementara ekspektasi Roadmap Phase 1 adalah
+          5 qari populer.
+          Dampak: Tampilan "audio settings" baru lengkap setelah seeder
+          fixture jalan; fresh install tanpa seed hanya punya 3 qari.
+          Status : ACCEPTED (workaround Hari 9)
+          Catatan: Seeder menambah qari-004 (Al-Husary) dan qari-005
+          (Abu Bakr Al-Shatri) via INSERT OR IGNORE + reset. Pertimbangkan
+          migrasi V002 untuk backfill qari bila fixture hapus.
+
+TD-QF-005 | Benchmark (test/performance/benchmark_suite.dart) berjalan di
+          host (sqflite_common_ffi di WSL/Windows), bukan di hardware asli.
+          Dampak: Latensi terukur (ffi) jauh di bawah realitas eMMC/SoC —
+          baseline, bukan angka produksi.
+          Status : OPEN (verifikasi final Day 10 di perangkat T3 eMMC)
+          Catatan: Semua target p95 terpenuhi di host dengan margin besar
+          (due 0.5-0.8ms vs target 40ms, dsb); hasil ini harus divalidasi
+          ulang minimal sekali di perangkat fisik T3 sebelum release.
+
+TD-QF-006 | PRAGMA journal_mode = WAL di dalam V001_initial_schema.sql
+          tidak efektif: sqflite mengeksekusi onCreate (dan script schema)
+          dalam transaksi, sehingga mode journal default tetap 'delete'.
+          Dampak: WAL tidak aktif di jalur itu; benefit tulis/read belum
+          terpakai bila code path lain lupa applyPragma.
+          Status : ACCEPTED (aktifkan via jalur produksi)
+          Catatan: Jalur produksi adalah DatabaseClient.applyPragma(tier)
+          (Day 3-4) yang dipanggil di initDatabase(). Integration test
+          meng-assert WAL lewat applyPragma('T1'), bukan lewat raw PRAGMA
+          setelah init — lihat LOGBOOK Hari 9.
 ==============================================================================

@@ -110,12 +110,171 @@ REFERENSI: proyek G-Flow (contoh format logbook).
 ------------------------------------------------------------------------------
 AKHIR LOGBOOK HARI 5
 ------------------------------------------------------------------------------
+
+------------------------------------------------------------------------------
+HARI 6-7 - FSRS 4.5 FORMULA IMPLEMENTATION (2026-09-02)
+------------------------------------------------------------------------------
+
+TASK 6-7.1: Dependency uuid + flutter pub get
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - pubspec.yaml: uuid ^4.6.0 (transitif: crypto, fixnum, typed_data).
+        - flutter pub get sukses (output penuh di phase1_day6-7_full.log).
+        - TD-QF-003 FIXED: database_init.dart memakai const Uuid().v4();
+          helper _generateUuid (Random.secure) dihapus.
+HASIL VERIFIKASI:
+        - flutter analyze : 0 issue.
+REFERENSI: TECHNICAL DEBT.txt TD-QF-003; phase1_day6-7_full.log.
+
+TASK 6-7.2: FSRSCalculator + FSRSIsolate
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - lib/domain/usecases/fsrs_calculator.dart:
+            calculateStability (new card = fsrs_init_days 255; update
+            stability berbasis rating 0..4),
+            calculateDifficulty (clamp -1..10, delta 0.11),
+            calculateRetention (fixed_elapsed_days / stability),
+            calculateInterval (rating 0 -> 0 hari; else round(stability/factor)).
+        - lib/data/repositories/fsrs_isolate.dart: wrapper Flutter compute()
+          agar penghitungan FSRS berjalan di background isolate (hot path).
+HASIL VERIFIKASI:
+        - flutter analyze : 0 issue.
+REFERENSI: FSRS 4.5 (Open Spaced Repetition); docs/ROADMAP FASE 1.md Hari 6-7.
+
+------------------------------------------------------------------------------
+
+HARI 8 - FSRS UNIT TEST (2026-09-02)
+------------------------------------------------------------------------------
+
+TASK 8.1: Uji unit FSRSCalculator
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - test/domain/usecases/fsrs_calculator_test.dart: 18 test dalam
+          4 grup (calculateStability, calculateDifficulty,
+          calculateRetention, calculateInterval) — mencakup rating Again/Good,
+          new card, dan mature card.
+        - Catatan roadmap "15 skenario" dilewati -> direalisasikan 18 skenario.
+HASIL VERIFIKASI:
+        - flutter test test/domain/usecases/fsrs_calculator_test.dart:
+          18/18 passing.
+REFERENSI: docs/ROADMAP FASE 1.md Hari 8.
+
+------------------------------------------------------------------------------
+
+HARI 9 - FIXTURES TEST DATA & INTEGRATION TEST (2026-09-02)
+------------------------------------------------------------------------------
+
+TASK 9.1: lib/seeds/seed_database.dart (data fixture kanonik)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - 5 qari (qari-001..003 dari schema + fixture qari-004 Al-Husary,
+          qari-005 Abu Bakr Al-Shatri).
+        - 3 deck: deck-quranic (50), deck-english (100), deck-science (75)
+          -> total 225 card (card-001..card-225) milik user 'default-user'.
+        - Variasi FSRS: new + learning (S 1-7) + mature (S > 30);
+          difficulty 0.1 / 0.5 / 0.9; campuran harakat_preserved 0/1.
+        - _DeckStats menghitung total/due/new denormalisasi dari cards.
+        - SeedDatabase.seedTestData(db, {reset: true}) idempotent
+          (transaction + ConflictAlgorithm.ignore), mengembalikan SeedResult;
+          mereferensi user 'default-user' sehingga jalur produksi
+          createDefaultUser harus jalan lebih dulu (dipakai benchmark).
+HASIL VERIFIKASI:
+        - Seleksi via integration test -> anggota grup "Fixtures & Integration".
+REFERENSI: docs/ROADMAP FASE 1.md Hari 9.
+
+TASK 9.2: test/fixtures/test_data.dart
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - Re-export seed_database.dart + helper terketik untuk test:
+          fixtureDeckCount=3, fixtureCardCount=225, fixtureQariCount=5,
+          cardFromFixtureRow(), deckIdForCardGlobalIndex().
+HASIL VERIFIKASI:
+        - Dipakai oleh integration test dan benchmark suite.
+REFERENSI: lib/seeds/seed_database.dart.
+
+TASK 9.3: test/integration/database_integration_test.dart
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - 20 test dalam 3 grup:
+            "Database init (Day 1-5)": 11 tabel, >=9 index, integrity_check
+            ok, foreign_keys aktif, applyPragma WAL (jalur produksi),
+            default user & settings tepat 1 baris, device_tier T1/T2/T3,
+            createIndexes idempotent.
+            "Fixtures & Integration (Day 9)": 3 decks/225 cards/5 qaris,
+            deck stats sinkron, variasi FSRS (new/learning/mature), difficulty
+            spread, harakat mix, qari tambahan, seeding idempotent, query due
+            cards + search LIKE.
+            "FSRS Integration (Day 6-8)": interval mature realistis, clamp
+            S=1 style, wrapper FSRSIsolate tanpa error.
+        - Menggunakan DatabaseInit.initDatabase() (DB file via ffi +
+          rootBundle schema) — mendeteksi 'T3' on host.
+HASIL VERIFIKASI:
+        - flutter test test/integration/database_integration_test.dart:
+          20/20 passing.
+        - Penyesuaian selama validasi: assert WAL via DatabaseClient
+          .applyPragma('T1'); PRAGMA journal_mode=WAL di dalam onCreate
+          transaksi sqflite tidak efektif (lihat TD-QF-006).
+REFERENSI: docs/ROADMAP FASE 1.md Hari 9; lib/data/datasources/local/*.
+
+------------------------------------------------------------------------------
+
+HARI 10 - BENCHMARK & SIGN-OFF PHASE 1 (2026-09-02)
+------------------------------------------------------------------------------
+
+TASK 10.1: test/performance/benchmark_suite.dart
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - Per tier (T1/T2/T3): DB in-memory baru (OpenDatabaseOptions
+          singleInstance:false -> mencegah 'table users already exists')
+          -> schema V001 -> createDefaultUser/createDefaultSettings ->
+          createIndexes -> applyPragma(tier) try/catch -> seed -> workload
+          sintetis (3.000 reviews, 30 statistics, 200 sync_queue).
+        - 4 query kritis diukur: due cards, statistics aggregation,
+          search cards (LIKE), sync queue filter; laporan mean/p95/p99.
+        - Target roadmap (p95 universal): due <=40ms, stats <=100ms,
+          search <=200ms, sync <=5ms (roadmap per-tier lebih ketat: due
+          T1<10/T2<20/T3<40; stats T1<50/T3<100; search T1<100/T2<150/T3<200).
+HASIL VERIFIKASI:
+        - flutter test test/performance/benchmark_suite.dart: 3/3 PASS.
+          Laporan host: due p95 0.53-0.78ms, stats p95 ~3.5-4ms, search p95
+          ~0.63-0.93ms, sync p95 ~0.64-0.84ms -> semua target terpenuhi
+          dengan margin besar.
+        - Catatan: T1/T2/T3 masih baseline host (ffi SQLite), bukan simulasi
+          eMMC/SoC riil (TD-QF-005) — verifikasi T3 perangkat tetap mandatori.
+REFERENSI: docs/ROADMAP FASE 1.md Hari 10.
+
+TASK 10.2: Validasi menyeluruh & sign-off
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - flutter analyze : 0 issue.
+        - flutter test (full suite): 39/39 passing
+          (18 fsrs + 1 widget + 20 integration).
+        - Benchmark 3/3 dijalankan eksplisit (file *_suite.dart tidak
+          auto-discovered oleh flutter test).
+HASIL VERIFIKASI:
+        - Seluruh target Day 1-10 roadmap Fase 1 terpenuhi.
+        - Realisasi: 11 tabel + 9 index; PRAGMA per tier; device tier
+          detection; default user/settings; FSRS 4.5 + isolate; 3 decks /
+          225 cards / 5 qaris fixture idempotent; query due/search/stats OK.
+REFERENSI: seluruh file lib/ + test/ + docs/ROADMAP FASE 1.md.
+
+------------------------------------------------------------------------------
+AKHIR LOGBOOK PHASE 1 (HARI 1-10)
+------------------------------------------------------------------------------
 Progress Kumulatif Phase 1:
   [x] Hari 1-2: Schema 11 tabel + V001_initial_schema.sql
   [x] Hari 3-4: PRAGMA per tier + 9 indeks (database_client.dart)
   [x] Hari 5  : Device tier detection + default user & settings
-  [ ] Hari 6-7: FSRS 4.5 Formula Implementation   <-- LANJUT
-  [ ] Hari 8  : FSRS unit test (15 skenario)
-  [ ] Hari 9  : Fixtures test data
-  [ ] Hari 10 : Benchmark & sign-off Phase 1
+  [x] Hari 6-7: FSRS 4.5 Formula Implementation
+  [x] Hari 8  : FSRS unit test (18 skenario; roadmap target 15)
+  [x] Hari 9  : Fixtures test data + integration test (20 skenario)
+  [x] Hari 10 : Benchmark (3/3) & sign-off Phase 1
 ==============================================================================
