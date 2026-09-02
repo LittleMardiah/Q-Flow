@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
-import '../../services/device_info_service.dart';
+import '../../../services/device_info_service.dart';
 
 class DatabaseInit {
   static const String _databaseName = 'q_flow.db';

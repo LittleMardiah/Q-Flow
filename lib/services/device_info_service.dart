@@ -38,7 +38,7 @@ class DeviceInfoService {
   static String _detectAndroidTier(AndroidDeviceInfo info) {
     final String model = info.model.toLowerCase();
     final String manufacturer = info.manufacturer.toLowerCase();
-    final List<String> abis = info.supportedAbis?.map((a) => a.toLowerCase()).toList() ?? const <String>[];
+    final List<String> abis = info.supportedAbis.map((a) => a.toLowerCase()).toList();
 
     final String combined = '$manufacturer $model'.toLowerCase();
 
