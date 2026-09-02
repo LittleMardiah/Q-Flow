@@ -1,0 +1,36 @@
+==============================================================================
+TECHNICAL DEBT REGISTER - Q-FLOW
+==============================================================================
+Format  : ID | Deskripsi | Dampak | Status | Catatan
+Update  : 2026-09-02 (Phase 1 - Hari 5)
+------------------------------------------------------------------------------
+
+TD-QF-001 | Skema settings vs TDD: kolom fsrs_retention_threshold,
+          recording_bitrate_kbps, waveform_display_enabled berada di
+          tabel users, TIDAK di tabel settings.
+          Dampak: TDD lama menginstruksikan mengisi kolom tsb di settings
+          yang tidak ada -> INSERT akan gagal / kolom orphan.
+          Status : FIXED (2026-09-02)
+          Catatan: createDefaultSettings mengisi hanya kolom valid di settings
+          (autoplay_qari_audio, fsrs_target_retention, recording_quality,
+          theme_mode, language_code). Kolom user-level diisi oleh
+          createDefaultUser (fsrs_retention_threshold=0.9,
+          recording_bitrate_kbps=64, waveform_display_enabled=1).
+
+TD-QF-002 | device_info_plus v11 TIDAK punya field totalMemory / RAM.
+          Dampak: TDD menyebut deteksi tier berbasis RAM (>=8GB, 3-4GB,
+          2-4GB). Deteksi berbasis RAM tidak dapat diimplementasikan.
+          Status : OPEN (diterima sebagai workaround)
+          Catatan: Deteksi tier diganti heuristik berbasis SoC dari
+          model+manufacturer+supportedAbis (Snapdragon 870+ = T1, dsb)
+          dengan fallback T3. Ini bisa lebih akurat karena tier nyata
+          ditentukan oleh SoC, bukan sekadar kapasitas RAM.
+
+TD-QF-003 | UUID dihasilkan manual via Random.secure() di database_init.dart
+          (file _generateUuid), belum memakai package uuid.
+          Dampak: Potensi duplikasi sangat rendah namun tidak dijamin
+          RFC-4122 penuh; konsistensi belum terstandar.
+          Status : OPEN (defer ke fase depan)
+          Catatan: Pertimbangkan menambah dependency 'uuid' saat
+          implementasi F002 (CRUD deck/card) agar ID konsisten.
+==============================================================================

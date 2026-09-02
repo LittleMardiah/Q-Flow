@@ -1,0 +1,267 @@
+# ALASAN FILE ROADMAP DIPECAH — Q-Flow v1.0
+
+**Tujuan Dokumen Ini:** Memberikan gambaran jelas mengapa BLUEPRINT_ROADMAP.md (9 minggu, 9 fase) perlu dipecah menjadi beberapa file roadmap yang lebih kecil, serta memberikan panduan struktur dan konten untuk masing-masing file agar dapat dibuat secara konsisten oleh Claude (atau asisten lainnya).
+
+---
+
+## 1. LATAR BELAKANG
+
+Saat ini kita memiliki **BLUEPRINT_ROADMAP.md** yang merupakan dokumen master berisi semua fase, fitur, risiko, dan success criteria untuk 9 minggu pengembangan Q-Flow v1.0. Dokumen ini sangat komprehensif (sekitar 5.000+ baris) dan berfungsi sebagai referensi utama.
+
+Namun, untuk keperluan **eksekusi harian** sebagai solo developer, dokumen sebesar itu tidak praktis:
+- Terlalu banyak informasi yang tidak relevan dengan fase saat ini.
+- Sulit untuk melacak progress per minggu/fase.
+- Sulit untuk di-update secara inkremental tanpa merusak struktur keseluruhan.
+
+Oleh karena itu, BLUEPRINT_ROADMAP.md akan dipecah menjadi **beberapa file roadmap** yang lebih fokus, masing-masing mencakup satu fase utama dengan detail mingguan, fitur, testing, dan exit criteria.
+
+---
+
+## 2. KEPUTUSAN JUMLAH FILE
+
+Setelah menganalisis struktur 9 fase di BLUEPRINT_ROADMAP.md serta ketergantungan antar fitur, maka diputuskan untuk menggunakan **5 file roadmap utama** + **1 file index** (opsional tetapi sangat direkomendasikan).
+
+### 2.1. 5 File Roadmap Utama
+
+| File | Fase yang Dicakup | Minggu | Fitur Utama |
+|------|-------------------|--------|-------------|
+| ROADMAP_PHASE_1.md | Foundation & Database | 1-2 | F001, F002, F003, F013 |
+| ROADMAP_PHASE_2.md | Core NLP & Review Logic | 2-3 | F004, F005, F008 |
+| ROADMAP_PHASE_3.md | Audio Engine & Dual-Track Sync | 3-4 | F006, F007, F010, F011 |
+| ROADMAP_PHASE_4.md | Analytics, Settings, Import/Export, Amortisation | 4-6 | F009, F012, F014, F015, F008 (polish) |
+| ROADMAP_PHASE_5.md | Testing, Security, Beta, Release | 6-9 | Cross-feature testing, DRP, STP, launch |
+
+**Alasan 5 file (bukan 9 atau 3):**
+- **9 file (per minggu):** Terlalu granular, menyebabkan duplikasi informasi antar minggu (misal minggu 2 dan 3 sama-sama membahas NLP), sulit dikelola, dan tidak sesuai dengan ritme kerja fase-based.
+- **3 file (pengelompokan besar):** Setiap file akan terlalu panjang (1500+ baris), menyulitkan navigasi dan pembaruan.
+- **5 file:** Memberikan keseimbangan optimal antara granularitas dan kemudahan pengelolaan. Setiap file memiliki fokus yang jelas, durasi 1-3 minggu, dan jumlah fitur yang wajar (3-5 fitur). Ini juga memungkinkan adanya **exit criteria** di setiap fase yang menjadi quality gate sebelum melanjutkan ke fase berikutnya.
+
+### 2.2. File Index (Opsional tetapi Direkomendasikan)
+
+Selain 5 file roadmap, disarankan untuk membuat **ROADMAP_INDEX.md** yang berfungsi sebagai dashboard progress. File ini berisi:
+- Status tiap fase (belum dimulai, sedang berjalan, selesai).
+- Metrik keseluruhan (code coverage, test passing, performance SLA).
+- Catatan perubahan dan blocker.
+
+Dengan index, developer cukup membuka satu file untuk melihat gambaran besar, tanpa harus membuka semua file roadmap.
+
+---
+
+## 3. STRUKTUR STANDAR SETIAP FILE ROADMAP
+
+Agar konsisten dan mudah dipahami, setiap file ROADMAP_PHASE_X.md harus mengikuti struktur berikut (diurutkan dari atas ke bawah):
+
+### 3.1. Header & Metadata
+- Judul fase, minggu yang dicakup, fitur yang dikerjakan.
+- Status (draft, in progress, done).
+- Referensi ke BLUEPRINT_ROADMAP.md dan dokumen terkait.
+
+### 3.2. Executive Summary (1 paragraf + bullet)
+- Tujuan fase (apa yang ingin dicapai).
+- Mengapa fase ini penting.
+- Fitur yang dicakup (daftar F00X).
+- Kriteria sukses (measurable outcomes).
+- Estimasi waktu dan dependensi.
+
+### 3.3. Week-by-Week Breakdown (sub-bagian per minggu)
+Untuk setiap minggu di fase tersebut, berikan:
+- **Hari 1-2:** Tugas spesifik (misal: buat skema database, implementasi FSRS).
+- **Hari 3-4:** Tugas lanjutan.
+- **Hari 5:** Integrasi, testing, dan debugging.
+- **Deliverables:** File atau artifact yang dihasilkan (contoh: `V001_initial_schema.sql`, `fsrs_4_5.dart`).
+- **Success metrics per minggu** (misal: 15/15 unit test passing).
+
+### 3.4. Feature Deep Dive (sub-bagian per fitur)
+Untuk setiap fitur yang dicakup fase ini, tuliskan:
+- **Deskripsi singkat** (dari PRD).
+- **Motivasi** (mengapa fitur ini penting).
+- **Database schema** (tabel dan kolom yang terlibat).
+- **Logic flow** (referensi ke LOGIC_FLOW.md).
+- **UI wireframe** (referensi ke HALAMAN.md).
+- **Repository interface** (dari API_CONTRACT.md).
+- **Unit test cases** (daftar skenario yang harus diuji).
+- **Acceptance criteria** (kondisi lolos).
+
+### 3.5. Daily Standup Template
+Template untuk mencatat progress harian (apa yang dikerjakan kemarin, hari ini, blocker). Ini membantu solo developer tetap terstruktur.
+
+### 3.6. Risk Mitigation (tabel)
+Daftar risiko spesifik untuk fase ini, dengan kolom:
+- Risiko (deskripsi)
+- Likelihood (Rendah/Sedang/Tinggi)
+- Impact (Rendah/Sedang/Tinggi)
+- Mitigasi (langkah pencegahan dan penanganan)
+- Pemilik (Aulia) dan waktu check-in.
+
+### 3.7. Testing Strategy
+- Unit tests (berapa banyak test case, coverage target).
+- Integration tests (skenario end-to-end).
+- Performance targets (latency, memory, FPS).
+- Device matrix (T1/T2/T3) jika relevan.
+
+### 3.8. Code Metrics
+- Coverage target (≥80% untuk kode fase ini).
+- SLA performance (misal: query <40ms di T3).
+- Memory constraints (misal: idle <140MB).
+
+### 3.9. Phase Exit Criteria (checklist)
+Daftar kondisi yang harus terpenuhi sebelum pindah ke fase berikutnya, misalnya:
+- [ ] Semua fitur selesai diimplementasikan.
+- [ ] Semua unit test passing (100% untuk P0).
+- [ ] Tidak ada bug kritis.
+- [ ] Performance metrics tercapai.
+- [ ] Kode sudah di-review (self-review).
+
+### 3.10. Transition to Next Phase
+Petunjuk singkat tentang apa yang perlu disiapkan untuk fase berikutnya (misal: data yang harus di-export, dependency yang harus di-install).
+
+---
+
+## 4. PANDUAN KHUSUS PER FASE
+
+Berikut adalah garis besar konten yang harus diisi untuk masing-masing fase, berdasarkan ekstraksi dari BLUEPRINT_ROADMAP.md dan dokumen pendukung.
+
+### 4.1. ROADMAP_PHASE_1.md (Foundation & Database)
+
+**Sumber BLUEPRINT:** Phase 1 (Weeks 1-2)  
+**Fitur:** F001, F002, F003, F013  
+**Fokus:** Database schema (11 tabel), PRAGMA per device tier, FSRS 4.5 algorithm dengan Isolate, device tier detection, default user creation.
+
+**Detail yang harus ada:**
+- DDL lengkap V001_initial_schema.sql (dengan semua indeks dan foreign key).
+- Implementasi database_init.dart yang menerapkan PRAGMA T1/T2/T3.
+- FSRSCalculator dengan 15 unit test (semua confidence multipliers).
+- Isolate wrapper untuk non-blocking FSRS.
+- Test data fixtures (decks, cards, qaris).
+- Performance baseline (query due cards <40ms di T3).
+
+**Exit Criteria:**
+- Semua 11 tabel terbuat, PRAGMA bekerja, FSRS 15/15 passing, startup <3s.
+
+### 4.2. ROADMAP_PHASE_2.md (Core NLP & Review Logic)
+
+**Sumber BLUEPRINT:** Phase 2 (Weeks 2-3)  
+**Fitur:** F004, F005, F008 (inisiasi)  
+**Fokus:** NLP pipeline (harakat stripping, Levenshtein, threshold logic), card review UI, review workflow, cloze deletion, basic amortisation logic.
+
+**Detail yang harus ada:**
+- Regex harakat [U+064B-U+065F, U+0670] dengan 25+ test cases.
+- Levenshtein distance implementation + ratio.
+- Match threshold rules (>=95%, atau >=85% dengan <=2 edits).
+- Cloze deletion parsing.
+- Review screen (front/back, score buttons q=0..5).
+- Integration dengan FSRS (setelah score, update stability).
+- Amortisation dasar (frozen_until untuk backlog > threshold).
+
+**Exit Criteria:**
+- NLP akurasi 98% (25/25 test cases), review workflow E2E working, UI responsive.
+
+### 4.3. ROADMAP_PHASE_3.md (Audio Engine & Dual-Track Sync)
+
+**Sumber BLUEPRINT:** Phase 3 (Weeks 3-4)  
+**Fitur:** F006, F007, F010, F011  
+**Fokus:** Qari playback (MP3/OGG), user recording (64kbps AAC), waveform visualization (static), dual-track sync drift detection.
+
+**Detail yang harus ada:**
+- Audio codec compatibility test (Android/iOS).
+- Recording dengan batasan file size <2.5MB/5min.
+- Waveform rendering (<50ms).
+- Sync drift detection (correlation/peak detection) dengan SLA: T1/T2 <100ms, T3 <300ms.
+- Qari selection UI (dropdown/list).
+
+**Exit Criteria:**
+- Playback & recording berfungsi di semua platform, waveform render cepat, sync drift dalam SLA, memory tidak bocor.
+
+### 4.4. ROADMAP_PHASE_4.md (Analytics, Settings, Import/Export, Amortisation)
+
+**Sumber BLUEPRINT:** Phase 4 dan 5 (Weeks 4-6)  
+**Fitur:** F009, F012, F014, F015, F008 (penyelesaian)  
+**Fokus:** Statistics dashboard, settings persistence, JSON import/export, backlog amortisation final, first-run onboarding.
+
+**Sub-phase (dalam file yang sama):**
+- **Week 4:** Statistics dashboard (retention chart, ease factor, streak), settings UI (language, theme, FSRS params).
+- **Week 5:** Deck import/export (JSON format, conflict resolution), amortisation engine (frozen_until dinamis).
+- **Week 6:** Onboarding (splash, welcome, language selection, tutorial), sample deck creation, polish dan integration testing.
+
+**Detail yang harus ada:**
+- SQL aggregations untuk stats (<50ms di T1, <100ms di T3).
+- JSON schema untuk export/import.
+- Amortisation algorithm (jika overdue > 50, frozen_until = now + (overdue/20) hari).
+- First-run flow dengan 3 slide tutorial.
+
+**Exit Criteria:**
+- Stats dashboard cepat, settings persist, import/export roundtrip 100% data integrity, amortisation tanpa hukuman berat, onboarding selesai.
+
+### 4.5. ROADMAP_PHASE_5.md (Testing, Security, Beta, Release)
+
+**Sumber BLUEPRINT:** Phase 6-9 (Weeks 6-9)  
+**Fokus:** Unit testing (FSRS 15, NLP 25+), integration testing, E2E (3 user journeys), device matrix (T1/T2/T3), security validation (offline-first, input validation, permission), DRP (12 scenarios), beta testing (10 santri, NPS ≥+40), final release (Play Store & App Store).
+
+**Detail yang harus ada:**
+- Daftar lengkap 15+25+ test cases (dari STP.md).
+- 3 user journey skenario (santri, student, backlog recovery).
+- Security checklist (SQL injection, regex DoS, file path traversal, JSON injection).
+- DRP scenario testing (corruption, storage full, audio corruption, WAL lock, dll).
+- Beta recruitment plan (10 santri, device mix).
+- Release checklist (versioning, signing, Play Store submission, App Store submission, launch announcement).
+
+**Exit Criteria:**
+- Code coverage ≥80%, semua DRP scenario tested, NPS ≥+40, v1.0.0 released.
+
+---
+
+## 5. REFERENSI DOKUMEN UNTUK SETIAP FILE
+
+Setiap file roadmap harus merujuk ke dokumen-dokumen berikut (sesuai kebutuhan fase):
+
+| Dokumen | Kegunaan |
+|---------|----------|
+| **PRD.md v1.6** | Definisi fitur, user stories, success metrics, scope. |
+| **DATABASE_SCHEMA.md v1.0** | DDL lengkap, PRAGMA, indeks, foreign key. |
+| **LOGIC_FLOW.md v1.0** | Algoritma FSRS, NLP, audio sync, amortisation. |
+| **HALAMAN.md v1.0** | Wireframes, UI flows, modal dialogs. |
+| **TDD.md v1.0** | Arsitektur, tech stack, struktur folder, dependencies. |
+| **API_CONTRACT.md v1.0** | DTOs, repository interfaces, validation rules. |
+| **SECURITY_SPEC.md v1.0** | Keamanan data, input validation, offline-first, permissions. |
+| **DRP.md v1.0** | Disaster recovery scenarios dan prosedur. |
+| **STP.md v1.0** | Test plan, test cases, device matrix, acceptance criteria. |
+| **BLUEPRINT_ROADMAP.md** | Master guide yang menjadi sumber utama untuk memecah fase. |
+
+---
+
+## 6. PROSEDUR EKSEKUSI
+
+Setelah file-file roadmap dibuat, developer harus mengikuti langkah berikut:
+
+1. **Mulai dari ROADMAP_PHASE_1.md** – baca executive summary, lalu ikuti week-by-week breakdown.
+2. **Setiap pagi:** Buka daily standup template, catat rencana hari ini.
+3. **Setiap sore:** Update progress, tandai item yang selesai, catat blocker.
+4. **Akhir minggu:** Periksa success metrics minggu itu.
+5. **Saat fase selesai:** Jalankan exit criteria checklist. Jika semua terpenuhi, pindah ke fase berikutnya (buka ROADMAP_PHASE_2.md).
+6. **Gunakan ROADMAP_INDEX.md** untuk melacak progress keseluruhan (opsional).
+
+Dengan struktur ini, developer solo dapat tetap fokus pada satu fase tanpa terganggu oleh detail fase lain, namun tetap memiliki visi besar dari BLUEPRINT_ROADMAP.md.
+
+---
+
+## 7. KESIMPULAN AKHIR
+
+Pemecahan BLUEPRINT_ROADMAP.md menjadi **5 file roadmap + 1 index** adalah keputusan yang tepat karena:
+- ✅ Mengurangi beban kognitif (fokus pada satu fase).
+- ✅ Memudahkan pelacakan progress (exit criteria per fase).
+- ✅ Memungkinkan pembaruan inkremental tanpa merusak struktur.
+- ✅ Sesuai dengan ritme kerja solo developer.
+- ✅ Mencegah scope creep karena setiap fase memiliki batasan fitur yang jelas.
+
+Dengan dokumen ini, Claude (atau asisten lain) memiliki panduan lengkap untuk membuat masing-masing file roadmap dengan struktur dan konten yang konsisten, akurat, dan siap eksekusi.
+
+---
+
+**Dokumen ini adalah panduan untuk pembuatan file-file roadmap. Setelah selesai, developer dapat langsung menggunakannya sebagai pegangan harian selama 9 minggu pengembangan.**
+
+--- 
+
+*Dibuat oleh: M. Arif Aulia (Solo Developer)*  
+*Tanggal: 2026-08-13*  
+*Versi: 1.0*  
+*Status: ✅ Siap digunakan*

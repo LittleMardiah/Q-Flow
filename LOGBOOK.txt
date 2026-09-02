@@ -1,0 +1,121 @@
+==============================================================================
+LOGBOOK Q-FLOW — PHASE 1 (WEEK 1: DATABASE SCHEMA & DEVICE TIER DETECTION)
+==============================================================================
+Project   : Q-Flow: Local-First Memory & Quran Murojaah Engine
+Phase     : Phase 1 - Foundation & Database
+Author    : M. Arif Aulia (Solo Developer)
+Repo      : https://github.com/LittleMardiah/Q-Flow.git
+Format    : Header -> Task -> Status -> Hasil Verifikasi -> Referensi
+------------------------------------------------------------------------------
+
+------------------------------------------------------------------------------
+HARI 5 - DEVICE TIER DETECTION & DEFAULT USER (2026-09-02)
+------------------------------------------------------------------------------
+
+TASK 5.1: Buat DeviceInfoService (lib/services/device_info_service.dart)
+STATUS   : SELESAI [x]
+
+LABOR   : DeviceInfoService
+        - static String? _cachedTier (hasil deteksi di-cache)
+        - static Future<String> detectDeviceTier() async
+        - _detectAndroidTier(AndroidDeviceInfo): heuristik berbasis SoC
+          (model + manufacturer + supportedAbis), bukan RAM/HW RAM
+          karena device_info_plus v11 tidak memiliki field totalMemory.
+          T1   : Snapdragon 8 Gen series, 888, 870, 865, 855,
+                 Pixel 6+, Samsung S21+, OnePlus 8+, Dimensity 9000+
+                 Tensor (Google Pixel).
+          T2   : Snapdragon 7-series (778/780/750/760), 6-series
+                 high-end (695/690/680), Dimensity 700/800/6xx,
+                 Pixel 5, S20, A72/A73.
+          T3   : MediaTek Helio, Snapdragon 4, 4xx/6xx low-end,
+                 Unisoc, Exynos 7/8 low, armeabi-v7a -> fallback T3.
+        - _detectIosTier(IosDeviceInfo): berbasis utsname.machine.
+          T1   : iPhone14,* / iPhone15,* / iPhone16,* / iPhone17,* (12 Pro ke atas)
+          T2   : iPhone13,* / iPhone12,*
+          T3   : sisanya (iPhone SE2 ke bawah, XR, XS, X, dll)
+        - Fallback default: T3 (pada non-Android/iOS atau saat error).
+TASK     : Tercatat di success criteria Roadmap Phase 1: "Device tier
+           auto-detection working (stored in users.device_tier)".
+HASIL VERIFIKASI:
+        - flutter analyze : 0 issue (lihat output langkah 5).
+        - Hanya memakai field API yang pasti ada
+          (model, manufacturer, version.sdkInt, supportedAbis, utsname.machine).
+REFERENSI: docs/ROADMAP FASE 1.md Hari 5; device_info_plus 11.5.0.
+
+------------------------------------------------------------------------------
+
+TASK 5.2: Perluas DatabaseInit (lib/data/datasources/local/database_init.dart)
+STATUS   : SELESAI [x]
+
+LABOR   : 
+        - createDefaultUser(Database db, String deviceTier):
+            INSERT ke users (id='default-user', name='Pengguna Q-Flow',
+              language_code='id', theme_mode='light', device_tier=<tier>,
+              fsrs_retention_threshold=0.9, recording_bitrate_kbps=64,
+              autoplay_qari_audio=1, waveform_display_enabled=1,
+              created_at/updated_at/..._unix).
+        - createDefaultSettings(Database db):
+            INSERT ke settings (id=UUIDv4, user_id='default-user',
+              autoplay_qari_audio=1, fsrs_target_retention=0.9,
+              recording_quality='normal', theme_mode='light',
+              language_code='id', created_at/..._unix).
+        - initDatabase(): setelah schema dibuat -> detectDeviceTier()
+          -> createDefaultUser -> createDefaultSettings -> integrity check.
+        - Idempotent: hanya insert bila users/settings belum ada (cek count).
+        - Path DB menggunakan getDatabasesPath() + path.join.
+CATATAN SKEMA (VALIDASI):
+        - Kolom fsrs_retention_threshold, recording_bitrate_kbps,
+          waveform_display_enabled berada di tabel users (bukan settings).
+          Maka createDefaultSettings hanya mengisi kolom yang valid di
+          settings; kolom sisanya diisi createDefaultUser di users.
+          Lihat TECHNICAL DEBT.txt item TD-QF-001 (FIXED).
+HASIL VERIFIKASI:
+        - flutter analyze : 0 issue (lihat output langkah 5).
+        - SELECT count 1 user + 1 settings pada fresh install diharapkan.
+REFERENSI: migrations/V001_initial_schema.sql; docs/DATABASE SCHEMA.md;
+           docs/TDD.md (hari kerja).
+
+------------------------------------------------------------------------------
+
+TASK 5.3: Inisialisasi Git repository + remote + commit pertama
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - git init
+        - git remote add origin https://github.com/LittleMardiah/Q-Flow.git
+        - git add .
+        - git commit -m 'feat: Phase 1 Day 5 - Device Tier Detection and Default User'
+        - git push -u origin main
+HASIL VERIFIKASI:
+        - Repo terdeteksi .git/ (sebelumnya bukan git repo -> sudah init).
+        - Remote origin terpasang (fetch & push).
+        - Commit berisi seluruh fase proyek (schema, service, dsb).
+        - Push: diraih via git push -u origin main (lihat output langkah 3).
+REFERENSI: tidak ada (proses VCS).
+
+------------------------------------------------------------------------------
+
+TASK 5.4: Dokumentasi LOGBOOK.txt & TECHNICAL DEBT.txt
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - LOGBOOK.txt (ini) dengan format: Header -> Task -> Status
+          -> Hasil Verifikasi -> Referensi.
+        - TECHNICAL DEBT.txt berisi TD-QF-001 (FIXED) + TD-QF-002 dan
+          TD-QF-003 bila teridentifikasi.
+HASIL VERIFIKASI:
+        - Kedua file berhasil dibuat di root proyek dan masuk commit.
+REFERENSI: proyek G-Flow (contoh format logbook).
+
+------------------------------------------------------------------------------
+AKHIR LOGBOOK HARI 5
+------------------------------------------------------------------------------
+Progress Kumulatif Phase 1:
+  [x] Hari 1-2: Schema 11 tabel + V001_initial_schema.sql
+  [x] Hari 3-4: PRAGMA per tier + 9 indeks (database_client.dart)
+  [x] Hari 5  : Device tier detection + default user & settings
+  [ ] Hari 6-7: FSRS 4.5 Formula Implementation   <-- LANJUT
+  [ ] Hari 8  : FSRS unit test (15 skenario)
+  [ ] Hari 9  : Fixtures test data
+  [ ] Hari 10 : Benchmark & sign-off Phase 1
+==============================================================================
