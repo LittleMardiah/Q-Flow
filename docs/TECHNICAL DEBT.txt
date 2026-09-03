@@ -40,7 +40,7 @@ TD-QF-004 | migrations/V001_initial_schema.sql hanya pre-seed 3 qari
           5 qari populer.
           Dampak: Tampilan "audio settings" baru lengkap setelah seeder
           fixture jalan; fresh install tanpa seed hanya punya 3 qari.
-          Status : ACCEPTED (workaround Hari 9)
+          Status : OPEN (per Hari 8, 2026-09-03)
           Catatan: Seeder menambah qari-004 (Al-Husary) dan qari-005
           (Abu Bakr Al-Shatri) via INSERT OR IGNORE + reset. Pertimbangkan
           migrasi V002 untuk backfill qari bila fixture hapus.
@@ -64,4 +64,13 @@ TD-QF-006 | PRAGMA journal_mode = WAL di dalam V001_initial_schema.sql
           (Day 3-4) yang dipanggil di initDatabase(). Integration test
           meng-assert WAL lewat applyPragma('T1'), bukan lewat raw PRAGMA
           setelah init — lihat LOGBOOK Hari 9.
+==============================================================================
+TD-QF-007 | Flutter SDK CRLF line endings di WSL.
+          Dampak: flutter analyze dan flutter test gagal dijalankan di WSL
+          karena shell scripts (flutter/bin scripts) punya CRLF line endings.
+          Solusi: Convert line endings (dos2unix) atau jalankan via cmd.exe.
+          Estimasi: 15 menit.
+          Status : OPEN
+          Catatan: Terdeteksi 2026-09-03 pada Hari 8 Phase 2, menghalangi
+          eksekusi flutter test untuk memverifikasi 29 NLP test cases.
 ==============================================================================

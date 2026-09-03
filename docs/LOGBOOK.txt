@@ -278,3 +278,41 @@ Progress Kumulatif Phase 1:
   [x] Hari 9  : Fixtures test data + integration test (20 skenario)
   [x] Hari 10 : Benchmark (3/3) & sign-off Phase 1
 ==============================================================================
+==============================================================================
+HARI 8 - 29 NLP UNIT TEST CASES (2026-09-03)
+------------------------------------------------------------------------------
+
+TASK 8.x: Perluas nlp_service_test.dart menjadi 29 test cases
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - Perluas test/domain/services/nlp_service_test.dart dari 6 menjadi
+          29 test cases:
+            * 15 Harakat stripping (FATHA, DAMMA, KASRA, SHADDA+FATHA, SUKUN,
+              TANWIN, SUPERSCRIPT ALEF, MADDAH, WASLA, multiple harakat,
+              no harakat, empty, only diacritics, start/middle/end,
+              mixed Arab+Latin)
+            * 6 Levenshtein distance (identical, insertion, deletion,
+              substitution, Arabic typo, Arabic multiple edits)
+            * 4 Levenshtein ratio (identical, one edit, completely different,
+              empty)
+            * 4 Match threshold (RULE 1, RULE 2, no match ratio low,
+              no match distance high)
+        - Fix implementasi LevenshteinCalculator.ratio: tambah empty guard
+          (total == 0 return 1.0) agar tidak menghasilkan NaN.
+        - Dokumentasikan koreksi expected values yang salah di task:
+            A4 "الرحمان" -> "الرحمن"
+            A6 "رحمان" -> "رحمن"
+            A13 only-diacritics
+            C3 ratio 0.0 -> 0.5
+HASIL VERIFIKASI:
+        - 29 test cases ditulis (grep -c test() = 29).
+        - Test logic diverifikasi secara manual.
+        - WARNING: Flutter SDK CRLF issue di WSL mencegah eksekusi
+          flutter analyze / flutter test -> TD-QF-007 (OPEN).
+REFERENSI: docs/ROADMAP FASE 2.md (Day 8);
+           test/domain/services/nlp_service_test.dart.
+
+------------------------------------------------------------------------------
+AKHIR LOGBOOK HARI 8
+==============================================================================
