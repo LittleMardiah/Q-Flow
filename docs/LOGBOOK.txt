@@ -393,6 +393,77 @@ HASIL VERIFIKASI:
         - TD-QF-007 ditandai RESOLVED/WORKAROUND di TECHNICAL DEBT.
 REFERENSI: docs/TECHNICAL DEBT.txt TD-QF-007.
 
-------------------------------------------------------------------------------
+-----------------------------------------------------------------------------
 AKHIR LOGBOOK HARI 9
+==============================================================================
+
+==============================================================================
+PHASE 2 DAY 10 - CLOZE DELETION PARSER (2026-09-03)
+==============================================================================
+
+TASK 10.1: Buat ClozeDeletionParser (lib/domain/services/cloze_parser.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - class ClozeDeletionParser:
+            clozePattern = r'\[([^\]]+)\]'
+            _clozeRegex = RegExp(clozePattern)
+            parse(String)      -> List<ClozeDeletion> (index, expectedAnswer,
+                                   startPosition, endPosition)
+            generatePrompt()   -> ganti [cloze] dengan underscores (min 5;
+                                   bila panjang jawaban > 5 pakai panjangnya)
+            hasCloze()         -> bool
+            extractAnswers()   -> List<String> isi dalam bracket
+        - class ClozeDeletion (immutable) dengan 4 field.
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+REFERENSI: docs/ROADMAP FASE 2.md (Day 10).
+
+TASK 10.2: Buat ClozeMatcher (lib/domain/services/cloze_matcher.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - class ClozeMatcher + class ClozeMatchResult
+          (isMatch, matchResult Map<int,MatchResult>, clozesInCard,
+          clozesAnswered).
+        - static ClozeMatchResult matchCloze(String userAnswer,
+          String frontText):
+            Parse clozes dari frontText -> split userAnswer per token
+            (whitespace) -> validasi tiap token vs expectedAnswer via
+            TextMatcher.match -> isMatch true hanya bila SEMUA cloze benar
+            dan card memuat >= 1 cloze.
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+REFERENSI: TextMatcher (Hari 9 Phase 2).
+
+TASK 10.3: Unit test cloze (test/domain/services/nlp_service_test.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - 9 test cloze ditambahkan (E1-E9):
+            E1 parse single [Paris]; E2 parse multiple [France] [Paris];
+            E3 generatePrompt underscores; E4 no cloze; E5 hasCloze true;
+            E6 extractAnswers; E7 match benar; E8 match salah; E9 semua
+            cloze harus match.
+        - KOREKSI validasi: E3 'France' (6 huruf) -> 6 underscores (min 5
+          berlaku bila jawaban <= 5); E9 token-based matching agar tiap
+          cloze divalidasi thd token jawaban yang sesuai (whole-string
+          matching gagal untuk multi-cloze).
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+        - flutter test test/domain/services/ : 42/42 passed
+          (A1-A15, B1-B6, C1-C4, D1-D6, E1-E9, R1-R2).
+REFERENSI: test/domain/services/nlp_service_test.dart.
+
+TASK 10.4: Update TECHNICAL DEBT - TD-QF-004
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - Ditinjau TD-QF-004 (qari sample dalam schema pre-seed 3 qari).
+        - TIDAK berkaitan dengan fitur cloze deletion; tetap OPEN.
+          Tidak ada perubahan status yang diperlukan pada hari ini.
+REFERENSI: docs/TECHNICAL DEBT.txt TD-QF-004.
+
+-----------------------------------------------------------------------------
+AKHIR LOGBOOK HARI 10
 ==============================================================================

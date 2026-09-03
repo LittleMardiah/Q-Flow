@@ -4,6 +4,8 @@ import 'package:q_flow/domain/services/harakat_stripper.dart';
 import 'package:q_flow/data/repositories/review_repository_impl.dart';
 import 'package:q_flow/domain/services/levenshtein_calculator.dart';
 import 'package:q_flow/domain/services/text_matcher_service.dart';
+import 'package:q_flow/domain/services/cloze_parser.dart';
+import 'package:q_flow/domain/services/cloze_matcher.dart';
 
 void main() {
   group('HarakatStripper', () {
@@ -199,6 +201,79 @@ void main() {
         () => repo.validateAnswer('card-X', 'كتاب'),
         throwsArgumentError,
       );
+    });
+  });
+
+  group('ClozeDeletionParser.parse', () {
+    test('E1: Parse single cloze: [Paris]', () {
+      final clozes = ClozeDeletionParser.parse('The capital is [Paris]');
+      expect(clozes, hasLength(1));
+      expect(clozes[0].expectedAnswer, 'Paris');
+      expect(clozes[0].index, 0);
+      expect(clozes[0].startPosition, 'The capital is '.length);
+      expect(clozes[0].endPosition, 'The capital is [Paris]'.length);
+    });
+
+    test('E2: Parse multiple clozes: [France] [Paris]', () {
+      final clozes =
+          ClozeDeletionParser.parse('Country is [France], capital is [Paris]');
+      expect(clozes, hasLength(2));
+      expect(clozes[0].expectedAnswer, 'France');
+      expect(clozes[0].index, 0);
+      expect(clozes[1].expectedAnswer, 'Paris');
+      expect(clozes[1].index, 1);
+    });
+  });
+
+  group('ClozeDeletionParser.generatePrompt', () {
+    test('E3: Generate prompt with underscores', () {
+      final prompt =
+          ClozeDeletionParser.generatePrompt('The capital is [Paris]');
+      expect(prompt, 'The capital is _____');
+      expect(ClozeDeletionParser.generatePrompt('[France] [Paris]'),
+          '______ _____');
+    });
+
+    test('E4: No cloze detected', () {
+      expect(ClozeDeletionParser.hasCloze('The capital is Paris'), isFalse);
+      expect(ClozeDeletionParser.parse('The capital is Paris'), isEmpty);
+    });
+  });
+
+  group('ClozeDeletionParser helpers', () {
+    test('E5: hasCloze returns true when brackets present', () {
+      expect(ClozeDeletionParser.hasCloze('The capital is [Paris]'), isTrue);
+    });
+
+    test('E6: extractAnswers returns bracket contents', () {
+      expect(ClozeDeletionParser.extractAnswers('[France] [Paris]'),
+          ['France', 'Paris']);
+    });
+  });
+
+  group('ClozeMatcher.matchCloze', () {
+    test('E7: Cloze match validation - correct answer', () {
+      final result = ClozeMatcher.matchCloze('Paris', 'The capital is [Paris]');
+      expect(result.isMatch, isTrue);
+      expect(result.clozesInCard, 1);
+      expect(result.clozesAnswered, 1);
+      expect(result.matchResult[0]!.isMatch, isTrue);
+    });
+
+    test('E8: Cloze match validation - incorrect answer', () {
+      final result = ClozeMatcher.matchCloze('London', 'The capital is [Paris]');
+      expect(result.isMatch, isFalse);
+      expect(result.clozesInCard, 1);
+      expect(result.clozesAnswered, 0);
+      expect(result.matchResult[0]!.isMatch, isFalse);
+    });
+
+    test('E9: Cloze match validation - all clozes must match', () {
+      final result = ClozeMatcher.matchCloze(
+          'France Paris', 'Country is [France], capital is [Paris]');
+      expect(result.isMatch, isTrue);
+      expect(result.clozesInCard, 2);
+      expect(result.clozesAnswered, 2);
     });
   });
 }

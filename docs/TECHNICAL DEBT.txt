@@ -40,10 +40,12 @@ TD-QF-004 | migrations/V001_initial_schema.sql hanya pre-seed 3 qari
           5 qari populer.
           Dampak: Tampilan "audio settings" baru lengkap setelah seeder
           fixture jalan; fresh install tanpa seed hanya punya 3 qari.
-          Status : OPEN (per Hari 8, 2026-09-03)
+          Status : OPEN (per Hari 10, 2026-09-03, Phase 2)
           Catatan: Seeder menambah qari-004 (Al-Husary) dan qari-005
           (Abu Bakr Al-Shatri) via INSERT OR IGNORE + reset. Pertimbangkan
           migrasi V002 untuk backfill qari bila fixture hapus.
+          Ditinjau ulang pada Hari 10 Phase 2 (cloze deletion): tidak terkait
+          fitur cloze, tetap OPEN.
 
 TD-QF-005 | Benchmark (test/performance/benchmark_suite.dart) berjalan di
           host (sqflite_common_ffi di WSL/Windows), bukan di hardware asli.
