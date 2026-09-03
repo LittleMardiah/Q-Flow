@@ -131,4 +131,29 @@ CATATAN COVERAGE (kejujuran, bukan klaim):
         - Diprioritaskan menambah cakupan UI/presentation di Phase 4 sebelum
           klaim exit criteria coverage.
 
-==============================================================================
+================================================================================
+VALIDASI PHASE 3 (2026-09-03, Hari 1-2 — Qari Audio Playback)
+================================================================================
+
+TD-QF-008 | OPEN -> ditinjau ulang hari ini: ReviewScreen kini membaca lebih
+           banyak kolom langsung dari cards (qari_id, surah, ayah_start,
+           qari_audio_url) karena entity Card FSRS-only masih tidak memuat
+           field tersebut. AudioRepositoryImpl.fetchQariAudio juga meng-query
+           cards.qari_audio_url dan qaris.local_storage_path langsung. Bila
+           entity Card diperkaya (deckId/frontText/backText/qariId), evaluasi
+           perlu meninjau kembali.
+
+TD-QF-009 | flutter_audio_waveforms ^1.2.1+8 ditambahkan ke pubspec tetapi
+           BELUM di-import di kode reproduksi audio (just_audio 0.9.46 yang
+           dipakai untuk playback di QariPlaybackWidget).
+           Dampak: dependency "menggantung" (unused import) sampai fitur
+           waveform display (F007, tabel waveforms) diimplementasikan.
+           Akses: ringan (tidak menambah plugin native aktif bila tak di-import).
+           Status : OPEN (reserved untuk Phase lanjutan — audio waveform)
+           Catatan: Versi ^2.1.0 yang awalnya ditulis TIDAK ADA di pub.dev;
+           diganti ^1.2.1+8 sebagai versi rilis stabil. path_provider
+           dipindah ke direct dependency karena audio_storage.dart mengimport-nya
+           (depend_on_referenced_packages dihindari).
+
+================================================================================
+

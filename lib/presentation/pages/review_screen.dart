@@ -1,18 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../../data/repositories/audio_repository_impl.dart';
 import '../../data/repositories/review_repository_impl.dart';
 import '../../domain/usecases/review_service.dart';
+import '../widgets/qari_playback_widget.dart';
 
 class _ReviewItem {
   final String id;
   final String frontText;
   final String backText;
+  final String? qariId;
+  final String? surah;
+  final int? ayahStart;
+  final String? qariAudioUrl;
 
   const _ReviewItem({
     required this.id,
     required this.frontText,
     required this.backText,
+    this.qariId,
+    this.surah,
+    this.ayahStart,
+    this.qariAudioUrl,
   });
 }
 
@@ -38,11 +48,18 @@ class _ReviewScreenState extends State<ReviewScreen> {
   bool _loading = true;
   bool _submitting = false;
   String? _error;
+  AudioRepositoryImpl? _audioRepository;
 
   @override
   void initState() {
     super.initState();
     _loadNextCard();
+  }
+
+  @override
+  void dispose() {
+    _audioRepository?.disposePlayer();
+    super.dispose();
   }
 
   Future<void> _loadNextCard() async {
@@ -62,6 +79,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
       });
       return;
     }
+
+    _audioRepository ??= AudioRepositoryImpl(db: db);
 
     try {
       _ReviewItem? next = await _fetchNextDue(db);
@@ -87,7 +106,15 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
     final List<Map<String, Object?>> rows = await db.query(
       'cards',
-      columns: <String>['id', 'front_text', 'back_text'],
+      columns: <String>[
+        'id',
+        'front_text',
+        'back_text',
+        'qari_id',
+        'surah',
+        'ayah_start',
+        'qari_audio_url',
+      ],
       where: 'id = ? AND is_deleted = 0',
       whereArgs: <Object?>[due.id],
       limit: 1,
@@ -102,6 +129,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
       id: row['id'] as String,
       frontText: row['front_text'] as String? ?? '',
       backText: row['back_text'] as String? ?? '',
+      qariId: row['qari_id'] as String?,
+      surah: row['surah'] as String?,
+      ayahStart: row['ayah_start'] as int?,
+      qariAudioUrl: row['qari_audio_url'] as String?,
     );
   }
 
@@ -202,6 +233,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
               ),
             ),
           ),
+          if (current.qariId != null && _audioRepository != null)
+            QariPlaybackWidget(
+              audioRepository: _audioRepository!,
+              cardId: current.id,
+              qariId: current.qariId!,
+              surah: current.surah ?? 'Al-Baqarah',
+              ayah: current.ayahStart ?? 1,
+            ),
           const SizedBox(height: 16),
           if (_revealed)
             Card(

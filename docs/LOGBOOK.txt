@@ -841,3 +841,126 @@ REFERENSI: output langkah 7 hari ini.
 -----------------------------------------------------------------------------
 AKHIR LOGBOOK HARI 15
 =============================================================================
+
+=============================================================================
+PHASE 3 DAY 1-2 — QARI AUDIO PLAYBACK (2026-09-03)
+=============================================================================
+
+TASK 1: Perbaiki dependency flutter_audio_waveforms
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - pubspec.yaml: "flutter_audio_waveforms: ^2.1.0" adalah version yang
+          TIDAK ADA di pub.dev. Versi benar diganti menjadi "^1.2.1+8".
+        - flutter pub get sukses: flutter_audio_waveforms 1.2.1+8 ter-resolve,
+          just_audio 0.9.46, path_provider dipindah ke direct dependency
+          (^2.1.6) karena kini di-import langsung oleh audio_storage.dart.
+HASIL VERIFIKASI:
+        - flutter pub get : success (29 dependencies resolved).
+        - flutter analyze : No issues found.
+REFERENSI: pubspec.yaml; output langkah 1 hari ini.
+
+TASK 2: Buat AudioStorage (lib/data/datasources/local/audio_storage.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - class AudioStorage (private ctor, factory AudioStorage.create()).
+        - getQariAudioPath(String qariId, String surah, int ayah) ->
+          path relatif "<qari_audio>/<qariId>/<surah>_<ayah>.aac" di dalam
+          application documents directory (path_provider).
+        - fileExists(String relativePath) -> bool.
+        - copyAssetToLocal(String assetPath, String localRelativePath) ->
+          salin aset dari rootBundle ke file lokal bila belum ada.
+        - getFullAudioPath untuk mendapatkan path absolut dari path relatif.
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+REFERENSI: docs/ROADMAP FASE 3.md (Day 1-2) bila ada; schema cards.qari_audio_url.
+
+TASK 3: Buat AudioRepositoryImpl (lib/data/repositories/audio_repository_impl.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - class AudioRepositoryImpl({Database? db}) memakai just_audio.
+        - fetchQariAudio({cardId, qariId, surah, ayah}):
+            * Cek file lokal via AudioStorage.getQariAudioPath bila ada.
+            * Cek cards.qari_audio_url bila di-set & file ada.
+            * Cek qaris.local_storage_path bila di-set & file ada.
+            * return null bila tidak ditemukan (widget menampilkan
+              "Audio not available").
+        - initializeQariPlayer(String path): dispose player lama, set
+          setFilePath. expose positionStream, durationStream, playerStateStream,
+          play/pause/stop/seek, isPlaying, currentPosition, duration.
+        - disposePlayer() untuk membersihkan resource.
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+REFERENSI: just_audio 0.9.46; lib/data/datasources/local/audio_storage.dart.
+
+TASK 4: Buat QariPlaybackWidget (lib/presentation/widgets/qari_playback_widget.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - StatefulWidget menerima audioRepository, cardId, qariId, surah, ayah.
+        - initState -> _loadAudio: fetch path -> initializeQariPlayer ->
+          subscribe ke positionStream/durationStream/playerStateStream.
+        - UI: play/pause IconButton, Slider untuk seek, time display
+          (position / duration mm:ss).
+        - dispose(): cancel semua subscription + disposePlayer.
+        - State "loading", "error (audio not available)" didukung.
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+REFERENSI: just_audio; lib/data/repositories/audio_repository_impl.dart.
+
+TASK 5: Integrasi QariPlaybackWidget ke ReviewScreen
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - _ReviewItem ditambah field qariId, surah, ayahStart, qariAudioUrl.
+        - _fetchNextDue menambah kolom qari_id, surah, ayah_start,
+          qari_audio_url pada query cards.
+        - _audioRepository (AudioRepositoryImpl) di-instantiate di _loadNextCard.
+        - QariPlaybackWidget dirender di bawah front_text Card bila
+          current.qariId != null.
+        - dispose() ReviewScreen memanggil _audioRepository?.disposePlayer().
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+        - flutter test    : All tests passed (101).
+REFERENSI: lib/presentation/pages/review_screen.dart;
+           lib/presentation/widgets/qari_playback_widget.dart.
+
+TASK 6: Verifikasi penuh (analyze + test)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - flutter analyze : No issues found.
+        - flutter test    : All tests passed (101/101) — suite tidak berubah
+          jumlah karena QariPlaybackWidget hanya aktif saat runtime
+          ReviewScreen dengan qari_id (bukan jalur unit/widget test saat ini).
+        - CATATAN: dependency flutter_audio_waveforms ditambahkan ke pubspec
+          namun TIDAK di-import di kode fase ini; just_audio 0.9.46 yang
+          dipakai untuk playback. Ketergantungan ini dipertahankan untuk
+          roadmap audio waveform (Phase lanjutan).
+REFERENSI: output langkah 6 hari ini (via cmd.exe karena CRLF, TD-QF-007).
+
+TASK 7: Update LOGBOOK & TECHNICAL DEBT
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - docs/LOGBOOK.txt  : entry "PHASE 3 DAY 1-2 — Qari Audio Playback".
+        - docs/TECHNICAL DEBT.txt :
+            * TD-QF-008 (Card tanpa deckId/front_text/back_text) kembali
+              relevan: ReviewScreen kini membaca qari_id, surah, ayah_start
+              langsung dari tabel cards karena entity Card FSRS-only masih
+              tidak memuat field tersebut. Tetap OPEN; catatan ditambah.
+REFERENSI: docs/LOGBOOK.txt; docs/TECHNICAL DEBT.txt.
+
+TASK 8: Commit
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - git add . && git commit -m 'feat: Phase 3 Day 1-2 - Qari Audio
+          Playback Implementation'
+REFERENSI: output langkah 8 hari ini.
+
+-----------------------------------------------------------------------------
+AKHIR LOGBOOK PHASE 3 DAY 1-2
+=============================================================================
