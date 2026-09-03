@@ -679,3 +679,165 @@ REFERENSI: output langkah 7 hari ini (via cmd.exe karena CRLF, TD-QF-007).
 -----------------------------------------------------------------------------
 AKHIR LOGBOOK HARI 13-14
 =============================================================================
+
+=============================================================================
+PHASE 2 — HARI 15 (2026-09-03): INTEGRATION TESTING & PHASE 2 EXIT CRITERIA
+=============================================================================
+
+TASK 15.1: E2E Integration Test (review_flow_test.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - File baru: test/integration/review_flow_test.dart.
+        - Grup "Review Workflow E2E" dengan 3 test:
+            T1: Full review flow: seed data -> fetch due -> review 5 cards
+                (q=3,4,5,2,1) -> verify FSRS update.
+                * Setup db in-memory + seed 3 decks / 225 cards (SeedDatabase).
+                * getDueCards(deck-quranic) >= 5, review 5 cards via
+                  ReviewRepositoryImpl.submitReview.
+                * Verifikasi next_review_at_unix > now untuk tiap card, dan
+                  lebih besar dari nilai lama (bila ada).
+                * Verifikasi deck.total_cards benar & cards_reviewed_today
+                  ter-update.
+                * Verifikasi reviews table bertambah >= 5 row (deck tsb).
+            T2: Amortisation triggers when overdue > 50.
+                * 60 card deck-science di-set next_review_at_unix = now-30d.
+                * Review 1 card (card-151) q=3.
+                * Verifikasi frozen_until_unix terisi = nowUnix +
+                  ceil(backlog/20)*86400, frozen_reason='backlog_amortisation',
+                  AmortisationService.calculateFrozenUntil > 0.
+            T3: getNextCard returns correct order (oldest first).
+                * Semua card deck-english di-push ke now+365d, lalu 3 card
+                  (card-051/052/053) di-set ke now-20d / now-3d / now-1d.
+                * getNextCard kembali card paling overdue (now-20d) duluan;
+                  setelah card-051 di-push jauh, kembali card now-3d.
+CATATAN VALIDASI (tidak halusinasi):
+        - _updateDeckStats (review_repository_impl.dart) hanya meng-update
+          cards_reviewed_today, BUKAN total_cards/due_cards. Assert dibatasi
+          pada total_cards (tetap benar) + cards_reviewed_today (ter-update).
+        - T3 awalnya gagal karena seed sudah punya card due + dari 60 hari;
+          diperbaiki dengan push semua card deck ke masa depan dulu agar
+          urutan benar-benar terkontrol.
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+        - flutter test    : 3/3 test lulus (grup Review Workflow E2E).
+REFERENSI: test/integration/review_flow_test.dart;
+           lib/domain/usecases/review_service.dart;
+           lib/data/repositories/review_repository_impl.dart.
+
+TASK 15.2: Unit Integration Test (review_workflow_test.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - File baru: test/domain/usecases/review_workflow_test.dart.
+        - Test 1 "NLP + FSRS + Amortisation integrated":
+            * TextMatcher.match('kitab','kitab') -> isMatch true (real match,
+              tidak di-mock).
+            * FSRSCalculator q=4: stability naik, difficulty turun, interval
+              >= 1.
+            * AmortisationService.calculateFrozenUntil(60, now) ->
+              nowUnix + 3*86400 (ceil(60/20)=3 hari).
+            * Asersi komponen bekerja bersama tanpa error.
+        - Test 2 "Match result is passed to submitReview correctly":
+            * ReviewRepositoryImpl(expectedAnswers) + validateAnswer('card-1',
+              'كِتَاب') -> isMatch true, cleanedExpected='كتاب'.
+            * MatchResult immutable, dapat dikirim ulang ke submitReview
+              (placeholder arg) tanpa perubahan.
+HASIL VERIFIKASI:
+        - flutter test : 2/2 test lulus.
+REFERENSI: test/domain/usecases/review_workflow_test.dart;
+           lib/domain/services/text_matcher_service.dart;
+           lib/domain/usecases/fsrs_calculator.dart;
+           lib/domain/usecases/amortisation_service.dart.
+
+TASK 15.3: Performance Benchmark (text matching)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - File baru: test/performance/text_matching_benchmark.dart.
+        - Test 1 "Harakat stripping + Levenshtein ratio <10ms (avg)":
+            * Teks Arab ~100 karakter, loop 1000x strip + distance + ratio.
+            * Hasil: n=1000 avg=0.950ms p95=1.287ms (target <10ms avg) — PASS.
+        - Test 2 "TextMatcher.match full pipeline <10ms (avg)":
+            * Bismillah harakat vs plain, loop 1000x TextMatcher.match.
+            * Hasil: n=1000 avg=0.011ms — PASS.
+HASIL VERIFIKASI:
+        - flutter test : 2/2 test lulus.
+        - Target roadmap "text matching <10ms" terpenuhi dengan margin besar di
+          host (baseline; verifikasi T3 di perangkat tetap mandatori, TD-QF-005).
+REFERENSI: test/performance/text_matching_benchmark.dart;
+           lib/domain/services/{harakat_stripper,levenshtein_calculator,
+           text_matcher_service}.dart.
+
+TASK 15.4: Verifikasi penuh
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - flutter analyze : No issues found.
+        - flutter test    : All tests passed (101).
+        - flutter test --coverage : line coverage 68.15% (552/810 lines)
+          diukur dari lcov.info. Catatan honest (tidak halusinasi):
+            * Inti logika domain/data tertutup tinggi: FSRSCalculator 100%,
+              review_service 100%, review_repository_impl 90.9%,
+              amortisation 91.7%, levenshtein 100%, seed_database 98.1%,
+              fsrs_isolate 100%, database_init 84.8%.
+            * Penurunan total berasal dari UI presentation: review_screen 0%
+              (107 baris), home_screen 20.3%, fsrs_result 5.3%,
+              device_info_service 16.0% — belum diuji (luar cakupan phase 2
+              yang fokus logika review/NLP; diprioritaskan di Phase 4 UI).
+            * Total line coverage 68.15% BELUM memenuhi target roadmap
+              ">=85%"/checklist ">=90%" secara global. Diakui dan dicatat agar
+              tidak diklaim lulus tanpa bukti.
+REFERENSI: output langkah 4 hari ini (via cmd.exe karena CRLF, TD-QF-007).
+
+TASK 15.5: Update LOGBOOK & TECHNICAL DEBT
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - docs/LOGBOOK.txt  : entry "PHASE 2 DAY 15".
+        - docs/TECHNICAL DEBT.txt : validasi TD-QF-001..008.
+            * TD-QF-001 FIXED     -> konfirmasi masih valid.
+            * TD-QF-002 OPEN      -> tetap (device_info_plus tanpa RAM).
+            * TD-QF-003 FIXED     -> konfirmasi masih valid.
+            * TD-QF-004 OPEN      -> tetap (3 vs 5 qari).
+            * TD-QF-005 OPEN      -> benchmark host; verifikasi T3 mandatori.
+            * TD-QF-006 ACCEPTED  -> tetap (WAL via applyPragma).
+            * TD-QF-007 RESOLVED-WORKAROUND -> flutter via cmd.exe (dipakai
+              hari ini).
+            * TD-QF-008 OPEN      -> domain Card tanpa deckId/front_text/
+              back_text; tetap valid, dipakai ulang di review_flow_test
+              (ReviewService hanya mengembalikan Card FSRS-only).
+REFERENSI: docs/LOGBOOK.txt; docs/TECHNICAL DEBT.txt.
+
+TASK 15.6: Validasi Exit Criteria Phase 2
+STATUS   : SELESAI [x] (dengan catatan coverage)
+
+LABOR   :
+        - NLP Pipeline (harakat, Levenshtein, threshold) : SELESAI [x]
+        - Cloze Deletion                                 : SELESAI [x]
+        - Review Service (getDue, getNext, getCount)     : SELESAI [x]
+        - Amortisation Service                           : SELESAI [x]
+        - ReviewRepositoryImpl.submitReview (atomic txn) : SELESAI [x]
+        - UI Scaffolding (4 tabs, Home/Review/Stats/Settings placeholder):
+                                                          SELESAI [x]
+        - flutter analyze: No issues                     : PASS [x]
+        - flutter test   : 101/101 passing               : PASS [x]
+        - flutter test --coverage : 68.15% lines
+          (target roadmap >=85%)                         : BELUM TERPENUHI [-]
+          Catatan: inti logika domain tinggi, UI belum diuji.
+        - LOGBOOK & TECHNICAL DEBT ter-update            : SELESAI [x]
+        - Unit test count                                : 101 (semua lulus)
+REFERENSI: docs/ROADMAP FASE 2.md (PHASE EXIT CRITERIA).
+
+TASK 15.7: Commit
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - git add . && git commit -m 'feat: Phase 2 Day 15 - Integration
+          Testing and Phase 2 Exit Criteria'
+        - Push via PowerShell (dilakukan terpisah sesuai instruksi).
+REFERENSI: output langkah 7 hari ini.
+
+-----------------------------------------------------------------------------
+AKHIR LOGBOOK HARI 15
+=============================================================================

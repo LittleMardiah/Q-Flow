@@ -2,7 +2,7 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-09-03 (Phase 2 - Hari 11-12 review workflow; Hari 13-14 UI scaffolding)
+Update  : 2026-09-03 (Phase 2 - Hari 11-12 review workflow; Hari 13-14 UI scaffolding; Hari 15 integration testing & phase exit)
 ------------------------------------------------------------------------------
 
 TD-QF-001 | Skema settings vs TDD: kolom fsrs_retention_threshold,
@@ -89,11 +89,46 @@ TD-QF-008 | Domain entity Card tidak memuat deck_id (dan front_text/
           membaca cards.front_text / cards.back_text langsung dari tabel
           karena entity Card tidak memuat teks tampilan.
           Status : OPEN (diterima untuk Phase 2)
-          Catatan: Ditinjau pada Hari 11-12 Phase 2 (review workflow) dan
-          Hari 13-14 Phase 2 (UI scaffolding). Card saat ini model FSRS-only
-          (id, stability, difficulty, retention, repetitions, dueDate).
+          Catatan: Ditinjau pada Hari 11-12 Phase 2 (review workflow),
+          Hari 13-14 Phase 2 (UI scaffolding), dan Hari 15 Phase 2
+          (integration testing). review_flow_test.dart kembali mengandalkan
+          entity Card FSRS-only (tanpa deckId/front_text/back_text) —
+          ReviewService.getNextCard hanya menentukan urutan due, sementara
+          teks tampilan dibaca dari tabel cards. Tetap valid, tidak ada
+          perubahan entity pada hari ini.
           Bila UI/layer lain butuh deck_id / front_text / back_text pada
           Card, evaluasi menambah field deckId + frontText + backText serta
           deck_id di toJson/fromJson — perlu revisi Card, fsrs_isolate,
           ReviewService, dan test terkait.
+
+==============================================================================
+VALIDASI PHASE 2 EXIT (2026-09-03, Hari 15)
+==============================================================================
+
+TD-QF-001 | FIXED     -> diverifikasi ulang hari ini: skema users/settings
+           sudah terpisah benar; tidak diubah.
+TD-QF-002 | OPEN      -> tetap valid (device_info_plus v11 tanpa field RAM);
+           heuristik SoC tetap dipakai.
+TD-QF-003 | FIXED     -> diverifikasi ulang hari ini: uuid ^4.0.0 dipakai;
+           helper manual dihapus; tidak diubah.
+TD-QF-004 | OPEN      -> tetap valid (schema pre-seed 3 qari, seeder +2).
+TD-QF-005 | OPEN      -> tetap valid; benchmark host jauh di bawah realitas
+           eMMC; verifikasi perangkat T3 mandatori sebelum release.
+TD-QF-006 | ACCEPTED  -> tetap valid; WAL aktif via DatabaseClient.applyPragma.
+TD-QF-007 | RESOLVED-WORKAROUND -> diverifikasi ulang hari ini: flutter
+           analyze & flutter test berjalan via cmd.exe /c (CRLF di WSL).
+           Tetap metode yang dipakai.
+TD-QF-008 | OPEN      -> diverifikasi ulang hari ini (lihat catatan di atas).
+           Domain Card tetap FSRS-only; ReviewService hanya urutan due.
+
+CATATAN COVERAGE (kejujuran, bukan klaim):
+        - flutter test --coverage => 68.15% line (552/810). Target roadmap
+          ">=85% (64+/64+)" / checklist ">=90%" BELUM terpenuhi global.
+        - Inti logika domain/data tertutup tinggi (FSRS 100%, review_service
+          100%, review_repository_impl 90.9%, dsb); yang rendah adalah UI
+          presentation (review_screen 0%, home_screen 20.3%) dan pendukung
+          (fsrs_result 5.3%, device_info_service 16.0%) yang belum diuji.
+        - Diprioritaskan menambah cakupan UI/presentation di Phase 4 sebelum
+          klaim exit criteria coverage.
+
 ==============================================================================
