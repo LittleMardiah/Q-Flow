@@ -2,7 +2,7 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-09-02 (Phase 1 - Hari 10, sign-off)
+Update  : 2026-09-03 (Phase 2 - Hari 11-12, review workflow)
 ------------------------------------------------------------------------------
 
 TD-QF-001 | Skema settings vs TDD: kolom fsrs_retention_threshold,
@@ -79,4 +79,15 @@ TD-QF-007 | Flutter SDK CRLF line endings di WSL.
           melalui cmd.exe /c (bukan WSL shell) untuk menghindari CRLF.
           Analyzer 0 issue & 33 test passed (Hari 9). Opsional permanen:
           dos2unix pada flutter/bin scripts.
+==============================================================================
+TD-QF-008 | Domain entity Card tidak memuat deck_id.
+          Dampak: ReviewService.getDueCards mengembalikan Card tanpa deckId;
+          ReviewRepositoryImpl.submitReview harus fetch baris DB terpisah
+          untuk mendapatkan deck_id (tidak tersedia di entity domain).
+          Status : OPEN (diterima untuk Phase 2)
+          Catatan: Ditinjau pada Hari 11-12 Phase 2 (review workflow).
+          Card saat ini model FSRS-only (id, stability, difficulty,
+          retention, repetitions, dueDate). Bila UI/layer lain butuh deck_id
+          pada Card, evaluasi menambah field deckId + deck_id di toJson/
+          fromJson — perlu revisi Card, fsrs_isolate, dan test terkait.
 ==============================================================================

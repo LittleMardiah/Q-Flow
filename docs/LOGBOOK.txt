@@ -467,3 +467,101 @@ REFERENSI: docs/TECHNICAL DEBT.txt TD-QF-004.
 -----------------------------------------------------------------------------
 AKHIR LOGBOOK HARI 10
 ==============================================================================
+
+==============================================================================
+PHASE 2 DAY 11-12 - CARD REVIEW WORKFLOW IMPLEMENTATION (2026-09-03)
+==============================================================================
+
+TASK 11-12.1: Buat ReviewService (lib/domain/usecases/review_service.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - class ReviewService(Database db):
+            getDueCards(String deckId) -> Future<List<Card>>
+              Query cards: deck_id = ? AND next_review_at_unix IS NOT NULL
+              AND next_review_at_unix <= ? AND (frozen_until_unix IS NULL OR
+              frozen_until_unix <= ?) AND is_deleted = 0
+              ORDER BY next_review_at_unix ASC
+            getNextCard(String deckId) -> due.isNotEmpty ? due.first : null
+            getCardsDueCount(String deckId) -> COUNT(*) via rawQuery.
+        - Konstruksi domain Card dari baris DB (helper _cardFromRow).
+HASIL VERIFIKASI:
+        - flutter test test/domain/usecases/review_service_test.dart: 8/8 PASS.
+REFERENSI: docs/ROADMAP FASE 2.md (Day 11-12); migrations/V001_initial_schema.sql.
+
+TASK 11-12.2: Update ReviewRepositoryImpl.submitReview
+             (lib/data/repositories/review_repository_impl.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - ReviewRepositoryImpl kini menerima Database opsional (this._db);
+          constructor lama (expectedAnswers) tetap kompatibel.
+        - class ReviewUpdateResult (reviewId, cardId, fsrsResult,
+          frozenUntilUnix, backlogCount, userAnswer, textMatchResult).
+        - class ReviewSubmissionError implements Exception.
+        - Future<ReviewUpdateResult> submitReview({cardId, userScore,
+          textMatchResult, userAnswer}):
+            STAGE 1: fetch card row (throw Card not found bila kosong).
+            STAGE 2: hitung FSRS via FSRSCalculator (stability/difficulty/
+                     retention/interval/reps + nextDueDate = now + interval d).
+            STAGE 3: cek amortisation - _countOverdueCards; bila backlog > 50,
+                     frozenUntilUnix = AmortisationService.calculateFrozenUntil.
+            STAGE 4: atomic db.transaction -> INSERT reviews, UPDATE cards
+                     (fsrs_*, next_review_*, last_review_*, is_new=0,
+                     frozen_*) dan _updateDeckStats (UPDATE decks denormalized).
+            Return ReviewUpdateResult; error dibungkus ReviewSubmissionError.
+        - Konfigurasi kolom reviews (score, text_input, levenshtein_*,
+          harakat_stripped_match, fsrs_*_before/after) sesuai schema.
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found (constructor refactor).
+REFERENSI: docs/ROADMAP FASE 2.md (Day 11-12).
+
+TASK 11-12.3: Buat AmortisationService (lib/domain/usecases/amortisation_service.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - class AmortisationService (private ctor, static methods):
+            static int calculateFrozenUntil(int overdueCount, DateTime now):
+              jika overdueCount <= 50 -> 0 (tanpa amortisation);
+              frozenDays = ceil(overdueCount / 20);
+              return nowUnix + frozenDays * 86400.
+            static Future<void> unfreezeExpiredCards(Database db, String deckId):
+              UPDATE cards SET frozen_until=NULL, frozen_until_unix=NULL,
+              frozen_reason=NULL WHERE deck_id=? AND frozen_until_unix IS
+              NOT NULL AND frozen_until_unix <= now AND is_deleted=0.
+HASIL VERIFIKASI:
+        - flutter test test/domain/usecases/amortisation_service_test.dart:
+          6/6 PASS.
+REFERENSI: docs/ROADMAP FASE 2.md (Day 11-12); docs/LOGIC FLOW.md Section 4.
+
+TASK 11-12.4: Unit test review & amortisation
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - test/domain/usecases/review_service_test.dart: 8 test
+          (due sorted oldest-first, exclude future, exclude frozen,
+          include expired-frozen, exclude soft-deleted, deck isolation,
+          getNextCard first/null, getCardsDueCount).
+        - test/domain/usecases/amortisation_service_test.dart: 6 test
+          (<=50 -> 0, ceil formula 51->3d, formula 121->7d, 1000->50d,
+          unfreeze expired clears, unfreeze tidak menyentuh deck lain /
+          soft-deleted).
+        - Memakai sqflite_common_ffi in-memory DB (tanpa mockito).
+HASIL VERIFIKASI:
+        - flutter test test/domain/usecases/: 32/32 PASS
+          (18 fsrs + 8 review_service + 6 amortisation).
+        - flutter test (full suite): 95/95 PASS.
+REFERENSI: docs/ROADMAP FASE 2.md (Day 11-12).
+
+TASK 11-12.5: Verifikasi penuh
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - flutter analyze : No issues found.
+        - flutter test    : 95/95 passing (42 nlp/cloze + 8 review_service +
+          6 amortisation + 18 fsrs + 20 integration + 1 widget).
+REFERENSI: output langkah 5 hari ini.
+
+-----------------------------------------------------------------------------
+AKHIR LOGBOOK HARI 11-12
+=============================================================================
