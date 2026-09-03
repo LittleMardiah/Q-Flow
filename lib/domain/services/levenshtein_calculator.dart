@@ -30,8 +30,10 @@ class LevenshteinCalculator {
   }
 
   static double ratio(String s1, String s2) {
+    final total = s1.length + s2.length;
+    if (total == 0) return 1.0;
     final d = distance(s1, s2);
-    return (s1.length + s2.length - d) / (s1.length + s2.length);
+    return (total - d) / total;
   }
 
   static double clampRatio(double r) => r.clamp(0.0, 1.0);

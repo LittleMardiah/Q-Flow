@@ -70,7 +70,11 @@ TD-QF-007 | Flutter SDK CRLF line endings di WSL.
           karena shell scripts (flutter/bin scripts) punya CRLF line endings.
           Solusi: Convert line endings (dos2unix) atau jalankan via cmd.exe.
           Estimasi: 15 menit.
-          Status : OPEN
+          Status : RESOLVED-WORKAROUND (2026-09-03, Hari 9 Phase 2)
           Catatan: Terdeteksi 2026-09-03 pada Hari 8 Phase 2, menghalangi
           eksekusi flutter test untuk memverifikasi 29 NLP test cases.
+          Resolved via cmd.exe: flutter analyze & flutter test dijalankan
+          melalui cmd.exe /c (bukan WSL shell) untuk menghindari CRLF.
+          Analyzer 0 issue & 33 test passed (Hari 9). Opsional permanen:
+          dos2unix pada flutter/bin scripts.
 ==============================================================================
