@@ -565,3 +565,117 @@ REFERENSI: output langkah 5 hari ini.
 -----------------------------------------------------------------------------
 AKHIR LOGBOOK HARI 11-12
 =============================================================================
+
+=============================================================================
+PHASE 2 DAY 13-14 — UI SCAFFOLDING (TAB NAVIGATION, HOME, REVIEW) (2026-09-03)
+=============================================================================
+
+TASK 13-14.1: Buat MainScaffold (lib/presentation/widgets/main_scaffold.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - class MainScaffold extends StatefulWidget (menerima Database? db).
+        - BottomNavigationBar dengan 4 tabs: Home, Study, Stats, Settings.
+        - Body menggunakan IndexedStack agar state tiap tab dipertahankan.
+        - Study tab untuk sementara _StudyPlaceholderScreen (petunjuk pilih
+          deck dari Home untuk mulai sesi review; tanpa file screen baru).
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found (lihat output langkah 7).
+        - Widget test memverifikasi 4 tab muncul & berpindah.
+REFERENSI: docs/ROADMAP FASE 2.md Day 13-14.
+
+TASK 13-14.2: Buat HomeScreen (lib/presentation/pages/home_screen.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - FutureBuilder menampilkan daftar deck dari tabel decks
+          (is_deleted = 0), diurutkan created_at_unix ASC.
+        - Setiap deck sebagai Card (icon_emoji dalam avatar berwarna
+          color_hex, nama deck, total_cards).
+        - Jumlah due dihitung via ReviewService.getCardsDueCount(deckId)
+          (bukan kolom denormalized decks.due_cards).
+        - Chip hijau "All caught up" bila due == 0, merah "N due" bila > 0.
+        - FAB "Create New Deck" (placeholder -> SnackBar "coming soon",
+          belum functional).
+        - Tap deck -> Navigator push ke ReviewScreen(deckId, deckName).
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+REFERENSI: docs/ROADMAP FASE 2.md Day 13-14; lib/domain/usecases/review_service.dart.
+
+TASK 13-14.3: Buat ReviewScreen (lib/presentation/pages/review_screen.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - Menerima parameter deckId (+ db, deckName).
+        - Menampilkan front_text (besar, di tengah dalam Card setinggi 220).
+        - Tombol "Reveal Answer" -> menampilkan back_text.
+        - Setelah reveal, 6 tombol score (q = 0..5).
+        - Saat score ditekan: ReviewRepositoryImpl(db).submitReview(
+            cardId, userScore, textMatchResult: null) -> SnackBar
+            "Next review in X day(s)" berdasarkan fsrsResult.newInterval.
+        - Lanjut ke card berikutnya via ReviewService.getNextCard(deckId),
+          lalu muat front_text/back_text dari tabel cards.
+CATATAN VALIDASI (tidak halusinasi):
+        - Domain entity Card (TD-QF-008) tidak punya front_text/back_text.
+          Maka ReviewScreen memuat teks tampilan langsung dari kolom
+          cards.front_text / cards.back_text, dan hanya memakai
+          ReviewService.getNextCard untuk menentukan kartu due berikutnya.
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+REFERENSI: docs/ROADMAP FASE 2.md Day 13-14;
+           lib/data/repositories/review_repository_impl.dart;
+           lib/domain/usecases/review_service.dart.
+
+TASK 13-14.4: Placeholder Stats & Settings screen
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - lib/presentation/pages/stats_screen.dart: "Statistics coming soon..."
+          (akan diisi Phase 4).
+        - lib/presentation/pages/settings_screen.dart: "Settings coming soon..."
+          (akan diisi Phase 4).
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+REFERENSI: docs/ROADMAP FASE 2.md Day 13-14.
+
+TASK 13-14.5: Update main.dart
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - main() async: WidgetsFlutterBinding.ensureInitialized() ->
+          DatabaseInit.initDatabase() (try/catch -> null bila gagal) ->
+          runApp(QFlowApp(db)).
+        - class QFlowApp extends StatelessWidget (Database? db) ->
+          MaterialApp(title 'Q-Flow', theme fromSeed deepPurple +
+          useMaterial3) -> home: MainScaffold(db: db).
+        - MyApp/MyHomePage (counter template) dihapus.
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+REFERENSI: lib/main.dart.
+
+TASK 13-14.6: Update widget_test.dart
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - Test lama 'Counter increments smoke test' (mengacu MyApp/MyHomePage
+          yang sudah dihapus) diganti 2 test baru:
+            * QFlowApp renders tab navigation (4 tab muncul).
+            * Bottom navigation switches tabs (Stats -> "Statistics coming
+              soon...", Settings -> "Settings coming soon...").
+HASIL VERIFIKASI:
+        - flutter test : 96/96 passing (bertambah 1 test baru; total menjadi
+          42 nlp/cloze + 8 review_service + 6 amortisation + 18 fsrs +
+          20 integration + 2 widget).
+REFERENSI: test/widget_test.dart.
+
+TASK 13-14.7: Verifikasi penuh
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - flutter analyze : No issues found.
+        - flutter test    : All tests passed (96).
+REFERENSI: output langkah 7 hari ini (via cmd.exe karena CRLF, TD-QF-007).
+
+-----------------------------------------------------------------------------
+AKHIR LOGBOOK HARI 13-14
+=============================================================================

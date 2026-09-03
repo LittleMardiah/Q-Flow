@@ -2,7 +2,7 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-09-03 (Phase 2 - Hari 11-12, review workflow)
+Update  : 2026-09-03 (Phase 2 - Hari 11-12 review workflow; Hari 13-14 UI scaffolding)
 ------------------------------------------------------------------------------
 
 TD-QF-001 | Skema settings vs TDD: kolom fsrs_retention_threshold,
@@ -80,14 +80,20 @@ TD-QF-007 | Flutter SDK CRLF line endings di WSL.
           Analyzer 0 issue & 33 test passed (Hari 9). Opsional permanen:
           dos2unix pada flutter/bin scripts.
 ==============================================================================
-TD-QF-008 | Domain entity Card tidak memuat deck_id.
+TD-QF-008 | Domain entity Card tidak memuat deck_id (dan front_text/
+          back_text tidak diwakili di entity).
           Dampak: ReviewService.getDueCards mengembalikan Card tanpa deckId;
           ReviewRepositoryImpl.submitReview harus fetch baris DB terpisah
           untuk mendapatkan deck_id (tidak tersedia di entity domain).
+          Pada Day 13-14 Phase 2 (UI scaffolding), ReviewScreen harus
+          membaca cards.front_text / cards.back_text langsung dari tabel
+          karena entity Card tidak memuat teks tampilan.
           Status : OPEN (diterima untuk Phase 2)
-          Catatan: Ditinjau pada Hari 11-12 Phase 2 (review workflow).
-          Card saat ini model FSRS-only (id, stability, difficulty,
-          retention, repetitions, dueDate). Bila UI/layer lain butuh deck_id
-          pada Card, evaluasi menambah field deckId + deck_id di toJson/
-          fromJson — perlu revisi Card, fsrs_isolate, dan test terkait.
+          Catatan: Ditinjau pada Hari 11-12 Phase 2 (review workflow) dan
+          Hari 13-14 Phase 2 (UI scaffolding). Card saat ini model FSRS-only
+          (id, stability, difficulty, retention, repetitions, dueDate).
+          Bila UI/layer lain butuh deck_id / front_text / back_text pada
+          Card, evaluasi menambah field deckId + frontText + backText serta
+          deck_id di toJson/fromJson — perlu revisi Card, fsrs_isolate,
+          ReviewService, dan test terkait.
 ==============================================================================
