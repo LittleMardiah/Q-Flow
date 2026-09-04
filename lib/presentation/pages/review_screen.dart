@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/repositories/audio_repository_impl.dart';
 import '../../data/repositories/review_repository_impl.dart';
 import '../../domain/usecases/review_service.dart';
 import '../widgets/qari_playback_widget.dart';
+import '../widgets/recording_widget.dart';
 
 class _ReviewItem {
   final String id;
@@ -49,6 +51,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
   bool _submitting = false;
   String? _error;
   AudioRepositoryImpl? _audioRepository;
+  String? _recordingPath;
+  AudioPlayer? _recordingPlayer;
 
   @override
   void initState() {
@@ -59,6 +63,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   @override
   void dispose() {
     _audioRepository?.disposePlayer();
+    _recordingPlayer?.dispose();
     super.dispose();
   }
 
@@ -69,6 +74,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
       _submitting = false;
       _error = null;
       _current = null;
+      _recordingPath = null;
+      _recordingPlayer?.dispose();
+      _recordingPlayer = null;
     });
 
     final Database? db = widget.db;
@@ -179,6 +187,29 @@ class _ReviewScreenState extends State<ReviewScreen> {
     }
   }
 
+  void _onRecordingComplete(String path) {
+    if (!mounted) return;
+    setState(() {
+      _recordingPath = path;
+    });
+  }
+
+  Future<void> _playRecording() async {
+    final String? path = _recordingPath;
+    if (path == null) return;
+
+    try {
+      _recordingPlayer ??= AudioPlayer();
+      await _recordingPlayer!.setFilePath(path);
+      await _recordingPlayer!.play();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to play recording: $e')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -240,6 +271,21 @@ class _ReviewScreenState extends State<ReviewScreen> {
               qariId: current.qariId!,
               surah: current.surah ?? 'Al-Baqarah',
               ayah: current.ayahStart ?? 1,
+            ),
+          if (current.qariId != null)
+            RecordingWidget(
+              cardId: current.id,
+              db: widget.db,
+              onRecordingComplete: _onRecordingComplete,
+            ),
+          if (_recordingPath != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: OutlinedButton.icon(
+                onPressed: _playRecording,
+                icon: const Icon(Icons.play_arrow),
+                label: const Text('Play Recording'),
+              ),
             ),
           const SizedBox(height: 16),
           if (_revealed)

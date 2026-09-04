@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
 
 import '../datasources/local/audio_storage.dart';
 
@@ -152,5 +153,51 @@ class AudioRepositoryImpl {
       await _player!.dispose();
       _player = null;
     }
+  }
+
+  Future<void> saveRecording({
+    required String filePath,
+    required String cardId,
+    required int durationMs,
+    required int fileSizeBytes,
+  }) async {
+    final List<Map<String, Object?>> cardRows = await db.query(
+      'cards',
+      columns: <String>['user_id'],
+      where: 'id = ?',
+      whereArgs: <Object?>[cardId],
+      limit: 1,
+    );
+
+    if (cardRows.isEmpty) {
+      throw StateError('Card not found: $cardId');
+    }
+
+    final String userId = cardRows.first['user_id'] as String;
+    final DateTime now = DateTime.now();
+    final int nowUnix = now.millisecondsSinceEpoch ~/ 1000;
+    final String nowIso = now.toIso8601String();
+
+    final String audioId = const Uuid().v4();
+
+    await db.insert('audio_files', <String, Object?>{
+      'id': audioId,
+      'card_id': cardId,
+      'user_id': userId,
+      'file_path': filePath,
+      'file_size_bytes': fileSizeBytes,
+      'duration_ms': durationMs,
+      'audio_format': 'AAC',
+      'sample_rate_hz': 44100,
+      'bitrate_kbps': 64,
+      'recorded_at': nowIso,
+      'recorded_at_unix': nowUnix,
+      'id_sync_status': 'local',
+      'created_at': nowIso,
+      'updated_at': nowIso,
+      'created_at_unix': nowUnix,
+      'updated_at_unix': nowUnix,
+      'is_deleted': 0,
+    });
   }
 }

@@ -41,7 +41,7 @@ dependencies:
   uuid: ^4.0.0
   just_audio: ^0.9.36
   flutter_sound: ^9.18.0
-  record: ^4.4.4
+  record: ^5.2.0
   flutter_audio_waveforms: ^1.2.1+8
 
 dev_dependencies:

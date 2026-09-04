@@ -964,3 +964,113 @@ REFERENSI: output langkah 8 hari ini.
 -----------------------------------------------------------------------------
 AKHIR LOGBOOK PHASE 3 DAY 1-2
 =============================================================================
+
+=============================================================================
+PHASE 3 DAY 3-4 — USER AUDIO RECORDING (2026-09-04)
+=============================================================================
+
+TASK 1: Tambahkan permission rekaman (Android & iOS)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - android/app/src/main/AndroidManifest.xml: ditambahkan
+          <uses-permission android:name="android.permission.RECORD_AUDIO" />.
+        - ios/Runner/Info.plist: ditambahkan NSMicrophoneUsageDescription
+          ("Q Flow needs microphone access to record your Quran recitation
+          for self-review and progress tracking.").
+REFERENSI: android/app/src/main/AndroidManifest.xml;
+           ios/Runner/Info.plist.
+
+TASK 2: Buat RecordingWidget (lib/presentation/widgets/recording_widget.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - StatefulWidget menerima cardId, db, onRecordingComplete callback.
+        - Tombol Start Recording -> hasPermission() -> Recorder.start dengan
+          encoder aacLc, bitRate 64000, sampleRate 44100, output .aac di
+          <application documents>/audio/.
+        - Timer periodik (1 detik) menampilkan durasi (mm:ss); auto-stop saat
+          mencapai batas 5 menit.
+        - Tombol Stop -> _recorder.stop(); validasi ukuran file maksimum
+          2.5 MB; bila terlalu besar, file dihapus + error ditampilkan.
+        - Setelah sukses -> AudioRepositoryImpl.saveRecording lalu callback
+          onRecordingComplete(path).
+        - PERBAIKAN API: kode awalnya ditulis terhadap record v5+ API
+          (AudioRecorder, RecordConfig) tetapi pubspec masih memakai
+          record ^4.4.4 (kelas Record, tanpa RecordConfig). pubspec di-upgrade
+          ke ^5.2.1; Icons.stop_circle_filled -> Icons.stop_circle.
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+REFERENSI: record 5.2.1; lib/data/repositories/audio_repository_impl.dart.
+
+TASK 3: Integrasi RecordingWidget ke ReviewScreen
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - RecordingWidget dirender di bawah QariPlaybackWidget bila
+          current.qariId != null (review_screen.dart:277-282).
+        - _onRecordingComplete menyimpan path ke _recordingPath; setelah itu
+          ditampilkan tombol "Play Recording" yang memutar file via
+          AudioPlayer (just_audio) di review_screen.dart:283-291, 197-213.
+        - _recordingPath & _recordingPlayer di-reset setiap _loadNextCard.
+        - PERBAIKAN LINT: if (_recordingPlayer == null) diganti dengan
+          operator null-aware (_recordingPlayer ??= AudioPlayer()).
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+REFERENSI: lib/presentation/pages/review_screen.dart;
+           lib/presentation/widgets/recording_widget.dart.
+
+TASK 4: Tambah AudioRepositoryImpl.saveRecording
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - saveRecording({filePath, cardId, durationMs, fileSizeBytes}).
+        - Validasi cards.id ada (throw StateError bila tidak).
+        - INSERT ke tabel audio_files: id (uuid v4), card_id, user_id,
+          file_path, file_size_bytes, duration_ms, audio_format='AAC',
+          sample_rate_hz=44100, bitrate_kbps=64, recorded_at (+unix),
+          id_sync_status='local', timestamps, is_deleted=0.
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+REFERENSI: lib/data/repositories/audio_repository_impl.dart.
+
+TASK 5: Verifikasi schema audio_files
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - migrations/V001_initial_schema.sql sudah memuat CREATE TABLE
+          audio_files (baris 280) + indeks idx_audio_files_card_id/user_id/
+          recorded_at/sync_status (baris 316-319) + FK dari tabel sync/meta.
+        - Kolom yang di-INSERT oleh saveRecording cocok dengan schema SQL.
+REFERENSI: migrations/V001_initial_schema.sql (baris 278-352).
+
+TASK 6: Verifikasi penuh (analyze + test)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - flutter analyze : No issues found.
+        - flutter test    : All tests passed (101/101).
+        - CATATAN: dependency record di-upgrade dari ^4.4.4 ke ^5.2.1 agar
+          kode RecordingWidget (AudioRecorder/RecordConfig) ter-resolve,
+          ikut menambah record_android 1.5.2 & record_darwin 1.2.2.
+REFERENSI: output langkah 6 hari ini (via cmd.exe karena CRLF, TD-QF-007).
+
+TASK 7: Update LOGBOOK & TECHNICAL DEBT
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - docs/LOGBOOK.txt : entry "PHASE 3 DAY 3-4 — User Audio Recording".
+        - docs/TECHNICAL DEBT.txt : ditinjau hutang audio terkait recording.
+REFERENSI: docs/LOGBOOK.txt; docs/TECHNICAL DEBT.txt.
+
+TASK 8: Commit
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - git add . && git commit -m 'feat: Phase 3 Day 3-4 - User Audio
+          Recording Implementation'
+REFERENSI: output langkah 8 hari ini.
+
+--------------------------------------------------------------------------------
+AKHIR LOGBOOK PHASE 3 DAY 3-4
+=============================================================================

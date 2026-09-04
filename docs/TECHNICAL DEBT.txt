@@ -156,4 +156,30 @@ TD-QF-009 | flutter_audio_waveforms ^1.2.1+8 ditambahkan ke pubspec tetapi
            (depend_on_referenced_packages dihindari).
 
 ================================================================================
+VALIDASI PHASE 3 (2026-09-04, Hari 3-4 — User Audio Recording)
+================================================================================
+
+TD-QF-010 | Dependency record di-upgrade dari ^4.4.4 ke ^5.2.1 pada hari
+           ini. Kode RecordingWidget (AudioRecorder, RecordConfig) ditulis
+           terhadap API record v5+, tetapi pubspec
+           masih membatasi ^4.4.4 (kelas Record tanpa RecordConfig) sehingga
+           flutter analyze gagal (undefined_class/creation_with_non_type).
+           Upgrade ikut menarik record_android 1.5.2 & record_darwin 1.2.2
+           (record_macos 0.2.2 dilepas). Kode lain tak terpengaruh karena
+           record hanya dipakai oleh recording_widget.dart.
+           Status : CLOSED (ter-fix oleh upgrade dependency hari ini).
+
+TD-QF-011 | RecordingWidget menyimpan hasil rekaman langsung ke
+           <application documents>/audio/ sebagai file .aac dan INSERT baris
+           ke tabel audio_files. Belum ada: (a) unit/widget test untuk widget
+           rekaman karena tergantung plugin native record + mikrofon nyata,
+           (b) pembersihan (GC) file audio yatim bila recording di-batalkan /
+           file lolos validasi DB. Recording divalidasi <2.5MB untuk menahan
+           ukuran sinkronisasi cloud ke subscriber.
+           Status : OPEN (penanganan penyimpanan jangka panjang & tests
+           menyusul di Phase lanjutan / saat sync audio diimplementasikan).
+           Catatan terkait: TD-QF-009 (waveform) tetap OPEN; screenshot/
+           waveform recording diserahkan ke fase yang sama.
+
+================================================================================
 
