@@ -843,7 +843,7 @@ AKHIR LOGBOOK HARI 15
 =============================================================================
 
 =============================================================================
-PHASE 3 DAY 1-2 — QARI AUDIO PLAYBACK (2026-09-03)
+PHASE 3 DAY 11-12 — QARI AUDIO PLAYBACK (2026-09-03)
 =============================================================================
 
 TASK 1: Perbaiki dependency flutter_audio_waveforms
@@ -874,7 +874,7 @@ LABOR   :
         - getFullAudioPath untuk mendapatkan path absolut dari path relatif.
 HASIL VERIFIKASI:
         - flutter analyze : No issues found.
-REFERENSI: docs/ROADMAP FASE 3.md (Day 1-2) bila ada; schema cards.qari_audio_url.
+REFERENSI: docs/ROADMAP FASE 3.md (Day 11-12) bila ada; schema cards.qari_audio_url.
 
 TASK 3: Buat AudioRepositoryImpl (lib/data/repositories/audio_repository_impl.dart)
 STATUS   : SELESAI [x]
@@ -945,7 +945,7 @@ TASK 7: Update LOGBOOK & TECHNICAL DEBT
 STATUS   : SELESAI [x]
 
 LABOR   :
-        - docs/LOGBOOK.txt  : entry "PHASE 3 DAY 1-2 — Qari Audio Playback".
+        - docs/LOGBOOK.txt  : entry "PHASE 3 DAY 11-12 — Qari Audio Playback".
         - docs/TECHNICAL DEBT.txt :
             * TD-QF-008 (Card tanpa deckId/front_text/back_text) kembali
               relevan: ReviewScreen kini membaca qari_id, surah, ayah_start
@@ -962,11 +962,11 @@ LABOR   :
 REFERENSI: output langkah 8 hari ini.
 
 -----------------------------------------------------------------------------
-AKHIR LOGBOOK PHASE 3 DAY 1-2
+AKHIR LOGBOOK PHASE 3 DAY 11-12
 =============================================================================
 
 =============================================================================
-PHASE 3 DAY 3-4 — USER AUDIO RECORDING (2026-09-04)
+PHASE 3 DAY 13-14 — USER AUDIO RECORDING (2026-09-04)
 =============================================================================
 
 TASK 1: Tambahkan permission rekaman (Android & iOS)
@@ -1059,7 +1059,7 @@ TASK 7: Update LOGBOOK & TECHNICAL DEBT
 STATUS   : SELESAI [x]
 
 LABOR   :
-        - docs/LOGBOOK.txt : entry "PHASE 3 DAY 3-4 — User Audio Recording".
+        - docs/LOGBOOK.txt : entry "PHASE 3 DAY 13-14 — User Audio Recording".
         - docs/TECHNICAL DEBT.txt : ditinjau hutang audio terkait recording.
 REFERENSI: docs/LOGBOOK.txt; docs/TECHNICAL DEBT.txt.
 
@@ -1072,11 +1072,11 @@ LABOR   :
 REFERENSI: output langkah 8 hari ini.
 
 --------------------------------------------------------------------------------
-AKHIR LOGBOOK PHASE 3 DAY 3-4
+AKHIR LOGBOOK PHASE 3 DAY 13-14
 =============================================================================
 
 =============================================================================
-PHASE 3 DAY 5-6 — WAVEFORM & AUDIO SYNC (PLACEHOLDER) (2026-09-04)
+PHASE 3 DAY 16-17 — WAVEFORM VISUALIZATION (PLACEHOLDER) (2026-09-04)
 =============================================================================
 
 TASK 1: Finalisasi file audio sync & waveform
@@ -1129,7 +1129,7 @@ TASK 4: Update logbook & technical debt
 STATUS   : SELESAI [x]
 
 LABOR   :
-        - docs/LOGBOOK.txt  : entry "PHASE 3 DAY 5-6 — Waveform & Audio Sync
+        - docs/LOGBOOK.txt  : entry "PHASE 3 DAY 16-17 — Waveform Visualization
           (placeholder)" ditambahkan.
         - docs/TECHNICAL DEBT.txt : TD-QF-009 diperbarui status dari "OPEN -
           reserved" menjadi "PARTIAL (placeholder)" karena import
@@ -1146,13 +1146,14 @@ LABOR   :
 REFERENSI: output langkah 5 hari ini.
 
 --------------------------------------------------------------------------------
-AKHIR LOGBOOK PHASE 3 DAY 5-6
+AKHIR LOGBOOK PHASE 3 DAY 16-17
 =============================================================================
 
 =============================================================================
-PHASE 3 DAY 7-8 — Qari Selection UI & Dual-Track Audio Sync
-=============================================================================
-TANGGAL : 2026-09-04
+PHASE 3 DAY 15 — QARI SELECTION UI (2026-09-04)
+=================================================================================
+TANGGAL : 2026-09-04 (restruktur dari entry "Day 7-8" -> disinkronkan ke
+penomoran global ROADMAP FASE 3.md: Day 15 = Qari Selection, Feature F010)
 REFERENSI LOG FULL: phase3_day7-8_full.log (output penuh).
 
 TASK 1: Buat QariSelectorWidget (lib/presentation/widgets/qari_selector_widget.dart)
@@ -1187,23 +1188,7 @@ LABOR   :
         - _applyQariToCard() memperbarui state _current.qariId dan me-reset
           _qariAudioPath agar fetchQariAudio dipanggil ulang saat Analyze Sync.
 
-TASK 3: Dual-Track Audio Sync (integrasi)
-STATUS  : SELESAI [x]
-
-LABOR   :
-        - Pipeline Analyze Sync SUDAH terintegrasi pada Hari 5-6, tetap
-          dipertahankan dan kini terhubung ke alur pemilihan qari:
-            * Tombol 'Analyze Sync' muncul setelah recording selesai dan
-              card punya qariId.
-            * _analyzeSync() memanggil
-              AudioSyncDetector.calculateSyncDriftMs(qariPath, userPath).
-            * Hasil drift + badge _SyncResultBadge (hijau/merah) ditampilkan
-              berdasarkan SLA per tier perangkat (T1/T2=100ms, T3=300ms).
-        - Drift tetap dihitung dari waveform peak arrays (placeholder:
-          WaveformGenerator.generateWaveform mengembalikan list kosong pada
-          hari 5-6 -> drift menghasilkan 0.0). Lihat TD-QF-009.
-
-TASK 4: Verifikasi (via cmd.exe)
+TASK 3: Verifikasi (via cmd.exe)
 STATUS  : SELESAI [x]
 
 LABOR   :
@@ -1215,23 +1200,202 @@ LABOR   :
           -> All tests passed! (101 tests).
 REFERENSI: phase3_day7-8_full.log.
 
-TASK 5: Update logbook & technical debt
+TASK 4: Update logbook & technical debt
 STATUS  : SELESAI [x]
 
 LABOR   :
         - docs/LOGBOOK.txt  : entry ini ditambahkan.
-        - docs/TECHNICAL DEBT.txt : validasi Phase 3 Hari 7-8 ditambahkan;
-          TD-QF-009 (placeholder waveform/sync) dan TD-QF-011 (penyimpanan
-          audio recording) ditinjau ulang dan tetap OPEN/PARTIAL.
+        - docs/TECHNICAL DEBT.txt : validasi Phase 3 Hari 15 (Qari Selection)
+          ditambahkan; TD-QF-009 (placeholder waveform/sync) dan TD-QF-011
+          (penyimpanan audio recording) ditinjau ulang dan tetap OPEN/PARTIAL.
 
-TASK 6: Commit
+TASK 5: Commit
 STATUS  : SELESAI [x]
 
 LABOR   :
         - git add .
         - git commit -m 'feat: Phase 3 Day 7-8 - Qari Selection UI and Dual-Track Audio Sync'
-REFERENSI: output langkah 6 hari ini.
+REFERENSI: output langkah 5 hari ini.
 
 --------------------------------------------------------------------------------
-AKHIR LOGBOOK PHASE 3 DAY 7-8
+AKHIR LOGBOOK PHASE 3 DAY 15
 =============================================================================
+
+================================================================================
+PHASE 3 DAY 18-19 — DUAL-TRACK AUDIO SYNC (PLACEHOLDER) (2026-09-04)
+=================================================================================
+TANGGAL : 2026-09-04 (restruktur dari entry "Day 7-8" -> disinkronkan ke
+penomoran global ROADMAP FASE 3.md: Day 18-19 = Dual-Track Audio Sync,
+Feature F011)
+REFERENSI LOG FULL: phase3_day7-8_full.log (output penuh).
+
+TASK 1: Dual-Track Audio Sync (integrasi)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - Pipeline Analyze Sync SUDAH terintegrasi pada Day 16-17, tetap
+          dipertahankan dan kini terhubung ke alur pemilihan qari (Day 15):
+            * Tombol 'Analyze Sync' muncul setelah recording selesai dan
+              card punya qariId.
+            * _analyzeSync() memanggil
+              AudioSyncDetector.calculateSyncDriftMs(qariPath, userPath).
+            * Hasil drift + badge _SyncResultBadge (hijau/merah) ditampilkan
+              berdasarkan SLA per tier perangkat (T1/T2=100ms, T3=300ms).
+        - Drift tetap dihitung dari waveform peak arrays (placeholder:
+          WaveformGenerator.generateWaveform mengembalikan list kosong pada
+          Day 16-17 -> drift menghasilkan 0.0). Lihat TD-QF-009.
+        - Pada Day 20, logika cross-correlation di-refactor menjadi fungsi
+          murni calculateSyncDriftFromWaveforms agar dapat diuji tanpa file
+          audio fisik (lihat test/domain/services/audio_sync_detector_test.dart).
+
+TASK 2: Update technical debt
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - docs/TECHNICAL DEBT.txt : TD-QF-009 dan TD-QF-011 ditinjau ulang
+          dan tetap OPEN/PARTIAL (waveform/sync placeholder).
+REFERENSI: docs/TECHNICAL DEBT.txt.
+
+--------------------------------------------------------------------------------
+AKHIR LOGBOOK PHASE 3 DAY 18-19
+=============================================================================
+
+================================================================================
+PHASE 3 DAY 20 — INTEGRATION, TESTING & MEMORY PROFILING (2026-09-04)
+================================================================================
+TANGGAL : 2026-09-04 (sinkron ke penomoran global ROADMAP FASE 3.md: Day 20)
+REFERENSI LOG FULL: phase3_day20_full.log (output penuh).
+
+TASK 1: verifikasi Integrasi semua komponen audio ke review workflow
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - ReviewScreen (lib/presentation/pages/review_screen.dart) telah
+          mengintegrasikan kelima komponen audio:
+            * Playback       : QariPlaybackWidget (Day 11-12)
+            * Recording      : RecordingWidget (Day 13-14)
+            * Qari selection : QariSelectorWidget via AppBar 'Select Qari'
+                               (Day 15)
+            * Waveform       : WaveformVisualizerWidget / _SyncResultBadge
+                               (Day 16-17)
+            * Sync           : _analyzeSync() -> AudioSyncDetector
+                               .calculateSyncDriftMs (Day 18-19)
+        - Verifikasi kode (grep): import AudioRepositoryImpl, QariSelectorWidget
+          (line 238), AudioSyncDetector.calculateSyncDriftMs (line 362),
+          QariPlaybackWidget (line 463), RecordingWidget (line 471),
+          _SyncResultBadge (line 525), disposePlayer() pada dispose() (line 79).
+        - Semua terikat pada jalur _loadNextCard -> review flow yang sama
+          dengan FSRS/skor; tidak ada komponen audio yang terlepas.
+HASIL VERIFIKASI:
+        - Tidak ada perubahan kode yang diperlukan pada langkah integrasi ini;
+          keseluruhan alur sudah terpasang pada entry Day 11-12 s.d. 18-19.
+REFERENSI: lib/presentation/pages/review_screen.dart.
+
+TASK 2: Refactor AudioSyncDetector utk fungsi murni yang dapat diuji
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - lib/domain/services/audio_sync_detector.dart menambah metode murni
+          static double calculateSyncDriftFromWaveforms(List<double> qari,
+          List<double> user, {int maxLag = 40, double sampleRate = 200.0})
+          yang berisi logika cross-correlation sesungguhnya (lag search +
+          _correlationAtLag), sehingga dapat diuji tanpa file audio fisik.
+        - calculateSyncDriftMs (file-to-ms) kini men-delegasi ke metode murni
+          tsb setelah mengambil waveform dari WaveformGenerator.
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+REFERENSI: lib/domain/services/audio_sync_detector.dart.
+
+TASK 3: Memory profiling test (test/performance/audio_memory_test.dart)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - 4 test dalam grup "Audio Memory Profiling":
+            * waveform rendering sintetis < 50ms avg per render (target
+              roadmap waveform <50ms pada T3).
+            * konstruksi WaveformEntity 10.000x tidak meningkatkan RSS
+              > 5MB (proxy tanpa kebocoran objek).
+            * pipeline sync drift murni (cross-correlation) 1000x < 500ms
+              total (target roadmap <500ms per call; margin besar).
+            * WaveformGenerator placeholder mengembalikan list kosong.
+        - CATATAN HONEST: profiler memori native (playback/record nyata)
+          tidak bisa dijalankan di host tanpa emulator/perangkat; test ini
+          memverifikasi proxy yang terukur di host. Profiler nyata tetap
+          verifikasi manual di perangkat (TD-QF-005).
+HASIL VERIFIKASI:
+        - flutter test test/performance/audio_memory_test.dart: 4/4 PASS.
+REFERENSI: test/performance/audio_memory_test.dart.
+
+TASK 4: Sync drift unit test (test/domain/services/audio_sync_detector_test.dart)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - 11 test dalam 3 grup:
+            * calculateSyncDriftFromWaveforms (6): identical -> 0ms; lag 4
+              sampel -> 20ms; empty inputs -> 0; custom sampleRate (10ms/20ms);
+              bounded by maxLag.
+            * isWithinSLA (4): T1/T2 <=100ms, T3 <=300ms, default T3.
+            * calculateSyncDriftMs placeholder (1): 0.0 selama
+              WaveformGenerator masih placeholder (tetap jujur terkait
+              TD-QF-009).
+        - Menggunakan sinyal impulse (bukan sine periodik) agar puncak
+          cross-correlation tidak ambigu.
+HASIL VERIFIKASI:
+        - flutter test test/domain/services/audio_sync_detector_test.dart:
+          11/11 PASS.
+REFERENSI: test/domain/services/audio_sync_detector_test.dart.
+
+TASK 5: Verifikasi penuh (flutter analyze + flutter test via cmd.exe)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter analyze"
+          -> No issues found! (5.9s). Awal ada 2 error undefined WaveformEntity
+          pada audio_memory_test.dart; diperbaiki dengan import
+          waveform_entity.dart.
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter test"
+          -> All tests passed! (116 tests).
+        - cmd.exe /c "... flutter test test/performance/audio_memory_test.dart"
+          -> 4/4 PASS.
+        - Catatan: 1 test pertama kali gagal (custom sampleRate) karena sinyal
+          sine periodik memberi beberapa lag puncak yang hampir sama; diperbaiki
+          dengan sinyal impulse (lag terdeteksi deterministik).
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+        - flutter test    : 116/116 passing
+          (101 lama + 11 audio_sync + 4 audio_memory).
+REFERENSI: phase3_day20_full.log (output penuh).
+
+TASK 6: Update LOGBOOK & TECHNICAL DEBT
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - docs/LOGBOOK.txt       : restruktur heading Phase 3 agar sinkron
+          dengan ROADMAP FASE 3.md (Day 11-20), + entry Day 20 ini.
+        - docs/TECHNICAL DEBT.txt: validasi Day 20 + RINGKASAN STATUS PHASE 3
+          ditambahkan; TD-QF-008..011 ditinjau ulang dan tetap sesuai status
+          (008 OPEN, 009 PARTIAL, 010 CLOSED, 011 OPEN).
+REFERENSI: docs/LOGBOOK.txt; docs/TECHNICAL DEBT.txt.
+
+TASK 7: Commit
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - git add .
+        - git commit -m 'feat: Phase 3 Day 20 - Integration, Testing and Memory Profiling'
+REFERENSI: output langkah 7 hari ini.
+
+--------------------------------------------------------------------------------
+AKHIR LOGBOOK PHASE 3 DAY 20
+=============================================================================
+
+================================================================================
+SUMMARY PHASE 3 (sinkron penomoran global ROADMAP FASE 3.md)
+================================================================================
+        - Day 11-12  : Qari Audio Playback                : SELESAI [x]
+        - Day 13-14  : User Audio Recording               : SELESAI [x]
+        - Day 15     : Qari Selection UI                  : SELESAI [x]
+        - Day 16-17  : Waveform Visualization             : PARTIAL (placeholder)
+        - Day 18-19  : Dual-Track Audio Sync              : PARTIAL (placeholder)
+        - Day 20     : Integration, Testing, Memory Prof : SELESAI [x]
+================================================================================

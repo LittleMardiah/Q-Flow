@@ -235,4 +235,68 @@ CATATAN PENYEKATAN (kejujuran):
 
 
 ================================================================================
+VALIDASI PHASE 3 (2026-09-04, Day 20 — Integration, Testing & Memory Profiling)
+================================================================================
+
+TD-QF-008 | OPEN  -> tetap valid. Entity Card adalah FSRS-only (tanpa
+           deckId/frontText/backText/qariId). ReviewScreen membaca kolom
+           cards (qari_id, surah, ayah_start, qari_audio_url) langsung dari
+           tabel DB. Hari 20 tidak mengubah entity; keputusan ini dikelola
+           sebagai hutang desain sampai layer/entity lain membutuhkannya.
+
+TD-QF-009 | PARTIAL (placeholder) -> tetap valid. WaveformGenerator
+           .generateWaveform mengembalikan list kosong; MVP merender waveform
+           via widget AudioWaveforms langsung di UI. Ekstraksi peak nyata
+           (isar_audio_waveform / custom decoder) ditunda. Hari 20 menambah
+           fungsi murni AudioSyncDetector.calculateSyncDriftFromWaveforms yang
+           menguji logika cross-correlation tanpa file audio fisik
+           (test/domain/services/audio_sync_detector_test.dart). Drift nyata
+           (file-to-ms) masih 0.0 sampai ekstraksi peak diimplementasikan.
+
+TD-QF-010 | CLOSED (ter-fix upgrade record 4.4.4 -> 5.2.1) -> tetap valid.
+           Tidak ada perubahan pada hari 20.
+
+TD-QF-011 | OPEN -> tetap valid. RecordingWidget menyimpan file .aac ke
+           <documents>/audio/ + INSERT audio_files. Belum ada widget/unit test
+           (tergantung plugin native record + mikrofon), belum ada GC file
+           yatim. Menyusul saat sync audio / storage jangka panjang
+           diimplementasikan di fase lanjutan.
+
+CATATAN HARI 20 (kejujuran, tidak halusinasi):
+        - Audio Murni (pure) diuji: cross-correlation lag search
+          (calculateSyncDriftFromWaveforms) + validasi SLA per tier + perf.
+        - Memory profiling nyata (just_audio / record pada perangkat) TIDAK
+          bisa dijalankan di host tanpa emulator/perangkat; suite
+          test/performance/audio_memory_test.dart memverifikasi proxy yang
+          terukur di host (render waveform sintetis <50ms, alokasi objek
+          WaveformEntity, kecepatan pipeline sync). Profiler native (Android
+          Studio) untuk playback/record tetap verifikasi manual di perangkat
+          fisik (lihat TD-QF-005 / roadmap Day 20).
+
+================================================================================
+RINGKASAN STATUS PHASE 3 (per Day 20)
+================================================================================
+        - Day 11-12  : Qari Audio Playback                : SELESAI [x]
+        - Day 13-14  : User Audio Recording               : SELESAI [x]
+        - Day 15     : Qari Selection UI                  : SELESAI [x]
+        - Day 16-17  : Waveform Visualization             : PARTIAL (placeholder)
+        - Day 18-19  : Dual-Track Audio Sync              : PARTIAL (placeholder)
+        - Day 20     : Integration, Testing, Memory Prof : SELESAI [x]
+        - Exit criteria Phase 3 yang TERCAPAI:
+            * Integrasi 4 komponen audio ke review workflow (playback,
+              recording, qari selection, waveform, sync) : tercapai.
+            * Qari playback & recording flow berfungsi di kode (butuh
+              verifikasi perangkat untuk codec nyata).
+            * Sync drift (cross-correlation) + SLA validation: logika murni
+              diuji & lulus.
+            * Memory profiling proxy di host: waveform render <50ms dst.
+        - Yang BELUM tercapai (hutang ke fase lanjutan / verifikasi manual):
+            * Ekstraksi waveform peak nyata (TD-QF-009) -> drift nyata = 0.0.
+            * Verifikasi perangkat fisik T1/T2/T3 untuk codec audio, memory
+              profiler native, dan drift pada audio nyata (TD-QF-005).
+            * Widget test untuk RecordingWidget / QariSelectorWidget
+              (TD-QF-011) dan GC file audio yatim.
+            * Cakupan UI/presentation audio masih rendah (review_screen,
+              recording_widget, qari_selector_widget belum ter-cover test).
+================================================================================
 

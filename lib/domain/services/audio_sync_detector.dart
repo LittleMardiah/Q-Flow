@@ -19,11 +19,21 @@ class AudioSyncDetector {
       samplePoints: 200,
     );
 
+    return calculateSyncDriftFromWaveforms(qariWaveform, userWaveform);
+  }
+
+  /// Pure cross-correlation based sync drift in milliseconds between two
+  /// normalized waveform arrays. Testable without real audio files.
+  static double calculateSyncDriftFromWaveforms(
+    List<double> qariWaveform,
+    List<double> userWaveform, {
+    int maxLag = 40,
+    double sampleRate = 200.0,
+  }) {
     if (qariWaveform.isEmpty || userWaveform.isEmpty) {
       return 0.0;
     }
 
-    final int maxLag = 40;
     double bestCorrelation = -1.0;
     int bestLag = 0;
 
@@ -39,7 +49,7 @@ class AudioSyncDetector {
       }
     }
 
-    const double samplePeriodMs = 1000.0 / 200.0;
+    final double samplePeriodMs = 1000.0 / sampleRate;
     return (bestLag * samplePeriodMs).abs();
   }
 
