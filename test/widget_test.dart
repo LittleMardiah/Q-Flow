@@ -23,7 +23,8 @@ void main() {
     await tester.tap(find.text('Stats'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Statistics coming soon...'), findsOneWidget);
+    expect(find.text('Statistics'), findsWidgets);
+    expect(find.text('Overview'), findsOneWidget);
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
