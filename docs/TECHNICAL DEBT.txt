@@ -149,7 +149,14 @@ TD-QF-009 | flutter_audio_waveforms ^1.2.1+8 ditambahkan ke pubspec tetapi
            Dampak: dependency "menggantung" (unused import) sampai fitur
            waveform display (F007, tabel waveforms) diimplementasikan.
            Akses: ringan (tidak menambah plugin native aktif bila tak di-import).
-           Status : OPEN (reserved untuk Phase lanjutan — audio waveform)
+           Status : PARTIAL (placeholder) — per 2026-09-04 import
+           flutter_audio_waveforms dihapus dari waveform_generator.dart karena
+           memanggil API extractWaveformData yang TIDAK ADA di ^1.2.1+8.
+           generateWaveform() kini placeholder (mengembalikan list kosong);
+           MVP merender waveform via widget AudioWaveforms langsung di UI.
+           Dependency pubspec tetap dipertahankan (reserved) karena widget
+           AudioWaveforms masih dipakai di UI. Ekstraksi peak belakang layar
+           ditunda ke fase lanjutan (isar_audio_waveform / custom decoder).
            Catatan: Versi ^2.1.0 yang awalnya ditulis TIDAK ADA di pub.dev;
            diganti ^1.2.1+8 sebagai versi rilis stabil. path_provider
            dipindah ke direct dependency karena audio_storage.dart mengimport-nya
@@ -178,8 +185,23 @@ TD-QF-011 | RecordingWidget menyimpan hasil rekaman langsung ke
            ukuran sinkronisasi cloud ke subscriber.
            Status : OPEN (penanganan penyimpanan jangka panjang & tests
            menyusul di Phase lanjutan / saat sync audio diimplementasikan).
-           Catatan terkait: TD-QF-009 (waveform) tetap OPEN; screenshot/
-           waveform recording diserahkan ke fase yang sama.
+            Catatan terkait: TD-QF-009 (waveform) tetap OPEN; screenshot/
+            waveform recording diserahkan ke fase yang sama.
+
+================================================================================
+VALIDASI PHASE 3 (2026-09-04, Hari 5-6 — Waveform & Audio Sync Finalisasi)
+================================================================================
+
+TD-QF-009 | Diperbarui hari ini. Import flutter_audio_waveforms dihapus dari
+           waveform_generator.dart karena API extractWaveformData TIDAK ADA di
+           ^1.2.1+8. generateWaveform() kini placeholder (mengembalikan list
+           kosong) — MVP merender waveform via widget AudioWaveforms langsung
+           di UI.
+           Status : PARTIAL (placeholder). Dependency pubspec tetap dipertahankan
+           (widget AudioWaveforms masih dipakai UI). Ekstraksi peak belakang
+           layar ditunda ke fase lanjutan (isar_audio_waveform / custom decoder).
+           flutter analyze : No issues found.
+           flutter test    : 101/101 passing.
 
 ================================================================================
 

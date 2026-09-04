@@ -4,9 +4,15 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../data/repositories/audio_repository_impl.dart';
 import '../../data/repositories/review_repository_impl.dart';
+import '../../data/repositories/waveform_repository_impl.dart';
+import '../../domain/entities/waveform_entity.dart';
+import '../../domain/services/audio_sync_detector.dart';
+import '../../domain/services/waveform_generator.dart';
 import '../../domain/usecases/review_service.dart';
+import '../../services/device_info_service.dart';
 import '../widgets/qari_playback_widget.dart';
 import '../widgets/recording_widget.dart';
+import '../widgets/waveform_visualizer_widget.dart';
 
 class _ReviewItem {
   final String id;
@@ -53,6 +59,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
   AudioRepositoryImpl? _audioRepository;
   String? _recordingPath;
   AudioPlayer? _recordingPlayer;
+  WaveformEntity? _recordingWaveform;
+  Duration _recordingDuration = Duration.zero;
+  bool _analyzingSync = false;
+  double? _syncDriftMs;
+  bool? _syncWithinSla;
+  String? _qariAudioPath;
+  String? _syncError;
 
   @override
   void initState() {
@@ -77,6 +90,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
       _recordingPath = null;
       _recordingPlayer?.dispose();
       _recordingPlayer = null;
+      _recordingWaveform = null;
+      _recordingDuration = Duration.zero;
+      _analyzingSync = false;
+      _syncDriftMs = null;
+      _syncWithinSla = null;
+      _qariAudioPath = null;
+      _syncError = null;
     });
 
     final Database? db = widget.db;
@@ -192,6 +212,91 @@ class _ReviewScreenState extends State<ReviewScreen> {
     setState(() {
       _recordingPath = path;
     });
+    _loadRecordingWaveform(path);
+  }
+
+  Future<void> _loadRecordingWaveform(String path) async {
+    final Database? db = widget.db;
+    if (db == null) return;
+
+    try {
+      final List<Map<String, Object?>> rows = await db.query(
+        'audio_files',
+        columns: <String>['id', 'duration_ms'],
+        where: 'file_path = ? AND is_deleted = 0',
+        whereArgs: <Object?>[path],
+        limit: 1,
+      );
+
+      if (rows.isEmpty) return;
+
+      final String audioFileId = rows.first['id'] as String;
+      final WaveformRepositoryImpl repo = WaveformRepositoryImpl(db: db);
+      WaveformEntity? waveform = await repo.getWaveform(audioFileId);
+      waveform ??= await WaveformGenerator.computeAndCache(audioFileId, db);
+
+      if (!mounted) return;
+      setState(() {
+        _recordingWaveform = waveform;
+        _recordingDuration =
+            Duration(milliseconds: (rows.first['duration_ms'] as num?)?.toInt() ?? 0);
+      });
+    } catch (_) {
+      // Waveform is optional; silently ignore failures.
+    }
+  }
+
+  Future<void> _analyzeSync() async {
+    final _ReviewItem? current = _current;
+    final String? userPath = _recordingPath;
+    final Database? db = widget.db;
+    if (current == null || userPath == null || db == null || _analyzingSync) {
+      return;
+    }
+
+    setState(() {
+      _analyzingSync = true;
+      _syncDriftMs = null;
+      _syncWithinSla = null;
+      _syncError = null;
+    });
+
+    try {
+      String? qariPath = _qariAudioPath;
+      if (qariPath == null && _audioRepository != null) {
+        qariPath = await _audioRepository!.fetchQariAudio(
+          cardId: current.id,
+          qariId: current.qariId ?? '',
+          surah: current.surah ?? 'Al-Baqarah',
+          ayah: current.ayahStart ?? 1,
+        );
+      }
+
+      if (qariPath == null) {
+        throw StateError('Qari audio is not available.');
+      }
+
+      final double driftMs = await AudioSyncDetector.calculateSyncDriftMs(
+        qariPath,
+        userPath,
+      );
+      final String tier = await DeviceInfoService.detectDeviceTier();
+      final bool withinSla = AudioSyncDetector.isWithinSLA(driftMs, tier);
+
+      if (!mounted) return;
+      setState(() {
+        _qariAudioPath = qariPath;
+        _analyzingSync = false;
+        _syncDriftMs = driftMs;
+        _syncWithinSla = withinSla;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _analyzingSync = false;
+        _syncError = 'Failed to analyze sync: $e';
+      });
+    }
   }
 
   Future<void> _playRecording() async {
@@ -287,6 +392,62 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 label: const Text('Play Recording'),
               ),
             ),
+          if (_recordingWaveform != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'Your Recording Waveform',
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  WaveformVisualizerWidget(
+                    waveform: _recordingWaveform,
+                    duration: _recordingDuration,
+                    currentPosition: Duration.zero,
+                    color: Theme.of(context).colorScheme.tertiary,
+                  ),
+                ],
+              ),
+            ),
+          if (_recordingPath != null && current.qariId != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: OutlinedButton.icon(
+                onPressed: _analyzingSync ? null : _analyzeSync,
+                icon: _analyzingSync
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.sync),
+                label: Text(
+                  _analyzingSync ? 'Analyzing…' : 'Analyze Sync',
+                ),
+              ),
+            ),
+          if (_syncDriftMs != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: _SyncResultBadge(
+                driftMs: _syncDriftMs!,
+                withinSla: _syncWithinSla ?? false,
+              ),
+            ),
+          if (_syncError != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text(
+                _syncError!,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontSize: 12,
+                ),
+              ),
+            ),
           const SizedBox(height: 16),
           if (_revealed)
             Card(
@@ -354,6 +515,54 @@ class _ReviewScreenState extends State<ReviewScreen> {
           }),
         ),
       ],
+    );
+  }
+}
+
+class _SyncResultBadge extends StatelessWidget {
+  const _SyncResultBadge({
+    required this.driftMs,
+    required this.withinSla,
+  });
+
+  final double driftMs;
+  final bool withinSla;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = withinSla ? Colors.green : Colors.red;
+    final String label = withinSla
+        ? '✓ Within SLA (${driftMs.toStringAsFixed(0)} ms drift)'
+        : '✗ Drift ${driftMs.toStringAsFixed(0)} ms — Exceeds SLA';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(
+            withinSla ? Icons.check_circle : Icons.cancel,
+            color: color,
+            size: 18,
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
