@@ -11,6 +11,7 @@ import '../../domain/services/waveform_generator.dart';
 import '../../domain/usecases/review_service.dart';
 import '../../services/device_info_service.dart';
 import '../widgets/qari_playback_widget.dart';
+import '../widgets/qari_selector_widget.dart';
 import '../widgets/recording_widget.dart';
 import '../widgets/waveform_visualizer_widget.dart';
 
@@ -207,6 +208,88 @@ class _ReviewScreenState extends State<ReviewScreen> {
     }
   }
 
+  Future<void> _onSelectQari() async {
+    final _ReviewItem? current = _current;
+    final Database? db = widget.db;
+    if (current == null) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (BuildContext context) {
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'Select Qari',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              QariSelectorWidget(
+                db: db,
+                currentQariId: current.qariId,
+                onQariSelected: (String qariId) async {
+                  Navigator.of(context).pop();
+                  await _applyQariToCard(qariId);
+                },
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _applyQariToCard(String qariId) async {
+    final _ReviewItem? current = _current;
+    final Database? db = widget.db;
+    if (current == null || db == null) return;
+
+    try {
+      final AudioRepositoryImpl repo = AudioRepositoryImpl(db: db);
+      await repo.updateCardQari(cardId: current.id, qariId: qariId);
+
+      final _ReviewItem updated = _ReviewItem(
+        id: current.id,
+        frontText: current.frontText,
+        backText: current.backText,
+        qariId: qariId,
+        surah: current.surah,
+        ayahStart: current.ayahStart,
+        qariAudioUrl: current.qariAudioUrl,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _current = updated;
+        _qariAudioPath = null;
+        _syncDriftMs = null;
+        _syncWithinSla = null;
+        _syncError = null;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Qari selected.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to save qari: $e')),
+      );
+    }
+  }
+
   void _onRecordingComplete(String path) {
     if (!mounted) return;
     setState(() {
@@ -320,6 +403,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text('Review — ${widget.deckName}'),
+        actions: <Widget>[
+          IconButton(
+            onPressed: _onSelectQari,
+            tooltip: 'Select Qari',
+            icon: const Icon(Icons.person_search),
+          ),
+        ],
       ),
       body: _buildBody(),
     );

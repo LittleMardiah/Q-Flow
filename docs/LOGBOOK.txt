@@ -1148,3 +1148,90 @@ REFERENSI: output langkah 5 hari ini.
 --------------------------------------------------------------------------------
 AKHIR LOGBOOK PHASE 3 DAY 5-6
 =============================================================================
+
+=============================================================================
+PHASE 3 DAY 7-8 — Qari Selection UI & Dual-Track Audio Sync
+=============================================================================
+TANGGAL : 2026-09-04
+REFERENSI LOG FULL: phase3_day7-8_full.log (output penuh).
+
+TASK 1: Buat QariSelectorWidget (lib/presentation/widgets/qari_selector_widget.dart)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - StatefulWidget baru, terima Database? db, currentQariId, dan
+          callback ValueChanged<String> onQariSelected.
+        - FutureBuilder query tabel qaris: kolom id, name, country
+          (WHERE is_active = 1 AND is_deleted = 0, ORDER BY is_default DESC,
+          name ASC).
+        - ListView.separated berisi RadioListTile per qari (judul = name,
+          subtitle = country).
+        - Menggunakan RadioGroup<String> sebagai ancestor (Flutter 3.47.2)
+          agar menghindari deprecation groupValue/onChanged pada RadioListTile.
+        - Ketika user memilih qari -> onQariSelected(qariId) dipanggil.
+        - CATATAN SKEMA: task menyebut kolom 'nationality', tetapi skema
+          qaris (V001) TIDAK punya kolom itu; kolom yang ada adalah 'country'.
+          Pilihan qari dipetakan ke kolom 'country'.
+
+TASK 2: Integrasi ke ReviewScreen (lib/presentation/pages/review_screen.dart)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - import qari_selector_widget.dart.
+        - IconButton 'Select Qari' (Icons.person_search) ditambahkan ke
+          AppBar actions.
+        - Saat ditekan -> showModalBottomSheet membuka QariSelectorWidget.
+        - Setelah qari dipilih -> AudioRepositoryImpl.updateCardQari() BARU
+          (lib/data/repositories/audio_repository_impl.dart) melakukan
+          UPDATE cards SET qari_id = ? WHERE id = ?.
+        - _applyQariToCard() memperbarui state _current.qariId dan me-reset
+          _qariAudioPath agar fetchQariAudio dipanggil ulang saat Analyze Sync.
+
+TASK 3: Dual-Track Audio Sync (integrasi)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - Pipeline Analyze Sync SUDAH terintegrasi pada Hari 5-6, tetap
+          dipertahankan dan kini terhubung ke alur pemilihan qari:
+            * Tombol 'Analyze Sync' muncul setelah recording selesai dan
+              card punya qariId.
+            * _analyzeSync() memanggil
+              AudioSyncDetector.calculateSyncDriftMs(qariPath, userPath).
+            * Hasil drift + badge _SyncResultBadge (hijau/merah) ditampilkan
+              berdasarkan SLA per tier perangkat (T1/T2=100ms, T3=300ms).
+        - Drift tetap dihitung dari waveform peak arrays (placeholder:
+          WaveformGenerator.generateWaveform mengembalikan list kosong pada
+          hari 5-6 -> drift menghasilkan 0.0). Lihat TD-QF-009.
+
+TASK 4: Verifikasi (via cmd.exe)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter analyze"
+          -> No issues found (awal ada 3 issue pada qari_selector_widget:
+             unused_local_variable + 2x deprecated_member_use; diperbaiki
+             dengan RadioGroup + hapus variabel unused). 6.6s.
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter test"
+          -> All tests passed! (101 tests).
+REFERENSI: phase3_day7-8_full.log.
+
+TASK 5: Update logbook & technical debt
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - docs/LOGBOOK.txt  : entry ini ditambahkan.
+        - docs/TECHNICAL DEBT.txt : validasi Phase 3 Hari 7-8 ditambahkan;
+          TD-QF-009 (placeholder waveform/sync) dan TD-QF-011 (penyimpanan
+          audio recording) ditinjau ulang dan tetap OPEN/PARTIAL.
+
+TASK 6: Commit
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - git add .
+        - git commit -m 'feat: Phase 3 Day 7-8 - Qari Selection UI and Dual-Track Audio Sync'
+REFERENSI: output langkah 6 hari ini.
+
+--------------------------------------------------------------------------------
+AKHIR LOGBOOK PHASE 3 DAY 7-8
+=============================================================================

@@ -203,5 +203,36 @@ TD-QF-009 | Diperbarui hari ini. Import flutter_audio_waveforms dihapus dari
            flutter analyze : No issues found.
            flutter test    : 101/101 passing.
 
+===============================================================================
+VALIDASI PHASE 3 (2026-09-04, Hari 7-8 — Qari Selection & Dual-Track Sync)
+===============================================================================
+
+TD-QF-009 | PARTIAL (placeholder) -> tetap valid. Hari 7-8 menambahkan
+           QariSelectorWidget dan integrasi pemilihan qari. Drift audio sync
+           (AudioSyncDetector.calculateSyncDriftMs) TETAP dihitung dari
+           WaveformGenerator.generateWaveform placeholder (list kosong),
+           sehingga hasil drift nyata masih 0.0 dan belum diverifikasi pada
+           audio fisik. Badge SLA (T1/T2=100ms, T3=300ms) tampil, namun angka
+           drift belum bermakna sampai ekstraksi peak nyata diimplementasikan
+           (isar_audio_waveform / custom decoder). Target untuk Phase lanjutan.
+
+TD-QF-011 | OPEN (penanganan penyimpanan audio recording jangka panjang &
+           tests) -> tetap valid. RecordingWidget masih menyimpan file .aac ke
+           <documents>/audio/ dan INSERT ke audio_files. Hari 7-8 tidak
+           mengubah jalur penyimpanan recording; hanya menambah jalur update
+           cards.qari_id (AudioRepositoryImpl.updateCardQari). Belum ada
+           widget/unit test untuk RecordingWidget (tergantung plugin native
+           record + mikrofon nyata). GC file yatim & test menyusul saat sync
+           audio diimplementasikan.
+
+CATATAN PENYEKATAN (kejujuran):
+        - Skema tabel qaris (V001) memakai kolom 'country', bukan
+          'nationality'. Task pilihan meminta 'nationality'; QariSelectorWidget
+          memetakan ke 'country' (kolom yang benar-benar ada).
+        - QariSelectorWidget & AudioRepositoryImpl.updateCardQari belum
+          memiliki unit/widget test tersendiri; cakupan UI/presentation masih
+          rendah (lihat catatan coverage Phase 2 exit).
+
+
 ================================================================================
 

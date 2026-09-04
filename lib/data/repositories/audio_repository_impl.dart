@@ -155,6 +155,26 @@ class AudioRepositoryImpl {
     }
   }
 
+  Future<void> updateCardQari({
+    required String cardId,
+    required String qariId,
+  }) async {
+    final DateTime now = DateTime.now();
+    final int nowUnix = now.millisecondsSinceEpoch ~/ 1000;
+    final String nowIso = now.toIso8601String();
+
+    await db.update(
+      'cards',
+      <String, Object?>{
+        'qari_id': qariId,
+        'updated_at': nowIso,
+        'updated_at_unix': nowUnix,
+      },
+      where: 'id = ? AND is_deleted = 0',
+      whereArgs: <Object?>[cardId],
+    );
+  }
+
   Future<void> saveRecording({
     required String filePath,
     required String cardId,
