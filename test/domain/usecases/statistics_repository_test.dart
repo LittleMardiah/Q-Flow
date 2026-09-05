@@ -301,4 +301,42 @@ void main() {
       expect(trend, isEmpty);
     });
   });
+
+  // ─── retention_trend ──────────────────────────────────────────────────
+
+  group('getRetentionTrend', () {
+    test('per-day retention computed and sorted ASC', () async {
+      final now = DateTime.now();
+      await insertReview(score: 4, reviewDate: now);
+      await insertReview(score: 2, reviewDate: now);
+      await insertReview(
+        score: 5,
+        reviewDate: now.subtract(const Duration(days: 1)),
+      );
+
+      final trend = await repo.getRetentionTrend(lookbackDays: 2);
+      expect(trend.length, 2);
+      expect(trend.first.date.compareTo(trend.last.date), lessThan(0));
+      expect(trend.first.successfulReviews, 1);
+      expect(trend.first.totalReviews, 1);
+      expect(trend.first.retentionPercent, 100.0);
+      expect(trend.last.successfulReviews, 1);
+      expect(trend.last.totalReviews, 2);
+      expect(trend.last.retentionPercent, closeTo(50.0, 0.2));
+    });
+
+    test('old reviews excluded from lookback', () async {
+      await insertReview(score: 4, reviewDate: daysAgo(1));
+      await insertReview(score: 1, reviewDate: daysAgo(60));
+
+      final trend = await repo.getRetentionTrend(lookbackDays: 30);
+      expect(trend.length, 1);
+      expect(trend.first.retentionPercent, 100.0);
+    });
+
+    test('empty dataset -> empty list', () async {
+      final trend = await repo.getRetentionTrend();
+      expect(trend, isEmpty);
+    });
+  });
 }

@@ -1689,4 +1689,130 @@ REFERENSI: output langkah 5 hari ini.
 -------------------------------------------------------------------------------
 AKHIR LOGBOOK PHASE 4 DAY 1-2
 ==============================================================================
+
+===============================================================================
+PHASE 4 DAY 3-4 — STATISTICS DASHBOARD UI & CHARTS (2026-09-05)
+===============================================================================
+TANGGAL : 2026-09-05 (lanjutan ROADMAP FASE 4.md Day 3-4: Statistics Dashboard
+          UI & Charts, Feature F009)
+REFERENSI LOG FULL: phase4_day3-4_full.log (output penuh).
+
+TASK 1: Tambah dependency fl_chart
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - pubspec.yaml: ditambahkan "fl_chart: ^0.69.0" di dependencies.
+        - flutter pub get (via cmd.exe): resolve fl_chart 0.69.2
+          (menambah equatable 2.1.0 sebagai transitif). "Changed 2
+          dependencies!" — semua dependency lain tetap (24 paket menganggur
+          karena inkompatibel constraint, tidak diupgrade).
+HASIL VERIFIKASI:
+        - flutter pub get : success (fl_chart 0.69.2 ter-resolve).
+        - flutter analyze : No issues found.
+REFERENSI: pubspec.yaml; pubspec.lock; phase4_day3-4_full.log.
+
+TASK 2: Implementasi penuh StatsScreen dengan chart
+        (lib/presentation/pages/stats_screen.dart)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - StatsScreen kini menerima Database? db (jalan pertama kali), memakai
+          TabController 4 tab: Overview, Retention, Ease Factor, Streak.
+        - Widget generik _StatsLoader<T> (StatefulWidget) menangani loading
+          state (CircularProgressIndicator), error state (pesan "Failed to
+          load statistics. Please try again." + tombol Try again), dan empty
+          state ("No review data yet. Start studying to see your progress.")
+          untuk setiap tab. Data diambil SEMUA dari StatisticsRepositoryImpl.
+        - OVERVIEW: retention rate 30 hari (teks besar 52pt, color-coded
+          hijau >70% / kuning 50-70% / merah <50%), due cards forecast berupa
+          BarChart (fl_chart) 4 batang (Today/7d/14d/30d) dengan tooltip
+          "N cards", dan daily streak badge (ikon api + angka + "day streak"
+          + best/longest). Empty saat totalReviews == 0.
+        - RETENTION: LineChart (fl_chart) 30 hari dari getRetentionTrend(),
+          X = tanggal (label MM-DD, interval ~4 label), Y = % 0-100, kurva
+          smooth dengan area fill, tooltip "tanggal: %".
+        - EASE FACTOR: histogram horizontal 3 bucket (Easy=2E7D32,
+          Normal=F9A825, Hard=E53935) berbasis LinearProgressIndicator +
+          jumlah review per bucket, dari getEaseFactorBreakdown().
+        - STREAK: 2 kartu metrik (Current Streak ikon api + Longest Streak
+          ikon piala) dari getDailyStreak().
+CATATAN VALIDASI (tidak halusinasi):
+        - Roadmap Day 3-4 menetapkan sumber data retention chart dari tabel
+          statistics (SELECT stats_date, retention_rate ...), TETAPI tabel
+          statistics TIDAK dimuat oleh kode mana pun (hanya dihapus oleh
+          seeder; tidak ada INSERT ke tabel tsb di lib/). Maka method
+          getRetentionTrend() BARU ditambahkan ke StatisticsRepositoryImpl yang
+          menghitung retention harian LANGSUNG dari tabel reviews
+          (GROUP BY review_date, COUNT(q.score>=3)/COUNT(*)) — konsisten
+          dengan pola agregasi live Day 1-2 (getDailyStudyMinutesTrend).
+        - Average review time (HH:MM) ada di roadmap Overview tetapi TIDAK
+          diimplementasikan hari ini karena tidak tersedia melalui
+          StatisticsRepositoryImpl (tidak ada agregasi rata-rata durasi
+          review); dihindari untuk tidak halusinasi data.
+        - MainScaffold diperbarui: StatsScreen(db: widget.db) (sebelumnya
+          const StatsScreen() tanpa db).
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+REFERENSI: docs/ROADMAP FASE 4.md Day 3-4;
+           lib/presentation/pages/stats_screen.dart;
+           lib/presentation/widgets/main_scaffold.dart.
+
+TASK 3: Tambah getRetentionTrend di StatisticsRepositoryImpl + unit test
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - lib/data/repositories/statistics_repository_impl.dart:
+            * DTO baru DailyRetentionPoint (date, successfulReviews,
+              totalReviews, retentionPercent).
+            * Method getRetentionTrend({userId='default-user',
+              lookbackDays=30}): SELECT review_date, COUNT(CASE score>=3),
+              COUNT(*) FROM reviews WHERE user_id=? AND review_datetime_unix
+              >= ? GROUP BY review_date ORDER BY ASC. Retention per hari
+              dibulatkan 1 desimal; empty -> list kosong.
+        - test/domain/usecases/statistics_repository_test.dart: grup baru
+          'getRetentionTrend' 3 test: per-day retention dihitung & urut ASC;
+          review lama dikecualikan dari lookback; empty -> list kosong.
+HASIL VERIFIKASI:
+        - flutter test test/domain/usecases/statistics_repository_test.dart:
+          18/18 PASS (15 lama + 3 baru).
+REFERENSI: lib/data/repositories/statistics_repository_impl.dart.
+
+TASK 4: Verifikasi penuh (via cmd.exe)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter analyze"
+          -> No issues found! (59.2s).
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter test"
+          -> All tests passed! (134 tests) — 131 lama + 3 getRetentionTrend.
+        - CATATAN HONEST: UI stats_screen.dart (widget test) belum di-cover;
+          analyzer memastikan tidak ada issue statis. Widget test untuk
+          stats screen & theme awareness dijadwalkan di hari berikutnya
+          (roadmap Day 3-4 deliverables memuat test/widget/stats_screen_test.dart
+          10 kasus; belum dikerjakan hari ini agar ruang lingkup sesuai
+          instruksi hafalan Day 3-4). Flutter SDK CRLF issue WSL (TD-QF-007)
+          -> dieksekusi via cmd.exe.
+REFERENSI: phase4_day3-4_full.log (output penuh).
+
+TASK 5: Update LOGBOOK & TECHNICAL DEBT
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - docs/LOGBOOK.txt  : entry ini ditambahkan.
+        - docs/TECHNICAL DEBT.txt : validasi Phase 4 Day 3-4 ditambahkan;
+          TD-QF-005 (benchmark di host, verifikasi perangkat T3 mandatori)
+          ditinjau ulang dan tetap OPEN.
+REFERENSI: docs/LOGBOOK.txt; docs/TECHNICAL DEBT.txt.
+
+TASK 6: Commit
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - git add .
+        - git commit -m 'feat: Phase 4 Day 3-4 - Statistics Dashboard UI and Charts'
+REFERENSI: output langkah 6 hari ini.
+
+-------------------------------------------------------------------------------
+AKHIR LOGBOOK PHASE 4 DAY 3-4
+==============================================================================
 =

@@ -58,6 +58,20 @@ class DailyStudyMinutes {
   });
 }
 
+class DailyRetentionPoint {
+  final String date;
+  final int successfulReviews;
+  final int totalReviews;
+  final double retentionPercent;
+
+  const DailyRetentionPoint({
+    required this.date,
+    required this.successfulReviews,
+    required this.totalReviews,
+    required this.retentionPercent,
+  });
+}
+
 class StatisticsRepositoryImpl {
   final Database _db;
 
@@ -223,6 +237,40 @@ class StatisticsRepositoryImpl {
       return DailyStudyMinutes(
         date: row['review_date'] as String,
         studyMinutes: double.parse(minutes.toStringAsFixed(1)),
+      );
+    }).toList();
+  }
+
+  Future<List<DailyRetentionPoint>> getRetentionTrend({
+    String userId = 'default-user',
+    int lookbackDays = 30,
+  }) async {
+    final nowUnix = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final sinceUnix = nowUnix - (lookbackDays * 86400);
+
+    final rows = await _db.rawQuery(
+      '''
+      SELECT
+        review_date,
+        COUNT(CASE WHEN score >= 3 THEN 1 END) AS successful_reviews,
+        COUNT(*) AS total_reviews
+      FROM reviews
+      WHERE user_id = ? AND review_datetime_unix >= ?
+      GROUP BY review_date
+      ORDER BY review_date ASC
+      ''',
+      [userId, sinceUnix],
+    );
+
+    return rows.map((row) {
+      final total = row['total_reviews'] as int? ?? 0;
+      final successful = row['successful_reviews'] as int? ?? 0;
+      final percent = total > 0 ? (successful * 100.0) / total : 0.0;
+      return DailyRetentionPoint(
+        date: row['review_date'] as String,
+        successfulReviews: successful,
+        totalReviews: total,
+        retentionPercent: double.parse(percent.toStringAsFixed(1)),
       );
     }).toList();
   }

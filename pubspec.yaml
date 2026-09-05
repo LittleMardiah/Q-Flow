@@ -43,6 +43,7 @@ dependencies:
   flutter_sound: ^9.18.0
   record: ^5.2.0
   flutter_audio_waveforms: ^1.2.1+8
+  fl_chart: ^0.69.0
 
 dev_dependencies:
   flutter_test:

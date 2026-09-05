@@ -2,7 +2,7 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-09-03 (Phase 2 - Hari 11-12 review workflow; Hari 13-14 UI scaffolding; Hari 15 integration testing & phase exit)
+Update  : 2026-09-05 (Phase 4 - Day 3-4: Statistics Dashboard UI & Charts)
 ------------------------------------------------------------------------------
 
 TD-QF-001 | Skema settings vs TDD: kolom fsrs_retention_threshold,
@@ -257,10 +257,65 @@ TD-QF-010 | CLOSED (ter-fix upgrade record 4.4.4 -> 5.2.1) -> tetap valid.
            Tidak ada perubahan pada hari 20.
 
 TD-QF-011 | OPEN -> tetap valid. RecordingWidget menyimpan file .aac ke
-           <documents>/audio/ + INSERT audio_files. Belum ada widget/unit test
-           (tergantung plugin native record + mikrofon), belum ada GC file
-           yatim. Menyusul saat sync audio / storage jangka panjang
-           diimplementasikan di fase lanjutan.
+            <documents>/audio/ + INSERT audio_files. Belum ada widget/unit test
+            (tergantung plugin native record + mikrofon), belum ada GC file
+            yatim. Menyusul saat sync audio / storage jangka panjang
+            diimplementasikan di fase lanjutan.
+
+===============================================================================
+VALIDASI PHASE 4 (2026-09-05, Day 3-4 — Statistics Dashboard UI & Charts)
+===============================================================================
+
+TD-QF-005 | OPEN -> tetap valid & relevan. Benchmark statistik masih di host
+           (sqflite_common_ffi); latensi real-time agregasi di perangkat T3
+           (Redmi 9) belum diukur. Roadmap Day 3-4 menetapkan target render
+           stats <200ms T1 / <300ms T3 dan agregasi <50ms T1 / <100ms T3 —
+           butuh verifikasi perangkat fisik sebelum release.
+
+TD-QF-007 | RESOLVED-WORKAROUND -> diverifikasi ulang hari ini: flutter
+           analyze & flutter test kembali dijalankan via cmd.exe /c karena
+           CRLF di WSL. Tetap metode yang dipakai.
+
+TD-QF-012 | (BARU) Roadmap Day 3-4 menetapkan sumber data retention chart
+            (line 30 hari) dari tabel statistics (stats_date, retention_rate),
+            TETAPI tabel statistics TIDAK dimuat oleh kode mana pun di repo
+            (tidak ada INSERT; seeder hanya menghapusnya). Solusi hari ini:
+            StatisticsRepositoryImpl.getRetentionTrend() menghitung retention
+            harian langsung dari tabel reviews (GROUP BY review_date), konsisten
+            dengan pola agregasi live Day 1-2. Tabel statistics tetap kosong di
+            jalur produksi.
+            Dampak: denormalisasi harian (statistics) tidak terpakai; agregasi
+            live harus tetap cepat di perangkat T3.
+            Status : OPEN (accepted untuk MVP; evaluasi populate tabel
+            statistics bila agregasi live >150ms per roadmap).
+
+CATATAN HARI 3-4 (kejujuran, tidak halusinasi):
+        - Average review time (HH:MM) ada di deskripsi Overview roadmap namun
+          tidak diimplementasikan karena belum tersedia sebagai agregasi
+          StatisticsRepositoryImpl (tidak ada method rata-rata durasi review).
+        - Wall chart: fl_chart 0.69.0 dinyatakan di pubspec; pub.dev me-resolve
+          ke 0.69.2 (constraint caret) — sukses pub get.
+        - Widget test untuk stats_screen.dart (roadmap 10 kasus UI +
+          theme awareness) BELUM dikerjakan hari ini; hanya unit test
+          agregasi (getRetentionTrend 3 kasus) yang bertambah. Cakupan
+          UI/presentation tetap rendah (lihat catatan coverage Phase 2 exit).
+
+===============================================================================
+RINGKASAN STATUS PHASE 4 (per Day 3-4)
+===============================================================================
+        - Day 1-2  : Statistics Repository & SQL Aggregations : SELESAI [x]
+        - Day 3-4  : Statistics Dashboard UI & Charts         : SELESAI [x]
+                      (Overview cards, fl_chart line/bar, histogram,
+                       streak badge; loading/error/empty state;
+                       getRetentionTrend db-nya)
+        - flutter analyze : No issues found.
+        - flutter test    : 134/134 passing (131 + 3 getRetentionTrend).
+        - Yang BELUM tercapai (target berikutnya):
+            * Widget test stats_screen (roadmap 10 kasus) + theme awareness.
+            * Verifikasi performance render/agregasi di perangkat fisik
+              T1/T2/T3 (TD-QF-005).
+            * Settings UI skeleton (Day 5).
+===============================================================================
 
 CATATAN HARI 20 (kejujuran, tidak halusinasi):
         - Audio Murni (pure) diuji: cross-correlation lag search
