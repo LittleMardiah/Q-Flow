@@ -36,7 +36,7 @@ class _MainScaffoldState extends State<MainScaffold> {
           HomeScreen(db: widget.db),
           _StudyPlaceholderScreen(),
           StatsScreen(db: widget.db),
-          const SettingsScreen(),
+          SettingsScreen(db: widget.db),
         ],
       ),
       bottomNavigationBar: BottomNavigationBar(

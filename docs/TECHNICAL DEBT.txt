@@ -317,6 +317,64 @@ RINGKASAN STATUS PHASE 4 (per Day 3-4)
             * Settings UI skeleton (Day 5).
 ===============================================================================
 
+===============================================================================
+VALIDASI PHASE 4 (2026-09-05, Day 5 — Settings UI Skeleton & Navigation)
+===============================================================================
+
+TD-QF-013 | (BARU) Settings UI skeleton (Day 5) menampilkan nilai-nilai
+           pengaturan sebagai placeholder:
+             - Language 'id', Theme 'light', Target Retention '0.9',
+               Max Stability '36d', Recording Bitrate '64 kbps' di-hardcode
+               (cocok dengan DEFAULT createDefaultUser/schema, tetapi BELUM
+               dibaca live dari tabel users/settings).
+             - Toggle Autoplay Qari & Waveform Display adalah state lokal
+               widget (init true), BELUM persist ke DB.
+           SATU-SATUNYA nilai yang dibaca live dari DB adalah Device Tier
+           (users.device_tier) via query langsung di SettingsScreen.
+           Dampak: perubahan nilai di hari ini tidak disimpan; layar adalah
+           kerangka tampilan saja.
+           Status : OPEN (diterima untuk skeleton; SettingsRepository +
+           persistence ada di Day 6-7 sesuai roadmap).
+
+TD-QF-004 | Ditinjau ulang hari ini terkait "Tampilan audio settings":
+           Recording Bitrate tile kini tampil (64 kbps, placeholder) terlepas
+           dari jumlah qari ter-seed; catatan asli tentang 3 vs 5 qari tetap
+           OPEN (tidak berubah).
+
+CATATAN HARI 5 (kejujuran, tidak halusinasi):
+        - Perbaikan import selama validasi: 'settings_screen.dart' awalnya
+          menulis '../../widgets/settings_tile.dart' (salah, menuju
+          lib/widgets); diperbaiki ke '../widgets/settings_tile.dart' —
+          analyzer 12 error -> No issues found.
+        - widget_test.dart diperbarui: ekspektasi 'Settings coming soon...'
+          (placeholder lama) diganti 'APPEARANCE' + 'Language' agar sesuai
+          skeleton baru; total test tetap 134/134 passing.
+        - Modal M-G/H/J (pilihan bahasa/theme/bitrate & slider retention)
+          tetap "Coming soon..." sesuai ruang lingkup Day 5; implementasi
+          penuh di Week 5.
+        - Widget test khusus settings_screen (10 kasus roadmap) belum
+          dikerjakan hari ini (konsisten dengan catatan coverage stats_screen);
+          cakupan UI/presentation tetap rendah.
+
+===============================================================================
+RINGKASAN STATUS PHASE 4 (per Day 5)
+===============================================================================
+        - Day 1-2  : Statistics Repository & SQL Aggregations : SELESAI [x]
+        - Day 3-4  : Statistics Dashboard UI & Charts         : SELESAI [x]
+        - Day 5    : Settings UI Skeleton & Navigation        : SELESAI [x]
+                      (SettingsTile reusable, 5 grup tampilan, modals
+                       placeholder, Device Tier dari users.device_tier,
+                       MainScaffold pass db)
+        - flutter analyze : No issues found.
+        - flutter test    : 134/134 passing.
+        - Yang BELUM tercapai (target berikutnya):
+            * SettingsRepository & persistence + theme/language real
+              (TD-QF-013 -> Day 6-7).
+            * Widget test settings_screen & stats_screen + theme awareness.
+            * Verifikasi performance render/agregasi di perangkat fisik
+              T1/T2/T3 (TD-QF-005).
+===============================================================================
+
 CATATAN HARI 20 (kejujuran, tidak halusinasi):
         - Audio Murni (pure) diuji: cross-correlation lag search
           (calculateSyncDriftFromWaveforms) + validasi SLA per tier + perf.

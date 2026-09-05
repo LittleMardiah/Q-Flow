@@ -1815,4 +1815,118 @@ REFERENSI: output langkah 6 hari ini.
 -------------------------------------------------------------------------------
 AKHIR LOGBOOK PHASE 4 DAY 3-4
 ==============================================================================
-=
+
+==============================================================================
+PHASE 4 DAY 5 — SETTINGS UI SKELETON & NAVIGATION (2026-09-05)
+==============================================================================
+
+TASK 1: Buat SettingsTile (lib/presentation/widgets/settings_tile.dart)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - class SettingsTile extends StatelessWidget: menerima icon, title,
+          subtitle (nullable), trailing (Widget, nullable), onTap.
+        - Render berupa ListTile (leading Icon, title, subtitle opsional,
+          trailing opsional, onTap).
+        - Reusable untuk seluruh item settings (ikon + teks + trailing).
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+REFERENSI: lib/presentation/widgets/settings_tile.dart.
+
+TASK 2: Buat SettingsScreen penuh (lib/presentation/pages/settings_screen.dart)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - SettingsScreen kini StatefulWidget menerima Database? db
+          (menggantikan placeholder "Settings coming soon...").
+        - Scaffold + AppBar title "Settings".
+        - ListView dengan 5 grup (ListView, bukan SingleChildScrollView):
+            * APPEARANCE   : Language (id / en / ar -> subtitle 'id'),
+                             Theme (light / dark / system -> subtitle 'light').
+            * STUDY SETTINGS: Target Retention (0.9) & Max Stability (36d).
+            * AUDIO SETTINGS: Autoplay Qari (Switch trailing),
+                             Recording Bitrate (64 kbps),
+                             Waveform Display (Switch trailing).
+            * DEVICE INFO  : Device Tier (read-only). Dibaca LANGSUNG dari
+                             tabel users (id='default-user') via FutureBuilder
+                             -> label T1 Flagship / T2 Mid-Range / T3 Budget;
+                             fallback 'Unknown' bila db null / kosong.
+            * ACTIONS      : Export Deck, Import Deck, About Q-Flow.
+        - Semua item (kecuali toggle & device tier) memakai SettingsTile
+          dengan trailing Icon(chevron_right) dan onTap ke dialog.
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+        - flutter test (widget_test) : 'Bottom navigation switches tabs'
+          kini mengecek find.text('APPEARANCE') + find.text('Language')
+          (placeholder lama dihapus bersama file lama).
+REFERENSI: lib/presentation/pages/settings_screen.dart;
+           docs/ROADMAP FASE 4.md (Day 5).
+
+TASK 3: Placeholder modals (Language, Theme, Audio)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - _showLanguageModal(), _showThemeModal(), _showAudioModal()
+          disiapkan — semuanya showDialog AlertDialog berjudul feature
+          dengan pesan "Coming soon..." + tombol OK (helper _showComingSoon).
+        - Item lain (Target Retention, Max Stability, Export/Import Deck,
+          About Q-Flow) memakai helper yang sama sebagai placeholder.
+        - Modal M-G/H/J penuh (pilihan bahasa/theme/bitrate, slider retention)
+          ditunda ke Week 5 sesuai roadmap (bukan hari ini).
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+REFERENSI: docs/ROADMAP FASE 4.md (Day 5, task 2).
+
+TASK 4: Navigation integration — MainScaffold pass db
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - lib/presentation/widgets/main_scaffold.dart:
+            SettingsScreen(db: widget.db) (sebelumnya const SettingsScreen()
+            tanpa db) agar Device Tier bisa dibaca dari users.device_tier.
+        - Pola konsisten dengan StatsScreen(db: widget.db).
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+        - Widget test memverifikasi 4 tab tetap render & berpindah.
+REFERENSI: lib/presentation/widgets/main_scaffold.dart.
+
+TASK 5: Verifikasi penuh (via cmd.exe)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter analyze"
+          -> No issues found! (9.5s; akses relative import diperbaiki
+          dulu: ../../widgets/settings_tile.dart -> ../widgets/ ...).
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter test"
+          -> All tests passed! (134 tests).
+        - CATATAN HONEST:
+            * Nilai tampilan (language 'id', theme 'light', retention 0.9,
+              bitrate 64, max stability 36d) adalah placeholder hardcoded
+              yang cocok dengan DEFAULT kolom di createDefaultUser/schema,
+              BELUM dibaca live dari DB per-tap (tarik SettingsRepository
+              Day 6-7). Toggle autoplay/waveform juga state lokal.
+            * Device Tier adalah SATU-SATUNYA nilai yang dibaca live dari
+              DB (users.device_tier).
+REFERENSI: phase4_day5_full.log (output penuh langkah 5).
+
+TASK 6: Update LOGBOOK & TECHNICAL DEBT
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - docs/LOGBOOK.txt  : entry "PHASE 4 DAY 5 — Settings UI Skeleton".
+        - docs/TECHNICAL DEBT.txt : validasi Phase 4 Day 5 ditambahkan
+          (TD-QF-013 baru: nilai settings placeholder belum live; toggle
+          belum persist sampai SettingsRepository Day 6-7).
+REFERENSI: docs/LOGBOOK.txt; docs/TECHNICAL DEBT.txt.
+
+TASK 7: Commit
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - git add .
+        - git commit -m 'feat: Phase 4 Day 5 - Settings UI Skeleton and Navigation'
+REFERENSI: output langkah 7 hari ini.
+
+-------------------------------------------------------------------------------
+AKHIR LOGBOOK PHASE 4 DAY 5
+==============================================================================
