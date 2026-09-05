@@ -437,8 +437,12 @@ TD-QF-014 | (BARU) Field SettingsModel.fsrsMaxStability TIDAK memiliki kolom
            Dampak: nilai Max Stability (default 36.0) hanya divalidasi oleh
            updateSetting (ruang 10.0..50.0) dan TIDAK dipersist ke DB; masih
            ada di model/UI sebagai nilai tampilan.
-           Status : OPEN (accepted untuk MVP; kolom fsrs_max_stability perlu
-           dimigrasi di V002 bila fitur diaktifkan penuh).
+Status : OPEN (accepted untuk MVP; kolom fsrs_max_stability perlu
+            dimigrasi di V002 bila fitur diaktifkan penuh).
+            Re-chek Day 8 (2026-09-05): MASIH OPEN. Modal-I FSRS sengaja dibuat
+            placeholder read-only (Target Retention 90%, Max Stability 36 days)
+            sehingga Max Stability tidak bisa diubah user; tidak ada kebutuhan
+            persistensi baru sampai V1.1.
            Catatan: pemetaan persistensi SettingsModel ke tabel:
            language/theme/fsrs_target_retention/autoplay -> settings;
            recording_bitrate_kbps/waveform_display_enabled -> users

@@ -52,9 +52,11 @@ class _QFlowAppState extends State<QFlowApp> {
   }
 
   void _applyThemeFromSettings(SettingsModel settings, {bool force = false}) {
-    final ThemeMode next = settings.themeMode == 'dark'
-        ? ThemeMode.dark
-        : ThemeMode.light;
+    final ThemeMode next = switch (settings.themeMode) {
+      'dark' => ThemeMode.dark,
+      'auto' || 'system' => ThemeMode.system,
+      _ => ThemeMode.light,
+    };
     if (mounted && (force || next != _themeMode)) {
       setState(() => _themeMode = next);
     }

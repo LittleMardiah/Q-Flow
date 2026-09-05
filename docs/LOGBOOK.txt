@@ -2055,3 +2055,132 @@ REFERENSI: output langkah 7 hari ini.
 ------------------------------------------------------------------------------
 AKHIR LOGBOOK PHASE 4 DAY 6-7
 ==============================================================================
+
+==============================================================================
+LOGBOOK Q-FLOW — PHASE 4 (WEEK 2: STATISTICS & SETTINGS)
+==============================================================================
+FASE    : Phase 4 Day 8
+TANGGAL : 2026-09-05
+GIT     : HEAD a60c5f0 (Day 6-7) -> Day 8 commit
+LOG     : phase4_day8_full.log
+-------------------------------------------------------------------------------
+
+TASK A: Modal-G Language Selection (real-time preview + persist)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - _showLanguageModal() diubah dari _showChoiceModal generik menjadi
+          dialog khusus _LanguageModalDialog berbasis StatefulWidget.
+        - 3 opsi Radio (RadioGroup + RadioListTile di Flutter 3.47):
+            * id  -> Bahasa Indonesia
+            * en  -> English
+            * ar  -> العربية
+        - Preview: sample text di bawah radio ditampilkan live sesuai bahasa
+          terpilih (id: "Selamat datang di Q-Flow...", en: "Welcome to
+          Q-Flow...", ar: "مرحباً بك في كيو-فلو...").
+        - Tombol Save hanya aktif saat draft != current; Save memanggil
+          updateSetting('languageCode') -> _applySetting -> rebuild UI.
+        - MVP note (jujur): i18n framework BELUM ada; perubahan hanya nilai
+          tersimpan + tampilan di settings (translate penuh seluruh app
+          di luar scope Day 8).
+        - Validasi repository tetap id/en/ar (SettingsRepositoryImpl).
+
+HASIL VERIFIKASI:
+        - Widget test Modal-G: rendering 3 opsi + preview, live preview
+          switch, Save persist ke subtitle 'ar', Cancel discards, Save
+          disabled saat tidak ada perubahan. 5/5 PASS.
+
+TASK B: Modal-H Theme Selection (Light / Dark / Auto)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - _showThemeModal() menerima 3 opsi: Light, Dark, Auto (system).
+        - Preview: _ThemeMockup (mini mockup appbar + 2 list rows) dirender
+          dengan ColorScheme.fromSeed sesuai brightness draft; untuk 'auto'
+          brightness di-resolve via MediaQuery.platformBrightnessOf (system).
+        - Save: updateSetting('themeMode') -> _applySetting ->
+          onSettingsChanged -> caven QFlowApp._applyThemeFromSettings
+          mengubah themeMode MaterialApp secara real-time tanpa restart.
+        - main.dart kini memetakan 'auto'/'system' -> ThemeMode.system.
+
+HASIL VERIFIKASI:
+        - Widget test Modal-H: 3 opsi tampil + preview label, Save dark ->
+          subtitle 'dark', Save auto -> subtitle 'auto'. 3/3 PASS.
+        - flutter analyze: No issues found.
+
+TASK C: Modal-J Audio Settings (toggles + bitrate + size preview)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - Tile AUDIO SETTINGS diubah menjadi satu entri "Audio Settings"
+          yang membuka _AudioSettingsModalDialog berisi:
+            * Toggle Autoplay Qari (switch, default ON)
+            * Dropdown Recording Bitrate (32/64/96/128 kbps)
+            * Toggle Waveform Display (switch, default ON)
+        - Preview: estimasi ukuran file rekaman 5 menit di bitrate terpilih
+          (bitrate*1000/8 * 300 detik; contoh 64 kbps -> ~2.3 MB,
+          128 kbps -> ~4.6 MB) + catatan bahwa bitrate tinggi = file lebih
+          besar.
+        - Save memanggil updateSetting per nilai yang berubah
+          (audioAutoplay/audioRecordingBitrate/audioWaveformDisplay),
+          lalu memperbarui subtitle tile & callback theme.
+
+HASIL VERIFIKASI:
+        - Widget test Modal-J: render 2 Switch + Dropdown + preview ukuran,
+          preview update saat dropdown diganti 128 kbps, Save persist
+          subtitle ('64 kbps · Autoplay off · Waveform on'), Cancel
+          discards. 4/4 PASS.
+
+TASK D: Modal-I FSRS Settings (V1.1 placeholder, read-only)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - Tile STUDY SETTINGS "Target Retention" & "Max Stability" (yang
+          sebelumnya editable) diganti satu tile "FSRS Settings" dengan
+          subtitle ringkas "90% retention · 36 days".
+        - _FsrsModalDialog menampilkan pesan "Advanced FSRS settings coming
+          in v1.1. Default values are tuned for most users." + nilai current
+          sebagai read-only dengan ikon lock dan warna gray-out:
+            * Target Retention: 90% (dari settings.fsrsTargetRetention)
+            * Max Stability : 36 days (dari settings.fsrsMaxStability)
+        - Tidak ada control edit / tombol Save; hanya tombol OK.
+        - fsrsMaxStability tetap TIDAK dipersist (TD-QF-014, lihat Technical
+          Debt) karena kolom fsrs_max_stability belum ada di V001.
+
+HASIL VERIFIKASI:
+        - Widget test Modal-I: placeholder + nilai read-only tampil
+          (90% / 36 days), tidak ada tombol Save (hanya OK). 2/2 PASS.
+
+TASK E: Verifikasi penuh (via cmd.exe)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter analyze"
+          -> Round 1: 4 issues (info deprecated_member_use pada
+          RadioListTile groupValue/onChanged); setelah migrasi ke
+          RadioGroup ancestor -> "No issues found!" (5.2s).
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter test"
+          -> All tests passed! (164 tests) = 150 lama + 14 widget test
+          baru settings_modals_test.dart.
+        - Dukungan theme 'auto' ditambah di SettingsRepositoryImpl
+          (_validThemeModes: light/dark/auto) tanpa mengubah default.
+
+TASK F: Update LOGBOOK & TECHNICAL DEBT
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - docs/LOGBOOK.txt: entry PHASE 4 DAY 8 ini ditambahkan.
+        - docs/TECHNICAL DEBT.txt: TD-QF-014 (fsrs_max_stability tanpa
+          kolom di V001) diverifikasi MASIH OPEN; tidak ada debt baru
+          yang dicatat hari ini selain dari yang sudah ada.
+
+TASK G: Commit
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - git add . && git commit -m 'feat: Phase 4 Day 8 - Settings Modals Implementation'
+REFERENSI: output langkah 7 hari ini.
+
+------------------------------------------------------------------------------
+AKHIR LOGBOOK PHASE 4 DAY 8
+==============================================================================

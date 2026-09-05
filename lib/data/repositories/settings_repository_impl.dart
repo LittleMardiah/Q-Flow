@@ -20,7 +20,7 @@ class SettingsRepositoryImpl {
   const SettingsRepositoryImpl(this._db);
 
   static const List<String> _validLanguageCodes = <String>['id', 'en', 'ar'];
-  static const List<String> _validThemeModes = <String>['light', 'dark'];
+  static const List<String> _validThemeModes = <String>['light', 'dark', 'auto'];
   static const Set<int> _validBitrates = <int>{32, 64, 96, 128};
 
   /// Ambil seluruh preferensi sebagai [SettingsModel].
@@ -61,7 +61,7 @@ class SettingsRepositoryImpl {
   ///
   /// VALIDASI (diuji):
   ///   - languageCode            : salah satu dari id/en/ar
-  ///   - themeMode               : light/dark
+  ///   - themeMode               : light/dark/auto
   ///   - fsrsTargetRetention     : 0.6..0.99 (tolak di luar)
   ///   - fsrsMaxStability        : 10.0..50.0
   ///   - audioRecordingBitrate   : 32/64/96/128

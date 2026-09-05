@@ -118,6 +118,121 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return next;
   }
 
+  Future<void> _applyAudioSettings(
+    SettingsModel before,
+    _AudioSettingsResult draft,
+  ) async {
+    final SettingsModel next = before.copyWith(
+      audioAutoplay: draft.audioAutoplay,
+      audioRecordingBitrate: draft.audioRecordingBitrate,
+      audioWaveformDisplay: draft.audioWaveformDisplay,
+    );
+
+    final Database? db = widget.db;
+    if (db != null) {
+      final SettingsRepositoryImpl repo = SettingsRepositoryImpl(db);
+      try {
+        if (draft.audioAutoplay != before.audioAutoplay) {
+          await repo.updateSetting(
+            SettingsRepositoryImpl.defaultUserId,
+            'audioAutoplay',
+            draft.audioAutoplay,
+          );
+        }
+        if (draft.audioRecordingBitrate != before.audioRecordingBitrate) {
+          await repo.updateSetting(
+            SettingsRepositoryImpl.defaultUserId,
+            'audioRecordingBitrate',
+            draft.audioRecordingBitrate,
+          );
+        }
+        if (draft.audioWaveformDisplay != before.audioWaveformDisplay) {
+          await repo.updateSetting(
+            SettingsRepositoryImpl.defaultUserId,
+            'audioWaveformDisplay',
+            draft.audioWaveformDisplay,
+          );
+        }
+      } on Exception catch (e) {
+        if (!mounted) {
+          return;
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to save audio settings: $e')),
+        );
+        return;
+      }
+    }
+
+    if (mounted) {
+      setState(() {
+        _future = Future<SettingsModel>.value(next);
+      });
+      widget.onSettingsChanged?.call(next);
+    }
+  }
+
+  // ─── Modal-G: Language ───────────────────────────────────────────────────
+  Future<void> _showLanguageModal(SettingsModel settings) async {
+    final String? selected = await showDialog<String>(
+      context: context,
+      builder: (BuildContext dialogContext) => _LanguageModalDialog(
+        current: settings.languageCode,
+      ),
+    );
+    if (selected != null && selected != settings.languageCode) {
+      await _applySetting(
+        key: 'languageCode',
+        value: selected,
+        before: settings,
+      );
+    }
+  }
+
+  // ─── Modal-H: Theme ──────────────────────────────────────────────────────
+  Future<void> _showThemeModal(SettingsModel settings) async {
+    final String? selected = await showDialog<String>(
+      context: context,
+      builder: (BuildContext dialogContext) => _ThemeModalDialog(
+        current: settings.themeMode,
+      ),
+    );
+    if (selected != null && selected != settings.themeMode) {
+      await _applySetting(
+        key: 'themeMode',
+        value: selected,
+        before: settings,
+      );
+    }
+  }
+
+  // ─── Modal-J: Audio Settings ─────────────────────────────────────────────
+  Future<void> _showAudioSettingsModal(SettingsModel settings) async {
+    final _AudioSettingsResult? result =
+        await showDialog<_AudioSettingsResult>(
+      context: context,
+      builder: (BuildContext dialogContext) => _AudioSettingsModalDialog(
+        audioAutoplay: settings.audioAutoplay,
+        audioRecordingBitrate: settings.audioRecordingBitrate,
+        audioWaveformDisplay: settings.audioWaveformDisplay,
+      ),
+    );
+    if (result == null) {
+      return;
+    }
+    await _applyAudioSettings(settings, result);
+  }
+
+  // ─── Modal-I: FSRS Settings (V1.1 placeholder) ───────────────────────────
+  Future<void> _showFsrsModal(SettingsModel settings) async {
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext dialogContext) => _FsrsModalDialog(
+        settings: settings,
+      ),
+    );
+  }
+
   Future<void> _showComingSoon(String feature) async {
     await showDialog<void>(
       context: context,
@@ -134,151 +249,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Future<T?> _showChoiceModal<T>({
-    required String title,
-    required List<_ChoiceOption<T>> options,
-    required T current,
-  }) {
-    return showDialog<T>(
-      context: context,
-      builder: (BuildContext dialogContext) {
-        late T draft = current;
-        return StatefulBuilder(
-          builder: (BuildContext ctx, StateSetter setDraft) {
-            return AlertDialog(
-              title: Text(title),
-              content: RadioGroup<T>(
-                groupValue: draft,
-                onChanged: (T? value) {
-                  if (value != null) {
-                    setDraft(() => draft = value);
-                  }
-                },
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    for (final _ChoiceOption<T> option in options)
-                      RadioListTile<T>(
-                        title: Text(option.label),
-                        value: option.value,
-                      ),
-                  ],
-                ),
-              ),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Cancel'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(draft),
-                  child: const Text('Save'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Future<void> _showLanguageModal(SettingsModel settings) async {
-    final String? selected = await _showChoiceModal<String>(
-      title: 'Language',
-      options: const <_ChoiceOption<String>>[
-        _ChoiceOption<String>('id', 'Bahasa Indonesia'),
-        _ChoiceOption<String>('en', 'English'),
-        _ChoiceOption<String>('ar', 'العربية'),
-      ],
-      current: settings.languageCode,
-    );
-    if (selected != null && selected != settings.languageCode) {
-      await _applySetting(
-        key: 'languageCode',
-        value: selected,
-        before: settings,
-      );
-    }
-  }
-
-  Future<void> _showThemeModal(SettingsModel settings) async {
-    final String? selected = await _showChoiceModal<String>(
-      title: 'Theme',
-      options: const <_ChoiceOption<String>>[
-        _ChoiceOption<String>('light', 'Light'),
-        _ChoiceOption<String>('dark', 'Dark'),
-      ],
-      current: settings.themeMode,
-    );
-    if (selected != null && selected != settings.themeMode) {
-      await _applySetting(
-        key: 'themeMode',
-        value: selected,
-        before: settings,
-      );
-    }
-  }
-
-  Future<void> _showRetentionModal(SettingsModel settings) async {
-    final double? selected = await _showChoiceModal<double>(
-      title: 'Target Retention',
-      options: const <_ChoiceOption<double>>[
-        _ChoiceOption<double>(0.70, '0.70'),
-        _ChoiceOption<double>(0.80, '0.80'),
-        _ChoiceOption<double>(0.90, '0.90'),
-        _ChoiceOption<double>(0.95, '0.95'),
-      ],
-      current: settings.fsrsTargetRetention,
-    );
-    if (selected != null && selected != settings.fsrsTargetRetention) {
-      await _applySetting(
-        key: 'fsrsTargetRetention',
-        value: selected,
-        before: settings,
-      );
-    }
-  }
-
-  Future<void> _showMaxStabilityModal(SettingsModel settings) async {
-    final double? selected = await _showChoiceModal<double>(
-      title: 'Max Stability',
-      options: const <_ChoiceOption<double>>[
-        _ChoiceOption<double>(10.0, '10 days'),
-        _ChoiceOption<double>(20.0, '20 days'),
-        _ChoiceOption<double>(36.0, '36 days'),
-        _ChoiceOption<double>(50.0, '50 days'),
-      ],
-      current: settings.fsrsMaxStability,
-    );
-    if (selected != null && selected != settings.fsrsMaxStability) {
-      await _applySetting(
-        key: 'fsrsMaxStability',
-        value: selected,
-        before: settings,
-      );
-    }
-  }
-
-  Future<void> _showBitrateModal(SettingsModel settings) async {
-    final int? selected = await _showChoiceModal<int>(
-      title: 'Recording Bitrate',
-      options: const <_ChoiceOption<int>>[
-        _ChoiceOption<int>(32, '32 kbps'),
-        _ChoiceOption<int>(64, '64 kbps'),
-        _ChoiceOption<int>(96, '96 kbps'),
-        _ChoiceOption<int>(128, '128 kbps'),
-      ],
-      current: settings.audioRecordingBitrate,
-    );
-    if (selected != null && selected != settings.audioRecordingBitrate) {
-      await _applySetting(
-        key: 'audioRecordingBitrate',
-        value: selected,
-        before: settings,
-      );
-    }
-  }
-
   static String _tierLabel(String tier) {
     switch (tier) {
       case 'T1':
@@ -290,6 +260,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
       default:
         return tier;
     }
+  }
+
+  static String _fsrsSubtitle(SettingsModel s) {
+    final int retention = (s.fsrsTargetRetention * 100).round();
+    return '$retention% retention · ${s.fsrsMaxStability.round()} days';
+  }
+
+  static String _audioSubtitle(SettingsModel s) {
+    return '${s.audioRecordingBitrate} kbps · '
+        'Autoplay ${s.audioAutoplay ? 'on' : 'off'} · '
+        'Waveform ${s.audioWaveformDisplay ? 'on' : 'off'}';
+  }
+
+  static String _estimatedSizeLabel(int kbps) {
+    final double bytes = (kbps * 1000 / 8) * (5 * 60);
+    if (bytes >= 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / 1024).toStringAsFixed(0)} KB';
   }
 
   @override
@@ -325,57 +314,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const Divider(),
               const _SectionHeader('STUDY SETTINGS'),
               SettingsTile(
-                icon: Icons.flag_outlined,
-                title: 'Target Retention',
-                subtitle: '${settings.fsrsTargetRetention}',
+                icon: Icons.tune,
+                title: 'FSRS Settings',
+                subtitle: _fsrsSubtitle(settings),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => _showRetentionModal(settings),
-              ),
-              SettingsTile(
-                icon: Icons.schedule,
-                title: 'Max Stability',
-                subtitle: '${settings.fsrsMaxStability} days',
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _showMaxStabilityModal(settings),
+                onTap: () => _showFsrsModal(settings),
               ),
               const Divider(),
               const _SectionHeader('AUDIO SETTINGS'),
               SettingsTile(
-                icon: Icons.play_circle_outline,
-                title: 'Autoplay Qari',
-                subtitle: 'Play qari audio automatically',
-                trailing: Switch(
-                  value: settings.audioAutoplay,
-                  onChanged: (bool value) {
-                    _applySetting(
-                      key: 'audioAutoplay',
-                      value: value,
-                      before: settings,
-                    );
-                  },
-                ),
-              ),
-              SettingsTile(
-                icon: Icons.speed,
-                title: 'Recording Bitrate',
-                subtitle: '${settings.audioRecordingBitrate} kbps',
+                icon: Icons.settings_input_antenna,
+                title: 'Audio Settings',
+                subtitle: _audioSubtitle(settings),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => _showBitrateModal(settings),
-              ),
-              SettingsTile(
-                icon: Icons.graphic_eq,
-                title: 'Waveform Display',
-                subtitle: 'Show waveform while recording',
-                trailing: Switch(
-                  value: settings.audioWaveformDisplay,
-                  onChanged: (bool value) {
-                    _applySetting(
-                      key: 'audioWaveformDisplay',
-                      value: value,
-                      before: settings,
-                    );
-                  },
-                ),
+                onTap: () => _showAudioSettingsModal(settings),
               ),
               const Divider(),
               const _SectionHeader('DEVICE INFO'),
@@ -420,11 +372,480 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
-class _ChoiceOption<T> {
-  final T value;
-  final String label;
+/// Result draft untuk Modal-J (Audio Settings).
+class _AudioSettingsResult {
+  final bool audioAutoplay;
+  final int audioRecordingBitrate;
+  final bool audioWaveformDisplay;
 
-  const _ChoiceOption(this.value, this.label);
+  const _AudioSettingsResult({
+    required this.audioAutoplay,
+    required this.audioRecordingBitrate,
+    required this.audioWaveformDisplay,
+  });
+}
+
+// ─── Modal-G: Language ─────────────────────────────────────────────────────
+class _LanguageModalDialog extends StatefulWidget {
+  final String current;
+
+  const _LanguageModalDialog({required this.current});
+
+  @override
+  State<_LanguageModalDialog> createState() => _LanguageModalDialogState();
+}
+
+class _LanguageModalDialogState extends State<_LanguageModalDialog> {
+  static const List<({String code, String label, String sample})> _options =
+      <({String code, String label, String sample})>[
+    (code: 'id', label: 'Bahasa Indonesia', sample: 'Selamat datang di Q-Flow. Mari hafal Al-Quran.'),
+    (code: 'en', label: 'English', sample: 'Welcome to Q-Flow. Let us memorize the Quran.'),
+    (code: 'ar', label: 'العربية', sample: 'مرحباً بك في كيو-فلو. لِنبدأ حفظ القرآن'),
+  ];
+
+  late String _draft = widget.current;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool changed = _draft != widget.current;
+    final String sample =
+        _options.firstWhere((option) => option.code == _draft).sample;
+
+    return AlertDialog(
+      title: const Text('Language'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            for (final ({String code, String label, String sample}) option
+                in _options)
+              RadioGroup<String>(
+                groupValue: _draft,
+                onChanged: (String? value) {
+                  if (value != null) {
+                    setState(() => _draft = value);
+                  }
+                },
+                child: RadioListTile<String>(
+                  title: Text(option.label),
+                  value: option.code,
+                ),
+              ),
+            const Divider(),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Preview',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                sample,
+                style: const TextStyle(fontSize: 15, height: 1.4),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: changed
+              ? () => Navigator.of(context).pop(_draft)
+              : null,
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── Modal-H: Theme ────────────────────────────────────────────────────────
+class _ThemeModalDialog extends StatefulWidget {
+  final String current;
+
+  const _ThemeModalDialog({required this.current});
+
+  @override
+  State<_ThemeModalDialog> createState() => _ThemeModalDialogState();
+}
+
+class _ThemeModalDialogState extends State<_ThemeModalDialog> {
+  static const List<({String value, String label})> _options =
+      <({String value, String label})>[
+    (value: 'light', label: 'Light'),
+    (value: 'dark', label: 'Dark'),
+    (value: 'auto', label: 'Auto (system)'),
+  ];
+
+  late String _draft = widget.current;
+
+  Brightness _resolveBrightness(BuildContext context) {
+    if (_draft == 'dark') {
+      return Brightness.dark;
+    }
+    if (_draft == 'light') {
+      return Brightness.light;
+    }
+    return MediaQuery.platformBrightnessOf(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool changed = _draft != widget.current;
+
+    return AlertDialog(
+      title: const Text('Theme'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            for (final ({String value, String label}) option in _options)
+              RadioGroup<String>(
+                groupValue: _draft,
+                onChanged: (String? value) {
+                  if (value != null) {
+                    setState(() => _draft = value);
+                  }
+                },
+                child: RadioListTile<String>(
+                  title: Text(option.label),
+                  value: option.value,
+                ),
+              ),
+            const Divider(),
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Preview',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            _ThemeMockup(brightness: _resolveBrightness(context)),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: changed ? () => Navigator.of(context).pop(_draft) : null,
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Mini mockup layar (appbar + kartu daftar) dalam [Theme] yang dipilih.
+class _ThemeMockup extends StatelessWidget {
+  final Brightness brightness;
+
+  const _ThemeMockup({required this.brightness});
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = ColorScheme.fromSeed(
+      seedColor: Colors.deepPurple,
+      brightness: brightness,
+    );
+    final Color surface = scheme.surface;
+    final Color onSurface = scheme.onSurface;
+    final Color muted = scheme.onSurfaceVariant;
+    final Color primary = scheme.primary;
+    final Color outline = scheme.outlineVariant;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: outline),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Container(
+            height: 28,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: primary,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              children: <Widget>[
+                const SizedBox(width: 8),
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: scheme.onPrimary,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  width: 40,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: scheme.onPrimary.withValues(alpha: 0.8),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (int i = 0; i < 2; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Container(
+                          width: double.infinity,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: onSurface.withValues(alpha: 0.7),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Container(
+                          width: 90,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: muted.withValues(alpha: 0.6),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Modal-J: Audio Settings ───────────────────────────────────────────────
+class _AudioSettingsModalDialog extends StatefulWidget {
+  final bool audioAutoplay;
+  final int audioRecordingBitrate;
+  final bool audioWaveformDisplay;
+
+  const _AudioSettingsModalDialog({
+    required this.audioAutoplay,
+    required this.audioRecordingBitrate,
+    required this.audioWaveformDisplay,
+  });
+
+  @override
+  State<_AudioSettingsModalDialog> createState() =>
+      _AudioSettingsModalDialogState();
+}
+
+class _AudioSettingsModalDialogState extends State<_AudioSettingsModalDialog> {
+  static const List<int> _bitrates = <int>[32, 64, 96, 128];
+
+  late bool _autoplay = widget.audioAutoplay;
+  late int _bitrate = widget.audioRecordingBitrate;
+  late bool _waveform = widget.audioWaveformDisplay;
+
+  bool get _changed =>
+      _autoplay != widget.audioAutoplay ||
+      _bitrate != widget.audioRecordingBitrate ||
+      _waveform != widget.audioWaveformDisplay;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Audio Settings'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Autoplay Qari'),
+              subtitle: const Text('Play qari audio automatically'),
+              value: _autoplay,
+              onChanged: (bool value) => setState(() => _autoplay = value),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.speed),
+              title: const Text('Recording Bitrate'),
+              trailing: DropdownButton<int>(
+                value: _bitrate,
+                items: <DropdownMenuItem<int>>[
+                  for (final int rate in _bitrates)
+                    DropdownMenuItem<int>(
+                      value: rate,
+                      child: Text('$rate kbps'),
+                    ),
+                ],
+                onChanged: (int? value) {
+                  if (value != null) {
+                    setState(() => _bitrate = value);
+                  }
+                },
+              ),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Waveform Display'),
+              subtitle: const Text('Show waveform while recording'),
+              value: _waveform,
+              onChanged: (bool value) => setState(() => _waveform = value),
+            ),
+            const Divider(),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'Estimated file size (5 min recording)',
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${_SettingsScreenState._estimatedSizeLabel(_bitrate)} '
+                    'at $_bitrate kbps',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Higher bitrates produce clearer audio but larger files.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: _changed
+              ? () => Navigator.of(context).pop(
+                    _AudioSettingsResult(
+                      audioAutoplay: _autoplay,
+                      audioRecordingBitrate: _bitrate,
+                      audioWaveformDisplay: _waveform,
+                    ),
+                  )
+              : null,
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── Modal-I: FSRS Settings (V1.1 placeholder) ─────────────────────────────
+class _FsrsModalDialog extends StatelessWidget {
+  final SettingsModel settings;
+
+  const _FsrsModalDialog({required this.settings});
+
+  @override
+  Widget build(BuildContext context) {
+    final int retention = (settings.fsrsTargetRetention * 100).round();
+    final int maxStability = settings.fsrsMaxStability.round();
+    final Color mutedColor = Theme.of(context).colorScheme.outline;
+
+    return AlertDialog(
+      title: const Text('FSRS Settings'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Text(
+              'Advanced FSRS settings coming in v1.1. '
+              'Default values are tuned for most users.',
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Current Settings (read-only)',
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+            const SizedBox(height: 4),
+            for (final (String label, String value) in <(String, String)>[
+              ('Target Retention', '$retention%'),
+              ('Max Stability', '$maxStability days'),
+            ])
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: <Widget>[
+                    Icon(Icons.lock_outline, size: 18, color: mutedColor),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: TextStyle(color: mutedColor),
+                      ),
+                    ),
+                    Text(value, style: TextStyle(color: mutedColor)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('OK'),
+        ),
+      ],
+    );
+  }
 }
 
 class _SectionHeader extends StatelessWidget {
