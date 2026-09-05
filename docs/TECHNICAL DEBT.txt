@@ -2,7 +2,7 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-09-05 (Phase 4 - Day 3-4: Statistics Dashboard UI & Charts)
+Update  : 2026-09-05 (Phase 4 - Day 6-7: Settings Repository & Persistence)
 ------------------------------------------------------------------------------
 
 TD-QF-001 | Skema settings vs TDD: kolom fsrs_retention_threshold,
@@ -333,8 +333,11 @@ TD-QF-013 | (BARU) Settings UI skeleton (Day 5) menampilkan nilai-nilai
            (users.device_tier) via query langsung di SettingsScreen.
            Dampak: perubahan nilai di hari ini tidak disimpan; layar adalah
            kerangka tampilan saja.
-           Status : OPEN (diterima untuk skeleton; SettingsRepository +
-           persistence ada di Day 6-7 sesuai roadmap).
+           Status : FIXED (2026-09-05, Day 6-7)
+           Catatan: Day 6-7 menggantikan seluruh nilai dengan data live dari
+           SettingsRepositoryImpl (getSettings), implementasi modal save
+           updateSetting, persistence toggle, dan real-time theme. Lihat
+           VALIDASI PHASE 4 Day 6-7 di bagian bawah register ini.
 
 TD-QF-004 | Ditinjau ulang hari ini terkait "Tampilan audio settings":
            Recording Bitrate tile kini tampil (64 kbps, placeholder) terlepas
@@ -411,5 +414,71 @@ RINGKASAN STATUS PHASE 3 (per Day 20)
               (TD-QF-011) dan GC file audio yatim.
             * Cakupan UI/presentation audio masih rendah (review_screen,
               recording_widget, qari_selector_widget belum ter-cover test).
+===============================================================================
+
+===============================================================================
+VALIDASI PHASE 4 (2026-09-05, Day 6-7 — Settings Repository & Persistence)
+===============================================================================
+
+TD-QF-013 | FIXED (2026-09-05, Day 6-7) -> nilai settings kini live dari
+           SettingsRepositoryImpl.getSettings('default-user') via FutureBuilder;
+           modal pilihan (Language/Theme/Target Retention/Max Stability/Bitrate)
+           memanggil updateSetting pada Save; toggle autoplay & waveform
+           dipersist langsung; real-time theme (light/dark) dipakai seluruh app
+           via QFlowApp themeMode (darkTheme) tanpa restart.
+           Yang TIDAK berubah dari Day 5: masih ada beberapa nilai/aksi "Coming
+           soon" di grup ACTIONS (Export/Import/About) dan language hanya
+           mengubah nilai tersimpan (i18n penuh ke Day 8).
+
+TD-QF-014 | (BARU) Field SettingsModel.fsrsMaxStability TIDAK memiliki kolom
+           di migrations/V001_initial_schema.sql (tidak ada fsrs_max_stability
+           di tabel settings/users; tabel settings hanya punya
+           fsrs_target_retention, users hanya punya fsrs_retention_threshold).
+           Dampak: nilai Max Stability (default 36.0) hanya divalidasi oleh
+           updateSetting (ruang 10.0..50.0) dan TIDAK dipersist ke DB; masih
+           ada di model/UI sebagai nilai tampilan.
+           Status : OPEN (accepted untuk MVP; kolom fsrs_max_stability perlu
+           dimigrasi di V002 bila fitur diaktifkan penuh).
+           Catatan: pemetaan persistensi SettingsModel ke tabel:
+           language/theme/fsrs_target_retention/autoplay -> settings;
+           recording_bitrate_kbps/waveform_display_enabled -> users
+           (kolom tsb TIDAK ada di tabel settings, TD-QF-001 sudah mendokumentasi
+           pemisahan skema).
+
+CATATAN HARI 6-7 (kejujuran, tidak halusinasi):
+        - flutter analyze : No issues found (2x run: 17.7s pertama, 5.4s
+          setelah perbaikan model).
+        - flutter test    : All tests passed! (150 tests) = 134 lama +
+          16 test baru settings_repository_test.
+        - Fix selama validasi: test 'getSettings returns defaults' gagal
+          karena implementasi awal fromMap memakai rangkaian || yang
+          mengembalikan false saat kolom absen (audioAutoplay expected true,
+          actual false). Diperbaiki dengan helper _readBool yang fallback ke
+          default bila semua kolom tidak ada.
+        - fsrsMaxStability tidak dipersist (TD-QF-014). 1 test khusus
+          'validates but is NOT persisted (schema gap)' dikunci agar gap skema
+          ini tetap terlihat (bukan halusinasi persistensi).
+        - Widget test settings_screen (10 kasus roadmap Day 8) BELUM dikerjakan
+          hari ini (implementasi modal penuh di Day 8); cakupan UI/presentation
+          tetap rendah.
+
+===============================================================================
+RINGKASAN STATUS PHASE 4 (per Day 6-7)
+===============================================================================
+        - Day 1-2  : Statistics Repository & SQL Aggregations : SELESAI [x]
+        - Day 3-4  : Statistics Dashboard UI & Charts         : SELESAI [x]
+        - Day 5    : Settings UI Skeleton & Navigation        : SELESAI [x]
+        - Day 6-7  : Settings Repository & Persistence        : SELESAI [x]
+                      (SettingsModel DTO, SettingsRepositoryImpl CRUD +
+                       validasi, FutureBuilder load real data, modal save
+                       updateSetting, real-time theme light/dark)
+        - flutter analyze : No issues found.
+        - flutter test    : 150/150 passing (134 + 16 settings).
+        - Yang BELUM tercapai (target berikutnya):
+            * Modal penuh + preview + i18n (Day 8) dan widget test
+              settings_screen/stats_screen + theme awareness.
+            * Kolom fsrs_max_stability bila fitur aktif (TD-QF-014, V002).
+            * Verifikasi performance render di perangkat fisik T1/T2/T3
+              (TD-QF-005).
 ================================================================================
 

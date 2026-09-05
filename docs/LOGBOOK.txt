@@ -1930,3 +1930,128 @@ REFERENSI: output langkah 7 hari ini.
 -------------------------------------------------------------------------------
 AKHIR LOGBOOK PHASE 4 DAY 5
 ==============================================================================
+
+==============================================================================
+PHASE 4 DAY 6-7 — SETTINGS REPOSITORY & PERSISTENCE (2026-09-05)
+==============================================================================
+REFERENSI LOG FULL: phase4_day6-7_full.log (output penuh).
+
+TASK A: Buat SettingsModel DTO (lib/domain/entities/settings_model.dart)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - class SettingsModel (immutable, const):
+            * Fields: languageCode, themeMode, fsrsTargetRetention,
+              fsrsMaxStability, audioAutoplay, audioRecordingBitrate,
+              audioWaveformDisplay + konstanta DEFAULT.
+        - copyWith untuk update parsial; fromMap/toMap lengkap.
+        - fromMap: _readBool helper (dukung int 0/1, bool, String) dan
+          fallback ke default bila kolom absen (fix: || chain sebelumnya
+          mengembalikan false saat kolom kosong).
+        - PERSISTENSI MAPPING (honest, sesuai schema V001):
+            languageCode/themeMode/fsrsTargetRetention/audioAutoplay  -> settings
+            audioRecordingBitrate/audioWaveformDisplay                 -> users
+            fsrsMaxStability          -> TIDAK ADA kolom di V001 (TD-QF-014).
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+
+TASK B: Buat SettingsRepositoryImpl (lib/data/repositories/settings_repository_impl.dart)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - class SettingsRepositoryImpl(Database db):
+            * getSettings(String userId) -> SettingsModel:
+              baca settings (row tunggal per user) + users
+              (recording_bitrate_kbps, waveform_display_enabled),
+              gabung ke map -> fromMap. Empty -> defaults.
+            * updateSetting(userId, key, value):
+              VALIDASI: languageCode id/en/ar; themeMode light/dark;
+              fsrsTargetRetention 0.6..0.99; fsrsMaxStability 10..50;
+              audioRecordingBitrate 32/64/96/128; bool untuk toggles.
+              Tulis ke settings/users sesuai pemetaan; throws
+              SettingsValidationError bila invalid / row tidak ada /
+              key tak dikenal. fsrsMaxStability hanya divalidasi
+              (tidak dipersist, TD-QF-014). Update updated_at/unix.
+            * resetSettings(userId): restore default di settings
+              (language_code, theme_mode, fsrs_target_retention,
+              autoplay_qari_audio) + users (recording_bitrate_kbps,
+              waveform_display_enabled).
+        - class SettingsValidationError implements Exception.
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+
+TASK C: Update SettingsScreen dengan data real (lib/presentation/pages/settings_screen.dart)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - FutureBuilder<SettingsModel> memuat SettingsRepositoryImpl
+          .getSettings('default-user'); loading spinner saat belum done.
+        - Semua nilai kini REAL dari DB (bukan hardcoded): language,
+          theme, target retention, max stability, bitrate, autoplay
+          switch, waveform switch.
+        - Modal pilihan (RadioGroup) dengan tombol Cancel/Save untuk
+          Language (id/en/ar), Theme (light/dark), Target Retention
+          (0.70/0.80/0.90/0.95), Max Stability (10/20/36/50), Bitrate
+          (32/64/96/128). Save -> updateSetting -> reload -> notifikasi.
+        - Toggle autoplay/waveform persist via updateSetting langsung.
+        - Error update -> SnackBar 'Failed to save <key>: <err>'.
+
+TASK D: Real-time theme application (main.dart + main_scaffold.dart)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - QFlowApp -> StatefulWidget; state ThemeMode (light default).
+        - initState memuat theme tersimpan (getSettings) via callback.
+        - darkTheme + themeMode diset; SettingsScreen -> onSettingsChanged
+          -> MainScaffold -> QFlowApp setState (tanpa Provider; setState
+          rebuild sesuai opsi instruksi).
+        - CATATAN HONEST: i18n penuh belum ada; 'language' mengubah
+          nilai tersimpan + subtitle, terjemahan UI penuh di Day 8.
+
+TASK E: Unit test (test/domain/usecases/settings_repository_test.dart)
+STATUS  : SELESAI [x] (16 test > minimal 8)
+
+LABOR   :
+        - sqflite_common_ffi in-memory, tabel minimal settings + users.
+        - getSettings (2): defaults saat kosong; baca nilai persist.
+        - updateSetting validation (5): reject language/theme/retention/
+          max-stability+unknown key/bitrate invalid.
+        - updateSetting persistence (8): language/theme/retention/
+          autoplay/bitrate/waveform persist; maxStability valid tapi
+          TIDAK dipersist (TD-QF-014); throw bila row tidak ada.
+        - resetSettings (1): restore semua default di settings+users.
+HASIL VERIFIKASI:
+        - flutter test test/domain/usecases/settings_repository_test.dart: 16/16 PASS.
+
+TASK F: Verifikasi penuh (via cmd.exe, TD-QF-007)
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter analyze"
+          -> No issues found! (17.7s lalu 5.4s setelah fix model).
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter test"
+          -> All tests passed! (150 tests) = 134 lama + 16 settings.
+        - PERBAIKAN selama validasi (honest): test pertama gagal pada
+          getSettings defaults (audioAutoplay expected true, actual false)
+          karena implementasi awal fromMap memakai || chain yang false
+          saat kolom absen; diperbaiki dengan _readBool fallback ke default.
+REFERENSI: phase4_day6-7_full.log (output penuh langkah 5).
+
+TASK G: Update LOGBOOK & TECHNICAL DEBT
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - docs/LOGBOOK.txt  : entry ini ditambahkan.
+        - docs/TECHNICAL DEBT.txt : TD-QF-013 ditandai FIXED; TD-QF-014
+          (BARU) dicatat untuk fsrs_max_stability tanpa kolom di V001.
+
+TASK H: Commit
+STATUS  : SELESAI [x]
+
+LABOR   :
+        - git add . && git commit -m 'feat: Phase 4 Day 6-7 - Settings Repository and Persistence'
+REFERENSI: output langkah 7 hari ini.
+
+------------------------------------------------------------------------------
+AKHIR LOGBOOK PHASE 4 DAY 6-7
+==============================================================================

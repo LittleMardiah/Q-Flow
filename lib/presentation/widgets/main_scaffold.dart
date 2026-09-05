@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../../domain/entities/settings_model.dart';
 import '../pages/home_screen.dart';
 import '../pages/settings_screen.dart';
 import '../pages/stats_screen.dart';
 
 class MainScaffold extends StatefulWidget {
   final Database? db;
+  final ValueChanged<SettingsModel>? onSettingsChanged;
 
-  const MainScaffold({super.key, this.db});
+  const MainScaffold({super.key, this.db, this.onSettingsChanged});
 
   @override
   State<MainScaffold> createState() => _MainScaffoldState();
@@ -36,7 +38,10 @@ class _MainScaffoldState extends State<MainScaffold> {
           HomeScreen(db: widget.db),
           _StudyPlaceholderScreen(),
           StatsScreen(db: widget.db),
-          SettingsScreen(db: widget.db),
+          SettingsScreen(
+            db: widget.db,
+            onSettingsChanged: widget.onSettingsChanged,
+          ),
         ],
       ),
       bottomNavigationBar: BottomNavigationBar(
