@@ -33,6 +33,33 @@ void main() {
       expect(result, greaterThanOrEqualTo(1.0));
     });
 
+    test('q=4 (Good) uses 1.6 - 0.4*D - 0.15*R multiplier', () {
+      const double stability = 10.0;
+      const double difficulty = 0.5;
+      const double retention = 0.9;
+      final double result = FSRSCalculator.calculateStability(
+        stability,
+        4,
+        difficulty,
+        retention,
+      );
+      final double expected = stability *
+          (1.6 - 0.4 * difficulty - 0.15 * retention);
+      expect(result, closeTo(expected, 1e-9));
+      expect(result, closeTo(12.65, 1e-9));
+    });
+
+    test('q=2 (Hard correct) keeps stability unchanged (1.0x multiplier)', () {
+      const double stability = 100.0;
+      final double result = FSRSCalculator.calculateStability(
+        stability,
+        2,
+        0.5,
+        0.9,
+      );
+      expect(result, closeTo(100.0, 1e-9));
+    });
+
     test('q=3 uses 1.26 multiplier', () {
       const double stability = 100.0;
       final double result = FSRSCalculator.calculateStability(
@@ -86,6 +113,16 @@ void main() {
       final double expected = 2.2 * 1.26;
       expect(result, closeTo(expected, 1e-9));
     });
+
+    test('stability = 0 clamps result to minimum stability 1.0', () {
+      final double result = FSRSCalculator.calculateStability(
+        0.0,
+        3,
+        0.5,
+        0.9,
+      );
+      expect(result, 1.0);
+    });
   });
 
   group('FSRSCalculator.calculateDifficulty', () {
@@ -97,6 +134,16 @@ void main() {
     test('q=3 keeps difficulty unchanged', () {
       final double result = FSRSCalculator.calculateDifficulty(0.5, 3);
       expect(result, closeTo(0.5, 1e-9));
+    });
+
+    test('q=4 (Good) decreases difficulty by 0.04', () {
+      final double result = FSRSCalculator.calculateDifficulty(0.5, 4);
+      expect(result, closeTo(0.46, 1e-9));
+    });
+
+    test('q=2 (Hard correct) increases difficulty by 0.05', () {
+      final double result = FSRSCalculator.calculateDifficulty(0.5, 2);
+      expect(result, closeTo(0.55, 1e-9));
     });
 
     test('q=0 increases difficulty by 0.15', () {
@@ -147,6 +194,17 @@ void main() {
         10.0,
         0.0,
       );
+      expect(result, closeTo(0.9, 1e-9));
+    });
+
+    test('stability = 0 with any elapsed days returns retention unchanged '
+        '(no NaN)', () {
+      final double result = FSRSCalculator.calculateRetention(
+        0.9,
+        1e9,
+        0.0,
+      );
+      expect(result.isNaN, isFalse);
       expect(result, closeTo(0.9, 1e-9));
     });
   });

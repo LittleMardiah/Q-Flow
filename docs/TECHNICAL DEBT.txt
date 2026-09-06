@@ -647,6 +647,31 @@ TD-QF-018 | TUTORIAL TIDAK REOPENABLE DARI HELP.
            biasa, bukan first-run).
 
 ===============================================================================
+VALIDASI PHASE 5 WEEK 6 (2026-09-06 — Unit Testing Foundation & DRP Setup)
+===============================================================================
+
+TD-QF-005 | Benchmark (test/performance/benchmark_suite.dart) berjalan di
+           host (sqflite_common_ffi di WSL/Windows), bukan di hardware asli.
+           Ditinjau ulang hari ini (Phase 5 Week 6): tetap OPEN & valid.
+           Semua target p95 terpenuhi di host (due 0.5-0.8ms vs 40ms) namun
+           itu baseline, bukan angka produksi. Verifikasi di perangkat fisik
+           T1/T2/T3 adalah bagian device matrix validation Week 7 dan
+           mandatori sebelum release (Week 9 go/no-go). Tidak ada perubahan
+           pada benchmark hari ini.
+           Kaitan: DRP-10 (device tier mismatch) menggunakan tier yang sama.
+
+TD-QF-017 | KOLOM BARU TANPA VERSIONED MIGRATION RUNNER.
+           Ditinjau ulang hari ini (Phase 5 Week 6): tetap OPEN & diterima
+           untuk MVP. Pola "cek + ALTER" di database_init masih berdiri
+           (tidak ada kolom baru di Week 6, jadi tidak ada penambahan debt).
+           Dampak langsung terhadap DRP-04 (FSRS Schema Mismatch / Migration
+           Failure, HIGH/P0): tanpa runner versi, kegagalan migrasi lebih
+           sulit dilokalisasi. Test harness DRP framework (test/drp/) sudah
+           menyediakan skenario DRP-04 untuk simulasi di Week 7; runner
+           migrasi versi tetap diusulkan V1.1.
+===============================================================================
+
+===============================================================================
 RINGKASAN STATUS PHASE 4 (per Day 11-13)
 ===============================================================================
         - Day 1-2  : Statistics Repository & SQL Aggregations : SELESAI [x]

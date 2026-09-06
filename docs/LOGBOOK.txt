@@ -2057,6 +2057,150 @@ AKHIR LOGBOOK PHASE 4 DAY 9-10
 ==============================================================================
 
 ==============================================================================
+LOGBOOK Q-FLOW — PHASE 5 WEEK 6 (OVERLAP): UNIT TESTING FOUNDATION & DRP SETUP
+==============================================================================
+FASE    : Phase 5 Week 6 (Days 1-5 overlap)
+TANGGAL : 2026-09-06
+GIT     : HEAD e3d845e (Phase 4 Day 11-13) -> Week 6 commit
+LOG     : phase5_week6_full.log
+STATUS  : PRESYARAT Phase 1-4 SELESAI (190/190 test passing)
+------------------------------------------------------------------------------
+
+TASK 1: Review & Validasi Unit Test Existing (baseline)
+STATUS : SELESAI [x]
+
+LABOR   :
+        - flutter analyze  -> "No issues found! (ran in 4.3s)".
+        - flutter test     -> All tests passed! (190 tests) -> baseline
+          konfirmasi 190/190 seperti catatan exit Phase 4.
+        - flutter test --coverage -> lcov.info 43 file lib (100% file
+          tercantum). Line coverage 1469/2980 = 49.30%. Catatan jujur:
+          target roadmap global >=80% BELUM terpenuhi; inti logika domain
+          tinggi (fsrs_calculator 100%, lihat TASK 2), yang menarik rata-rata
+          ke bawah adalah presentation/widgets & wrapper infra (audio, seeds)
+          yang belum di-cover penuh. Ditargetkan naik di Week 7 (integration
+          & widget test lanjutan).
+
+TASK 2: Lengkapi FSRS Unit Test (min 15 scenarios)
+        (test/domain/usecases/fsrs_calculator_test.dart)
+STATUS : SELESAI [x]
+
+LABOR   :
+        - Sebelum: 18 test (sudah di atas min 15 roadmap Day 1-2).
+        - Ditambahkan 6 test untuk menutup celah yang diminta roadmap:
+            * q=4 (Good) multiplier: 1.6 - 0.4*D - 0.15*R (D=0.5, R=0.9 ->
+              S*1.265 = 12.65).
+            * q=2 (Hard correct): multiplier 1.0x -> stability tidak berubah.
+            * stability = 0: calculateStability ter-clamp ke min stability 1.0.
+            * difficulty q=4 -> -0.04 (0.5 -> 0.46).
+            * difficulty q=2 -> +0.05 (0.5 -> 0.55).
+            * retention stability = 0 dengan elapsedDays besar -> tetap
+              mengembalikan retention input (guard div-by-zero, tidak NaN).
+        - Setelah: 24 test FSRS, semua passing. fsrs_calculator.dart coverage
+          31/31 = 100% (dari lcov.info).
+        - Catatan jujur (tidak halusinasi): roadmap menyebut multiplier
+          nominal 1.77/1.35/0.77 untuk q=5/4/2; implementasi memakai rumus
+          variabel (2.0-0.5D-0.2R dll). Test ditulis terhadap rumus
+          IMPLEMENTASI yang sudah tervalidasi Phase 1 (bukan nominal roadmap),
+          agar tidak ada assert fiktif.
+
+TASK 3: Validasi NLP Unit Test (min 25 scenarios)
+        (test/domain/services/nlp_service_test.dart)
+STATUS : SELESAI [x]
+
+LABOR   :
+        - Jumlah test: 42 (di atas min 25+ roadmap Day 3-4).
+        - Cakupan: HarakatStripper 15 (A1-A15), Levenshtein.distance 6
+          (B1-B6), Levenshtein.ratio 4 (C1-C4), Threshold/TextMatcher 6
+          (D1-D6), ReviewRepositoryImpl.validateAnswer 2 (R1-R2),
+          ClozeDeletionParser 6 (E1-E6), ClozeMatcher 3 (E7-E9).
+        - Semua passing: 42/42 (verifikasi terpisah via flutter test
+          test/domain/services/nlp_service_test.dart).
+        - Tidak ada penambahan diperlukan.
+
+TASK 4: DRP Scenario Testing Framework (Day 5 I/O)
+        (test/drp/drp_scenarios.dart + test/drp/drp_scenarios_test.dart)
+STATUS : SELESAI [x] (framework; eksekusi penuh di Week 7)
+
+LABOR   :
+        - Folder test/drp/ dibuat.
+        - test/drp/drp_scenarios.dart:
+            * Daftar KANONIK 12 skenario DRP (sumber: docs/DRP.md §3.1,
+              diperkaya matrix ROADMAP FASE 5 Day 5):
+              DRP-01 SQLite Database Corruption (CRITICAL/P0)
+              DRP-02 Accidental Full Data Deletion (CRITICAL/P0)
+              DRP-03 Device Storage Full (HIGH/P1)
+              DRP-04 FSRS Schema Mismatch / Migration Failure (HIGH/P0)
+              DRP-05 Audio File Corruption - User Recording (HIGH/P1)
+              DRP-06 WAL File Corruption (HIGH/P0)
+              DRP-07 Memory Leak in Audio Processing (MEDIUM/P1)
+              DRP-08 App Crash on Large Dataset 2000+ cards (MEDIUM/P1)
+              DRP-09 Incorrect Soft-Delete Flag Corruption (MEDIUM/P0)
+              DRP-10 Device Tier Misconfiguration / PRAGMA Mismatch (LOW/P1)
+              DRP-11 Qari Reference Audio Missing (LOW/P1)
+              DRP-12 Settings Table Corruption (LOW/P1)
+              Setiap skenario membawa id, name, category, severity, priority,
+              recovery, rootCause, detectionSignals.
+            * DrpResult + DrpScenario.withResult untuk merekam hasil drill
+              Week 7 tanpa memutasi deskripsi.
+            * DrpSimulator (helper infrastruktur, tidak menyentuh DB dev):
+              - corruptDatabaseFile(File)   -> DRP-01 (garbage/truncate).
+              - corruptWalFile(File)        -> DRP-06.
+              - simulateWalLock(File)       -> DRP-06 (artifact -wal/-shm/.lockfile).
+              - freeSpaceBytes(Directory)   -> DRP-03 best-effort.
+              - simulateStorageFull(dir, cfg, cap) -> DRP-03 kuota deterministik.
+        - test/drp/drp_scenarios_test.dart: 11 test validasi framework
+          (emergence check, BUKAN eksekusi drill penuh):
+          - registry 12 skenario, ID unik, metadata lengkap.
+          - coverage penuh DRP.md §3.1 (12 nama dicocokkan).
+          - P0 teridentifikasi (DRP-01/02/04/06/09).
+          - withResult immutable (executed copy, sumber tidak berubah).
+          - simulator DRP-01: korupsi deterministik + missing-file throw.
+          - simulator DRP-06: artifact WAL lock dibuat.
+          - simulator DRP-03: kuota cap -> DrpSimulationException; deterministik.
+        - Deliberately belum dibuat (jujur): drp_recovery_procedures.md
+          (runbook) & snapshot DB baseline -> dieksekusi bersamaan drill
+          penuh di Week 7.
+
+TASK 5: Verifikasi Penuh (via cmd.exe, TD-QF-007)
+STATUS : SELESAI [x]
+
+LABOR   :
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter analyze"
+          -> "No issues found! (ran in 7.2s)".
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter test"
+          -> "All tests passed!" (207 tests) = 190 lama + 6 FSRS + 11 DRP.
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter test --coverage"
+          -> line coverage tetap 1469/2980 = 49.30% (fsrs_calculator sudah
+          100%; test baru DRP tidak menyentuh lib; coverage global BELUM >=80%,
+          dicatat sebagai pe-erjaan Week 7).
+        - Output penuh semua command di-phase5_week6_full.log.
+
+TASK 6: Update LOGBOOK & TECHNICAL DEBT
+STATUS : SELESAI [x]
+
+LABOR   :
+        - docs/LOGBOOK.txt  : entry ini ditambahkan.
+        - docs/TECHNICAL DEBT.txt : TD-QF-005 & TD-QF-017 ditinjau ulang:
+            * TD-QF-005 (benchmark T3 fisik): tetap OPEN — benchmark host
+              belum bisa divalidasi di perangkat T1/T2/T3; mandatori
+              sebelum release (Week 7-8, device matrix).
+            * TD-QF-017 (versioned migration runner): tetap OPEN — pola
+              "cek + ALTER" masih dipakai (database_init); runner migrasi
+              diusulkan V1.1. Terkait DRP-04 (schema mismatch).
+
+TASK 7: Commit
+STATUS : SELESAI [x]
+
+LABOR   :
+        - git add .
+        - git commit -m 'feat: Phase 5 Week 6 - Unit Testing Foundation and DRP Setup'
+
+------------------------------------------------------------------------------
+AKHIR LOGBOOK PHASE 5 WEEK 6
+==============================================================================
+
+==============================================================================
 PHASE 4 DAY 11-13 — ONBOARDING & TUTORIAL (F015) + PHASE 4 EXIT (2026-09-06)
 ==============================================================================
 
