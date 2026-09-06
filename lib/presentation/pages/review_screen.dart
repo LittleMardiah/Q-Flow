@@ -23,6 +23,8 @@ class _ReviewItem {
   final String? surah;
   final int? ayahStart;
   final String? qariAudioUrl;
+  final bool isFrozen;
+  final String? frozenUntilIso;
 
   const _ReviewItem({
     required this.id,
@@ -32,6 +34,8 @@ class _ReviewItem {
     this.surah,
     this.ayahStart,
     this.qariAudioUrl,
+    this.isFrozen = false,
+    this.frozenUntilIso,
   });
 }
 
@@ -67,6 +71,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
   bool? _syncWithinSla;
   String? _qariAudioPath;
   String? _syncError;
+  int _frozenCount = 0;
+  bool _forceReview = false;
 
   @override
   void initState() {
@@ -98,6 +104,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       _syncWithinSla = null;
       _qariAudioPath = null;
       _syncError = null;
+      _frozenCount = 0;
     });
 
     final Database? db = widget.db;
@@ -112,14 +119,25 @@ class _ReviewScreenState extends State<ReviewScreen> {
     _audioRepository ??= AudioRepositoryImpl(db: db);
 
     try {
-      _ReviewItem? next = await _fetchNextDue(db);
+      final _ReviewItem? next = _forceReview
+          ? await _fetchNextFrozen(db)
+          : await _fetchNextDue(db);
+
+      int frozenCount = 0;
+      if (next == null) {
+        frozenCount = await _getFrozenCount(db);
+      }
+
       setState(() {
         _loading = false;
         _current = next;
+        _frozenCount = frozenCount;
+        _forceReview = false;
       });
     } catch (e) {
       setState(() {
         _loading = false;
+        _forceReview = false;
         _error = 'Failed to load card: $e';
       });
     }
@@ -163,6 +181,72 @@ class _ReviewScreenState extends State<ReviewScreen> {
       ayahStart: row['ayah_start'] as int?,
       qariAudioUrl: row['qari_audio_url'] as String?,
     );
+  }
+
+  Future<int> _getFrozenCount(Database db) async {
+    final int now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final List<Map<String, Object?>> result = await db.rawQuery(
+      '''
+      SELECT COUNT(*) as cnt FROM cards
+      WHERE deck_id = ?
+        AND frozen_until_unix IS NOT NULL
+        AND frozen_until_unix > ?
+        AND is_deleted = 0
+      ''',
+      <Object?>[widget.deckId, now],
+    );
+    return Sqflite.firstIntValue(result) ?? 0;
+  }
+
+  Future<_ReviewItem?> _fetchNextFrozen(Database db) async {
+    final int now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final List<Map<String, Object?>> rows = await db.query(
+      'cards',
+      columns: <String>[
+        'id',
+        'front_text',
+        'back_text',
+        'qari_id',
+        'surah',
+        'ayah_start',
+        'qari_audio_url',
+        'frozen_until',
+      ],
+      where: '''
+        deck_id = ?
+        AND frozen_until_unix IS NOT NULL
+        AND frozen_until_unix > ?
+        AND is_deleted = 0
+      ''',
+      whereArgs: <Object?>[widget.deckId, now],
+      orderBy: 'frozen_until_unix ASC',
+      limit: 1,
+    );
+
+    if (rows.isEmpty) {
+      return null;
+    }
+
+    final Map<String, Object?> row = rows.first;
+    return _ReviewItem(
+      id: row['id'] as String,
+      frontText: row['front_text'] as String? ?? '',
+      backText: row['back_text'] as String? ?? '',
+      qariId: row['qari_id'] as String?,
+      surah: row['surah'] as String?,
+      ayahStart: row['ayah_start'] as int?,
+      qariAudioUrl: row['qari_audio_url'] as String?,
+      isFrozen: true,
+      frozenUntilIso: row['frozen_until'] as String?,
+    );
+  }
+
+  void _onForceReview() {
+    if (_loading) {
+      return;
+    }
+    setState(() => _forceReview = true);
+    _loadNextCard();
   }
 
   Future<void> _submitScore(int score) async {
@@ -426,6 +510,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
     final _ReviewItem? current = _current;
     if (current == null) {
+      if (_frozenCount > 0) {
+        return _buildFrozenEmptyState();
+      }
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
@@ -441,6 +528,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
       padding: const EdgeInsets.all(16),
       child: Column(
         children: <Widget>[
+          if (current.isFrozen)
+            _FrozenReviewBanner(frozenUntil: current.frozenUntilIso),
           Card(
             elevation: 3,
             child: Padding(
@@ -580,6 +669,39 @@ class _ReviewScreenState extends State<ReviewScreen> {
     );
   }
 
+  Widget _buildFrozenEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(Icons.ac_unit, size: 48, color: Color(0xFFE65100)),
+            const SizedBox(height: 12),
+            Text(
+              '$_frozenCount card(s) are frozen until the backlog interval '
+              'expires.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'You can override the freeze and review a frozen card now.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _onForceReview,
+              icon: const Icon(Icons.flash_on),
+              label: const Text('Force Review'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildScoreButtons() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -646,6 +768,42 @@ class _SyncResultBadge extends StatelessWidget {
               label,
               style: TextStyle(
                 color: color,
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FrozenReviewBanner extends StatelessWidget {
+  final String? frozenUntil;
+
+  const _FrozenReviewBanner({this.frozenUntil});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF3E0),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFFB74D)),
+      ),
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.ac_unit, color: Color(0xFFE65100)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Force review — this card is frozen until '
+              '${frozenUntil ?? 'later'}.',
+              style: const TextStyle(
+                color: Color(0xFFE65100),
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
               ),

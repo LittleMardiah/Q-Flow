@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart';
 import '../../data/repositories/settings_repository_impl.dart';
 import '../../domain/entities/settings_model.dart';
 import '../widgets/settings_tile.dart';
+import 'import_export_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   final Database? db;
@@ -249,6 +250,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  void _openImportExport() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ImportExportScreen(db: widget.db),
+      ),
+    );
+  }
+
   static String _tierLabel(String tier) {
     switch (tier) {
       case 'T1':
@@ -350,13 +359,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 icon: Icons.upload_file,
                 title: 'Export Deck',
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => _showComingSoon('Export Deck'),
+                onTap: _openImportExport,
               ),
               SettingsTile(
                 icon: Icons.download,
                 title: 'Import Deck',
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => _showComingSoon('Import Deck'),
+                onTap: _openImportExport,
               ),
               SettingsTile(
                 icon: Icons.info_outline,

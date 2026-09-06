@@ -39,6 +39,7 @@ class DatabaseInit {
     debugPrint('Detected device tier: $deviceTier');
 
     await createDefaultUser(db, deviceTier);
+    await createSampleDeck(db);
     await createDefaultSettings(db);
 
     _database = db;
@@ -117,6 +118,120 @@ class DatabaseInit {
       'updated_at': nowIso,
       'created_at_unix': nowUnix,
       'updated_at_unix': nowUnix,
+    });
+  }
+
+  /// F015: Buat sample deck "Vocabulary" (5 cards Quranic) pada first run.
+  ///
+  /// Idempotent: hanya dibuat bila belum ada deck aktif bernama "Vocabulary"
+  /// untuk default user. Dipanggil dari [initDatabase] setelah
+  /// [createDefaultUser].
+  static Future<void> createSampleDeck(Database db) async {
+    final List<Map<String, Object?>> existing = await db.query(
+      'decks',
+      columns: const <String>['id'],
+      where: 'user_id = ? AND name = ? AND is_deleted = 0',
+      whereArgs: const <Object?>[_defaultUserId, 'Vocabulary'],
+      limit: 1,
+    );
+
+    if (existing.isNotEmpty) {
+      return;
+    }
+
+    final DateTime now = DateTime.now();
+    final String nowIso = now.toIso8601String();
+    final int nowUnix = now.millisecondsSinceEpoch ~/ 1000;
+    final String deckId = const Uuid().v4();
+
+    const List<Map<String, Object>> sampleCards = <Map<String, Object>>[
+      <String, Object>{
+        'front': 'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ',
+        'back': 'In the name of Allah, the Entirely Merciful, the Especially Merciful',
+        'qari_id': 'qari-001',
+        'harakat_preserved': 1,
+      },
+      <String, Object>{
+        'front': 'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ',
+        'back': 'All praise is due to Allah, Lord of the worlds',
+        'qari_id': 'qari-001',
+        'harakat_preserved': 1,
+      },
+      <String, Object>{
+        'front': 'الرَّحْمَنِ',
+        'back': 'The Entirely Merciful',
+        'qari_id': 'qari-001',
+        'harakat_preserved': 1,
+      },
+      <String, Object>{
+        'front': 'الرَّحِيمِ',
+        'back': 'The Especially Merciful',
+        'qari_id': 'qari-001',
+        'harakat_preserved': 1,
+      },
+      <String, Object>{
+        'front': 'مَالِكِ يَوْمِ الدِّينِ',
+        'back': 'Master of the Day of Judgment',
+        'qari_id': 'qari-001',
+        'harakat_preserved': 1,
+      },
+    ];
+
+    await db.transaction((Transaction txn) async {
+      await txn.insert('decks', <String, Object?>{
+        'id': deckId,
+        'user_id': _defaultUserId,
+        'name': 'Vocabulary',
+        'description': 'Sample deck untuk berlatih kosa kata Al-Quran.',
+        'category': 'vocabulary',
+        'color_hex': '#3498DB',
+        'icon_emoji': '📚',
+        'total_cards': sampleCards.length,
+        'due_cards': sampleCards.length,
+        'new_cards': sampleCards.length,
+        'cards_reviewed_today': 0,
+        'daily_limit_cards': 20,
+        'fsrs_request_retention': 0.9,
+        'fsrs_max_increase': 1.5,
+        'deck_version': 1,
+        'source_format': 'json',
+        'id_sync_status': 'local',
+        'created_at': nowIso,
+        'updated_at': nowIso,
+        'created_at_unix': nowUnix,
+        'updated_at_unix': nowUnix,
+        'is_deleted': 0,
+      });
+
+      final Batch batch = txn.batch();
+      for (final Map<String, Object> card in sampleCards) {
+        batch.insert('cards', <String, Object?>{
+          'id': const Uuid().v4(),
+          'deck_id': deckId,
+          'user_id': _defaultUserId,
+          'front_text': card['front'],
+          'back_text': card['back'],
+          'qari_id': card['qari_id'],
+          'harakat_preserved': card['harakat_preserved'],
+          'fsrs_stability_days': 1.0,
+          'fsrs_difficulty': 0.5,
+          'fsrs_retention_prob': 0.95,
+          'fsrs_reps': 0,
+          'fsrs_lapses': 0,
+          'is_new': 1,
+          'is_suspended': 0,
+          'is_buried': 0,
+          'next_review_at': nowIso,
+          'next_review_at_unix': nowUnix,
+          'id_sync_status': 'local',
+          'created_at': nowIso,
+          'updated_at': nowIso,
+          'created_at_unix': nowUnix,
+          'updated_at_unix': nowUnix,
+          'is_deleted': 0,
+        });
+      }
+      await batch.commit(noResult: true);
     });
   }
 

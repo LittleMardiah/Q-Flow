@@ -2175,12 +2175,166 @@ LABOR   :
           yang dicatat hari ini selain dari yang sudah ada.
 
 TASK G: Commit
-STATUS  : SELESAI [x]
+STATUS   : SELESAI [x]
 
 LABOR   :
         - git add . && git commit -m 'feat: Phase 4 Day 8 - Settings Modals Implementation'
 REFERENSI: output langkah 7 hari ini.
 
-------------------------------------------------------------------------------
+-----------------------------------------------------------------------------
 AKHIR LOGBOOK PHASE 4 DAY 8
+==============================================================================
+
+==============================================================================
+PHASE 4 DAY 9-10 — AMORTISATION FINALIZATION & IMPORT/EXPORT (2026-09-06)
+==============================================================================
+REFERENSI LOG FULL: phase4_day9-10_full.log (output penuh).
+
+TASK 1: Finalisasi Amortisation UI (home_screen banner + Force Review)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - lib/presentation/pages/home_screen.dart:
+            * _loadHomeData() kini memanggil
+              AmortisationService.unfreezeExpiredCards(db, deckId) per deck
+              saat home dimuat (frozen yang sudah lewat kadaluarsa dibersihkan
+              otomatis).
+            * Query agregat menghitung jumlah card ter-freeze
+              (frozen_until_unix > now, is_deleted = 0) + MAX(frozen_until_unix)
+              sebagai tanggal un-freeze.
+            * Banner _FrozenBanner tampil di bagian atas daftar deck bila ada
+              card ter-freeze: "<X> cards frozen until <date> — auto-unfrozen
+              when the interval expires." (kondisi freezable = backlog > 50
+              sesuai F008; card ter-freeze hanya muncul bila backlog > 50).
+        - lib/presentation/pages/review_screen.dart:
+            * State baru _frozenCount (jumlah card frozen deck aktif) dan
+              _forceReview (flag override).
+            * _loadNextCard: bila tidak ada card due -> hitung _frozenCount;
+              bila _forceReview true -> _fetchNextFrozen() (query card frozen
+              terlama via frozen_until_unix ASC).
+            * Empty state baru _buildFrozenEmptyState: menampilkan jumlah
+              card ter-freeze + tombol "Force Review". Saat ditekan -> load
+              card frozen -> tampil banner _FrozenReviewBanner ("Force review —
+              this card is frozen until <date>") di atas front_text.
+            * Skor di-force-review memanggil _submitScore -> submitReview
+              langsung (override frozen; FSRS + amortisation dihitung ulang
+              seperti alur normal). isFrozen/frozenUntilIso ditambahkan pada
+              _ReviewItem.
+
+HASIL VERIFIKASI:
+        - flutter analyze : No issues found.
+
+TASK 2: Import/Export Usecase (lib/domain/usecases/import_export_usecase.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - class ImportExportUsecase(ImportExportRepositoryImpl):
+            Future<String> exportDeckToJson(String deckId)
+            Future<void> importDeckFromJson(String jsonString, String deckName)
+        - helper ImportPreview.fromJsonString -> preview deck_name + card_count
+          tanpa menyentuh DB.
+
+TASK 3: Import/Export Repository
+        (lib/data/repositories/import_export_repository_impl.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - exportDeckToJson: SELECT decks + cards WHERE deck_id = ? dan
+          is_deleted = 0 -> serialize JSON (format_version, deck_name,
+          deck_description, card_count, created_at, cards:
+          [{front, back, qari_id, harakat_preserved}]).
+        - importDeckFromJson: parse JSON, validasi cards array, INSERT decks +
+          cards dengan UUID BARU (deck & tiap card); memetakan
+          harakat_preserved (bool/int -> 0/1); fallback deck_name dari argumen
+          atau payload.
+        - Conflict handling: deckNameExists(name) -> ImportExportResult.existed
+          true bila nama sudah ada; strategi saat ini masih 'new deck'
+          (skema decks.name tidak UNIQUE). Dialog merge/skip/overwrite
+          placeholder untuk V1.1 (TD-QF-016).
+
+TASK 4: Import/Export Screen (lib/presentation/pages/import_export_screen.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - Tabbed Import | Export (DefaultTabController + TabBar).
+        - EXPORT: pilih deck (DropdownButtonFormField dari tabel decks), pilih
+          format JSON/CSV (CSV disabled placeholder -> V1.1), tombol
+          "Download JSON" menyimpan ke Downloads (path_provider
+          getDownloadsDirectory; fallback documents/exports bila null).
+        - IMPORT: paste JSON deck, deck name opsional, tombol Preview
+          (ImportPreview menampilkan deck name + card count), tombol Import ->
+          importDeckFromJson -> SnackBar hasil ("Imported X cards into ...";
+          catatan conflict bila existed). File picker placeholder (V1.1).
+
+TASK 5: Integrasi ke Settings (lib/presentation/pages/settings_screen.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - Grup ACTIONS: tile "Export Deck" & "Import Deck" berubah dari
+          "_showComingSoon" menjadi _openImportExport() ->
+          Navigator.push(ImportExportScreen(db: widget.db)).
+        - "About Q-Flow" tetap coming soon.
+
+TASK 6: Onboarding Sample Deck F015 (lib/data/datasources/local/database_init.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - createSampleDeck(Database db): hanya dibuat bila belum ada deck
+          aktif "Vocabulary" untuk default-user (idempotent), dipanggil dari
+          initDatabase() setelah createDefaultUser.
+        - Deck "Vocabulary" / category 'vocabulary' + 5 cards Quranic
+          (Basmalah, Hamdalah, Ar-Rahman, Ar-Rahim, Malik yaumid-dien)
+          dengan harakat_preserved = 1, qari_id 'qari-001', next_review =
+          sekarang agar langsung bisa direview di first-run.
+        - Integration test tidak terpengaruh: SeedDatabase.seedTestData
+          (reset:true) membersihkan decks sebelum fixture dimuat.
+
+TASK 7: Unit test import/export
+        (test/domain/usecases/import_export_repository_test.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - 13 test:
+            exportDeckToJson (2): skema JSON format_version 1.0 + cards
+              [front, back, qari_id, harakat_preserved]; deck tak ada ->
+              StateError.
+            importDeckFromJson (8): deck baru + UUID baru + existed=false;
+              roundtrip export->import integrity (harakat preserved 0/1);
+              harakat_preserved=false -> 0; conflict existing name -> existed
+              true + deck tetap dibuat (UUID baru); deckName override/fallback;
+              malformed/root-bukan-object/cards-bukan-array -> FormatException.
+            ImportPreview (2): preview benar; input invalid -> FormatException.
+            ImportExportUsecase delegation (1).
+
+TASK 8: Verifikasi penuh (via cmd.exe, TD-QF-007)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter analyze"
+          -> Round 1: 3 issue (unused_catch_clause di import_export_repository,
+             2x deprecated_member_use value: pada DropdownButtonFormField).
+             Diperbaiki (catch tanpa variabel; value: -> initialValue:).
+             Round 2: "No issues found!" (5.1s).
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter test"
+          -> All tests passed! (177 tests) = 164 lama + 13 import/export.
+        - Output penuh kedua command di-phase4_day9-10_full.log.
+
+TASK 9: Update LOGBOOK & TECHNICAL DEBT
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - docs/LOGBOOK.txt  : entry ini ditambahkan.
+        - docs/TECHNICAL DEBT.txt : TD-QF-008 & TD-QF-012 ditinjau ulang
+          (tetap OPEN); TD-QF-015 (CSV placeholder) & TD-QF-016 (conflict
+          placeholder + file picker placeholder) dicatat.
+
+TASK 10: Commit
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - git add .
+        - git commit -m 'feat: Phase 4 Day 9-10 - Amortisation Finalization and Import/Export'
+
+-----------------------------------------------------------------------------
+AKHIR LOGBOOK PHASE 4 DAY 9-10
 ==============================================================================

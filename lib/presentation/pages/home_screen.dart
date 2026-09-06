@@ -1,8 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../../domain/usecases/amortisation_service.dart';
 import '../../domain/usecases/review_service.dart';
 import 'review_screen.dart';
+
+class _HomeData {
+  final List<_DeckRow> decks;
+  final int frozenCards;
+  final DateTime? frozenUntil;
+
+  const _HomeData({
+    required this.decks,
+    required this.frozenCards,
+    this.frozenUntil,
+  });
+}
 
 class _DeckRow {
   final String id;
@@ -34,10 +47,10 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  Future<List<_DeckRow>> _loadDecks() async {
+  Future<_HomeData> _loadHomeData() async {
     final Database? db = widget.db;
     if (db == null) {
-      return const <_DeckRow>[];
+      return const _HomeData(decks: <_DeckRow>[], frozenCards: 0);
     }
 
     final List<Map<String, Object?>> rows = await db.query(
@@ -51,6 +64,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
     for (final Map<String, Object?> row in rows) {
       final String deckId = row['id'] as String;
+
+      // F008 finalization: bersihkan freeze yang sudah lewat kadaluarsanya.
+      await AmortisationService.unfreezeExpiredCards(db, deckId);
+
       final int dueCount = await reviewService.getCardsDueCount(deckId);
       decks.add(
         _DeckRow(
@@ -65,7 +82,29 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
-    return decks;
+    final int now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final List<Map<String, Object?>> frozen = await db.rawQuery(
+      '''
+      SELECT COUNT(*) as cnt, COALESCE(MAX(frozen_until_unix), 0) as mx
+      FROM cards
+      WHERE frozen_until_unix IS NOT NULL
+        AND frozen_until_unix > ?
+        AND is_deleted = 0
+      ''',
+      <Object?>[now],
+    );
+
+    final int frozenCards =
+        (frozen.first['cnt'] as num?)?.toInt() ?? 0;
+    final int maxFrozen = (frozen.first['mx'] as num?)?.toInt() ?? 0;
+
+    return _HomeData(
+      decks: decks,
+      frozenCards: frozenCards,
+      frozenUntil: maxFrozen > 0
+          ? DateTime.fromMillisecondsSinceEpoch(maxFrozen * 1000)
+          : null,
+    );
   }
 
   Future<void> _onDeckTap(_DeckRow deck) async {
@@ -90,10 +129,10 @@ class _HomeScreenState extends State<HomeScreen> {
         icon: const Icon(Icons.add),
         label: const Text('Create New Deck'),
       ),
-      body: FutureBuilder<List<_DeckRow>>(
-        future: _loadDecks(),
+      body: FutureBuilder<_HomeData>(
+        future: _loadHomeData(),
         builder:
-            (BuildContext context, AsyncSnapshot<List<_DeckRow>> snapshot) {
+            (BuildContext context, AsyncSnapshot<_HomeData> snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
@@ -102,7 +141,9 @@ class _HomeScreenState extends State<HomeScreen> {
             return Center(child: Text('Error: ${snapshot.error}'));
           }
 
-          final List<_DeckRow> decks = snapshot.data ?? const <_DeckRow>[];
+          final _HomeData data = snapshot.data ??
+              const _HomeData(decks: <_DeckRow>[], frozenCards: 0);
+          final List<_DeckRow> decks = data.decks;
 
           if (decks.isEmpty) {
             return const Center(
@@ -110,25 +151,77 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           }
 
-          return ListView.builder(
+          return ListView(
             padding: const EdgeInsets.only(
               left: 16,
               right: 16,
               top: 16,
               bottom: 88,
             ),
-            itemCount: decks.length,
-            itemBuilder: (BuildContext context, int index) {
-              final _DeckRow deck = decks[index];
-              return _DeckCard(
-                deck: deck,
-                onTap: () => _onDeckTap(deck),
-              );
-            },
+            children: <Widget>[
+              if (data.frozenCards > 0)
+                _FrozenBanner(
+                  count: data.frozenCards,
+                  until: data.frozenUntil,
+                ),
+              for (final _DeckRow deck in decks)
+                _DeckCard(
+                  deck: deck,
+                  onTap: () => _onDeckTap(deck),
+                ),
+            ],
           );
         },
       ),
     );
+  }
+}
+
+class _FrozenBanner extends StatelessWidget {
+  final int count;
+  final DateTime? until;
+
+  const _FrozenBanner({required this.count, this.until});
+
+  @override
+  Widget build(BuildContext context) {
+    final String date = _formatDate(until);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF3E0),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFFB74D)),
+      ),
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.ac_unit, color: Color(0xFFE65100)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              '$count cards frozen until $date — auto-unfrozen when the '
+              'interval expires.',
+              style: const TextStyle(
+                color: Color(0xFFE65100),
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _formatDate(DateTime? date) {
+    if (date == null) {
+      return 'later';
+    }
+    final String y = date.year.toString().padLeft(4, '0');
+    final String m = date.month.toString().padLeft(2, '0');
+    final String d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
   }
 }
 
