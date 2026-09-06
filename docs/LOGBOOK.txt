@@ -2053,7 +2053,149 @@ LABOR   :
 REFERENSI: output langkah 7 hari ini.
 
 ------------------------------------------------------------------------------
-AKHIR LOGBOOK PHASE 4 DAY 6-7
+AKHIR LOGBOOK PHASE 4 DAY 9-10
+==============================================================================
+
+==============================================================================
+PHASE 4 DAY 11-13 — ONBOARDING & TUTORIAL (F015) + PHASE 4 EXIT (2026-09-06)
+==============================================================================
+
+TASK 1: Splash screen (lib/presentation/pages/splash_screen.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - StatefulWidget; menampilkan logo (Icon auto_stories dalam lingkaran
+          primaryContainer), nama "Q-Flow", tagline "Smart Quran
+          Memorization" + "Powered by FSRS · Offline-first"; theme-aware
+          (pakai ColorScheme aktif, light/dark aman).
+        - initState -> _init(): inisialisasi database via
+          DatabaseInit.initDatabase() (idempotent, juga memicu device tier
+          detection); tampilan dijamin minimal 2.5 detik (min-display logic,
+          selisih waktu inisialisasi dikompensasi agar total 2-3 detik).
+        - Setelah selesai cek settings.first_run_completed via
+          SettingsRepositoryImpl.getFirstRun():
+              * first run  -> pushReplacement WelcomeScreen
+              * sudah      -> pushReplacement MainScaffold
+              * db null    -> degradasi lembut ke MainScaffold (konsisten
+                dengan perilaku app sebelum F015; tidak bisa cek first_run).
+        - Semua navigasi memakai Navigator.pushReplacement agar route
+          onboarding tidak menumpuk di stack.
+
+TASK 2: Welcome screen (lib/presentation/pages/welcome_screen.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - "Welcome to Q-Flow" + deskripsi singkat (spaced repetition FSRS,
+          deck, audio murojaah).
+        - Tombol "Get Started" -> pushReplacement LanguageSelectionScreen.
+        - Tombol "Skip" -> tandai first_run_completed = true
+          (SettingsRepositoryImpl.setFirstRun) lalu pushReplacement
+          MainScaffold.
+
+TASK 3: Language selection (lib/presentation/pages/language_selection_screen.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - Radio buttons: Bahasa Indonesia (id), English (en), العربية (ar)
+          memakai RadioGroup + RadioListTile (default 'id').
+        - Tombol "Continue" -> simpan language_code via
+          SettingsRepositoryImpl.updateSetting('languageCode', code) ->
+          pushReplacement TutorialScreen. Error simpan ditampilkan lewat
+          SnackBar (tidak crash).
+
+TASK 4: Tutorial 3 slide (lib/presentation/pages/tutorial_screen.dart)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - PageView 3 slide:
+              Slide 1 "Organize Your Study"      — deck creation.
+              Slide 2 "Smart Review Scheduling"  — FSRS.
+              Slide 3 "Audio Murojaah"           — audio playback + recording.
+        - Dot indicator (AnimatedContainer), tombol "Skip" di kanan atas,
+          tombol bawah "Next" -> "Get Started" pada slide terakhir.
+        - "Get Started" / "Skip" menjalankan _finishOnboarding():
+              * DatabaseInit.createSampleDeck(db) (idempotent; deck sudah
+                dibuat di initDatabase, ini pengaman).
+              * SettingsRepositoryImpl.setFirstRun(true).
+              * pushReplacement MainScaffold.
+        - Notes: "Skip" juga memastikan sample deck ada sehingga user yang
+          skip tetap punya konten (sesuai STP: deck "Vocabulary" visible
+          di deck list) — diputuskan sengaja, bukan halusinasi.
+
+TASK 5: Update main.dart
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - home: MainScaffold -> SplashScreen(db:, onSettingsChanged:).
+        - onSettingsChanged tetap di-forward agar theme change dari Settings
+          tetap sampai ke QFlowApp setelah onboarding selesai.
+
+TASK 6: first_run flag di settings
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - migrations/V001_initial_schema.sql: settings menambah kolom
+          first_run_completed INTEGER DEFAULT 0.
+        - DatabaseInit._ensureSettingsFirstRunColumn(): migrasi idempotent
+          untuk DB lama (cek pragma_table_info, ALTER TABLE bila kolom
+          belum ada). Terverifikasi berjalan: log saat flutter test
+          menunjukkan "F015: added settings.first_run_completed via ALTER
+          TABLE" pada DB file lokal yang dibuat sebelum F015.
+        - SettingsRepositoryImpl:
+              getFirstRun(userId): true selama first_run_completed != 1
+                (baris kosong / nilai hilang dianggap true).
+              setFirstRun(userId, bool): update kolom + updated_at/unix;
+                melempar SettingsValidationError bila baris settings tidak
+                ada (konsisten updateSetting).
+
+TASK 7: Verifikasi (via cmd.exe)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter analyze"
+          -> Round 1: 2 error di splash_screen.dart (pemanggilan _navigate
+             memakai named arg 'firstRun' yang tidak ada). Diperbaiki.
+             Round 2: "No issues found!" (4.5s).
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter test"
+          -> "All tests passed!" (190 tests) = 177 lama + 13 baru:
+             settings_repository_test +5 (first-run flag F015),
+             test/widget/onboarding_screens_test.dart +7,
+             widget_test.dart diperbarui (splash-first, tetap 2 test).
+        - Output penuh kedua command di-phase4_day11-13_full.log.
+
+TASK 8: Update LOGBOOK & TECHNICAL DEBT
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - docs/LOGBOOK.txt  : entry ini ditambahkan.
+        - docs/TECHNICAL DEBT.txt : exit criteria F015 Phase 4 divalidasi
+          (detail di dokumen tersebut).
+
+TASK 9: Commit
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - git add .
+        - git commit -m 'feat: Phase 4 Day 11-13 - Onboarding and Tutorial'
+
+CATATAN KEJUJURAN (tidak halusinasi):
+        - Kata "screens" vs "pages": roadmap menulis lib/presentation/screens,
+          namun seluruh codebase konsisten memakai lib/presentation/pages
+          (splash_screen, welcome_screen, language_selection_screen,
+          tutorial_screen). Ikut konvensi repo.
+        - "Tutorial accessible from Help menu" (F015 reopenable) BELUM
+          dibuat: Settings belum punya Help menu. Dicatat ke technical debt.
+        - Device tier detection tetap di DatabaseInit.initDatabase()
+          (dipanggil splash); tidak ada wallpaper/showcase tambahan di
+          splash (opsional sesuai task).
+        - Widget test onboarding memakai db:null (fokus render + flow
+          navigasi); pengujian first-run E2E dengan DB nyata dilakukan di
+          level repository (settings_repository_test). Tidak ada DB
+          fixture widget-test karena paket sqflite tidak bisa dipakai di
+          widget test tanpa FFI setup.
+
+------------------------------------------------------------------------------
+AKHIR LOGBOOK PHASE 4 DAY 11-13
 ==============================================================================
 
 ==============================================================================

@@ -31,6 +31,10 @@ class DatabaseInit {
 
     await db.execute('PRAGMA foreign_keys = ON');
 
+    // F015: kolom first_run_completed diperkenalkan setelah V001 dirilis.
+    // Bagi DB lama (tanpa kolom) tambahkan lewat ALTER TABLE idempotent.
+    await _ensureSettingsFirstRunColumn(db);
+
     final List<Map<String, Object?>> result =
         await db.rawQuery('PRAGMA integrity_check');
     debugPrint('PRAGMA integrity_check: ${result.first.values.first}');
@@ -44,6 +48,25 @@ class DatabaseInit {
 
     _database = db;
     return db;
+  }
+
+  /// F015: pastikan kolom `first_run_completed` ada di tabel settings.
+  ///
+  /// DB fresh mendapatkan kolom dari V001_initial_schema.sql; DB yang dibuat
+  /// sebelum F015 perlu ALTER TABLE. Idempotent: cek pragma_table_info dulu.
+  static Future<void> _ensureSettingsFirstRunColumn(Database db) async {
+    final List<Map<String, Object?>> columns = await db.rawQuery(
+      "SELECT name FROM pragma_table_info('settings') "
+      "WHERE name = 'first_run_completed'",
+    );
+    if (columns.isNotEmpty) {
+      return;
+    }
+    await db.execute(
+      'ALTER TABLE settings '
+      'ADD COLUMN first_run_completed INTEGER NOT NULL DEFAULT 0',
+    );
+    debugPrint('F015: added settings.first_run_completed via ALTER TABLE');
   }
 
   static Future<void> _onCreate(Database db, int version) async {

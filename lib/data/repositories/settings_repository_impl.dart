@@ -169,6 +169,53 @@ class SettingsRepositoryImpl {
     );
   }
 
+  /// F015: cek status first-run.
+  ///
+  /// Mengembalikan `true` selama onboarding belum diselesaikan
+  /// (settings.first_run_completed != 1). Baris settings yang belum punya
+  /// nilai kolom dianggap `true` (first run).
+  Future<bool> getFirstRun(String userId) async {
+    final List<Map<String, Object?>> rows = await _db.query(
+      'settings',
+      columns: const <String>['first_run_completed'],
+      where: 'user_id = ?',
+      whereArgs: <Object?>[userId],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      return true;
+    }
+    final Object? value = rows.first['first_run_completed'];
+    if (value is bool) {
+      return !value;
+    }
+    if (value is num) {
+      return value.toInt() != 1;
+    }
+    return true;
+  }
+
+  /// F015: tandai onboarding selesai / belum (`completed = true/false`).
+  Future<void> setFirstRun(String userId, bool completed) async {
+    final DateTime now = DateTime.now();
+    final int updated = await _db.update(
+      'settings',
+      <String, Object?>{
+        'first_run_completed': completed ? 1 : 0,
+        'updated_at': now.toIso8601String(),
+        'updated_at_unix': now.millisecondsSinceEpoch ~/ 1000,
+      },
+      where: 'user_id = ?',
+      whereArgs: <Object?>[userId],
+    );
+
+    if (updated == 0) {
+      throw SettingsValidationError(
+        'No settings row for user $userId; cannot persist firstRun.',
+      );
+    }
+  }
+
   dynamic _validateAndCoerce(String key, dynamic value) {
     switch (key) {
       case 'languageCode':

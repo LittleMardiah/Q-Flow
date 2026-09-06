@@ -429,6 +429,9 @@ CREATE TABLE settings (
   font_size_scale REAL DEFAULT 1.0,             -- 0.8-1.5
   show_phonetic_hints INTEGER DEFAULT 1,
 
+  -- Onboarding (F015) - 1 = tutorial/onboarding sudah selesai
+  first_run_completed INTEGER DEFAULT 0,
+
   -- Notification Preferences
   enable_notifications INTEGER DEFAULT 1,
   notification_time_hour INTEGER DEFAULT 8,

@@ -4,7 +4,7 @@ import 'package:sqflite/sqflite.dart';
 import 'data/datasources/local/database_init.dart';
 import 'data/repositories/settings_repository_impl.dart';
 import 'domain/entities/settings_model.dart';
-import 'presentation/widgets/main_scaffold.dart';
+import 'presentation/pages/splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -78,7 +78,7 @@ class _QFlowAppState extends State<QFlowApp> {
         useMaterial3: true,
       ),
       themeMode: _themeMode,
-      home: MainScaffold(
+      home: SplashScreen(
         db: widget.db,
         onSettingsChanged: _handleSettingsChanged,
       ),

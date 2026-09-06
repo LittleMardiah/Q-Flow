@@ -25,6 +25,7 @@ void main() {
         theme_mode TEXT DEFAULT 'light',
         fsrs_target_retention REAL DEFAULT 0.9,
         autoplay_qari_audio INTEGER DEFAULT 1,
+        first_run_completed INTEGER DEFAULT 0,
         created_at TEXT,
         updated_at TEXT,
         created_at_unix INTEGER,
@@ -233,6 +234,48 @@ void main() {
     test('throws when no settings row exists for user', () async {
       await expectLater(
         repo.updateSetting('default-user', 'languageCode', 'en'),
+        throwsA(isA<SettingsValidationError>()),
+      );
+    });
+  });
+
+  // ─── first-run flag (F015) ──────────────────────────────────────────────
+
+  group('first-run flag (F015)', () {
+    test('getFirstRun returns true when flag is not set (default 0)', () async {
+      await insertDefaultSettingsRow();
+      expect(await repo.getFirstRun('default-user'), isTrue);
+    });
+
+    test('setFirstRun(true) persists and getFirstRun returns false', () async {
+      await insertDefaultSettingsRow();
+      await repo.setFirstRun('default-user', true);
+
+      final List<Map<String, Object?>> rows = await db.query(
+        'settings',
+        columns: const <String>['first_run_completed'],
+        where: 'user_id = ?',
+        whereArgs: <Object?>['default-user'],
+      );
+      expect(rows.first['first_run_completed'], 1);
+      expect(await repo.getFirstRun('default-user'), isFalse);
+    });
+
+    test('setFirstRun(false) reverts flag back to first-run', () async {
+      await insertDefaultSettingsRow();
+      await repo.setFirstRun('default-user', true);
+      await repo.setFirstRun('default-user', false);
+
+      expect(await repo.getFirstRun('default-user'), isTrue);
+    });
+
+    test('getFirstRun returns true when no settings row exists', () async {
+      expect(await repo.getFirstRun('default-user'), isTrue);
+    });
+
+    test('setFirstRun throws when no settings row exists', () async {
+      await expectLater(
+        repo.setFirstRun('default-user', true),
         throwsA(isA<SettingsValidationError>()),
       );
     });

@@ -2,7 +2,7 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-09-06 (Phase 4 - Day 9-10: Amortisation Finalization & Import/Export)
+Update  : 2026-09-06 (Phase 4 - Day 11-13: Onboarding & Tutorial F015 + Exit Validation)
 ------------------------------------------------------------------------------
 
 TD-QF-001 | Skema settings vs TDD: kolom fsrs_retention_threshold,
@@ -567,5 +567,107 @@ RINGKASAN STATUS PHASE 4 (per Day 9-10)
             * Widget test import/export_screen & Force Review flow.
             * Verifikasi performance render di perangkat fisik T1/T2/T3
               (TD-QF-005).
+
+===============================================================================
+VALIDASI EXIT CRITERIA PHASE 4 (per Day 11-13) — F015 Onboarding & Tutorial
+===============================================================================
+        Validasi terhadap checklist PHASE EXIT CRITERIA (ROADMAP FASE 4.md,
+        bagian Day 14-15). Yang relevan dengan F015:
+
+FEATURE IMPLEMENTATION
+        - F015: Onboarding flow complete (splash, welcome, 3 slides,
+          language selection) -> ✅ SELESAI:
+            splash_screen / welcome_screen / language_selection_screen /
+            tutorial_screen (lib/presentation/pages/), 3 slide tutorial,
+            navigasi splash -> welcome -> language -> tutorial -> main.
+        - Tutorial skippable      -> ✅ Skip di Welcome, Language (tidak
+          ada), dan Tutorial (kanan atas) langsung ke MainScaffold
+          + first_run_completed = 1.
+
+PERSISTENCE & STATE
+        - First-run flag prevents re-running tutorial on subsequent
+          launches -> ✅ settings.first_run_completed (INTEGER DEFAULT 0);
+          splash membaca flag tiap startup (getFirstRun). Migrasi DB lama
+          via ALTER TABLE idempotent (TD-QF-017).
+        - Sample deck created with 5 cards on first run -> ✅ sudah sejak
+          Day 9-10 (DatabaseInit.createSampleDeck); tutorial contoh memanggil
+          ulang idempotent (DatabaseInit.createSampleDeck).
+        - Settings persist across app kills/restarts -> ✅ language_code
+          disimpan via updateSetting di Language Selection (konsisten
+          jalur settings repository Day 6-7).
+
+TESTING
+        - All Phase 4 unit tests passing -> ✅ flutter test 190/190
+          (177 lama + 13 baru Day 11-13: 5 repository first-run + 7 widget
+          onboarding + widget_test.dart diperbarui splash-first).
+        - flutter analyze : No issues found (4.5s).
+        - No crashes on empty dataset -> ✅ db-null di-splash dan
+          onboarding degrades lembut ke MainScaffold (widget test
+          mengecover jalur db:null).
+
+CATATAN KEJADIAN JANGKAR (tidak halusinasi):
+        - Migrasi kolom berjalan nyata: saat flutter test, database file
+          lokal (dibuat sebelum F015) tercatat
+          "F015: added settings.first_run_completed via ALTER TABLE".
+        - Device matrix fisik T1/T2/T3 & performance profiling di perangkat
+          tetap BELUM (TD-QF-005) — tidak bisa divalidasi di lingkungan
+          development ini.
+        - Code coverage >=80% untuk presentation Layer belum diukur;
+          cakupan UI/presentation tetap rendah (konsisten catatan exit
+          Phase 2). F015 menambah widget test onboarding (7) tetapi belum
+          menutup import/export_screen & Force Review flow.
+        - Tutorial "reopenable dari Help menu" belum ada karena Settings
+          belum punya menu Help (TD-QF-018).
+
+===============================================================================
+TD REGISTER - ENTRI BARU (F015)
+===============================================================================
+
+TD-QF-017 | KOLOM BARU TANPA VERSIONED MIGRATION RUNNER.
+           Kolom settings.first_run_completed diperkenalkan di
+           V001_initial_schema.sql (untuk DB fresh) dan ditambahkan ke DB
+           lama lewat ALTER TABLE inline di DatabaseInit
+           (_ensureSettingsFirstRunColumn, idempotent via pragma_table_info).
+           Dampak: selama tidak ada runner migrasi ber-version, pola
+           "cek + ALTER" akan berulang di DatabaseInit untuk kolom/tabel
+           baru berikutnya; risiko inkonsistensi antar-env kecil namun ada.
+           Status : OPEN (diterima untuk MVP; usulkan runner migrasi +
+           bump DB version + onUpgrade untuk V1.1).
+
+TD-QF-018 | TUTORIAL TIDAK REOPENABLE DARI HELP.
+           F015 acceptance "tutorial skippable AND reopenable from Help
+           menu" baru terpenuhi separuhnya: tutorial bisa di-skip, namun
+           SETTINGS belum punya menu Help/About (tombol "About Q-Flow"
+           menampilkan dialog "Coming soon"). User yang melewati tutorial
+           tidak dapat meninjaunya lagi dari dalam app.
+           Dampak: user baru yang skip tutorial kehilangan konteks bantuan
+           in-app; acceptance criteria F015 tidak penuh.
+           Status : OPEN (target V1.1; tambah halaman Help + "Show
+           Tutorial Again" yang memanggil TutorialScreen lewat navigasi
+           biasa, bukan first-run).
+
+===============================================================================
+RINGKASAN STATUS PHASE 4 (per Day 11-13)
+===============================================================================
+        - Day 1-2  : Statistics Repository & SQL Aggregations : SELESAI [x]
+        - Day 3-4  : Statistics Dashboard UI & Charts         : SELESAI [x]
+        - Day 5    : Settings UI Skeleton & Navigation        : SELESAI [x]
+        - Day 6-7  : Settings Repository & Persistence        : SELESAI [x]
+        - Day 8    : Settings Modals (G/H/I/J) + i18n         : SELESAI [x]
+        - Day 9-10 : Amortisation Finalization + Import/Export: SELESAI [x]
+        - Day 11-13: Onboarding & Tutorial (F015) + Exit       : SELESAI [x]
+                      (splash, welcome, language selection, 3-slide tutorial,
+                       first_run flag, migrasi kolom, 13 test baru)
+        - flutter analyze : No issues found.
+        - flutter test    : 190/190 passing (177 + 13 Day 11-13).
+        - Yang BELUM tercapai (target berikutnya):
+            * CSV export/import (TD-QF-015) & resolusi konflik import
+              (TD-QF-016) -> V1.1.
+            * Tutorial reopenable dari Help (TD-QF-018) -> V1.1.
+            * Versioned migration runner (TD-QF-017) -> V1.1.
+            * Widget test import/export_screen & Force Review flow.
+            * Verifikasi performance render di perangkat fisik T1/T2/T3
+              (TD-QF-005).
+            * Code coverage phase-4 >=80% belum diukur.
 ================================================================================
 
