@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../../security/validators.dart';
+
 class AudioStorage {
   AudioStorage._();
 
@@ -29,17 +31,26 @@ class AudioStorage {
   }
 
   Future<bool> fileExists(String relativePath) async {
+    if (!InputValidator.isSafeRelativePath(relativePath)) {
+      return false;
+    }
     final Directory base = await _baseDir;
     final String fullPath = p.join(base.parent.path, relativePath);
     return File(fullPath).existsSync();
   }
 
   Future<String> getFullAudioPath(String relativePath) async {
+    if (!InputValidator.isSafeRelativePath(relativePath)) {
+      throw ArgumentError('Unsafe relative path: $relativePath');
+    }
     final Directory base = await _baseDir;
     return p.join(base.parent.path, relativePath);
   }
 
   Future<void> copyAssetToLocal(String assetPath, String localRelativePath) async {
+    if (!InputValidator.isSafeRelativePath(localRelativePath)) {
+      throw ArgumentError('Unsafe local path: $localRelativePath');
+    }
     final Directory base = await _baseDir;
     final String targetParentDir = p.dirname(localRelativePath);
     final Directory targetDir = Directory(p.join(base.parent.path, targetParentDir));

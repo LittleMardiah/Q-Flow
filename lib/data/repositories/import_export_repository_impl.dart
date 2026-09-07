@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../security/validators.dart';
+
 /// Hasil import sebuah deck dari JSON.
 class ImportExportResult {
   final String deckId;
@@ -118,9 +120,16 @@ class ImportExportRepositoryImpl {
 
     final Map<String, dynamic> payload = decoded;
 
+    final String? payloadError = InputValidator.validateImportPayload(payload);
+    if (payloadError != null) {
+      throw FormatException(payloadError);
+    }
+
     final String name = (deckName != null && deckName.trim().isNotEmpty)
-        ? deckName.trim()
-        : payload['deck_name'] as String? ?? 'Imported Deck';
+        ? InputValidator.sanitizeDeckName(deckName)
+        : InputValidator.sanitizeDeckName(
+            payload['deck_name'] as String? ?? 'Imported Deck',
+          );
 
     final Object? cardsValue = payload['cards'];
     if (cardsValue is! List) {
@@ -165,8 +174,12 @@ class ImportExportRepositoryImpl {
           continue;
         }
         final Map<dynamic, dynamic> card = item;
-        final String front = _firstString(card, <String>['front', 'front_text']);
-        final String back = _firstString(card, <String>['back', 'back_text']);
+        final String front = InputValidator.sanitizeCardText(
+          _firstString(card, <String>['front', 'front_text']),
+        );
+        final String back = InputValidator.sanitizeCardText(
+          _firstString(card, <String>['back', 'back_text']),
+        );
         if (front.isEmpty && back.isEmpty) {
           continue;
         }

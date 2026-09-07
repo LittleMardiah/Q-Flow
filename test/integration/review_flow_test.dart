@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:q_flow/data/datasources/local/database_init.dart';
+import 'package:q_flow/data/repositories/audio_repository_impl.dart';
 import 'package:q_flow/data/repositories/review_repository_impl.dart';
 import 'package:q_flow/domain/entities/card.dart';
 import 'package:q_flow/domain/usecases/amortisation_service.dart';
@@ -257,6 +258,100 @@ void main() {
         reason: 'setelah card-051 dijadwalkan jauh ke depan, yang tertua berikutnya'
             ' harus muncul',
       );
+    });
+  });
+
+  group('Audio recording integration (data layer)', () {
+    test(
+      'saveRecording stores metadata row linked to its card '
+      '(Phase 5 Week 7: recording E2E, tanpa asset audio riil di host)',
+      () async {
+        final AudioRepositoryImpl audioRepo = AudioRepositoryImpl(db: db);
+
+        await audioRepo.saveRecording(
+          filePath: '/audio/default-user/card-001/rec1.aac',
+          cardId: 'card-001',
+          durationMs: 2500,
+          fileSizeBytes: 20480,
+        );
+
+        final List<Map<String, Object?>> rows = await db.query(
+          'audio_files',
+          where: 'card_id = ?',
+          whereArgs: <Object?>['card-001'],
+        );
+        expect(rows, hasLength(1));
+
+        final Map<String, Object?> row = rows.first;
+        expect(row['file_path'], '/audio/default-user/card-001/rec1.aac');
+        expect(row['file_size_bytes'], 20480);
+        expect(row['duration_ms'], 2500);
+        expect(row['audio_format'], 'AAC');
+        expect(row['sample_rate_hz'], 44100);
+        expect(row['bitrate_kbps'], 64);
+        expect(row['is_deleted'], 0);
+
+        final int linked = Sqflite.firstIntValue(
+          await db.rawQuery(
+            'SELECT COUNT(*) FROM audio_files af '
+            'JOIN cards c ON c.id = af.card_id '
+            'WHERE af.card_id = ? AND c.user_id = ?',
+            <Object?>['card-001', SeedDatabase.defaultUserId],
+          ),
+        )!;
+        expect(linked, 1, reason: 'audio_files harus terkait ke card via card_id');
+
+        final int orphan = Sqflite.firstIntValue(
+          await db.rawQuery(
+            'SELECT COUNT(*) FROM audio_files af '
+            'LEFT JOIN cards c ON c.id = af.card_id '
+            'WHERE c.id IS NULL',
+          ),
+        )!;
+        expect(orphan, 0, reason: 'tidak boleh ada audio_files yatim');
+      },
+    );
+
+    test('saveRecording rejects unknown card and duplicate file path', () async {
+      final AudioRepositoryImpl audioRepo = AudioRepositoryImpl(db: db);
+
+      await expectLater(
+        audioRepo.saveRecording(
+          filePath: '/audio/default-user/does-not-exist/a.aac',
+          cardId: 'card-999',
+          durationMs: 1000,
+          fileSizeBytes: 100,
+        ),
+        throwsA(isA<StateError>()),
+        reason: 'card tidak dikenal harus ditolak (integritas referensial)',
+      );
+
+      const String path = '/audio/default-user/card-002/rec1.aac';
+      await audioRepo.saveRecording(
+        filePath: path,
+        cardId: 'card-002',
+        durationMs: 1200,
+        fileSizeBytes: 4096,
+      );
+
+      await expectLater(
+        audioRepo.saveRecording(
+          filePath: path,
+          cardId: 'card-002',
+          durationMs: 1300,
+          fileSizeBytes: 4096,
+        ),
+        throwsA(isA<Exception>()),
+        reason: 'file_path UNIQUE harus menolak duplikasi recording',
+      );
+
+      final int count = Sqflite.firstIntValue(
+        await db.rawQuery(
+          'SELECT COUNT(*) FROM audio_files WHERE file_path = ?',
+          <Object?>[path],
+        ),
+      )!;
+      expect(count, 1);
     });
   });
 }

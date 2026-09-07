@@ -661,14 +661,55 @@ TD-QF-005 | Benchmark (test/performance/benchmark_suite.dart) berjalan di
            Kaitan: DRP-10 (device tier mismatch) menggunakan tier yang sama.
 
 TD-QF-017 | KOLOM BARU TANPA VERSIONED MIGRATION RUNNER.
-           Ditinjau ulang hari ini (Phase 5 Week 6): tetap OPEN & diterima
-           untuk MVP. Pola "cek + ALTER" di database_init masih berdiri
-           (tidak ada kolom baru di Week 6, jadi tidak ada penambahan debt).
-           Dampak langsung terhadap DRP-04 (FSRS Schema Mismatch / Migration
-           Failure, HIGH/P0): tanpa runner versi, kegagalan migrasi lebih
-           sulit dilokalisasi. Test harness DRP framework (test/drp/) sudah
-           menyediakan skenario DRP-04 untuk simulasi di Week 7; runner
-           migrasi versi tetap diusulkan V1.1.
+            Ditinjau ulang hari ini (Phase 5 Week 6): tetap OPEN & diterima
+            untuk MVP. Pola "cek + ALTER" di database_init masih berdiri
+            (tidak ada kolom baru di Week 6, jadi tidak ada penambahan debt).
+            Dampak langsung terhadap DRP-04 (FSRS Schema Mismatch / Migration
+            Failure, HIGH/P0): tanpa runner versi, kegagalan migrasi lebih
+            sulit dilokalisasi. Test harness DRP framework (test/drp/) sudah
+            menyediakan skenario DRP-04 untuk simulasi di Week 7; runner
+            migrasi versi tetap diusulkan V1.1.
+===============================================================================
+VALIDASI PHASE 5 WEEK 7 (2026-09-06 — Integration Tests, Device Matrix &
+Security Audit)
+===============================================================================
+
+TD-QF-005 | Benchmark (test/performance/benchmark_suite.dart) berjalan di
+           host (sqflite_common_ffi di WSL/Windows), bukan di hardware asli.
+           Ditinjau ulang hari ini (Phase 5 Week 7 = device matrix
+           validation): benchmark T1/T2/T3 dijalankan ulang via cmd.exe dan
+           SEMUA 12 target SLA terpenuhi kembali di baseline host —
+             Due cards p95  : 0.508 / 0.393 / 0.388 ms (T1/T2/T3) vs <40ms
+             Stats agg p95  : 2.005 / 1.309 / 1.999 ms  vs <100ms
+             Search LIKE p95: 0.449 / 0.338 / 0.441 ms  vs <200ms
+             Sync queue p95 : 0.323 / 0.331 / 0.424 ms  vs <5ms
+           Margin terhadap target sangat lebar di host, namun latensi ffi
+           SQLite bukan simulasi eMMC/SoC riil. Device matrix validation
+           BELUM selesai secara definitif karena tidak ada hardware fisik
+           T1/T2/T3 yang tersedia di lingkungan ini — verifikasi di perangkat
+           T3 adalah gate mandatori go/no-go Week 9.
+           Status : OPEN (tetap; menunggu validasi perangkat fisik T3).
+           Catatan: tidak ada perubahan kode benchmark di Week 7; hanya
+           re-run device matrix validation. Hasil tercatat di
+           phase5_week7_benchmark.log.
+
+TD-QF-017 | KOLOM BARU TANPA VERSIONED MIGRATION RUNNER.
+           Ditinjau ulang hari ini (Phase 5 Week 7): tidak ada kolom/tabel
+           baru yang ditambahkan minggu ini (hanya validators + test +
+           path guards), sehingga tidak ada penambahan debt baru. Tetap
+           OPEN untuk V1.1 (runner migrasi versi), tanpa perubahan status.
+
+TAMBAHAN AUDIT WEEK 7 (tidak menambah entri debt baru; semuanya green):
+           - Input validation: lib/security/validators.dart (SQL injection
+             detection, regex-DoS guard, path traversal guard,
+             import amplification guard) + 12 test pass.
+           - Offline-first: scan lib/ menegaskan ZERO network dependency
+             untuk F001-F011 (tidak ada package:http/dio/websocket;
+             dart:io hanya untuk Platform & File lokal).
+           - Permissions: Android main manifest hanya RECORD_AUDIO (tanpa
+             storage/camera/location/contacts); iOS hanya
+             NSMicrophoneUsageDescription. INTERNET hanya di manifest
+             debug/profile (dev tooling), tidak ikut release.
 ===============================================================================
 
 ===============================================================================

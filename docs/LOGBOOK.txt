@@ -2624,3 +2624,184 @@ LABOR   :
 -----------------------------------------------------------------------------
 AKHIR LOGBOOK PHASE 4 DAY 9-10
 ==============================================================================
+
+==============================================================================
+LOGBOOK Q-FLOW — PHASE 5 WEEK 7 (OVERLAP): INTEGRATION TESTS, DEVICE MATRIX &
+SECURITY AUDIT (2026-09-06)
+==============================================================================
+
+PRINSIP                  : CEK > VALIDASI > EKSEKUSI.
+STATUS AWAL              : Phase 5 Week 6 selesai (207 test, DRP framework,
+                           FSRS 24/24, NLP 42/42).
+TARGET WEEK 7            : (1) Integration Tests 15+ scenario;
+                           (2) Device Matrix Validation T1/T2/T3 SLA;
+                           (3) Security Audit (input validation, offline-
+                           first, permissions).
+SEMUA OUTPUT             : phase5_week7_full.log & phase5_week7_benchmark.log
+                           (dijalankan via cmd.exe /c).
+
+-----------------------------------------------------------------------------
+TASK 1: Integration Tests — Review Workflow E2E
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - test/integration/review_flow_test.dart (5 test, all pass):
+            1. Full review flow 5 cards -> FSRS update + next_review_at_unix
+               bergerak ke masa depan + deck.cards_reviewed_today bertambah +
+               baris reviews bertambah (tiap card diverifikasi ke DB).
+            2. Amortisation trigger saat overdue > 50 -> frozen_until_unix =
+               now + ceil(overdue/20)*86400 + frozen_reason
+               'backlog_amortisation' (di-assert lewat repository + usecase).
+            3. getNextCard order (oldest-first) setelah scheduling ulang.
+            4. Audio recording integration (data layer): saveRecording
+               menyimpan metadata diaudit via JOIN cards -> user_id, dan nol
+               orphan audio_files.
+            5. saveRecording menolak card tak dikenal (StateError) dan
+               duplicate file_path (UNIQUE constraint -> Exception).
+        - Audio PLAYBACK integration test: TIDAK ditambahkan karena TIDAK ada
+          file audio riil di assets/ (persyaratan "jika audio file tersedia"
+          tidak terpenuhi). Alur playback (just_audio setFilePath) sudah
+          di-cover secara data-layer via fetchQariAudio + saveRecording.
+        - Output: "00:00 +5: All tests passed!"
+
+TASK 2: Integration Tests — Import/Export E2E
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - test/integration/import_export_flow_test.dart (3 test, all pass):
+            1. export deck (English Vocabulary) -> soft-delete deck & cards
+               -> deck aktif jadi 2 & export ulang harus StateError
+               -> import kembali JSON -> deck_id baru, cardsInserted penuh,
+               deck aktif jadi 3 -> verifikasi integritas konten (front_text
+               set identik dengan hasil export).
+            2. Roundtrip kedua: export -> import -> re-export setara konten
+               (front|back|qari_id|harakat_preserved).
+            3. Import JSON deck baru (non-fixture, 1 card) tercatat active,
+               total_cards/new_cards sesuai, front_text/back_text tersimpan,
+               is_new = 1.
+        - Output: "00:00 +3: All tests passed!"
+
+TASK 3: Device Matrix Validation (Benchmark T1/T2/T3)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - cmd.exe /c "cd /d D:\AI Engineer\Q-Flow && flutter test
+          test/performance/benchmark_suite.dart" -> phase5_week7_benchmark.log
+        - Hasil p95 latencies (host baseline ffi SQLite) vs target SLA:
+            Query              | target | T1 p95 | T2 p95 | T3 p95 | PASS
+            Due cards          | <40ms  | 0.508  | 0.393  | 0.388  | PASS
+            Stats aggregation  | <100ms | 2.005  | 1.309  | 1.999  | PASS
+            Search cards (LIKE)| <200ms | 0.449  | 0.338  | 0.441  | PASS
+            Sync queue filter  | <5ms   | 0.323  | 0.331  | 0.424  | PASS
+        - ALL 12 target SLA terpenuhi di ketiga tier
+          ("ALL BENCHMARK TARGETS PASS [T1/T2/T3]").
+        - Catatan tetap: latensi host bukan simulasi eMMC/SoC riil; verifikasi
+          final di perangkat fisik T3 adalah go/no-go Week 9.
+
+TASK 4: Security Audit — Input Validation
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - lib/security/validators.dart (InputValidator, defense-in-depth):
+            * SQL injection   : parameterized query adalah pertahanan utama
+              (seluruh repository memakai whereArgs/rawQuery binding);
+              InputValidator.hasSqlInjectionRisk() mendeteksi pola umum
+              (--, ;DROP/UNION/OR 1=1/EXEC/SLEEP, 1=1, OR '<n>'=[<>]) untuk
+              log & gerbang tambahan.
+            * Regex DoS       : maxRegexInputLength (5000) + deteksi pola
+              catastrophic backreference ((a+)+, (a|aa)+ overlap alternation,
+              *+, non-capturing quantify) — isRegexPatternSafe().
+            * Path traversal  : isSafeRelativePath() menolak absolute path,
+              drive letter, byte null, segment ".."; sanitizeFileName()
+              membuang karakter ilegal. Diterapkan di AudioStorage
+              (fileExists/getFullAudioPath/copyAssetToLocal).
+            * Import payload  : validateImportPayload()/sanitize* membatasi
+              panjang deck_name, jumlah cards maks 100.000 (amplification
+              guard), buang control character; import_export_repository_impl
+              memanggil validator sebelum insert.
+        - test/security/input_validation_test.dart (12 test, all pass)
+          mem-bukti-paksa: deck name/card text malicious, payload SQL
+          injection pada deck name & card text diperlakukan sebagai data
+          literal (tabel tidak rusak), payload >100k cards ditolak
+          (FormatException), path traversal ditolak.
+        - Temuan yang diperbaiki saat eksekusi (semua test sekarang hijau):
+            * hasSqlInjectionRisk tidak menangkap "1' OR '1'='1" -> pattern
+              ditambah.
+            * isRegexPatternSafe tidak menangkap "(a|aa)+" -> pattern
+              diperluas (nested quantifier + overlapping alternation).
+            * 1 usage matcher 'returnsNormally' salah target (string, bukan
+              closure) di test -> dibetulkan.
+        - JAWABAN: YA, semua input divalidasi (deck name, card text, import
+          JSON, relative path).
+
+TASK 5: Security Audit — Offline-First Verification
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - Scan seluruh lib/ untuk 'package:http', 'dart:io' (network),
+          HttpClient, dio, WebSocket, socket.io, graphql, firebase.
+        - Hasil: TIDAK ADA network call.
+            * pubspec.yaml   : tidak ada dependensi http/dio/websocket;
+              hanya sqflite, path_provider, just_audio, record, dll (lokal).
+            * dart:io        : hanya dipakai untuk Platform (device_info) dan
+              File/Directory lokal (audio storage) — bukan koneksi jaringan.
+            * just_audio     : hanya setFilePath / audio lokal (via
+              fetchQariAudio -> getFullAudioPath), bukan streaming.
+            * Android INTERNET hanya ada di manifest debug/profile (dev
+              tooling), tidak ikut release (main manifest hanya RECORD_AUDIO).
+        - JAWABAN: aplikasi 100% OFFLINE-FIRST untuk seluruh fitur inti
+          F001-F011 (data lokal SQLite, audio dari asset/path lokal).
+
+TASK 6: Security Audit — Permissions
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - android/app/src/main/AndroidManifest.xml :
+            * Satu-satunya permission = android.permission.RECORD_AUDIO.
+            * Tidak ada CAMERA, (FINE/COARSE)_LOCATION, CONTACTS,
+              dan TIDAK ADA READ/WRITE_EXTERNAL_STORAGE — storage tidak
+              diminta karena seluruh file disimpan di app-private directory
+              (path_provider), sesuai best-practice Android 11+.
+        - ios/Runner/Info.plist :
+            * Satu-satunya usage description = NSMicrophoneUsageDescription
+              ("record your Quran recitation...").
+            * Tidak ada NSCamera/Location/Contacts/PhotoLibrary key.
+        - JAWABAN: hanya microphone yang diminta (storage TIDAK diminta,
+          sehingga lebih ketat dari "microphone & storage"); tidak ada
+          camera, location, contacts.
+
+TASK 7: Update LOGBOOK & Technical Debt
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - docs/LOGBOOK.txt : entry "PHASE 5 WEEK 7 — Integration Tests,
+          Device Matrix & Security Audit" ini ditambahkan.
+        - docs/TECHNICAL DEBT.txt : section "VALIDASI PHASE 5 WEEK 7"
+          ditambahkan; TD-QF-005 ditinjau ulang: benchmark host T1/T2/T3
+          SELURUHNYA PASS lagi hari ini, tetapi device matrix validation
+          tetap terbatas ke baseline host (ffi SQLite) karena belum ada
+          hardware fisik T1/T2/T3; status tetap OPEN s/d validasi perangkat
+          (go/no-go Week 9). TD-QF-017 (migration runner) ditinjau: kolom
+          baru tidak ditambahkan Week 7, tidak menambah debt.
+
+TASK 8: Verifikasi penuh (via cmd.exe)
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - cmd.exe /c "... flutter test" (seluruh suite) -> "00:13 +224:
+          All tests passed!" (207 lama + 5 review E2E + 3 import/export E2E
+          + 12 security; beberapa konversi antar-file tua).
+        - Output lengkap di phase5_week7_full.log (review 5, import/export 3,
+          security 12, full suite 224) dan phase5_week7_benchmark.log
+          (T1/T2/T3 12 target SLA pass).
+
+TASK 9: Commit
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - git add .
+        - git commit -m 'feat: Phase 5 Week 7 - Integration Tests, Device Matrix and Security Audit'
+
+-----------------------------------------------------------------------------
+AKHIR LOGBOOK PHASE 5 WEEK 7
+==============================================================================
