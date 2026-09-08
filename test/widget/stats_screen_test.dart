@@ -1,0 +1,168 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:q_flow/presentation/pages/stats_screen.dart';
+import 'package:sqflite/sqflite.dart';
+
+import 'db_test_utils.dart';
+
+/// Widget tests untuk StatsScreen dengan database nyata (sqflite_common_ffi).
+///
+/// POLA (proven) di db_test_utils.dart: SELURUH operasi DB + pumpWidget wajib
+/// di dalam `tester.runAsync`, lalu `pump()`/`pump(duration)` untuk render.
+/// Tanpa pumpAndSettle.
+void main() {
+  Future<void> pumpStats(WidgetTester tester, Database? db) async {
+    await pumpRealAsync(
+      tester,
+      MaterialApp(home: StatsScreen(db: db)),
+    );
+  }
+
+  Future<void> switchTab(WidgetTester tester, String label) async {
+    await switchTabAsync(tester, find.text(label));
+  }
+
+  String todayDate() {
+    final DateTime now = DateTime.now();
+    return '${now.year.toString().padLeft(4, '0')}-'
+        '${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
+  }
+
+  testWidgets('shows empty state when there are no reviews', (tester) async {
+    final Database db = await openTestDbAsync(tester);
+
+    await pumpStats(tester, db);
+
+    expect(
+      find.text('No review data yet. Start studying to see your progress.'),
+      findsOneWidget,
+    );
+
+    await realAsync(tester, db.close);
+  });
+
+  testWidgets('shows error state with Try again button when db is null',
+      (tester) async {
+    await pumpStats(tester, null);
+
+    expect(
+      find.text('Failed to load statistics. Please try again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Try again'), findsOneWidget);
+  });
+
+  testWidgets('Overview renders retention rate, forecast and streak cards',
+      (tester) async {
+    final Database db = await openTestDbAsync(tester);
+    final String today = todayDate();
+    await realAsync(tester, () async {
+      await insertDeck(db, id: 'deck-stats', name: 'Stats Deck', totalCards: 2);
+      await insertCard(
+        db,
+        id: 'st-001',
+        deckId: 'deck-stats',
+        frontText: 'الفجر',
+        backText: 'dawn',
+      );
+      await insertCard(
+        db,
+        id: 'st-002',
+        deckId: 'deck-stats',
+        frontText: 'الصبر',
+        backText: 'patience',
+      );
+      await insertReview(
+        db,
+        id: 'rev-001',
+        cardId: 'st-001',
+        deckId: 'deck-stats',
+        score: 4,
+        reviewDate: today,
+      );
+      await insertReview(
+        db,
+        id: 'rev-002',
+        cardId: 'st-002',
+        deckId: 'deck-stats',
+        score: 2,
+        reviewDate: today,
+      );
+    });
+
+    await pumpStats(tester, db);
+
+    expect(find.text('Retention Rate (30 days)'), findsOneWidget);
+    expect(find.text('50.0%'), findsOneWidget);
+    expect(find.text('1/2 reviews passed'), findsOneWidget);
+    expect(find.text('Due Cards Forecast'), findsOneWidget);
+    expect(find.text('day streak'), findsOneWidget);
+
+    await realAsync(tester, db.close);
+  });
+
+  testWidgets('Retention tab renders daily retention chart card',
+      (tester) async {
+    final Database db = await openTestDbAsync(tester);
+    final String today = todayDate();
+    await realAsync(tester, () async {
+      await insertDeck(db, id: 'deck-stats', name: 'Stats Deck', totalCards: 1);
+      await insertCard(
+        db,
+        id: 'st-001',
+        deckId: 'deck-stats',
+        frontText: 'الفجر',
+        backText: 'dawn',
+      );
+      await insertReview(
+        db,
+        id: 'rev-001',
+        cardId: 'st-001',
+        deckId: 'deck-stats',
+        score: 4,
+        reviewDate: today,
+      );
+    });
+
+    await pumpStats(tester, db);
+    await switchTab(tester, 'Retention');
+
+    expect(find.text('Daily Retention (last 30 days)'), findsOneWidget);
+
+    await realAsync(tester, db.close);
+  });
+
+  testWidgets('Streak tab renders current and longest streak metric cards',
+      (tester) async {
+    final Database db = await openTestDbAsync(tester);
+    final String today = todayDate();
+    await realAsync(tester, () async {
+      await insertDeck(db, id: 'deck-stats', name: 'Stats Deck', totalCards: 1);
+      await insertCard(
+        db,
+        id: 'st-001',
+        deckId: 'deck-stats',
+        frontText: 'الفجر',
+        backText: 'dawn',
+      );
+      await insertReview(
+        db,
+        id: 'rev-001',
+        cardId: 'st-001',
+        deckId: 'deck-stats',
+        score: 5,
+        reviewDate: today,
+      );
+    });
+
+    await pumpStats(tester, db);
+    await switchTab(tester, 'Streak');
+
+    expect(find.text('Current Streak'), findsOneWidget);
+    expect(find.text('Longest Streak'), findsOneWidget);
+    expect(find.text('1 day'), findsNWidgets(2));
+
+    await realAsync(tester, db.close);
+  });
+}

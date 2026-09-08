@@ -2805,3 +2805,93 @@ LABOR   :
 -----------------------------------------------------------------------------
 AKHIR LOGBOOK PHASE 5 WEEK 7
 ==============================================================================
+
+==============================================================================
+HARDENING PHASE — WIDGET TESTS, E2E TESTS, COVERAGE & TECHNICAL DEBT CLEANUP
+(2026-09-08, Phase 4/5 lintas — 29 test baru)
+==============================================================================
+
+TASK 1: Hapus file debug & dokumentasikan pola runAsync
+STATUS   : SELESAI [x]
+LABOR   :
+        - test/widget/debug_probe_test.dart (probe eksperimen runAsync)
+          DIHAPUS; tidak ada lagi file debug di test/.
+        - Pola proven (FakeAsync vs isolate sqflite_common_ffi): SEMUA
+          operasi DB ffi (open/insert/close) DAN pumpWidget WAJIB di dalam
+          tester.runAsync, lalu pump() untuk render; TANPA pumpAndSettle
+          (hang). Helper bersama dipindah ke test/widget/db_test_utils.dart
+          (realAsync, openTestDbAsync, pumpRealAsync, switchTabAsync).
+        - SeedDatabase fixture kanonik ditinjau: 3 decks, 225 cards, 5 qaris.
+
+TASK 2: Widget test HomeScreen (5)
+STATUS   : SELESAI [x]  (5/5 PASS, diverifikasi 2x)
+LABOR   : test/widget/home_screen_test.dart — deck list dari DB, tap deck ->
+          ReviewScreen, stats elements, due count, Force Review, error
+          db-null.
+
+TASK 3: Widget test ReviewScreen (5)
+STATUS   : SELESAI [x]  (5/5 PASS)
+LABOR   : test/widget/review_screen_test.dart — due card front + Reveal,
+          reveal -> tombol skor, submit -> state lanjut, empty state,
+          frozen Force Review.
+
+TASK 4: Widget test StatsScreen (5)
+STATUS   : SELESAI [x]  (5/5 PASS)
+LABOR   : test/widget/stats_screen_test.dart — empty state, error db-null,
+          Overview cards (retention 50.0%, forecast, streak), Retention tab,
+          Streak tab. Fix: switchTab memakai switchTabAsync.
+
+TASK 5: Widget test SettingsScreen (4) + ImportExportScreen (4)
+STATUS   : SELESAI [x]  (8/8 PASS)
+LABOR   : settings_screen_test.dart — grup tile, modal language, nav export,
+          dialog About (scrollUntilVisible karena ListView lazy + pump kedua
+          untuk FutureBuilder 'Unknown'). import_export_screen_test.dart —
+          tab Import, import valid JSON (snackbar 'Imported 1 cards...'),
+          invalid JSON ditolak, export file; finder import =
+          widgetWithText(FilledButton,'Import') (ambigu dengan tab); item
+          DropdownButtonFormField di-dropdown dulu.
+
+TASK 6: E2E Integration Tests (6)
+STATUS   : SELESAI [x]  (6/6 PASS)
+LABOR   :
+        - test/integration/audio_flow_e2e_test.dart (2): updateCardQari
+          persist + geser updated_at_unix; FK integrity menolak qari-999.
+          fetchQariAudio TIDAK dipanggil (path_provider di host test).
+        - test/integration/settings_flow_e2e_test.dart (2): update
+          multi-setting persisten ke tabel benar (settings vs users);
+          persistensi lintas "restart" via file DB dibuka-ulang.
+        - test/integration/amortisation_flow_e2e_test.dart (2): threshold
+          50 overdue aman vs 51 -> freeze now+ceil(51/20)*86400;
+          unfreezeExpiredCards bersihkan expired, freeze aktif ditahan,
+          card jadi reviewable lagi.
+
+TASK 7: Update TECHNICAL DEBT.txt
+STATUS   : SELESAI [x]
+LABOR   : Section "VALIDASI HARDENING" ditambahkan. TD-QF-005 TETAP OPEN
+          (benchmark host; gate perangkat fisik sebelum release).
+          TD-QF-008 -> ACCEPTED (Card tetap FSRS-only; review/stats/
+          settings/import-export membaca kolom cards langsung; 5 widget
+          review + 2 E2E audio + 2 E2E amortisation memperkuat keabsahannya).
+          TD-QF-019 (BARU) dicatat: konvensi wajib pola runAsync untuk widget
+          test ber-DB ffi + catatan taskkill sqlite3.dll.
+
+TASK 8: Verifikasi penuh (via cmd.exe)
+STATUS   : SELESAI [x]
+LABOR   :
+        - flutter analyze -> "No issues found!" (2x; perbaiki 6 lint info:
+          unnecessary_import sqflite di settings_flow & db_test_utils,
+          unintended_html_in_doc_comment di 4 titik).
+        - flutter test (seluruh suite, sekali jalan) -> "00:10 +253:
+          All tests passed!" (224 lama + 29 hardening: 23 widget + 6 E2E).
+        - Output lengkap di hardening_full.log (termasuk 2 error kompilasi
+          sementara yang diperbaiki: Card type import + countOverdue async).
+
+TASK 9: Commit
+STATUS   : SELESAI [x]
+LABOR   :
+        - git add .
+        - git commit -m 'feat: Hardening Phase - Widget Tests, E2E Tests, Coverage and Technical Debt Cleanup'
+
+-----------------------------------------------------------------------------
+AKHIR LOGBOOK HARDENING PHASE
+==============================================================================

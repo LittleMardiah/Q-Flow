@@ -737,3 +737,89 @@ RINGKASAN STATUS PHASE 4 (per Day 11-13)
             * Code coverage phase-4 >=80% belum diukur.
 ================================================================================
 
+================================================================================
+VALIDASI HARDENING (2026-09-08 — Widget Tests, E2E Integration Tests,
+Coverage & Technical Debt Cleanup)
+================================================================================
+
+Tujuan: menutup gap cakupan UI/presentation (juga tercatat sebagai "Yang
+BELUM tercapai" di tiap ringkasan Phase 4) + verifikasi ulang debt register.
+Semua output run tercatat di hardening_full.log.
+
+KEPUTUSAN STATUS DEBT (sesuai instruksi hardening):
+  - TD-QF-005 | OPEN  -> TETAP OPEN. Benchmark masih di host
+    (sqflite_common_ffi di WSL/Windows); verifikasi perangkat fisik T1/T2/T3
+    adalah gate mandatori sebelum release dan tetap tidak tersedia di
+    lingkungan development ini. Hardening TIDAK mengubah status.
+  - TD-QF-008 | ACCEPTED -> Diputuskan ACCEPTED (bukan lagi sekedar OPEN).
+    Entity Card tetap FSRS-only (tanpa deckId/frontText/backText/qariId);
+    review, stats, settings, dan import/export membaca kolom tabel cards
+    langsung. Datangnya 5 widget test review_screen + 2 E2E audio +
+    2 E2E amortisation memperkuat bahwa layanan yang bergantung pada
+    de-normalisasi langsung (ReviewRepositoryImpl.submitReview,
+    ReviewService) berfungsi benar tanpa perubahan entity. Perkayaan entity
+    Card akan dievaluasi hanya bila layer lain membutuhkannya.
+  - TD-QF-009 | PARTIAL (placeholder) -> tidak disentuh hardening (di luar
+    lingkup; tetap valid).
+  - TD-QF-011, TD-QF-014, TD-QF-015, TD-QF-016, TD-QF-017, TD-QF-018 ->
+    tetap valid, tanpa perubahan status (di luar lingkup hardening).
+  - TD-QF-019 | (BARU) widget test dengan DB ffi harus memakai pola
+    tester.runAsync. flutter_test membungkus body test dalam FakeAsync
+    (zone async palsu); sqflite_common_ffi menjalankan eksekusi SQL pada
+    isolate terpisah yang mengirim hasil kembali via completer. Bila DB
+    dibuka/diisi DI LUAR tester.runAsync, completer tidak pernah selesai
+    (isolate real dijadwalkan oleh event loop asli, bukan FakeAsync)
+    sehingga test hang. Kondisi terkait: flutter_tester.exe/dart.exe yang
+    tersisa mengunci build/native_assets/windows/sqlite3.dll milik run
+    sebelumnya; wajib taskkill /F sebelum rerun.
+    Dampak: pola runAsync dikenal dan wajib diikuti di semua widget test
+    yang menyentuh DB (bahkan operator tunggal seperti COUNTER).
+    Status : ACCEPTED sebagai konvensi test (dokumentasi di
+    test/widget/db_test_utils.dart: realAsync, openTestDbAsync,
+    pumpRealAsync, switchTabAsync; TIDAK ada pumpAndSettle di jalur DB).
+
+WIDGET TEST BARU (test/widget/) — pola runAsync + pump() (bukan
+pumpAndSettle; pumpAndSettle hang karena scheduler FakeAsync menunggu
+completer sqflite):
+  - db_test_utils.dart  : helper bersama (realAsync, openTestDbAsync,
+    pumpRealAsync, switchTabAsync, insertDeck/insertCard/insertReview,
+    openFileTestDatabase, ensureFfi).
+  - home_screen_test.dart       : 5 test  (empty/sample-banner, stats
+    elements, due count, Force Review, error db-null)
+  - review_screen_test.dart     : 5 test  (due card front, reveal -> skor,
+    submit -> state lanjut, empty state, frozen Force Review)
+  - stats_screen_test.dart      : 5 test  (empty state, error db-null,
+    Overview cards, Retention tab, Streak tab)
+  - settings_screen_test.dart   : 4 test  (grup tile, modal language, nav
+    export, dialog about) — pakai scrollUntilVisible karena ListView lazy +
+    pump kedua untuk subtitle FutureBuilder 'Unknown'.
+  - import_export_screen_test.dart : 4 test (tab Render, import valid,
+    import invalid JSON, export file) — finder import memakai
+    widgetWithText(FilledButton,'Import') karena ambigu dengan tab; item
+    DropdownButtonFormField baru ter-build saat dropdown dibuka.
+  Total widget test baru : 23. Semua PASS.
+
+E2E INTEGRATION TEST BARU (test/integration/) — pola integration test data-
+layer (plain test() + sqfliteFfiInit + SeedDatabase fixture kanonik 3
+decks/225 cards/5 qaris):
+  - audio_flow_e2e_test.dart       : 2 test (updateCardQari persist + geser
+    updated_at_unix; FK integrity menolak qari_id tidak dikenal qari-999).
+    fetchQariAudio TIDAK dipanggil karena AudioStorage.create() bergantung
+    path_provider (platform channel) di test host.
+  - settings_flow_e2e_test.dart    : 2 test (update multi-setting persisten
+    ke tabel benar — settings vs users; persistensi lintas "restart" via
+    file DB dibuka-ulang).
+  - amortisation_flow_e2e_test.dart: 2 test (threshold: 50 overdue aman,
+    51 memicu freeze dengan frozen_until = now + ceil(51/20)*86400;
+    unfreezeExpiredCards membersihkan freeze kedaluwarsa, freeze aktif
+    dipertahankan, card jadi reviewable lagi).
+  Total E2E baru : 6. Semua PASS.
+
+CATATAN VALIDASI (kejujuran, tidak halusinasi):
+  - debug_probe_test.dart (probe eksperimen runAsync) dihapus; tidak ada
+    lagi file debug di test/.
+  - Widget test langsung menghitung status: 23 widget + 6 E2E = 29 test
+    baru di sesi hardening ini. Verifikasi penuh (analyze + seluruh suite)
+    ada di hardening_full.log dan LOGBOOK.
+================================================================================
+
