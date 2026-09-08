@@ -2895,3 +2895,95 @@ LABOR   :
 -----------------------------------------------------------------------------
 AKHIR LOGBOOK HARDENING PHASE
 ==============================================================================
+
+==============================================================================
+FINAL HARDENING — COVERAGE, CSV EXPORT, CONFLICT DIALOG (2026-09-08)
+==============================================================================
+
+TASK 1: Coverage baseline (via cmd.exe)
+STATUS   : SELESAI [x]
+LABOR   :
+        - cmd.exe /c "... flutter test --coverage" -> "00:18 +253:
+          All tests passed!".
+        - Total line coverage 2114/3040 = 69.54%.
+        - File <70% teridentifikasi (14): database_client 60.7%, main 54.5%,
+          review_screen 52.3%, audio_repository 26.8%, device_info_service
+          16.0%, waveform_generator 9.1%, fsrs_result 5.3%, waveform_entity
+          4.5%, recording_widget / qari_playback_widget /
+          waveform_visualizer_widget / qari_selector_widget / audio_storage /
+          waveform_repository 0.0%.
+        - Prioritas presentation & domain/usecases: domain/usecases SUDAH
+          >=70% semua (fsrs_calculator 100%, review_service 100%,
+          amortisation 91.7%). Presentation masih rendah di widget audio
+          (tergantung plugin native) & review_screen (UI-only).
+        - Output & summary: final_hardening_full.log.
+
+TASK 2: TD-QF-015 — CSV Export
+STATUS   : SELESAI [x]  (FIXED)
+LABOR   :
+        - lib/data/repositories/import_export_repository_impl.dart:
+          exportDeckToCsv(String deckId) -> header
+          front_text,back_text,qari_id,harakat_preserved; escaping RFC 4180
+          (koma/kutip/newline -> dibungkus kutip, kutip di-double-kan);
+          StateError bila deck tidak ada (konsisten JSON).
+        - lib/domain/usecases/import_export_usecase.dart: exportDeckToCsv()
+          delegasi.
+        - lib/presentation/pages/import_export_screen.dart: tombol CSV
+          diaktifkan (placeholder "coming soon" dihapus), tulis file .csv,
+          label "Download CSV".
+        - Unit test (3 CSV + 1 usecase delegation) + widget test format CSV.
+        - Fix selama validasi: asersi test escape awalnya salah (split '\n'
+          memecah field ber-newline); diperbaiki jadi contains().
+
+TASK 3: TD-QF-016 — Conflict Dialog
+STATUS   : SELESAI [x]  (FIXED)
+LABOR   :
+        - Repository: findActiveDeckIdByName(), findConflictingDeckId(),
+          importDeckMerged() (tambah cards ke deck existing + update
+          total_cards/new_cards), importDeckOverwrite() (soft-delete deck+
+          cards lalu import baru). Refactor DRY: _decodePayload,
+          _resolveDeckName, _enqueueCardInserts, _countActiveCards.
+          importDeckFromJson PERILAKU TIDAK DIUBAH.
+        - Screen: _onImport cek konflik -> dialog Merge/Skip/Overwrite.
+          (hanya prompt setelah deck_name sudah ada).
+        - Unit test: 4 conflict resolution; widget test: 4 dialog
+          (render, skip, merge, overwrite) + 1 CSV UI.
+        - Fix selama validasi: tidak ada — sekali lolos di rerun.
+
+TASK 4: TD-QF-005 — T3 Physical Validation Plan
+STATUS   : SELESAI [x]
+LABOR   :
+        - docs/T3_VALIDATION_PLAN.md: device Redmi 9 (MediaTek Helio G80,
+          3GB RAM) atau sejenis; steps install APK -> benchmark (FPS via
+          gfxinfo, query latency p95, memory via dumpsys meminfo); target
+          30 FPS / <40ms query / <220MB memory; Go/No-go criteria + logging.
+        - Jujur: status TD-QF-005 tetap OPEN (belum ada hardware fisik
+          ter-validasi); rencana disiapkan.
+
+TASK 5: TD-QF-017 & TD-QF-018 — Deferral
+STATUS   : SELESAI [x]
+LABOR   :
+        - TD-QF-017 -> DEFERRED (V1.1 migration runner) — Accepted for MVP.
+        - TD-QF-018 -> DEFERRED (V1.1 Help menu) — Accepted for MVP.
+        - Section VALIDASI FINAL HARDENING ditambahkan di TECHNICAL DEBT.txt
+          (status TD-QF-015 FIXED, TD-QF-016 FIXED, TD-QF-005 OPEN + plan,
+          coverage catatan).
+
+TASK 6: Verifikasi penuh (via cmd.exe)
+STATUS   : SELESAI [x]
+LABOR   :
+        - flutter analyze -> "No issues found! (ran in 8.1s)".
+        - flutter test (full suite) -> "00:14 +266: All tests passed!"
+          (253 lama + 13 baru: 8 unit CSV/conflict + 1 usecase delegation
+          CSV + 5 widget dialog/CSV).
+        - Output lengkap: final_hardening_full.log.
+
+TASK 7: Commit
+STATUS   : SELESAI [x]
+LABOR   :
+        - git add .
+        - git commit -m 'feat: Final Hardening - Coverage, CSV Export, Conflict Dialog, T3 Plan'
+
+-----------------------------------------------------------------------------
+AKHIR LOGBOOK FINAL HARDENING
+==============================================================================

@@ -146,6 +146,93 @@ void main() {
     });
   });
 
+  group('ImportExportRepositoryImpl.exportDeckToCsv (TD-QF-015)', () {
+    test('menghasilkan header CSV + 1 baris per card aktif', () async {
+      final Database db = await _openDatabase();
+      final String csv =
+          await ImportExportRepositoryImpl(db).exportDeckToCsv(_sourceDeckId);
+
+      final List<String> lines =
+          csv.trimRight().split('\n');
+      expect(lines.first,
+          'front_text,back_text,qari_id,harakat_preserved');
+      expect(lines, hasLength(4));
+
+      expect(lines[1], 'front-text-0,back-text-0,qari-001,1');
+      expect(lines[2], 'front-text-1,back-text-1,qari-001,0');
+      expect(lines[3], 'front-text-2,back-text-2,qari-001,1');
+      await db.close();
+    });
+
+    test('kolom berisi koma/kutip/newline di-escape (RFC 4180)', () async {
+      final Database db = await _openDatabase();
+      await db.insert('decks', <String, Object?>{
+        'id': 'deck-csv-escape',
+        'user_id': 'default-user',
+        'name': 'Escape Deck',
+        'description': 'escape test',
+        'total_cards': 1,
+        'due_cards': 0,
+        'new_cards': 1,
+        'cards_reviewed_today': 0,
+        'daily_limit_cards': 20,
+        'fsrs_request_retention': 0.9,
+        'fsrs_max_increase': 1.5,
+        'deck_version': 1,
+        'source_format': 'json',
+        'id_sync_status': 'local',
+        'created_at': _nowIso,
+        'updated_at': _nowIso,
+        'created_at_unix': _nowUnix,
+        'updated_at_unix': _nowUnix,
+        'is_deleted': 0,
+      });
+      await db.insert('cards', <String, Object?>{
+        'id': 'card-csv-escape',
+        'deck_id': 'deck-csv-escape',
+        'user_id': 'default-user',
+        'front_text': 'front, "quoted", line\nbreak',
+        'back_text': 'back "x" text',
+        'qari_id': 'qari-001',
+        'harakat_preserved': 1,
+        'fsrs_stability_days': 1.0,
+        'fsrs_difficulty': 0.5,
+        'fsrs_retention_prob': 0.95,
+        'fsrs_reps': 0,
+        'fsrs_lapses': 0,
+        'is_new': 1,
+        'is_suspended': 0,
+        'is_buried': 0,
+        'id_sync_status': 'local',
+        'created_at': _nowIso,
+        'updated_at': _nowIso,
+        'created_at_unix': _nowUnix,
+        'updated_at_unix': _nowUnix,
+        'is_deleted': 0,
+      });
+
+      final String csv =
+          await ImportExportRepositoryImpl(db).exportDeckToCsv('deck-csv-escape');
+
+      expect(csv, contains('"front, ""quoted"", line\nbreak"'),
+          reason: 'koma + kutip ganda + newline di-escape RFC 4180 '
+              '(dibungkus kutip, kutip di-double-kan, newline dipertahankan)');
+      expect(csv, contains('"back ""x"" text",qari-001,1'),
+          reason: 'kolom kutip ganda lain juga di-escape (dibungkus kutip)');
+      await db.close();
+    });
+
+    test('export deck yang tidak ada melempar StateError (konsisten JSON)',
+        () async {
+      final Database db = await _openDatabase();
+      await expectLater(
+        ImportExportRepositoryImpl(db).exportDeckToCsv('deck-gone'),
+        throwsStateError,
+      );
+      await db.close();
+    });
+  });
+
   group('ImportExportRepositoryImpl.importDeckFromJson', () {
     test('membuat deck baru + cards dengan UUID baru, existed=false',
         () async {
@@ -226,8 +313,9 @@ void main() {
       await db.close();
     });
 
-    test('conflict: deck_name sudah ada -> existed=true, deck tetap dibuat '
-        '(placeholder merge/skip/overwrite V1.1)', () async {
+    test('conflict: deck_name sudah ada -> existed=true, deck baru tetap '
+        'dibuat oleh importDeckFromJson (strategi resolver dipakai screen)',
+        () async {
       final Database db = await _openDatabase();
       final ImportExportRepositoryImpl repo = ImportExportRepositoryImpl(db);
 
@@ -246,8 +334,9 @@ void main() {
         ),
       )!;
       expect(deckCount, 2,
-          reason: 'placeholder: deck baru dibuat lagi dengan UUID baru; '
-              'merge/skip/overwrite menyusul V1.1');
+          reason: 'importDeckFromJson selalu membuat deck baru; strategi '
+              'merge/skip/overwrite di-resolve oleh ImportExportScreen via '
+              'findConflictingDeckId + importDeckMerged/importDeckOverwrite');
       await db.close();
     });
 
@@ -296,6 +385,113 @@ void main() {
     });
   });
 
+  group('ImportExportRepositoryImpl conflict resolution (TD-QF-016)', () {
+    test('findConflictingDeckId mengembalikan id deck existing saat nama sama',
+        () async {
+      final Database db = await _openDatabase();
+      final ImportExportRepositoryImpl repo = ImportExportRepositoryImpl(db);
+
+      await repo.importDeckFromJson(_sampleJson, 'Surah Al-Fatihah');
+      final String? existing =
+          await repo.findConflictingDeckId(_sampleJson, 'Surah Al-Fatihah');
+      expect(existing, isNotNull);
+
+      final String? free =
+          await repo.findConflictingDeckId(_sampleJson, 'Fresh Name');
+      expect(free, isNull);
+      await db.close();
+    });
+
+    test('merge menambahkan cards ke deck existing tanpa deck baru', () async {
+      final Database db = await _openDatabase();
+      final ImportExportRepositoryImpl repo = ImportExportRepositoryImpl(db);
+
+      final ImportExportResult first =
+          await repo.importDeckFromJson(_sampleJson, 'Merge Deck');
+      final String? existing =
+          await repo.findConflictingDeckId(_sampleJson, 'Merge Deck');
+      expect(existing, first.deckId);
+
+      final ImportExportResult merged = await repo.importDeckMerged(
+        _sampleJson,
+        'Merge Deck',
+        targetDeckId: existing!,
+      );
+      expect(merged.existed, isTrue);
+      expect(merged.cardsInserted, 3);
+      expect(merged.deckId, existing);
+
+      final int deckCount = Sqflite.firstIntValue(
+        await db.rawQuery(
+          "SELECT COUNT(*) FROM decks WHERE name = 'Merge Deck' AND is_deleted = 0",
+        ),
+      )!;
+      expect(deckCount, 1,
+          reason: 'merge tidak boleh membuat deck baru');
+
+      final int cardCount = Sqflite.firstIntValue(
+        await db.rawQuery(
+          "SELECT COUNT(*) FROM cards WHERE deck_id = '$existing' AND is_deleted = 0",
+        ),
+      )!;
+      expect(cardCount, 6, reason: '3 kartu lama + 3 kartu merge');
+      await db.close();
+    });
+
+    test('overwrite soft-delete deck lama (cards + decks) lalu import baru',
+        () async {
+      final Database db = await _openDatabase();
+      final ImportExportRepositoryImpl repo = ImportExportRepositoryImpl(db);
+
+      final ImportExportResult first =
+          await repo.importDeckFromJson(_sampleJson, 'Ow Deck');
+      final String? existing =
+          await repo.findConflictingDeckId(_sampleJson, 'Ow Deck');
+      expect(existing, isNotNull);
+
+      final ImportExportResult overwritten = await repo.importDeckOverwrite(
+        _sampleJson,
+        'Ow Deck',
+        targetDeckId: existing!,
+      );
+      expect(overwritten.existed, isFalse);
+      expect(overwritten.deckId, isNot(first.deckId));
+
+      final int oldActive = Sqflite.firstIntValue(
+        await db.rawQuery(
+          "SELECT COUNT(*) FROM decks WHERE id = '$existing' AND is_deleted = 0",
+        ),
+      )!;
+      expect(oldActive, 0, reason: 'deck lama harus soft-deleted');
+
+      final int oldCardsActive = Sqflite.firstIntValue(
+        await db.rawQuery(
+          "SELECT COUNT(*) FROM cards WHERE deck_id = '$existing' AND is_deleted = 0",
+        ),
+      )!;
+      expect(oldCardsActive, 0, reason: 'cards deck lama harus soft-deleted');
+
+      final List<Map<String, Object?>> newCards = await db.query(
+        'cards',
+        where: 'deck_id = ? AND is_deleted = 0',
+        whereArgs: <Object?>[overwritten.deckId],
+      );
+      expect(newCards, hasLength(3));
+      await db.close();
+    });
+
+    test('merge dengan deck target yang tidak ada melempar StateError',
+        () async {
+      final Database db = await _openDatabase();
+      final ImportExportRepositoryImpl repo = ImportExportRepositoryImpl(db);
+      await expectLater(
+        repo.importDeckMerged(_sampleJson, 'X', targetDeckId: 'deck-gone'),
+        throwsStateError,
+      );
+      await db.close();
+    });
+  });
+
   group('ImportPreview (usecase helper)', () {
     test('fromJsonString membaca deck_name + card_count', () {
       final ImportPreview preview = ImportPreview.fromJsonString(_sampleJson);
@@ -322,6 +518,17 @@ void main() {
       final ImportExportResult result =
           await ImportExportRepositoryImpl(db).importDeckFromJson(_sampleJson, null);
       expect(result.cardsInserted, 3);
+      await db.close();
+    });
+
+    test('exportDeckToCsv bekerja via usecase', () async {
+      final Database db = await _openDatabase();
+      final ImportExportUsecase usecase =
+          ImportExportUsecase(ImportExportRepositoryImpl(db));
+
+      final String csv = await usecase.exportDeckToCsv(_sourceDeckId);
+      expect(csv.startsWith('front_text,back_text,qari_id,harakat_preserved'),
+          isTrue);
       await db.close();
     });
   });

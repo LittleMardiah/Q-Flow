@@ -631,8 +631,13 @@ TD-QF-017 | KOLOM BARU TANPA VERSIONED MIGRATION RUNNER.
            Dampak: selama tidak ada runner migrasi ber-version, pola
            "cek + ALTER" akan berulang di DatabaseInit untuk kolom/tabel
            baru berikutnya; risiko inkonsistensi antar-env kecil namun ada.
-           Status : OPEN (diterima untuk MVP; usulkan runner migrasi +
-           bump DB version + onUpgrade untuk V1.1).
+Status : DEFERRED (V1.1 migration runner) — Accepted for MVP.
+            Catatan: pola "cek + ALTER" di DatabaseInit tetap berdiri untuk
+            MVP; runner migrasi ber-version (bump DB version + onUpgrade)
+            direncanakan V1.1. Tidak menambah debt baru selama tidak ada
+            kolom/tabel baru yang diperkenalkan pasca-PVVF.
+            Ditinjau ulang Final Hardening (2026-09-08): kolom baru TIDAK
+            ditambahkan di sesi hardening; status tetap DEFERRED (V1.1).
 
 TD-QF-018 | TUTORIAL TIDAK REOPENABLE DARI HELP.
            F015 acceptance "tutorial skippable AND reopenable from Help
@@ -642,9 +647,13 @@ TD-QF-018 | TUTORIAL TIDAK REOPENABLE DARI HELP.
            tidak dapat meninjaunya lagi dari dalam app.
            Dampak: user baru yang skip tutorial kehilangan konteks bantuan
            in-app; acceptance criteria F015 tidak penuh.
-           Status : OPEN (target V1.1; tambah halaman Help + "Show
-           Tutorial Again" yang memanggil TutorialScreen lewat navigasi
-           biasa, bukan first-run).
+Status : DEFERRED (V1.1 Help menu) — Accepted for MVP.
+            Catatan: Settings tetap tanpa menu Help/About; "Show Tutorial
+            Again" dihantar V1.1 bersama halaman Help. User yang melewati
+            tutorial tidak dapat meninjaunya lagi dari dalam app (MVP
+            accepted).
+            Ditinjau ulang Final Hardening (2026-09-08): di luar lingkup
+            sesi ini; status tetap DEFERRED (V1.1 Help menu).
 
 ===============================================================================
 VALIDASI PHASE 5 WEEK 6 (2026-09-06 — Unit Testing Foundation & DRP Setup)
@@ -821,5 +830,58 @@ CATATAN VALIDASI (kejujuran, tidak halusinasi):
   - Widget test langsung menghitung status: 23 widget + 6 E2E = 29 test
     baru di sesi hardening ini. Verifikasi penuh (analyze + seluruh suite)
     ada di hardening_full.log dan LOGBOOK.
+================================================================================
+
+================================================================================
+VALIDASI FINAL HARDENING (2026-09-08 — Coverage Summary, CSV Export TD-QF-015,
+Conflict Dialog TD-QF-016, T3 Plan, deferral TD-QF-017/TD-QF-018)
+================================================================================
+
+KEPUTUSAN STATUS DEBT:
+  - TD-QF-005 | OPEN -> TETAP OPEN (verifikasi perangkat fisik T3 adalah gate
+    go/no-go release dan tidak tersedia di lingkungan ini). Sesuai instruksi,
+    docs/T3_VALIDATION_PLAN.md dibuat sebagai rencana eksekusi fisik:
+    device Redmi 9 (Helio G80, 3GB) atau sejenis, steps install/benchmark/
+    FPS/query/memory, target 30 FPS / <40ms query / <220MB memory, Go/No-go.
+    Tidak ada klaim bahwa hardware sudah divalidasi.
+  - TD-QF-015 | FIXED (2026-09-08, Final Hardening). CSV export benaran:
+    ImportExportRepositoryImpl.exportDeckToCsv() dengan escaping RFC 4180
+    (header front_text,back_text,qari_id,harakat_preserved); usecase method;
+    ImportExportScreen kini mengaktifkan tombol CSV (placeholder dihapus) dan
+    menulis file .csv. Unit test (3 CSV + 1 usecase delegation) + widget test
+    format CSV.
+  - TD-QF-016 | FIXED (2026-09-08, Final Hardening). Dialog konflik import:
+    ImportExportScreen mengecek findConflictingDeckId(); bila nama sudah ada
+    menampilkan dialog Merge / Skip / Overwrite. Merge = importDeckMerged
+    (tambah cards ke deck existing + update total_cards/new_cards); Skip =
+    batal import; Overwrite = importDeckOverwrite (soft-delete deck+cards
+    lama lalu import deck baru UUID). importDeckFromJson sengaja TIDAK diubah
+    perilakunya (tetap membuat deck baru). 4 unit test conflict resolution +
+    4 widget test dialog.
+  - TD-QF-017 | DEFERRED (V1.1 migration runner) -> Accepted for MVP.
+    Dibuat DEFERRED di sesi ini sesuai instruksi.
+  - TD-QF-018 | DEFERRED (V1.1 Help menu) -> Accepted for MVP.
+    Dibuat DEFERRED di sesi ini sesuai instruksi.
+
+CATATAN COVERAGE (Final Hardening, honest):
+  - flutter test --coverage (via cmd.exe) -> semua test passed (253);
+    total line coverage 2114/3040 = 69.54%.
+  - File <70%: database_client 60.7%, main 54.5%, review_screen 52.3%,
+    audio_repository 26.8%, device_info_service 16.0%, waveform_generator
+    9.1%, fsrs_result 5.3%, waveform_entity 4.5%, dan 0% pada
+    recording_widget / qari_playback_widget / waveform_visualizer_widget /
+    qari_selector_widget / audio_storage / waveform_repository.
+  - priority presentation & domain/usecases: domain/usecases SUDAH >=70%
+    semua. Presentation masih rendah pada widget audio (tergantung plugin
+    native record/audio) dan review_screen (UI-only). Gap tersisa
+    dikelola sebagai catatan (bukan klaim coverage penuh).
+  - Sesi ini menambah coverage import_export_repository (CSV + conflict)
+    dan import_export_screen (conflict dialog + CSV UI).
+
+VERIFIKASI (Final Hardening, via cmd.exe /c karena TD-QF-007):
+  - flutter analyze        : No issues found! (ran in 48.4s).
+  - Targeted tests (CSV + dialog, 2 file) : 00:09 +30: All tests passed!
+  - Flutter test full suite & coverage : lihat LOGBOOK entry "FINAL
+    HARDENING" (LANGKAH 6).
 ================================================================================
 

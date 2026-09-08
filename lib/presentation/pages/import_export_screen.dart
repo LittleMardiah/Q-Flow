@@ -75,13 +75,17 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
     try {
       final ImportExportUsecase usecase =
           ImportExportUsecase(ImportExportRepositoryImpl(db));
-      final String json = await usecase.exportDeckToJson(deckId);
+      final bool isCsv = _exportFormat == 'CSV';
+      final String content = isCsv
+          ? await usecase.exportDeckToCsv(deckId)
+          : await usecase.exportDeckToJson(deckId);
 
       final Directory dir = await _exportDirectory();
+      final String extension = isCsv ? 'csv' : 'json';
       final String fileName =
-          'qflow_deck_${DateTime.now().millisecondsSinceEpoch}.json';
+          'qflow_deck_${DateTime.now().millisecondsSinceEpoch}.$extension';
       final File file = File('${dir.path}${Platform.pathSeparator}$fileName');
-      await file.writeAsString(json);
+      await file.writeAsString(content);
 
       if (!mounted) {
         return;
@@ -153,22 +157,30 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
       final ImportExportRepositoryImpl repository =
           ImportExportRepositoryImpl(db);
       final String deckName = _deckNameController.text.trim();
-      final ImportExportResult result =
-          await repository.importDeckFromJson(json, deckName);
+
+      final String? conflictingDeckId =
+          await repository.findConflictingDeckId(json, deckName);
 
       if (!mounted) {
         return;
       }
-      setState(() => _preview = null);
-      _jsonController.clear();
-      _deckNameController.clear();
-      final String conflictNote = result.existed
-          ? ' A deck with the same name already existed (conflict handling is placeholder for V1.1).'
-          : '';
-      _showSnack(
-        'Imported ${result.cardsInserted} cards into '
-        '"${result.deckName}".$conflictNote',
-      );
+      if (conflictingDeckId != null) {
+        setState(() => _importing = false);
+        await _showConflictDialog(
+          repository,
+          json,
+          deckName,
+          conflictingDeckId,
+        );
+        return;
+      }
+
+      final ImportExportResult result =
+          await repository.importDeckFromJson(json, deckName);
+      if (!mounted) {
+        return;
+      }
+      _finishImport(result);
     } catch (e) {
       if (!mounted) {
         return;
@@ -179,6 +191,95 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
         setState(() => _importing = false);
       }
     }
+  }
+
+  /// Dialog konflik nama deck (TD-QF-016): Merge / Skip / Overwrite.
+  Future<void> _showConflictDialog(
+    ImportExportRepositoryImpl repository,
+    String json,
+    String deckName,
+    String conflictingDeckId,
+  ) async {
+    final String? action = await showDialog<String>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('Deck name already exists'),
+        content: Text(
+          'A deck named "$deckName" already exists. '
+          'Choose how to resolve the conflict.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop('skip'),
+            child: const Text('Skip'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop('overwrite'),
+            child: const Text('Overwrite'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop('merge'),
+            child: const Text('Merge'),
+          ),
+        ],
+      ),
+    );
+
+    if (action == null || !mounted) {
+      return;
+    }
+    if (action == 'skip') {
+      _showSnack('Import skipped. Existing deck untouched.');
+      return;
+    }
+
+    setState(() => _importing = true);
+    try {
+      final ImportExportResult result;
+      switch (action) {
+        case 'merge':
+          result = await repository.importDeckMerged(
+            json,
+            deckName,
+            targetDeckId: conflictingDeckId,
+          );
+          break;
+        case 'overwrite':
+          result = await repository.importDeckOverwrite(
+            json,
+            deckName,
+            targetDeckId: conflictingDeckId,
+          );
+          break;
+        default:
+          return;
+      }
+      if (!mounted) {
+        return;
+      }
+      _finishImport(result, note: ' ($action)');
+    } catch (e) {
+      if (!mounted) {
+        return;
+      }
+      _showSnack('Import failed: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _importing = false);
+      }
+    }
+  }
+
+  void _finishImport(ImportExportResult result, {String note = ''}) {
+    setState(() {
+      _preview = null;
+      _jsonController.clear();
+      _deckNameController.clear();
+    });
+    _showSnack(
+      'Imported ${result.cardsInserted} cards into '
+      '"${result.deckName}".$note',
+    );
   }
 
   void _showSnack(String message) {
@@ -360,14 +461,14 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Text(
-                'CSV export/import is a placeholder and will ship in V1.1. '
-                'Use JSON for now.',
+                'CSV exports columns: front_text,back_text,qari_id,'
+                'harakat_preserved.',
                 style: TextStyle(color: Theme.of(context).colorScheme.outline),
               ),
             ),
           const SizedBox(height: 16),
           FilledButton.icon(
-            onPressed: (_exporting || _exportFormat == 'CSV') ? null : _onExport,
+            onPressed: _exporting ? null : _onExport,
             icon: _exporting
                 ? const SizedBox(
                     width: 16,
@@ -375,7 +476,13 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.upload_file),
-            label: Text(_exporting ? 'Exporting…' : 'Download JSON'),
+            label: Text(
+              _exporting
+                  ? 'Exporting…'
+                  : _exportFormat == 'CSV'
+                      ? 'Download CSV'
+                      : 'Download JSON',
+            ),
           ),
         ],
       ),

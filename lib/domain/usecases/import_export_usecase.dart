@@ -41,6 +41,11 @@ class ImportExportUsecase {
     return _repository.exportDeckToJson(deckId);
   }
 
+  /// Serialisasi deck [deckId] menjadi CSV string (TD-QF-015).
+  Future<String> exportDeckToCsv(String deckId) {
+    return _repository.exportDeckToCsv(deckId);
+  }
+
   /// Import deck dari [jsonString] dengan nama [deckName].
   ///
   /// Internally memanggil [ImportExportRepositoryImpl.importDeckFromJson]
