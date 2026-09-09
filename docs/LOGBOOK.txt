@@ -2986,4 +2986,77 @@ LABOR   :
 
 -----------------------------------------------------------------------------
 AKHIR LOGBOOK FINAL HARDENING
+
+==============================================================================
+FINAL COVERAGE — AUDIO STORAGE, DEVICE INFO, REVIEW SCREEN (2026-09-09)
+==============================================================================
+
+TASK 1: Unit test AudioStorage (test/domain/services/audio_storage_test.dart)
+STATUS   : SELESAI [x]  (18 test)
+LABOR   :
+        - AudioStorage.create() real + mock MethodChannel path_provider ->
+          Directory.systemTemp; teardown hapus dir temp.
+        - getQariAudioPath: path relatif, sanitasi (slash/colon/backslash),
+          awalan qari_audio, ayah besar.
+        - fileExists / getFullAudioPath / copyAssetToLocal: guard unsafe path
+          (traversal, absolut, drive letter, null byte) -> false/ArgumentError.
+        - Tambahan round final: getFullAudioPath safe path -> absolut rooted
+          di documents; copyAssetToLocal skip tulis bila target sudah ada.
+        - Coverage file: 64.9% -> 89.2% (33/37). RootBundle branch tidak
+          dieksekusi di host (asset tidak tersedia).
+
+TASK 2: Unit test DeviceInfoService (test/domain/services/device_info_service_test.dart)
+STATUS   : SELESAI [x]  (4 test)
+LABOR   :
+        - Di host, Platform.isAndroid/isIOS selalu false -> detectDeviceTier()
+          menempuh cabang fallback T3; DeviceInfoPlugin tidak pernah dipanggil.
+        - Test: T3 on non-mobile host, konstanta tier distinct, cache statis
+          konsisten antar panggilan.
+        - Catatan jujur: _detectAndroidTier/_detectIosTier/_matchesAny (21
+          baris) bersifat private & butuh AndroidDeviceInfo/IosDeviceInfo ->
+          tidak bisa dieksekusi di lingkungan host; coverage file 16.0%
+          (4/25) adalah batas wajar untuk platform-gated code.
+
+TASK 3: review_screen_test.dart — widget test + DB nyata
+STATUS   : SELESAI [x]  (10 test)
+LABOR   :
+        - Pola proven: seluruh operasi DB + pumpWidget di dalam runAsync;
+          helper pumpRealAsync + settleRealAsync (8x runAsync 150ms + pump
+          50ms) untuk hop async MethodChannel/dart:io/sqflite ffi.
+        - Fix hang (2 test): await StreamController.close() di addTearDown ->
+          deadlock di fake-async zone; solusi _closeRepoStreams() memakai
+          unawaited() + _FakeAudioRepository.lastRepo (static).
+        - Fix UNIQUE constraint qaris.name (3 test): _FakeAudioRepository
+          .insertQari skip bila qari sudah ada (seed V001 qari-001).
+        - Fix QariPlaybackWidget stuck loading: settleRealAsync.
+
+TASK 4: Fix bug PRODUKSI WaveformEntity (ditemukan lewat test)
+STATUS   : SELESAI [x]  (FIXED)
+LABOR   :
+        - lib/domain/entities/waveform_entity.dart: toMap() sebelumnya
+          menulis kolom 'peak_amplitude' (tabel 'waveforms' tidak punya) dan
+          TIDAK mengisi kolom NOT NULL schema -> insert waveform gagal.
+        - toMap() kini sinkron dengan migrations/V001_initial_schema.sql
+          (bin_count, sample_width_ms, cache_version, id_sync_status,
+          created/updated_at + unix, is_deleted); peak_amplitude dihapus;
+          fromMap() menurunkan peakAmplitude dari max(peakHeights).
+
+TASK 5: Full suite & coverage (via cmd.exe)
+STATUS   : SELESAI [x]
+LABOR   :
+        - flutter test -> "+298: All tests passed!"; setelah +2 test round
+          final audio_storage -> "+301: All tests passed!".
+        - flutter test --coverage -> 2650/3162 = 83.81% (target >=80% LULUS).
+        - Ouput lengkap: final_coverage_full.log.
+        - Catatan eksekusi: script bash 'flutter' rusak (shared.sh CRLF) ->
+          semua command wajib via cmd.exe.
+
+TASK 6: Commit
+STATUS   : SELESAI [x]
+LABOR   :
+        - git add .
+        - git commit -m 'feat: Final Coverage - Audio Storage, Device Info, Review Screen tests'
+
+-----------------------------------------------------------------------------
+AKHIR LOGBOOK FINAL COVERAGE
 ==============================================================================

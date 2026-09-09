@@ -473,7 +473,7 @@ packages:
     source: hosted
     version: "0.7.2"
   record_platform_interface:
-    dependency: "direct overridden"
+    dependency: "direct dev"
     description:
       name: record_platform_interface
       sha256: "8a575828733d4c3cb5983c914696f40db8667eab3538d4c41c50cbb79e722ef4"
