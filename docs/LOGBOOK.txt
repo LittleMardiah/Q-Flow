@@ -3060,3 +3060,211 @@ LABOR   :
 -----------------------------------------------------------------------------
 AKHIR LOGBOOK FINAL COVERAGE
 ==============================================================================
+
+==============================================================================
+AUDIT TOTAL — POSISI FASE, CELAH PRODUKSI, E2E REVIEW/IMPORT (2026-11-20)
+==============================================================================
+
+POSISI FASE (dari bukti file, bukan asumsi):
+        - Phase 1-4: selesai (logbook + commit history).
+        - Phase 5 Week 6-7: selesai (commit 6ac6bb4; phase5_week7_full.log).
+        - Phase 5 Week 8: artefak ada (phase5_week8_full.log: APK release
+          53.2MB berhasil di-build 2026-09-07) tetapi BELUM ada entri
+          LOGBOOK khusus Week 8. Jadi posisi aktual = Week 8 (beta prep),
+          Week 9 (release) belum dimulai.
+        - Working tree saat audit: hanya docs/TEAM_CONTRACT.txt (untracked).
+
+CEK > VALIDASI: TEMUAN + ROOT CAUSE + PERBAIKAN
+----------------------------------------------------------------------------
+[F-01] CRITICAL — PRAGMA produksi tidak pernah diterapkan.
+        Bukti : database_init.dart initDatabase() membuka DB lalu langsung
+                integrity_check; TIDAK memanggil DatabaseClient.applyPragma
+                maupun createIndexes. Klaim LOGBOOK Hari 3-4 dan TD-QF-006
+                ("applyPragma dipanggil di initDatabase") tidak benar.
+        Dampak: WAL, synchronous, cache_size, busy_timeout, mmap/optimize
+                per tier tidak aktif di aplikasi nyata; hanya di test yang
+                memanggil applyPragma manual.
+        Fix   : database_init.dart:33-43 mendeteksi tier lebih awal, membuat
+                DatabaseClient(db), applyPragma(tier), createIndexes()
+                (idempotent) sebelum createDefaultUser/Settings.
+
+[F-02] CRITICAL — Card hasil import tidak pernah bisa direview.
+        Bukti : import_export_repository_impl.dart _enqueueCardInserts tidak
+                menulis next_review_at/next_review_at_unix (NULL).
+                ReviewService mensyaratkan next_review_at_unix NOT NULL dan
+                <= now, sehingga deck hasil import selalu 0 due selamanya.
+        Dampak: alur F012 import -> review terputus; judul test E2E
+                "... dan bisa direview" sebelumnya tidak menguji review.
+        Fix   : card baru dijadwalkan due sekarang (baris 472-473); counter
+                deck total_cards/new_cards diisi dari jumlah card yang
+                benar-benar lolos validasi (bukan panjang array mentah),
+                sedangkan due_cards tetap 0 mengikuti konvensi schema/seed
+                (kartu baru dihitung di new_cards). Merge menambah
+                total/new dari counter existing tanpa menggeser due_cards.
+        Bukti E2E: test/integration/import_export_flow_test.dart sekarang
+                import -> getDueCards -> submitReview -> cek is_new=0,
+                next_review_at_unix masa depan, cards_reviewed_today=1.
+
+[F-03] HIGH — deck.cards_reviewed_today berisi total historis, bukan hari ini.
+        Bukti : review_repository_impl.dart _updateDeckStats menghitung
+                COUNT(*) seluruh reviews deck tanpa filter review_date.
+        Dampak: angka "review hari ini" membengkak permanen dan tidak reset.
+        Fix   : hitung review_date = hari ini; sekaligus hitung ulang
+                total_cards/due_cards/new_cards dari tabel cards dalam
+                transaksi yang sama (baris 250-295).
+        Bukti : review_flow_test sekarang meng-assert tepat 5 (bukan > 0).
+
+[F-04] HIGH — kartu suspended/buried tetap muncul di antrean review & forecast.
+        Bukti : ReviewService.getDueCards/getCardsDueCount hanya memfilter
+                is_deleted + frozen; StatisticsRepository._countDueCards
+                tidak memfilter deck soft-deleted/suspended/buried.
+        Fix   : tambah is_suspended=0 AND is_buried=0 di ReviewService
+                (baris 20, 46) dan stats + d.is_deleted=0 (baris 284).
+        Bukti : test baru "mengecualikan kartu suspended dan buried" dan
+                "suspended cards and soft-deleted decks excluded".
+
+[F-05] MEDIUM — DRP-01 corruption simulator menulis garbage di akhir file.
+        Bukti : test/drp/drp_scenarios.dart membuka FileMode.append lalu
+                truncate(0) lalu write; pada WSL hasilnya panjang lama +
+                garbage (test gagal: expected 1024, actual 9216).
+        Dampak: baseline suite TIDAK hijau (300 pass, 1 fail) meskipun log
+                lama mengklaim semua lulus.
+        Fix   : FileMode.write untuk DB dan WAL (truncate + tulis tepat
+                garbageBytes). freeSpaceBytes yang keliru mengembalikan
+                ukuran direktori kini jujur -1 (unsupported).
+
+[F-06] MEDIUM — flutter analyze baseline tidak bersih: 2 warning.
+        Bukti : @override pada getRecordStream() di
+                recording_widget_test.dart & review_screen_test.dart, padahal
+                method itu bukan anggota RecordPlatform (isEncoderSupported
+                justru wajib dan sempat salah dihapus saat perbaikan).
+        Fix   : pulihkan isEncoderSupported dengan signature interface,
+                hapus getRecordStream yang tidak meng-override.
+        Hasil : flutter analyze -> No issues found.
+
+[F-07] LOW — settings audio (kolom di tabel users) tidak menggeser updated_at.
+        Fix   : updateSetting selalu menulis updated_at/updated_at_unix untuk
+                tabel settings maupun users (baris 118-124).
+
+[F-08] LOW — ReviewScreen snackbar menampilkan interval sebagai "Score".
+        Fix   : 'Score $score/5 — Next review in N day(s)' (baris 276).
+
+[F-09] LOW — deck sample "Vocabulary" dibuat ulang setelah user menghapusnya.
+        Root  : createSampleDeck mencari nama dengan is_deleted = 0.
+        Fix   : cek nama tanpa filter is_deleted (baris 166-168).
+
+CATATAN DOKUMEN (drift, dikoreksi di TECHNICAL DEBT):
+        - LOGBOOK Hari 1-2 menyebut tabel "schema_migrations"; schema nyata
+          menamainya "migrations" (11 tabel).
+        - LOGBOOK menyebut semua tabel punya "id_sync_status"; sync_queue
+          memakai kolom "sync_status" dan tidak punya is_deleted.
+
+VERIFIKASI AKTUAL (jujur, termasuk batasan lingkungan):
+        - cmd.exe TIDAK bisa dipakai: C:\flutter kosong dan `where flutter`
+          gagal; WSL Flutter 3.47.8 (/home/legion_5a/flutter) dipakai.
+        - flutter analyze di /mnt/d STALL (>4 menit, analysis server
+          timeout -15) karena I/O 9p WSL. Analyze dijalankan pada salinan
+          identik di /tmp/qflow_verify -> "No issues found!" (3.1s).
+        - flutter test di direktori proyek asli (/mnt/d/...):
+          "00:42 +303: All tests passed!" (exit 0).
+        - Baseline sebelum perbaikan: analyze 2 warning; test 300 pass,
+          1 fail (DRP-01). Sesudah: analyze 0 issue; 303/303 pass.
+        - Chrome/web TIDAK dipakai: SQLite (sqflite) + file audio lokal tidak
+          berjalan penuh di web; kebenaran data dibuktikan lewat test native
+          (sqflite_common_ffi), bukan tampilan browser.
+        - Belum ada verifikasi perangkat fisik (TD-QF-005) dan belum ada
+          uji audio nyata (mikrofon/just_audio) di perangkat.
+
+-----------------------------------------------------------------------------
+AKHIR LOGBOOK AUDIT TOTAL 2026-11-20
+==============================================================================
+
+==============================================================================
+PENGUATAN PASCA-AUDIT — TD-005/009/023/025, REKONSILIASI DOKUMEN & TEST
+(2026-11-20, lanjutan)
+==============================================================================
+
+1. CEK & VALIDASI STATUS TD
+----------------------------------------------------------------------------
+TD-QF-005 (validasi perangkat T3)
+        - docs/T3_VALIDATION_PLAN.md ADA (rencana: Redmi 9/Helio G80, target
+          30 FPS / query <40ms / memory <220MB).
+        - TIDAK ada artefak hasil uji perangkat fisik (log FPS/dumpsys/
+          benchmark device) di repo. Benchmark yang ada tetap host ffi.
+        - Status jujur: OPEN; perangkat T3 BELUM diuji.
+
+TD-QF-009 (waveform)
+        - lib/domain/services/waveform_generator.dart:generateWaveform()
+          mengembalikan <double>[] (placeholder).
+        - flutter_audio_waveforms ^1.2.1+8 masih di pubspec.yaml, tetapi
+          TIDAK di-import di lib/ maupun test/ (grep: hanya komentar).
+        - Visualizer UI memakai CustomPainter, bukan widget AudioWaveforms.
+          Pernyataan lama di TD yang menyebut "UI merender via widget
+          AudioWaveforms" keliru dan sudah dikoreksi.
+        - Status: OPEN/PARTIAL; AudioSyncDetector tetap menerima waveform
+          kosong sehingga drift nyata belum bermakna.
+
+TD-QF-025 (aset audio qari & perangkat)
+        - assets/audio/ kosong (tidak ada file referensi qari).
+        - fetchQariAudio() mencari: file lokal via AudioStorage ->
+          cards.qari_audio_url -> qaris.local_storage_path. Tidak ada jalur
+          copy asset di fetch, jadi instalasi bersih mengembalikan null.
+        - record/just_audio belum diuji pada perangkat fisik.
+        - Status: OPEN (butuh aset audio nyata + uji perangkat).
+
+TD-QF-023 (FSRS heuristik)
+        - FSRSCalculator kini punya doc-comment eksplisit: HEURISTIK, bukan
+          persamaan FSRS-4.5 penuh (tanpa optimizer, tanpa state lapse).
+        - ReviewRepositoryImpl._computeFSUPdate memberi komentar pada
+          calculateRetention: elapsedDays=0.0, retention turun 0.05/review.
+        - Perilaku TIDAK diubah pada sesi ini (butuh keputusan produk).
+        - Status: OPEN; kode + TD kini menyatakan hal yang sama.
+
+2. REKONSILIASI DOKUMEN
+----------------------------------------------------------------------------
+        - docs/TECHNICAL DEBT.txt: ditambahkan blok "STATUS KANONIK
+          (single source of truth per 2026-11-20)" di bagian atas. Snapshot
+          VALIDASI per fase tetap disimpan sebagai sejarah, tetapi bila
+          berbeda, blok kanonik yang berlaku (menyelesaikan konflik
+          TD-QF-006 ACCEPTED vs RESOLVED, TD-QF-008 OPEN vs ACCEPTED, dan
+          status PARTIAL/OPEN pada TD-QF-009).
+        - TD-QF-022 RETIRED: isu "tabel statistics tidak pernah ditulis"
+          ternyata sudah tercatat sebagai TD-QF-012. Nomor 022 tidak dipakai
+          lagi; catatan UNIQUE(user_id, stats_date, deck_id) dengan deck_id
+          NULL digabung ke TD-QF-012. Tidak ada nomor TD ganda pada daftar
+          definisi.
+        - LOGBOOK F-02 diperbaiki: due_cards hasil import = 0 mengikuti
+          konvensi schema/seed (kartu baru di new_cards), bukan inserted.
+
+3. PENGUATAN TEST (tidak ada test di-skip/dihapus/dilemahkan)
+----------------------------------------------------------------------------
+        - grep "skip:" / "solo:" / "markTestSkipped" di test/ dan lib/:
+          TIDAK ada hasil.
+        - test/integration/sample_deck_regression_test.dart (BARU, 2 test):
+          createSampleDeck idempotent (1 deck + 5 cards) dan TIDAK membuat
+          ulang deck yang sudah di-soft-delete (regresi fix audit F-09).
+        - test/integration/settings_flow_e2e_test.dart (+1 test): update
+          audioRecordingBitrate (kolom users) menggeser updated_at_unix.
+        - test/domain/usecases/statistics_repository_test.dart: skenario
+          forecast diperluas dengan card is_deleted=1 (selain suspended dan
+          deck soft-deleted).
+        - Test lama yang relevan tetap ketat: review_flow_test meng-assert
+          cards_reviewed_today = 5; import_export_flow_test menjalankan
+          import -> due -> submitReview -> jadwal baru.
+
+4. VERIFIKASI AKTUAL
+----------------------------------------------------------------------------
+        - flutter analyze (salinan identik /tmp/qflow_verify):
+          "No issues found! (ran in 1.5s)".
+        - flutter test (direktori asli /mnt/d/AI Engineer/Q-Flow):
+          "00:26 +306: All tests passed!" (exit 0).
+          Rincian: 303 pasca-audit + 2 sample deck + 1 settings timestamp.
+        - flutter analyze di /mnt/d tetap stall karena I/O WSL 9p; bukan
+          kegagalan kode. cmd.exe/Windows Flutter tidak tersedia.
+        - TIDAK dilakukan git commit/push (sesuai instruksi; dilakukan
+          Developer via PowerShell).
+        - TIDAK ada klaim uji perangkat T3/audio fisik.
+
+-----------------------------------------------------------------------------
+AKHIR LOGBOOK PENGUATAN PASCA-AUDIT
+==============================================================================

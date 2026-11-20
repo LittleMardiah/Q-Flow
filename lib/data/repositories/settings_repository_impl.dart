@@ -115,10 +115,12 @@ class SettingsRepositoryImpl {
 
     final String whereColumn = table == 'settings' ? 'user_id' : 'id';
     final DateTime now = DateTime.now();
+    // updated_at juga diperbarui untuk kolom yang tinggal di tabel users;
+    // sebelumnya settings audio di users tidak pernah menggeser timestamp.
     final Map<String, Object?> updateMap = <String, Object?>{
       column: validated,
-      if (table == 'settings') 'updated_at': now.toIso8601String(),
-      if (table == 'settings') 'updated_at_unix': now.millisecondsSinceEpoch ~/ 1000,
+      'updated_at': now.toIso8601String(),
+      'updated_at_unix': now.millisecondsSinceEpoch ~/ 1000,
     };
     final int updated = await _db.update(
       table,

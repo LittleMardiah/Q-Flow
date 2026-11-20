@@ -199,6 +199,9 @@ class ReviewRepositoryImpl {
       userScore,
     );
 
+    // TD-QF-023: elapsedDays masih 0.0 (belum memakai waktu tempuh nyata),
+    // sehingga retention turun konstan 0.05 per review. Ini perilaku MVP
+    // yang disengajakan sampai formula FSRS tervalidasi diadopsi.
     final double newRetention = FSRSCalculator.calculateRetention(
       card.retention,
       0.0,
@@ -250,32 +253,52 @@ class ReviewRepositoryImpl {
     String nowIso,
     int nowUnix,
   ) async {
-    final List<Map<String, Object?>> rows = await txn.rawQuery(
+    // Audit 2026-11-20: sebelumnya kolom ini diisi TOTAL review sepanjang
+    // masa (bukan hari ini). Sekarang hanya review dengan review_date hari
+    // ini, dan counter denormalisasi deck dihitung ulang dari cards.
+    final String today = nowIso.substring(0, 10);
+    final List<Map<String, Object?>> reviewRows = await txn.rawQuery(
+      '''
+      SELECT COUNT(*) as total_reviews
+      FROM reviews
+      WHERE deck_id = ? AND review_date = ? AND is_deleted = 0
+      ''',
+      <Object?>[deckId, today],
+    );
+    final int reviewedToday =
+        (reviewRows.first['total_reviews'] as num?)?.toInt() ?? 0;
+
+    final List<Map<String, Object?>> cardRows = await txn.rawQuery(
       '''
       SELECT
-        COUNT(*) as total_reviews,
-        AVG(score) as avg_score,
-        SUM(CASE WHEN score >= 3 THEN 1 ELSE 0 END) as correct_reviews
-      FROM reviews
-      WHERE deck_id = ?
+        COUNT(*) as total_cards,
+        SUM(CASE WHEN is_new = 1 THEN 1 ELSE 0 END) as new_cards,
+        SUM(CASE WHEN is_new = 0
+                  AND next_review_at_unix IS NOT NULL
+                  AND next_review_at_unix <= ?
+                  AND (frozen_until_unix IS NULL OR frozen_until_unix <= ?)
+                 THEN 1 ELSE 0 END) as due_cards
+      FROM cards
+      WHERE deck_id = ? AND is_deleted = 0
+        AND is_suspended = 0 AND is_buried = 0
       ''',
-      <Object?>[deckId],
+      <Object?>[nowUnix, nowUnix, deckId],
     );
+    final Map<String, Object?> counts = cardRows.first;
 
-    if (rows.isNotEmpty && rows.first['total_reviews'] != null) {
-      final int total = (rows.first['total_reviews'] as num).toInt();
-
-      await txn.update(
-        'decks',
-        <String, Object?>{
-          'cards_reviewed_today': total,
-          'updated_at': nowIso,
-          'updated_at_unix': nowUnix,
-        },
-        where: 'id = ?',
-        whereArgs: <Object?>[deckId],
-      );
-    }
+    await txn.update(
+      'decks',
+      <String, Object?>{
+        'total_cards': (counts['total_cards'] as num?)?.toInt() ?? 0,
+        'due_cards': (counts['due_cards'] as num?)?.toInt() ?? 0,
+        'new_cards': (counts['new_cards'] as num?)?.toInt() ?? 0,
+        'cards_reviewed_today': reviewedToday,
+        'updated_at': nowIso,
+        'updated_at_unix': nowUnix,
+      },
+      where: 'id = ?',
+      whereArgs: <Object?>[deckId],
+    );
   }
 
   static String _toReviewDate(DateTime date) {

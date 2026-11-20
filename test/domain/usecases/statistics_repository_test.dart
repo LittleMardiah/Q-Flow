@@ -25,6 +25,8 @@ void main() {
         frozen_until_unix INTEGER,
         frozen_until TEXT,
         frozen_reason TEXT,
+        is_suspended INTEGER DEFAULT 0,
+        is_buried INTEGER DEFAULT 0,
         is_deleted INTEGER DEFAULT 0,
         created_at TEXT,
         updated_at TEXT,
@@ -276,6 +278,38 @@ void main() {
         'deck_id': 'deck-1',
         'next_review_at_unix': nowUnix - 100,
         'frozen_until_unix': futureUnix,
+      });
+
+      final forecast = await repo.getDueCardsForecast();
+      expect(forecast.dueToday, 0);
+    });
+
+    test('suspended cards and soft-deleted decks excluded from forecast',
+        () async {
+      final nowUnix = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+      await db.insert('cards', {
+        'id': 'c-suspended',
+        'deck_id': 'deck-1',
+        'next_review_at_unix': nowUnix - 100,
+        'is_suspended': 1,
+      });
+      await db.insert('decks', {
+        'id': 'deck-deleted',
+        'user_id': 'default-user',
+        'name': 'Deleted Deck',
+        'is_deleted': 1,
+      });
+      await db.insert('cards', {
+        'id': 'c-in-deleted-deck',
+        'deck_id': 'deck-deleted',
+        'next_review_at_unix': nowUnix - 100,
+      });
+      await db.insert('cards', {
+        'id': 'c-soft-deleted',
+        'deck_id': 'deck-1',
+        'next_review_at_unix': nowUnix - 100,
+        'is_deleted': 1,
       });
 
       final forecast = await repo.getDueCardsForecast();

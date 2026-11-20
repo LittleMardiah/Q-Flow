@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:q_flow/data/datasources/local/database_init.dart';
 import 'package:q_flow/data/repositories/import_export_repository_impl.dart';
+import 'package:q_flow/data/repositories/review_repository_impl.dart';
+import 'package:q_flow/domain/usecases/review_service.dart';
 import 'package:q_flow/seeds/seed_database.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -203,6 +205,40 @@ void main() {
       expect(cardRows.first['front_text'], 'وَالضُّحَىٰ');
       expect(cardRows.first['back_text'], 'Demi waktu duha');
       expect(cardRows.first['is_new'], 1);
+
+      // Audit 2026-11-20: card hasil import harus langsung dijadwalkan due,
+      // bukan next_review_at_unix NULL yang membuatnya tidak pernah muncul
+      // di alur review.
+      expect(cardRows.first['next_review_at_unix'], isNotNull);
+      expect(deckRows.first['new_cards'], 1);
+      expect(deckRows.first['due_cards'], 0,
+          reason: 'konvensi schema: kartu baru masuk new_cards, bukan due_cards');
+
+      final ReviewService reviewService = ReviewService(db);
+      expect(await reviewService.getCardsDueCount(result.deckId), 1);
+      final due = await reviewService.getDueCards(result.deckId);
+      expect(due, hasLength(1));
+      expect(due.first.id, cardRows.first['id']);
+
+      // Buktikan end-to-end: import -> due -> submitReview -> terjadwal ulang.
+      final review = await ReviewRepositoryImpl(db: db).submitReview(
+        cardId: due.first.id,
+        userScore: 4,
+        textMatchResult: null,
+      );
+      expect(review.fsrsResult.newInterval, greaterThanOrEqualTo(1));
+
+      final Map<String, Object?> reviewedCard =
+          (await db.query('cards', where: 'id = ?', whereArgs: <Object?>[due.first.id])).first;
+      expect(reviewedCard['is_new'], 0);
+      expect(
+        reviewedCard['next_review_at_unix']! as int,
+        greaterThan(DateTime.now().millisecondsSinceEpoch ~/ 1000),
+      );
+
+      final Map<String, Object?> deckAfterReview =
+          (await db.query('decks', where: 'id = ?', whereArgs: <Object?>[result.deckId])).first;
+      expect(deckAfterReview['cards_reviewed_today'], 1);
     });
   });
 }

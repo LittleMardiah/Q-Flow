@@ -17,6 +17,8 @@ class ReviewService {
         AND next_review_at_unix IS NOT NULL
         AND next_review_at_unix <= ?
         AND (frozen_until_unix IS NULL OR frozen_until_unix <= ?)
+        AND is_suspended = 0
+        AND is_buried = 0
         AND is_deleted = 0
       ''',
       whereArgs: <Object?>[deckId, now, now],
@@ -41,6 +43,8 @@ class ReviewService {
         AND next_review_at_unix IS NOT NULL
         AND next_review_at_unix <= ?
         AND (frozen_until_unix IS NULL OR frozen_until_unix <= ?)
+        AND is_suspended = 0
+        AND is_buried = 0
         AND is_deleted = 0
       ''',
       <Object?>[deckId, now, now],

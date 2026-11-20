@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../services/device_info_service.dart';
+import 'database_client.dart';
 
 class DatabaseInit {
   static const String _databaseName = 'q_flow.db';
@@ -29,6 +30,18 @@ class DatabaseInit {
       onCreate: _onCreate,
     );
 
+    // Fase 1 Day 3-4: PRAGMA per device tier WAJIB diterapkan di jalur
+    // produksi. Sebelum audit 2026-11-20 jalur ini tidak pernah memanggil
+    // DatabaseClient, sehingga WAL/cache/busy_timeout tidak aktif walau
+    // didokumentasikan (TD-QF-006).
+    final String deviceTier = await DeviceInfoService.detectDeviceTier();
+    debugPrint('Detected device tier: $deviceTier');
+    final DatabaseClient client = DatabaseClient(db);
+    await client.applyPragma(deviceTier);
+    // Idempotent (IF NOT EXISTS). Schema V001 sudah membuat indeks, tetapi
+    // jalur ini menjaga DB lama yang dibuat sebelum indeks lengkap.
+    await client.createIndexes();
+
     await db.execute('PRAGMA foreign_keys = ON');
 
     // F015: kolom first_run_completed diperkenalkan setelah V001 dirilis.
@@ -38,9 +51,6 @@ class DatabaseInit {
     final List<Map<String, Object?>> result =
         await db.rawQuery('PRAGMA integrity_check');
     debugPrint('PRAGMA integrity_check: ${result.first.values.first}');
-
-    final String deviceTier = await DeviceInfoService.detectDeviceTier();
-    debugPrint('Detected device tier: $deviceTier');
 
     await createDefaultUser(db, deviceTier);
     await createSampleDeck(db);
@@ -153,7 +163,9 @@ class DatabaseInit {
     final List<Map<String, Object?>> existing = await db.query(
       'decks',
       columns: const <String>['id'],
-      where: 'user_id = ? AND name = ? AND is_deleted = 0',
+      // Tanpa filter is_deleted: deck sample yang sudah dihapus user tidak
+      // boleh dibuat ulang otomatis pada setiap start aplikasi.
+      where: 'user_id = ? AND name = ?',
       whereArgs: const <Object?>[_defaultUserId, 'Vocabulary'],
       limit: 1,
     );

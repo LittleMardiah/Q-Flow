@@ -281,7 +281,10 @@ class StatisticsRepositoryImpl {
       SELECT COUNT(*) AS cnt FROM cards c
       JOIN decks d ON c.deck_id = d.id
       WHERE d.user_id = ?
+        AND d.is_deleted = 0
         AND c.is_deleted = 0
+        AND c.is_suspended = 0
+        AND c.is_buried = 0
         AND c.next_review_at_unix IS NOT NULL
         AND c.next_review_at_unix <= ?
         AND (c.frozen_until_unix IS NULL OR c.frozen_until_unix <= ?)

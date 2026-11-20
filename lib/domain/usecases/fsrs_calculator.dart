@@ -1,5 +1,12 @@
 import 'dart:math';
 
+/// Kalkulator penjadwalan bergaya FSRS untuk MVP Q-Flow.
+///
+/// PENTING (TD-QF-023): ini adalah pendekatan HEURISTIK, bukan implementasi
+/// persamaan FSRS-4.5 penuh. Tidak ada optimizer/fitting parameter, tidak ada
+/// state lapse terpisah, dan `calculateRetention` menerima elapsedDays dari
+/// pemanggil. Jangan membaca kelas ini sebagai sertifikasi kompatibilitas
+/// FSRS-4.5; lihat docs/TECHNICAL DEBT.txt TD-QF-023.
 class FSRSCalculator {
   static const double _minStability = 1.0;
   static const double _maxStability = 36500.0;

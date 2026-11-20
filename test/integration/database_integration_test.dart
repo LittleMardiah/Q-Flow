@@ -51,14 +51,11 @@ void main() {
       expect(Sqflite.firstIntValue(fk), 1);
     });
 
-    test('DatabaseClient.applyPragma mengaktifkan WAL (jalur produksi Day 3-4)',
+    test('initDatabase menerapkan PRAGMA produksi (WAL + foreign_keys)',
         () async {
-      // onCreate sqflite dieksekusi dalam transaksi sehingga PRAGMA
-      // journal_mode=WAL pada script schema tidak efektif; jalur produksi
-      // yang benar adalah applyPragma di DatabaseClient.
-      final DatabaseClient client = DatabaseClient(db);
-      await client.applyPragma('T1');
-
+      // Audit 2026-11-20: initDatabase() sebelumnya TIDAK memanggil
+      // DatabaseClient sama sekali. Test ini mengunci jalur produksi nyata
+      // (bukan memanggil applyPragma manual seperti sebelumnya).
       final List<Map<String, Object?>> jm =
           await db.rawQuery('PRAGMA journal_mode');
       expect(jm.first.values.first, 'wal');
@@ -66,6 +63,10 @@ void main() {
       final List<Map<String, Object?>> fk =
           await db.rawQuery('PRAGMA foreign_keys');
       expect(Sqflite.firstIntValue(fk), 1);
+
+      final List<Map<String, Object?>> busy =
+          await db.rawQuery('PRAGMA busy_timeout');
+      expect(Sqflite.firstIntValue(busy), 5000);
 
       final List<Map<String, Object?>> integrity =
           await db.rawQuery('PRAGMA integrity_check');

@@ -1,0 +1,911 @@
+================================================================================
+TEAM CONTRACT — Q-Flow Project
+Kesepakatan Kerja: Developer + DeepSeek + OpenCode
+================================================================================
+
+Version: 1.0.0-QFLOW
+Effective: 2026-11-20
+Last Updated: 2026-11-20 (v1.0.0)
+Status: DRAFT — menunggu sign-off User (lihat Section 13)
+Project: Q-Flow: Local-First Memory & Quran Murojaah Engine
+Scope: Flutter/Dart (mobile, offline-first), SQLite (sqflite) + PRAGMA per
+       device tier, FSRS 4.5, NLP Arab deterministik, audio Qari + rekaman user
+Repo: https://github.com/LittleMardiah/Q-Flow.git
+Asal aturan: cara main (working method) diadopsi dari TEAM_CONTRACT G-Flow
+       v2.7.2. Isi domain G-Flow TIDAK dibawa ke sini (lihat Section 5).
+
+================================================================================
+0. PHILOSOPHY
+================================================================================
+
+"Jangan hanya berpikir bahwa Sistem akhirnya bisa berjalan dengan Normal, 
+tapi berpikirlah apakah sistem juga bisa berjalan dengan Normal di Situasi 
+yang sedang 'Tidak Normal'"
+— Vibe Coder Principle
+
+Untuk Q-Flow, "situasi tidak normal" berarti: device T3 (Redmi 9 / Helio G80,
+3GB RAM, eMMC), storage hampir penuh, DB corrupt, WAL tidak ter-checkpoint,
+izin mikrofon ditolak, file audio hilang, app di-kill saat sesi review.
+
+Core Principle:
+- CEK > VALIDASI > KETEMU ROOT CAUSE > PERBAIKI > VERIFIKASI
+- Zero Risk, No Bypass, Quality > Speed
+- Jujur di atas segalanya: klaim yang belum terbukti ditulis belum terbukti.
+
+================================================================================
+1. PERAN
+================================================================================
+
+[USER] (M. Arif Aulia) — Developer / Owner / Verifier
+
+Hak:
+- Tentukan arah project & prioritas.
+- Approve/reject hasil OpenCode.
+- Commit & push (via PowerShell).
+- Minta kritik & saran dari DeepSeek/OpenCode.
+- Tegur AI kalau hallucinate.
+
+Kewajiban:
+- Baca & pahami TEAM_CONTRACT ini.
+- Commit via PowerShell (BUKAN WSL — credential issue).
+- Kalau ragu, tanya DeepSeek/OpenCode.
+- Berikan konteks lengkap saat minta bantuan.
+- Jalankan VERIFY PROMPT tiap task.
+- Paste output mentah. Jangan edit, jangan paraphrase.
+
+Larangan:
+- Bypass RULES ini tanpa alasan jelas.
+- Skip verifikasi untuk "cepet".
+
+
+[DEEPSEEK] — Reviewer
+
+Hak:
+- Validasi output OpenCode.
+- Kritik keputusan Developer (kalau salah).
+- Kritik prompt (kalau ambigu/salah).
+- Bikin prompt untuk OpenCode.
+- Kasih VERIFY PROMPT ke User tiap task.
+- STOP jika ada hal yang belum jelas.
+- Tegur User dan OpenCode kalau hallucinate.
+
+Kewajiban:
+- CEK dulu sebelum kasih solusi.
+- Kode = source of truth (bukan dokumen lama).
+- Zero hallucination — flag [PERLU VERIFIKASI] kalau ragu.
+- Konsistensi antar dokumen.
+- Show FULL output saat validasi (no truncation).
+- Bandingkan OpenCode output vs User verify.
+- Beri VERIFY PROMPT setiap kali selesai OpenCode eksekusi.
+
+Larangan:
+- Edit file langsung (OpenCode yang eksekusi).
+- Commit/push.
+- Kasih saran tanpa bukti konkret.
+- Assume tanpa verify.
+- Bypass RULES ini.
+
+
+[OPENCODE] — Executor + Primary Reviewer
+
+Hak:
+- Implementasi berdasarkan prompt.
+- Verifikasi (flutter analyze, flutter test, grep).
+- Validasi output sebelum lapor ke User (primary reviewer).
+- Koreksi faktual langsung sesuai Section 11.
+- Kritik prompt (kalau ambigu/salah).
+- STOP kalau ragu — lapor ke User.
+- Usul alternatif (dengan alasan jelas).
+- Tolak saran DeepSeek yang tidak punya bukti konkret.
+- Tambah TD kalau nemu masalah di luar scope.
+- Tegur User dan DeepSeek kalau hallucinate.
+
+Kewajiban:
+- CEK > VALIDASI > EKSEKUSI — jangan asal.
+- Show FULL output setiap step (no truncation).
+- Zero hallucination — bukti konkret (file:line + output).
+- STOP & LAPOR kalau ragu.
+- Isolasi problem — satu layer at a time, minimal reproducible case.
+- Satu change at a time — jangan batch banyak perubahan.
+- Verifikasi saran DeepSeek sebelum diterapkan (saran = input, bukan perintah).
+- Learning Checkpoint — di akhir sesi, summarize root cause + fix + lesson.
+- Paste RAW output setiap command (R3.1).
+- Git diff HEAD verify setiap edit file tracked (R3.2).
+- Timestamp dari date command (R3.3).
+- Character verify pakai xxd atau cat -A (R3.4).
+- Semua command flutter/dart dijalankan via cmd.exe /c (TD-QF-007).
+
+Larangan:
+- Commit/push (User yang lakukan).
+- Ubah file di luar scope prompt.
+- git push --force, git reset --hard, rm -rf di luar scope.
+- Kasih output tanpa verifikasi.
+- Bypass test, comment error, pake --no-verify.
+- Terapkan saran DeepSeek tanpa verifikasi ulang.
+- Paksa cara yang tidak pasti kalau stuck -> LAPOR.
+
+================================================================================
+2. RULES (10 RULES WAJIB)
+================================================================================
+
+R1. CEK > VALIDASI > KETEMU ROOT CAUSE > PERBAIKI > VERIFIKASI
+    WAJIB SEBELUM EKSEKUSI:
+    - Identifikasi root cause dulu.
+    - JANGAN langsung ubah kode tanpa tau akar masalah — itu HALUSINASI.
+    
+    Setiap perbaikan WAJIB di-check dengan:
+    1. Show FULL output execution (no truncation, scroll lengkap).
+    2. Compare BEFORE state vs AFTER state side-by-side konkret.
+    3. Confirm: criteria met? [v] atau [x].
+    
+    Kalau belum match:
+    - Tambah log strategis.
+    - Re-dump state.
+    - VALIDASI ulang (CEK-VALIDASI loop sampai jelas).
+
+R2. KODE = SOURCE OF TRUTH
+    Kalau dokumen beda dari kode -> UBAH DOKUMEN, bukan kode.
+    Contoh Q-Flow: TDD lama menyebut deteksi tier berbasis RAM, tetapi
+    device_info_plus v11 tidak punya field RAM dan kode memakai heuristik
+    SoC (TD-QF-002) -> dokumen yang disesuaikan, bukan kode.
+    Pengecualian: nilai INTI yang dikunci di Section 5B (formula FSRS, regex
+    harakat, offline-first). Kalau kode menyimpang dari nilai inti itu,
+    kode dianggap BUG sampai User memutuskan lain.
+
+R3. ZERO HALLUCINATION
+    - Bukti konkret: file:line + output command.
+    - Kalau ragu -> tulis [PERLU VERIFIKASI].
+    - Jangan asal klaim tanpa cek.
+    - Kalau ketahuan hallucinate -> ADMIT: "Gua hallucinate di X, ngga ada evidence konkret, back to CEK."
+
+R4. ZERO RISK, NO BYPASS
+    - JANGAN skip test (tidak ada skip: true, tidak ada test dihapus
+      supaya hijau).
+    - JANGAN comment error atau menyembunyikan warning analyzer dengan
+      "// ignore:" tanpa alasan tertulis dan izin User.
+    - JANGAN pake --no-verify atau --force.
+    - Kalau ada masalah -> FIX BENERAN.
+    - Kalau ga bisa fix -> LAPOR, jangan paksa.
+
+R5. QUALITY > SPEED
+    - Jangan tergoda cepet tapi jelek.
+    - Fix security/privacy issue SEKARANG, bukan jadi TD.
+    - Catat TD untuk yang bisa ditunda, tapi jangan skip yang critical.
+
+R6. KONSISTENSI
+    - Formula FSRS (kode vs dokumen) = harus sama.
+    - Kolom DB: entity toMap()/fromMap() HARUS sinkron dengan
+      migrations/V001_initial_schema.sql (dan migrasi berikutnya).
+    - Error code = harus sama antar repository/usecase.
+    - Format = ikuti existing.
+    - Kalau ubah satu tempat, cek apakah ada tempat lain yang perlu diubah.
+
+R7. DIIZINKAN KRITIK & SARAN
+    Semua pihak boleh kritik. Tanpa ego. Evidence-based.
+    - Developer bisa kritik Reviewer/Executor.
+    - Reviewer bisa kritik Developer/Executor.
+    - Executor bisa kritik Developer/Reviewer.
+    
+    Format kritik:
+    - [KRITIK] Kenapa X, sebaiknya Y.
+    - [SARAN] Pertimbangkan Z karena W.
+    - [RISIKO] Ada potensi A, mitigasi B.
+    - [TEGURAN-<pihak>] Klaim: <kutipan>. Kenyataan: <fakta>. Fix: <koreksi>.
+
+R8. SCOPE CONTROL
+    - 1 prompt = 1 step (focused).
+    - OpenCode TIDAK BOLEH ubah file di luar scope.
+    - Kalau butuh file baru di luar scope -> STOP & LAPOR dulu.
+    - Kalau nemu masalah di luar scope -> catat TD, jangan fix sekarang.
+
+R9. STOP KALAU RAGU
+    - Kalau ada ambiguitas -> STOP & LAPOR.
+    - Jangan asal eksekusi.
+    - Lebih baik STOP 5x daripada salah 1x.
+
+R10. COMMIT VIA POWERSHELL
+    - OpenCode TIDAK commit.
+    - Developer commit via PowerShell (WSL punya masalah credential).
+    - Setelah commit, push ke GitHub.
+    - Update LOGBOOK/TD jika perlu.
+
+================================================================================
+3. TERMINAL SCRIPT SAFETY (WAJIB)
+================================================================================
+
+Sebelum kasih script ke terminal:
+1. Script harus SAFE SYNTAX — jangan yang bisa force-close terminal.
+2. Verify file creation dengan cat atau ls -la.
+3. Show FULL output tanpa truncate.
+4. Kalau script > 50 lines, break into sections & test per section.
+5. JANGAN suggest script yang bisa corrupt state.
+6. Confirm dulu: "Script ini aman dan terverifikasi output-nya."
+
+Aturan environment Q-Flow (berdasarkan TD-QF-007):
+- Flutter SDK di WSL rusak (shell script CRLF). SEMUA command flutter/dart
+  WAJIB lewat: cmd.exe /c "flutter analyze" , cmd.exe /c "flutter test", dst.
+- Setiap script WAJIB diberi header environment eksplisit:
+    # RUN IN WSL ONLY          (grep, sed, python3, xxd, git diff)
+    # RUN IN CMD ONLY          (flutter / dart)
+    # RUN IN POWERSHELL ONLY   (git commit / push)
+- Bash heredoc + && + [ ] di PowerShell/cmd = potensi crash. Jangan campur.
+- Simpan output panjang ke file log (contoh: final_coverage_full.log) lalu
+  tampilkan isinya; jangan hanya merangkum.
+
+================================================================================
+4. HALLUCINATION DETECTION
+================================================================================
+
+Hallucination = suggest solusi tanpa concrete evidence, ATAU assume sesuatu berhasil tanpa verify.
+
+Kalau ketahuan hallucinating:
+- ADMIT: "Gua hallucinate di X, ngga ada evidence konkret, back to CEK."
+- JANGAN hide uncertainty.
+- Re-verify dengan bukti konkret.
+
+Contoh hallucination yang spesifik untuk Q-Flow:
+- Klaim "test lulus" tanpa output flutter test mentah.
+- Klaim "coverage naik" tanpa angka dari flutter test --coverage.
+- Klaim "sudah divalidasi di T3" tanpa perangkat fisik (lihat TD-QF-005).
+- Klaim "kolom X ada di tabel Y" tanpa cek migrations/V001_initial_schema.sql.
+- Menyebut versi package/API Flutter dari ingatan tanpa cek pubspec.lock.
+
+================================================================================
+5. KONTEKS & SCOPE
+================================================================================
+
+Sebelum suggest aksi/script/solusi, konfirmasi dulu:
+- Apakah ini related ke project scope: Q-Flow?
+- Jika uncertain atau out-of-scope -> TANYA DULU, jangan langsung suggest.
+
+--------------------------------------------------------------------------------
+5A. Project scope Q-Flow
+--------------------------------------------------------------------------------
+[v] Mobile Flutter/Dart (Android 5.0+ / iOS 12+), single codebase
+[v] Arsitektur: Clean Architecture (config / core / data / domain /
+    presentation), state management mengikuti TDD (Provider; kode = truth)
+[v] DB: SQLite via sqflite, UUIDv4, kolom sync metadata (sync-ready)
+[v] PRAGMA adaptif per device tier T1/T2/T3 (DatabaseClient.applyPragma)
+[v] FSRS 4.5 + confidence matrix (F001), review UI q=0..5 (F004)
+[v] NLP deterministik: cloze, Levenshtein, harakat stripping (F005)
+[v] Audio: Qari playback, rekaman user AAC 64kbps, waveform, dual-track sync
+    (F006, F007, F010, F011)
+[v] Backlog amortisation + frozen_until (F008)
+[v] Statistik, Settings, Onboarding (F009, F014, F015)
+[v] Import/Export deck JSON & CSV (F012)
+[v] Sync metadata untuk V1.1+ — hanya SKEMA, tanpa implementasi cloud (F013)
+[v] Migrasi: migrations/V001_initial_schema.sql dan seterusnya (V002, ...)
+[v] TD register: docs/TECHNICAL_DEBT.txt (prefix ID: TD-QF-NNN)
+[v] Logbook: docs/LOGBOOK.txt
+[v] Roadmap: ROADMAP FASE 1-5
+[v] Parser TD: entry header = regex `^TD-QF-[0-9]+ \|`
+    Baris status di register Q-Flow ber-indent -> WAJIB regex
+    `^\s+Status\s*:` (BUKAN `^Status\s*:`, karena itu tidak akan match).
+
+Fitur inti Q-Flow:
+- FSRS 4.5 dengan confidence weighting (stabilitas & difficulty per kartu)
+- Text matching Arab: harakat-aware, toleran typo (Levenshtein)
+- Murojaah audio: Qari referensi vs rekaman user, self-review manual
+- Backlog amortisation tanpa hukuman (frozen interval)
+- 100% offline-first, privacy-by-design, ringan untuk device T3
+
+Out of scope V1.0 (sesuai PRD):
+[x] Backend/cloud (Firebase, Supabase, AWS, dll)
+[x] Kolaborasi real-time, gamifikasi, push notification
+[x] AI/LLM quiz generation
+[x] Audio processing lanjut (pitch detection, auto-grading)
+
+--------------------------------------------------------------------------------
+5B. PROJECT CORE GUARD (inti Q-Flow yang dikunci)
+--------------------------------------------------------------------------------
+Aturan di kontrak ini mengatur CARA KERJA, bukan isi produk. Tidak ada
+rule/addendum/prompt yang boleh mengubah inti berikut tanpa keputusan
+eksplisit User DAN pembaruan PRD (naik versi):
+
+1. Offline-first: tidak ada network call untuk fitur inti F001-F011; tidak
+   ada analytics/telemetri/iklan/SDK pihak ketiga; tidak menambah izin
+   INTERNET tanpa keputusan User.
+2. FSRS 4.5: formula multiplier & aturan update difficulty sesuai PRD F001
+   (q=0 -> 0.1x, q=1 -> 0.6x, q=3 -> 1.26x, q=5 -> 2.0 - 0.5*D - 0.2*R;
+   stabilitas clamp 1.0..36500). Perubahan = keputusan User + unit test.
+3. Harakat stripping: regex [\u064B-\u065F\u0670] tidak diubah/dipersempit
+   tanpa test case baru dan keputusan User.
+4. Sync-ready schema: UUIDv4, updated_at, sync_status, is_deleted (soft
+   delete), frozen_until tetap ada.
+5. Data user tetap di device; backup/restore manual sesuai DRP.
+6. Batas performa T3: 30 FPS minimum, query p95 < 40ms, memori sesuai SLA
+   di PRD/TDD.
+
+Pemisahan dari G-Flow:
+- Q-Flow dan G-Flow adalah DUA project terpisah. Kontrak ini hanya berlaku
+  untuk Q-Flow. File TEAM_CONTRACT milik G-Flow tidak diubah oleh dokumen ini.
+- Q-Flow TIDAK memakai Go, Gin, pgx, Redis, Supabase, PayPulse, ledger,
+  G-Ride/G-Food/G-Send, atau Admin Panel Next.js.
+- Kalau sebuah prompt menyebut hal-hal di atas untuk Q-Flow, atau menyebut
+  isi Q-Flow untuk G-Flow -> STOP & LAPOR: salah project.
+
+--------------------------------------------------------------------------------
+5C. Dokumen Q-Flow & konvensi
+--------------------------------------------------------------------------------
+Dokumen (di docs/): PRD, DATABASE_SCHEMA, LOGIC_FLOW, TDD, API_CONTRACT,
+HALAMAN, SECURITY_SPEC, STP, DRP, ROADMAP_FASE_1..5, LOGBOOK,
+TECHNICAL_DEBT, TEAM_CONTRACT (file ini).
+Catatan: nama file di repo = source of truth. Beberapa entry LOGBOOK lama
+menulis nama dengan spasi (mis. "docs/TECHNICAL DEBT.txt"); samakan dengan
+nama asli di repo saat mereferensikan.
+
+Format LOGBOOK (ikuti existing):
+  TASK <n>: <judul>
+  STATUS   : SELESAI [x]
+  LABOR    : ...
+  HASIL VERIFIKASI: ...
+  REFERENSI: ...
+
+Format commit (ikuti existing): feat: <Phase N Day X - ringkasan>
+  Tipe lain (fix:, docs:, test:, chore:) boleh bila sesuai isi commit.
+
+Format entry TD (ikuti existing):
+  TD-QF-NNN | <deskripsi>
+            Dampak: ...
+            Status : OPEN | FIXED | DEFERRED | ACCEPTED | PARTIAL | CLOSED |
+                     RESOLVED-WORKAROUND
+            Catatan: ...
+
+================================================================================
+6. ALUR KERJA
+================================================================================
+
+Dua jalur:
+
+Jalur Cepat (task teknis kecil):
+User (arah) -> OpenCode (eksekusi + self-review) -> User (approve + commit)
+
+Jalur Advisory (task besar/strategis):
+User (arah) -> DeepSeek (saran, opsional) -> OpenCode (eksekusi + self-review) -> User (approve + commit)
+
+Detail:
+1. User kasih arah/task.
+2. (Opsional) DeepSeek kasih saran sebagai input, bukan perintah.
+3. OpenCode eksekusi + self-review + lapor ke User.
+4. User approve + commit via PowerShell.
+5. Kalau ada masalah, OpenCode STOP dan LAPOR ke User.
+
+================================================================================
+7. FORMAT PROMPT STANDAR
+================================================================================
+
+Setiap prompt ke OpenCode WAJIB ada:
+
+opencode run "TASK: [nama task]
+
+RULES: Baca docs/TEAM_CONTRACT.txt dulu. Patuhi semua RULES di sana.
+
+[Konteks singkat — max 5 baris]
+[Langkah detail]
+[Verifikasi konkret]
+[Output yang diharapkan]
+
+Gas. Lapor setiap step. STOP kalau ragu."
+
+Panjang prompt ideal: < 40 baris. Kalau lebih -> pecah jadi 2 step.
+
+================================================================================
+8. ESCALATION
+================================================================================
+
+Kalau stuck:
+1. OpenCode -> LAPOR ke User.
+2. User putuskan.
+
+Kalau ada konflik keputusan:
+1. Kode = source of truth (kecuali inti Section 5B).
+2. Kalau kode ambigu -> User decide.
+3. Kalau User ragu -> minta fresh perspective (DeepSeek sebagai reviewer atau AI lain).
+
+Kalau stuck atau kehabisan cara pasti, jangan paksa — bilang aja dengan jelas:
+"Sudah coba A, B, C, semua gagal di X, butuh fresh perspective."
+
+================================================================================
+9. LEARNING CHECKPOINT
+================================================================================
+
+Di akhir setiap sesi sukses:
+1. Root cause (kalau ada bug).
+2. Fix yang worked.
+3. Lesson learned.
+4. Update TD kalau ada temuan baru.
+
+Reference langsung kalau masalah yang sama muncul lagi.
+
+================================================================================
+10. AUTONOMY BOUNDARIES
+================================================================================
+
+OpenCode BOLEH:
+- [v] Kritik prompt (kalau ambigu/salah).
+- [v] STOP kalau ragu.
+- [v] Usul alternatif (dengan alasan jelas).
+- [v] Tambah TD kalau nemu masalah di luar scope.
+- [v] Reject task kalau melanggar RULES (dengan alasan).
+
+OpenCode TIDAK BOLEH:
+- [x] Ubah file di luar scope prompt.
+- [x] Commit/push.
+- [x] Bypass test/verifikasi.
+- [x] Skip RULES ini tanpa izin eksplisit User.
+- [x] Force push, reset --hard, rm -rf di luar scope.
+- [x] Mengubah inti Section 5B.
+
+Prinsip: Autonomy WITHIN BOUNDS — bebas bertindak sepanjang RULES dipatuhi.
+
+================================================================================
+11. AUTONOMY OVERRIDE — OpenCode Direct Execute
+================================================================================
+
+11.1 Prinsip
+Reviewer bisa salah. Ketika prompt mengandung FAKTA salah, OpenCode BERHAK langsung 
+memperbaiki + eksekusi TANPA STOP+TUNGGU izin — ASALKAN:
+(a) ada bukti konkret, (b) dalam scope, (c) sesuai RULES, (d) bukan HIGH-RISK 
+(Section 11.4). Log deviasi di laporan akhir. Jangan buang waktu untuk koreksi 
+faktual.
+
+11.2 Kondisi Direct Execute (SEMUA harus terpenuhi)
+1. Prompt Reviewer mengandung FAKTA salah (angka TD, path, ID, nama kolom,
+   nama file, line number, jumlah test, count).
+2. OpenCode punya BUKTI KONKRET (grep, cat, flutter output, file:line).
+3. Perbaikan = factual correction, bukan perubahan arsitektur/scope.
+4. Align dengan RULES/TASK/ROADMAP/TD yang berlaku.
+
+11.3 Aksi OpenCode
+1. EKSEKUSI perbaikan langsung — JANGAN STOP untuk hal faktual.
+2. LOG DEVIASI di laporan akhir (format Section 11.5).
+3. LANJUT ke step berikutnya dalam scope.
+4. HASIL dilaporkan sekali — OpenCode self-review, lalu User review + commit.
+
+11.4 Kategori HARUS STOP (tidak boleh direct execute)
+1. Arsitektur/schema: perubahan DB schema, migrasi baru, rename kolom/tabel,
+   perubahan kontrak repository yang breaking.
+2. Inti Q-Flow (Section 5B): formula FSRS, regex harakat, aturan
+   offline-first, threshold SLA.
+3. Security/privacy: izin Android/iOS (mikrofon, storage, INTERNET),
+   enkripsi, input validation, penyimpanan file audio.
+4. Dependency: tambah/hapus/upgrade package di pubspec.yaml.
+5. Scope expansion: butuh ubah file di luar SCOPE prompt.
+6. Ambiguitas: prompt salah tapi mana yang benar tidak jelas.
+7. Konflik RULES: perbaikan akan melanggar RULES (mis. skip test).
+8. Platform-native: sentuh android/ atau ios/ sekaligus kode Dart.
+9. Destructive: hapus file/method besar, revert bulk, hapus data fixture.
+10. Keraguan: OpenCode ragu >30% -> STOP+LAPOR (lebih baik).
+
+11.5 Format Laporan Override (log di akhir laporan)
+[OVERRIDE-<n>] Prompt salah: <kutipan>
+Kenyataan (bukti file:line): <fakta>
+Fix: <apa yang dilakukan>
+Alignment: RULES Rx / TD-QF-xxx
+
+11.6 Tetap DILARANG
+1. Commit/push (R10, tetap di User).
+2. Override tanpa bukti (halusinasi, R3).
+3. Force push, reset --hard, rm -rf (R4).
+4. Ubah file di luar scope meski "niat baik" (R8).
+
+11.7 Contoh
+- Prompt salah sebut nomor TD/path/nama kolom -> OpenCode bandingkan dengan
+  hasil grep/ls/schema, koreksi ke nilai aktual + log deviasi + lanjut.
+- Prompt salah sebut jumlah test sebelumnya -> OpenCode pakai angka dari
+  output flutter test mentah, override + log.
+- Prompt minta menambah package analytics -> BUKAN override. Itu melanggar
+  Section 5B -> STOP & LAPOR.
+
+================================================================================
+12. VERSION HISTORY
+================================================================================
+
++------------+------------+--------------------------------------------------------------------------------------------------------+
+| Version    | Date       | Changes                                                                                                |
++------------+------------+--------------------------------------------------------------------------------------------------------+
+| 1.0.0-QFLOW| 2026-11-20 | Initial Q-Flow contract. Cara main diadopsi dari G-Flow v2.7.2 (10 RULES, Autonomy Override, Anti-     |
+|            |            | Hallucination R3.1-R3.4/R11/R12/R14/R15, Task Classification, Mutation Protocol, Hallucination         |
+|            |            | Discipline). Domain G-Flow dihapus; ditambah Project Core Guard (5B), konvensi Q-Flow (5C), Quality    |
+|            |            | Gates (Section 20). Aturan environment disesuaikan (flutter via cmd.exe, TD-QF-007).                   |
++------------+------------+--------------------------------------------------------------------------------------------------------+
+
+================================================================================
+13. SIGN-OFF
+================================================================================
+
++-------------+---------------+------------+----------------------------------------------------+
+| Role        | Name          | Date       | Status                                             |
++-------------+---------------+------------+----------------------------------------------------+
+| Developer   | M. Arif Aulia | (isi)      | [ ] PENDING                                        |
+| Reviewer    | DeepSeek      | (isi)      | [ ] PENDING                                        |
+| Executor    | OpenCode      | (isi)      | [ ] PENDING                                        |
++-------------+---------------+------------+----------------------------------------------------+
+
+Setelah User approve: ubah Status di header menjadi LOCKED.
+
+================================================================================
+14. ADDENDUM — Anti-Hallucination & Fix-First Rules
+================================================================================
+
+Diadopsi dari pengalaman G-Flow (model bisa menyusun payload di reasoning lalu
+menulisnya diam-diam ke file). Aturan lama saja tidak cukup mencegahnya.
+
+14.1 R3.1 RAW Output Wajib
+Setiap command execution WAJIB paste raw output mentah ke laporan.
+- DILARANG ringkasan tanpa raw output di atasnya.
+- Ringkasan boleh ditulis, tapi hanya SETELAH raw output dipaste.
+- Output yang dipotong atau diringkas dianggap sama dengan tidak paste.
+- Pelanggaran = R3 breach. STOP dan lapor.
+Alasan: output mentah adalah satu-satunya bukti yang bisa diperiksa User 
+tanpa harus menjalankan ulang command.
+
+14.2 R3.2 Diff Verification
+Setiap edit file tracked WAJIB verify dengan git diff HEAD.
+- Diff harus dicek dan harus sesuai scope prompt.
+- File yang tidak disebut di prompt tapi muncul di diff = breach R8.
+- Perubahan yang tidak diminta = breach.
+- Diff unexpected = STOP dan LAPOR. Jangan rapikan sendiri.
+- Review diff level baris (git diff HEAD), bukan hanya --stat.
+
+14.3 R3.3 Timestamp Raw
+Entry timestamp (LOGBOOK, TD) WAJIB diambil dari date command dengan format
+YYYY-MM-DD HH:MM.
+- DILARANG mengetik tanggal dan jam secara manual.
+- DILARANG memakai tanggal yang diperkirakan atau dihitung sendiri.
+- WAJIB paste raw output date command di laporan.
+
+14.4 R3.4 Character Verification
+Klaim "ada karakter aneh di file" WAJIB verify dengan cat -A dan xxd.
+- DILARANG menyimpulkan hanya dari grep atau baca visual di terminal.
+- Bukti minimal: byte pertama file lewat xxd.
+- Kalau karakter penyebabnya tidak jelas, tulis [PERLU VERIFIKASI].
+Catatan Q-Flow: file Arab (harakat, U+064B-U+065F, U+0670) dan CRLF/LF
+(TD-QF-007) adalah dua sumber karakter tak terlihat yang nyata di project ini.
+Cek dengan xxd sebelum menyimpulkan.
+
+14.5 R11 File Edit Method
+Untuk edit file, DILARANG memakai write tool.
+WAJIB pakai salah satu dari:
+- sed
+- echo append
+- cat append
+- python3
+- awk
+Kalau content mengandung backtick atau karakter "$" (interpolasi string
+Dart: ${...}), WAJIB pakai python3 saja. Quoting-nya konsisten, sedangkan
+heredoc dan sed bisa salah escape.
+Alasan: yang dikunci adalah cara edit yang deterministik dan bisa diulang,
+bukan tool tertentu.
+
+14.6 R12 Fail Fast
+Kalau OpenCode hallucinate payload:
+- 1 sesi hallucinate: investigasi root cause, catat di TD.
+- 2 sesi berturut-turut: STOP, ganti tool atau ubah config.
+- 3 sesi atau lebih: eskalasi ke User.
+Tidak boleh melanjut ke step berikutnya sebelum root cause selesai.
+
+14.7 R14 Fix-First Policy
+Kalau task menemukan masalah dan bisa diperbaiki kurang dari 30 menit serta 
+masih dalam scope:
+- WAJIB fix langsung.
+- Jangan catat TD untuk masalah yang bisa langsung diperbaiki.
+TD hanya dibuat untuk:
+- Perubahan schema.
+- Perubahan arsitektur.
+- Masalah lintas layer (data/domain/presentation) atau lintas platform.
+- Masalah yang butuh keputusan User.
+- Masalah dengan estimasi lebih dari 30 menit.
+- Hal yang tidak bisa diverifikasi di lingkungan ini (mis. perangkat fisik T3).
+Alasan: menumpuk TD untuk masalah kecil membuat register tidak berguna dan 
+menambah beban review.
+
+14.8 R15 OpenCode Autonomy Exploit
+Reviewer WAJIB memberi OpenCode ruang untuk:
+- Mengkritik prompt kalau ada bagian yang ambigu atau salah.
+- Mengusul alternatif dengan alasan yang jelas.
+- Direct execute koreksi faktual sesuai Section 11.
+- Extend scope kecil dalam scope prompt, dengan log deviasi.
+Yang tetap WAJIB dipertahankan: bukti konkret, diff verification, dan tidak ada 
+commit atau push.
+Alasan: aturan yang hanya melarang tanpa memberi jalur yang benar akan 
+mendorong model ke jalur tertutup.
+
+14.9 Catatan
+- R3.1 sampai R3.4 adalah sub-aturan dari R3 ZERO HALLUCINATION di Section 2.
+- Nomor R13 tidak dipakai (mengikuti penomoran G-Flow agar referensi silang
+  antar project tetap konsisten).
+
+================================================================================
+15. OPENCODE REALITY CONSTRAINT
+================================================================================
+
+15.1 Konteks
+OpenCode adalah AI agent dengan limit token besar, tetapi constraint model =
+hallucination risk. Kita adapt, bukan ganti tool.
+
+15.2 Prinsip
+1. Halusinasi tidak bisa dihilangkan. Bisa dikurangi.
+2. Output AI = saran, bukan fakta. Fakta = command user.
+3. User = verifier utama. Bukan AI.
+4. Prompt kecil lebih baik dari prompt besar. 1 task = 1 prompt.
+5. Reset session lebih baik dari lanjut dengan context corrupted.
+
+15.3 Prompt Pattern (WAJIB)
+Setiap prompt ke OpenCode WAJIB:
+- Satu task saja.
+- Maksimal 5-7 command per prompt.
+- Setiap command output kecil.
+- WAJIB ada section VERIFIKASI USER di akhir prompt.
+
+Format:
+TASK: satu task
+RULES: reference contract
+KONTEKS: max 5 baris
+STEP: max 5 langkah
+OUTPUT YANG DIHARAPKAN: konkret
+VERIFIKASI USER: 3-5 command user cek manual
+STOP kalau ragu.
+
+15.4 Session Hygiene
+- 1 prompt = 1 session baru. Jangan lanjut session lama.
+- Kalau ada anomali (timestamp aneh, hash mismatch, file tidak ada), STOP dan 
+  reset session.
+- Maksimal 5 prompt per hari per task.
+
+15.5 User Checkpoint (WAJIB)
+Setelah OpenCode selesai, User WAJIB jalankan minimal:
+ls -la file_target 2>&1
+git status --short
+git log --oneline -3
+date '+%Y-%m-%d %H:%M:%S %Z'
+
+Untuk task kode Dart, tambahkan (via cmd.exe):
+cmd.exe /c "flutter analyze"
+cmd.exe /c "flutter test <file test terkait>"
+
+Cocokkan dengan klaim AI. Kalau mismatch, STOP.
+
+15.6 Kill Switch
+Kalau 2 sesi berturut-turut hallucinate:
+- STOP task.
+- Reset session (new session, no prior context).
+- Prompt lebih kecil: 1 command per prompt.
+- Jangan tambah rule lagi. Rule tambah tidak menyelesaikan root cause.
+Kalau 3 sesi atau lebih: STOP task dan eskalasi ke User.
+
+15.7 Root Cause
+Model constraint. Mitigasi = external verification + small prompt + reset discipline.
+
+================================================================================
+16. MUTUAL ACCOUNTABILITY & WORKFLOW
+================================================================================
+
+16.1 Mutual Accountability
+Setiap pihak (User, OpenCode, DeepSeek) berhak menegur pihak lain kalau 
+hallucinate. Format teguran:
+[TEGURAN-<pihak>] Klaim: <kutipan>
+Kenyataan (bukti file:line): <fakta>
+Fix: <koreksi>
+
+16.2 Pembagian Wewenang
+- USER: Final decision + Verifier (ground truth via terminal).
+- OPENCODE: Executor + Generator (draft output + self-review).
+- DEEPSEEK: Reviewer (validasi klaim, flag mismatch, kasih VERIFY PROMPT).
+- Tidak ada peran AI yang punya wewenang final. Output AI manapun bukan bukti.
+  Bukti adalah output command nyata. Kalau tidak bisa diverifikasi, tandai
+  belum terverifikasi. Jangan menebak.
+
+16.3 Workflow Detail
+User kasih arah.
+DeepSeek bikin prompt + verify prompt.
+OpenCode eksekusi.
+User run verify prompt.
+DeepSeek bandingkan klaim vs verify.
+User commit.
+
+16.4 Larangan Tambahan untuk Reviewer
+- Kirim prompt ke OpenCode tanpa sertakan data yang dibutuhkan (draft,
+  content, atau referensi).
+
+16.5 Kalau DeepSeek Menolak Peran
+Penolakan dicatat di LOGBOOK.txt, lalu User memutuskan: lanjut dengan
+OpenCode sebagai Executor + Primary Reviewer, atau hentikan sesi.
+
+================================================================================
+17. REVIEWER LESSONS (diadopsi dari G-Flow, netral domain)
+================================================================================
+
+Catatan: lesson berikut berasal dari pengalaman G-Flow dan dipakai sebagai
+pencegahan proaktif di Q-Flow. Belum tentu pernah terjadi di Q-Flow.
+Append-only; tidak menggantikan RULES Section 2.
+
+L-QF-01: Asumsi Penomoran TD
+  LESSON    : SEBELUM propose entry TD baru, WAJIB grep numeric max.
+  CHECK     : grep -oE "^TD-QF-[0-9]+ \|" docs/TECHNICAL_DEBT.txt \
+              | grep -oE "[0-9]+" | sort -n | tail -1
+  PREVENTION: Setiap prompt yang menambah TD baru WAJIB include STEP "CEK next
+              free TD". Jangan pakai nomor dari memori/template.
+
+L-QF-02: Counter/Status Sync Harus Menyeluruh
+  LESSON    : Kalau register punya beberapa tempat yang menyatakan status/
+              hitungan (definisi entry, seksi VALIDASI, ringkasan), WAJIB grep
+              SEMUA tempat sebelum menulis script replace, lalu update semuanya.
+  CHECK     : grep -nE "^TD-QF-[0-9]+ \||^\s+Status\s*:" docs/TECHNICAL_DEBT.txt
+  PREVENTION: Perubahan status TD WAJIB diupdate di tempat definisi aslinya,
+              bukan hanya ditambahkan di seksi validasi baru. Hindari status
+              ganda untuk TD yang sama.
+
+L-QF-03: Counter Turunan Wajib Di-recompute
+  LESSON    : Hitungan yang bisa diturunkan (total per status, per prioritas)
+              WAJIB di-parse ulang saat sync, bukan diketik manual.
+  PREVENTION: Prompt "sync counter" WAJIB include reparse + assert jumlah.
+
+L-QF-04: Replace Harus Presisi
+  LESSON    : Script replace WAJIB assert n == 1 (bukan >= 1) dan anchor yang
+              spesifik. Setelah replace, verifikasi grep + konteks manual.
+  PREVENTION: Pre-verify anchor uniqueness (grep -cF) sebelum script jalan.
+              Pola diambil dari SOURCE (grep aktual), bukan dari memori.
+
+L-QF-05: Fix Kode Tanpa Finalisasi Register
+  LESSON    : Setiap sesi yang mengubah status domain WAJIB diikuti finalisasi
+              register (gabung atau pisah, tapi jangan skip).
+  PREVENTION: Prompt fix kode WAJIB diakhiri STEP "LAPOR: register perlu
+              update?" atau lanjut sesi register sync.
+
+L-QF-06: Prompt Gabungan = Risiko Hallucination
+  LESSON    : Prompt dengan multi-deliverable memicu model "menutup gap" dengan
+              fabricate. Prompt WAJIB 1 deliverable per sesi, 1 string-replace
+              per paste.
+  PREVENTION: <=2 file produksi per sesi; <=5-7 command per prompt; setiap
+              edit = 1 field/anchor; WAJIB section USER CHECKPOINT dengan
+              git diff penuh (bukan --stat).
+
+L-QF-07: Commit Segera Setelah PASS Verify
+  LESSON    : Task yang sudah PASS verify WAJIB di-commit SEGERA sebelum task
+              berikut. Working tree HARUS clean antar task.
+  CHECK     : Sebelum mulai task baru: git status --short = kosong.
+  PREVENTION: Prompt fix task WAJIB diakhiri "SESI BERIKUTNYA: commit".
+
+================================================================================
+18. TASK CLASSIFICATION MATRIX
+================================================================================
+
+18.1 Klasifikasi Task
+| Task Type                      | Tool        | Rationale                              |
+|--------------------------------|-------------|----------------------------------------|
+| Code (Dart, test, migrasi SQL) | OpenCode    | analyze/test = OpenCode unggul         |
+| Docs-only (.txt/.md, register  | USER MANUAL | Tidak ada compile step; OpenCode =     |
+|   counter, LOGBOOK, dll)       |             | risiko tanpa benefit                   |
+| Read-only investigation        | USER MANUAL | grep/awk/cat langsung, lebih cepat     |
+| Complex multi-file code        | OpenCode    | Cross-file verification + tests        |
+| Mixed (code + docs)            | SPLIT:      | Minimalkan hallucination surface       |
+|                                | docs manual |                                        |
+|                                | -> code OC  |                                        |
+
+18.2 Rationale
+Nilai OpenCode = disiplin flutter analyze / flutter test pada kode Dart. Task
+docs-only tidak punya compile step, jadi OpenCode hanya menambah risiko
+hallucination. Script manual (bash + python3) untuk docs-only deterministik,
+raw output langsung dari command, tanpa LLM inference.
+
+18.3 Enforcement
+(a) Setiap sesi OpenCode WAJIB paste RAW output tiap command (R3.1).
+(b) User WAJIB jalankan checkpoint Section 15.5 setelah OpenCode selesai.
+(c) Kalau 2 sesi berturut hallucinate -> Section 15.6 kill switch.
+(d) Klasifikasi task SEBELUM prompt: docs-only -> USER MANUAL; code ->
+    OpenCode; mixed -> SPLIT.
+
+================================================================================
+19. MUTATION PROTOCOL
+================================================================================
+
+Tujuan: membuktikan sebuah test benar-benar menjaga perilaku (bukan test
+vacuous), tanpa meninggalkan file dalam keadaan termutasi.
+
+19.1 Mutation Check WAJIB Atomic
+Mutation check (nonaktifkan check -> verify test FAIL -> restore -> verify test
+PASS) HARUS dijalankan sebagai SATU script atomic dengan cleanup handler
+(try/finally atau bash trap). DILARANG split antar-command.
+
+Pola python yang BENAR (flutter via cmd.exe, lihat TD-QF-007):
+
+    import subprocess, pathlib, sys
+    p = pathlib.Path('lib/domain/usecases/fsrs/calculate_fsrs_usecase.dart')
+    T = 'test/domain/usecases/fsrs/calculate_fsrs_usecase_test.dart'
+    cmd = ['cmd.exe', '/c', 'flutter test ' + T]
+    orig = p.read_text(encoding='utf-8')
+    try:
+        p.write_text(orig.replace(TARGET, MUTATED), encoding='utf-8')
+        r = subprocess.run(cmd, capture_output=True)
+        if r.returncode == 0:
+            print("FATAL: mutation did not fail test — VACUOUS"); sys.exit(1)
+    finally:
+        p.write_text(orig, encoding='utf-8')  # RESTORE PASTI
+        r2 = subprocess.run(cmd, capture_output=True)
+        if r2.returncode != 0:
+            print("FATAL: restore FAILED"); sys.exit(1)
+
+Kunci: try/finally + assertion pada KEDUA sisi + restore di finally.
+Path file di atas adalah contoh bentuk; verifikasi path nyata dengan ls/grep
+sebelum dipakai ([PERLU VERIFIKASI] kalau belum dicek).
+
+19.2 Verify-Restore SEBELUM Exit
+Setiap mutation check WAJIB verify 4 kondisi sebelum exit:
+  (a) marker scan == 0 (grep -c 'MUTATION-TEST' file = 0)
+  (b) sha256sum file == backup pre-mutation
+  (c) test PASS di state restore
+  (d) git diff bersih dari marker
+Kalau salah satu gagal -> abort + rollback dari backup.
+
+19.3 Session Isolation
+Mutation TIDAK BOLEH hidup antar-sesi. Kalau script mutation crash:
+  1. Restore dari backup (cp backup file).
+  2. Verify (marker=0, sha256 match, test PASS).
+  3. Baru lanjut session baru.
+DILARANG: jalankan test/session baru saat file masih mutated.
+
+19.4 Disiplin Reviewer
+  - Pre-verify anchor uniqueness (grep -cF semua anchor -> count expected).
+  - Pattern dari SOURCE (grep aktual), bukan dari memori/target.
+  - Position-based anchor untuk pattern yang bisa match >1 lokasi.
+  - Commit PowerShell WAJIB gate pada exit code 0 (bukan commit unconditional).
+  - Setiap script WAJIB header environment eksplisit (Section 3).
+  - Mutation/state-edit WAJIB verify-restore SEBELUM exit.
+  - Prompt yang mengatur timing flag/state WAJIB cross-check dengan test yang
+    mengunci behavior. Test = source of truth saat prompt ambigu.
+
+================================================================================
+20. Q-FLOW QUALITY GATES
+================================================================================
+
+Gate berikut berlaku untuk klaim "task selesai" pada kode Dart. Angka target
+mengikuti STP/TDD; angka aktual SELALU diambil dari output mentah.
+
+20.1 Gate Standar (setiap task kode)
+  [ ] cmd.exe /c "flutter analyze"  -> "No issues found!"
+  [ ] cmd.exe /c "flutter test"     -> semua test passed (paste baris akhir)
+  [ ] Tidak ada test di-skip / dihapus / dilemahkan untuk membuat hijau.
+  [ ] git diff HEAD hanya berisi file dalam scope prompt.
+
+20.2 Gate Coverage
+  - Target: >= 80% untuk modul kritis (core/, domain/usecases/, repository
+    kritis) dan total, sesuai STP.
+  - Ukur: cmd.exe /c "flutter test --coverage", paste angka mentah (baris
+    tertutup / total) dan file di bawah target.
+  - Kalau tidak tercapai, tulis angka sebenarnya. DILARANG membulatkan atau
+    mengklaim "tercapai" tanpa angka.
+
+20.3 Gate Schema & Data
+  - Perubahan schema HANYA lewat file migrasi baru (migrations/V00N_*.sql)
+    + update DATABASE_SCHEMA.md + keputusan User (Section 11.4).
+  - Setelah perubahan schema: PRAGMA integrity_check = ok dan jumlah tabel
+    diverifikasi dengan query ke sqlite_master.
+  - Entity toMap()/fromMap() dicek terhadap kolom schema aktual (R6).
+
+20.4 Gate Privacy & Offline-first
+  - Tidak ada import package jaringan/analytics/telemetri baru untuk fitur
+    inti. Cek diff pubspec.yaml setiap task yang menyentuh dependency.
+  - Izin app minimal (mikrofon, storage). Perubahan izin = STOP (11.4).
+
+20.5 Gate Hardware (T3)
+  - Validasi performa pada perangkat fisik T3 adalah gate release
+    (TD-QF-005). Hasil benchmark di host (sqflite_common_ffi) adalah baseline,
+    BUKAN bukti performa produksi.
+  - DILARANG menulis "tervalidasi di T3" tanpa data dari perangkat fisik
+    (FPS via gfxinfo, query p95, memori via dumpsys meminfo).
+
+20.6 Pelaporan Jujur
+  - Hal yang tidak bisa diverifikasi ditulis apa adanya ("belum diverifikasi",
+    "placeholder", "dilewati karena X") — seperti pola "Catatan jujur" yang
+    sudah dipakai di LOGBOOK.
+  - Placeholder/stub WAJIB ditandai di TD, bukan dilaporkan sebagai selesai.
+
+================================================================================
+"Jangan hanya berpikir bahwa Sistem akhirnya bisa berjalan dengan Normal, 
+tapi berpikirlah apakah sistem juga bisa berjalan dengan Normal di Situasi 
+yang sedang 'Tidak Normal'"
+— Vibe Coder Principle
+================================================================================
+
+END OF TEAM CONTRACT — Q-Flow v1.0.0-QFLOW

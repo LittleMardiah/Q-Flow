@@ -20,6 +20,18 @@ class ImportExportResult {
   });
 }
 
+class _DeckCounters {
+  final int totalCards;
+  final int dueCards;
+  final int newCards;
+
+  const _DeckCounters({
+    required this.totalCards,
+    required this.dueCards,
+    required this.newCards,
+  });
+}
+
 class ImportExportRepositoryImpl {
   static const String formatVersion = '1.0';
   static const String defaultUserId = 'default-user';
@@ -200,9 +212,11 @@ class ImportExportRepositoryImpl {
         'name': name,
         'description': payload['deck_description'],
         'category': payload['deck_category'],
-        'total_cards': cardsValue.length,
+        // Counter diisi ulang dari jumlah card yang benar-benar lolos
+        // validasi setelah batch insert (bukan panjang array mentah).
+        'total_cards': 0,
         'due_cards': 0,
-        'new_cards': cardsValue.length,
+        'new_cards': 0,
         'cards_reviewed_today': 0,
         'daily_limit_cards': 20,
         'fsrs_request_retention': 0.9,
@@ -226,6 +240,24 @@ class ImportExportRepositoryImpl {
         nowUnix,
       );
       await batch.commit(noResult: true);
+
+      // Card baru dijadwalkan due sekarang agar langsung muncul di alur
+      // review (sebelum audit, next_review_at_unix NULL -> card hasil import
+      // tidak pernah bisa direview). due_cards tetap 0 mengikuti konvensi
+      // schema/seed: kartu baru dihitung di new_cards, due_cards hanya untuk
+      // kartu non-new yang sudah jatuh tempo.
+      await txn.update(
+        'decks',
+        <String, Object?>{
+          'total_cards': inserted,
+          'due_cards': 0,
+          'new_cards': inserted,
+          'updated_at': nowIso,
+          'updated_at_unix': nowUnix,
+        },
+        where: 'id = ?',
+        whereArgs: <Object?>[deckId],
+      );
     });
 
     return ImportExportResult(
@@ -257,8 +289,9 @@ class ImportExportRepositoryImpl {
 
     int inserted = 0;
     await _db.transaction((Transaction txn) async {
-      final int existingTotal = await _countActiveCards(txn, targetDeckId);
-      if (existingTotal < 0) {
+      final _DeckCounters? existing =
+          await _readDeckCounters(txn, targetDeckId);
+      if (existing == null) {
         throw StateError('Deck not found: $targetDeckId');
       }
 
@@ -276,8 +309,9 @@ class ImportExportRepositoryImpl {
         await txn.update(
           'decks',
           <String, Object?>{
-            'total_cards': existingTotal + inserted,
-            'new_cards': existingTotal + inserted,
+            'total_cards': existing.totalCards + inserted,
+            'due_cards': existing.dueCards,
+            'new_cards': existing.newCards + inserted,
             'updated_at': nowIso,
             'updated_at_unix': nowUnix,
           },
@@ -368,22 +402,27 @@ class ImportExportRepositoryImpl {
           );
   }
 
-  /// Hitung jumlah card aktif deck, mengembalikan -1 bila deck tidak ditemukan.
-  static Future<int> _countActiveCards(
+  /// Baca counter denormalisasi deck; null bila deck tidak ditemukan.
+  static Future<_DeckCounters?> _readDeckCounters(
     DatabaseExecutor executor,
     String deckId,
   ) async {
     final List<Map<String, Object?>> deckRows = await executor.query(
       'decks',
+      columns: const <String>['total_cards', 'due_cards', 'new_cards'],
       where: 'id = ? AND is_deleted = 0',
       whereArgs: <Object?>[deckId],
       limit: 1,
     );
     if (deckRows.isEmpty) {
-      return -1;
+      return null;
     }
-    final Object? total = deckRows.first['total_cards'];
-    return (total is num) ? total.toInt() : 0;
+    final Map<String, Object?> row = deckRows.first;
+    return _DeckCounters(
+      totalCards: (row['total_cards'] as num?)?.toInt() ?? 0,
+      dueCards: (row['due_cards'] as num?)?.toInt() ?? 0,
+      newCards: (row['new_cards'] as num?)?.toInt() ?? 0,
+    );
   }
 
   /// Enqueue INSERT cards dari payload ke [Batch]; mengembalikan jumlah card
@@ -432,6 +471,8 @@ class ImportExportRepositoryImpl {
         'is_new': 1,
         'is_suspended': 0,
         'is_buried': 0,
+        'next_review_at': nowIso,
+        'next_review_at_unix': nowUnix,
         'id_sync_status': 'local',
         'created_at': nowIso,
         'updated_at': nowIso,

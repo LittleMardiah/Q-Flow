@@ -105,8 +105,9 @@ void main() {
         );
         expect(
           (deckRows.first['cards_reviewed_today']! as int),
-          greaterThan(0),
-          reason: 'deck.cards_reviewed_today ter-update setelah review',
+          5,
+          reason: 'deck.cards_reviewed_today harus berisi review HARI INI '
+              '(5), bukan total historis seluruh deck',
         );
 
         final int reviewCount = Sqflite.firstIntValue(

@@ -160,9 +160,6 @@ class _FakeRecordPlatform extends RecordPlatform {
   Future<void> dispose(String recorderId) async {}
 
   @override
-  Future<Stream<void>> getRecordStream() async => const Stream<void>.empty();
-
-  @override
   Stream<RecordState> onStateChanged(String recorderId) =>
       const Stream<RecordState>.empty();
 

@@ -61,6 +61,41 @@ void main() {
       await db.close();
     });
 
+    test('update setting audio di tabel users menggeser updated_at',
+        () async {
+      final Database db = await _openSeededDatabase();
+      final SettingsRepositoryImpl repo = SettingsRepositoryImpl(db);
+      const String userId = SettingsRepositoryImpl.defaultUserId;
+
+      await db.update(
+        'users',
+        <String, Object?>{
+          'updated_at': '2000-01-01T00:00:00.000',
+          'updated_at_unix': 1,
+        },
+        where: 'id = ?',
+        whereArgs: <Object?>[userId],
+      );
+
+      await repo.updateSetting(userId, 'audioRecordingBitrate', 96);
+
+      final List<Map<String, Object?>> rows = await db.query(
+        'users',
+        columns: const <String>['recording_bitrate_kbps', 'updated_at_unix'],
+        where: 'id = ?',
+        whereArgs: <Object?>[userId],
+      );
+      expect(rows.first['recording_bitrate_kbps'], 96);
+      expect(
+        rows.first['updated_at_unix']! as int,
+        greaterThan(1),
+        reason: 'kolom audio users harus menggeser updated_at_unix '
+            '(fix audit 2026-11-20)',
+      );
+
+      await db.close();
+    });
+
     test('settings bertahan melewati restart (file DB dibuka ulang)',
         () async {
       final String path =

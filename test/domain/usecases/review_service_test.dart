@@ -25,6 +25,8 @@ void main() {
         fsrs_reps INTEGER,
         next_review_at_unix INTEGER,
         frozen_until_unix INTEGER,
+        is_suspended INTEGER DEFAULT 0,
+        is_buried INTEGER DEFAULT 0,
         is_deleted INTEGER DEFAULT 0
       )
     ''');
@@ -46,6 +48,8 @@ void main() {
     int reps = 3,
     int? nextReviewAt,
     int? frozenUntil,
+    int isSuspended = 0,
+    int isBuried = 0,
     int isDeleted = 0,
   }) {
     return db.insert('cards', <String, Object?>{
@@ -58,6 +62,8 @@ void main() {
       'fsrs_reps': reps,
       'next_review_at_unix': nextReviewAt,
       'frozen_until_unix': frozenUntil,
+      'is_suspended': isSuspended,
+      'is_buried': isBuried,
       'is_deleted': isDeleted,
     });
   }
@@ -126,6 +132,30 @@ void main() {
 
       expect(due.map((c) => c.id), isNot(contains('deleted')));
       expect(due.length, 1);
+    });
+
+    test('mengecualikan kartu suspended dan buried', () async {
+      await insertCard(
+        id: 'suspended',
+        deckId: 'deck-a',
+        nextReviewAt: d - 10,
+        isSuspended: 1,
+      );
+      await insertCard(
+        id: 'buried',
+        deckId: 'deck-a',
+        nextReviewAt: d - 10,
+        isBuried: 1,
+      );
+      await insertCard(id: 'active', deckId: 'deck-a', nextReviewAt: d - 10);
+
+      final List<Card> due = await service.getDueCards('deck-a');
+      expect(due.map((c) => c.id), isNot(contains('suspended')));
+      expect(due.map((c) => c.id), isNot(contains('buried')));
+      expect(due.map((c) => c.id), contains('active'));
+
+      final int count = await service.getCardsDueCount('deck-a');
+      expect(count, 1);
     });
 
     test('hanya memproses deck yang diminta', () async {

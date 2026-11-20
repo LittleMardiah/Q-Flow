@@ -273,8 +273,10 @@ abstract class DrpSimulator {
       throw DrpSimulationException(
           'DRP-01', 'database file does not exist: ${dbFile.path}');
     }
-    final RandomAccessFile raf = await dbFile.open(mode: FileMode.append);
-    await raf.truncate(0);
+    // FileMode.write (bukan append): mode append pada sebagian filesystem
+    // menulis di akhir file sehingga truncate(0) lalu write menghasilkan
+    // ukuran lama + garbage (ditemukan di audit 2026-11-20).
+    final RandomAccessFile raf = await dbFile.open(mode: FileMode.write);
     await raf.writeFrom(
       List<int>.generate(garbageBytes, (_) => _pseudoRandomByte()),
     );
@@ -289,8 +291,7 @@ abstract class DrpSimulator {
       throw DrpSimulationException(
           'DRP-06', 'WAL file does not exist: ${wal.path}');
     }
-    final RandomAccessFile raf = await wal.open(mode: FileMode.append);
-    await raf.truncate(0);
+    final RandomAccessFile raf = await wal.open(mode: FileMode.write);
     await raf.writeFrom(
       List<int>.generate(_defaultGarbageBytes, (_) => _pseudoRandomByte()),
     );
@@ -314,17 +315,21 @@ abstract class DrpSimulator {
   }
 
   /// SCENARIO 3 (DRP-03): probe approximate free space (best-effort; use
-  /// [simulateStorageFull] for deterministic tests). Returns -1 when the
-  /// platform does not expose free-space stats.
+  /// [simulateStorageFull] for deterministic tests).
+  ///
+  /// dart:io tidak menyediakan API free-space; implementasi lama keliru
+  /// mengembalikan ukuran direktori sebagai "free space". Audit 2026-11-20:
+  /// helper ini belum didukung dan selalu mengembalikan -1 (unknown) agar
+  /// tidak memberi angka palsu. Gunakan [simulateStorageFull] untuk uji
+  /// deterministik, atau platform channel bila angka riil dibutuhkan.
   static Future<int> freeSpaceBytes(Directory dir) async {
     try {
       final FileStat stat = await dir.stat();
       if (stat.type != FileSystemEntityType.directory) return -1;
-      final int size = stat.size;
-      return size < 0 ? -1 : size;
     } catch (_) {
       return -1;
     }
+    return -1;
   }
 
   /// SCENARIO 3 (DRP-03): deterministic storage-full simulation. Claims

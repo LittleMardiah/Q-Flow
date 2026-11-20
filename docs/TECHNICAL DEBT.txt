@@ -2,886 +2,281 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-09-06 (Phase 4 - Day 11-13: Onboarding & Tutorial F015 + Exit Validation)
+Update  : 2026-11-20 (Audit Total + penguatan pasca-audit)
+Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
+          diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
+Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
+          OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
+RINGKASAN STATUS KANONIK (per 2026-11-20)
+------------------------------------------------------------------------------
+  001 FIXED              002 OPEN (workaround SoC)
+  003 FIXED              004 OPEN (3 qari pre-seed)
+  005 OPEN (T3 fisik)    006 RESOLVED (2026-11-20)
+  007 RESOLVED-WORKAROUND
+  008 ACCEPTED           009 OPEN/PARTIAL (waveform)
+  010 CLOSED             011 OPEN (recording lifecycle)
+  012 OPEN (statistics)  013 FIXED
+  014 OPEN (fsrs max)    015 FIXED
+  016 FIXED              017 DEFERRED (migration runner)
+  018 DEFERRED (Help)    019 ACCEPTED (test convention)
+  020 OPEN (Create Deck) 021 OPEN (Study tab)
+  022 RETIRED (duplikat TD-QF-012, tidak dipakai)
+  023 OPEN (FSRS heuristik)
+  024 OPEN (import JSON paste)
+  025 OPEN (aset audio qari)
+  026 OPEN (normalisasi Arab)
+  027 OPEN (i18n UI)
+
+CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
+sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
+==============================================================================
+
 TD-QF-001 | Skema settings vs TDD: kolom fsrs_retention_threshold,
-          recording_bitrate_kbps, waveform_display_enabled berada di
-          tabel users, TIDAK di tabel settings.
+          recording_bitrate_kbps, waveform_display_enabled berada di tabel
+          users, TIDAK di tabel settings.
           Dampak: TDD lama menginstruksikan mengisi kolom tsb di settings
-          yang tidak ada -> INSERT akan gagal / kolom orphan.
+          yang tidak ada -> INSERT gagal / kolom orphan.
           Status : FIXED (2026-09-02)
           Catatan: createDefaultSettings mengisi hanya kolom valid di settings
           (autoplay_qari_audio, fsrs_target_retention, recording_quality,
-          theme_mode, language_code). Kolom user-level diisi oleh
+          theme_mode, language_code). Kolom user-level diisi
           createDefaultUser (fsrs_retention_threshold=0.9,
           recording_bitrate_kbps=64, waveform_display_enabled=1).
 
 TD-QF-002 | device_info_plus v11 TIDAK punya field totalMemory / RAM.
           Dampak: TDD menyebut deteksi tier berbasis RAM (>=8GB, 3-4GB,
-          2-4GB). Deteksi berbasis RAM tidak dapat diimplementasikan.
+          2-4GB); deteksi berbasis RAM tidak dapat diimplementasikan.
           Status : OPEN (diterima sebagai workaround)
-          Catatan: Deteksi tier diganti heuristik berbasis SoC dari
-          model+manufacturer+supportedAbis (Snapdragon 870+ = T1, dsb)
-          dengan fallback T3. Ini bisa lebih akurat karena tier nyata
-          ditentukan oleh SoC, bukan sekadar kapasitas RAM.
+          Catatan: tier dideteksi heuristik dari model+manufacturer+
+          supportedAbis (Snapdragon 870+ = T1, dsb) dengan fallback T3.
 
 TD-QF-003 | UUID dihasilkan manual via Random.secure() di database_init.dart
-          (file _generateUuid), belum memakai package uuid.
-          Dampak: Potensi duplikasi sangat rendah namun tidak dijamin
-          RFC-4122 penuh; konsistensi belum terstandar.
-          Status : FIXED (2026-09-02, Hari 6-7)
-          Catatan: Dependency uuid ^4.6.0 ditambahkan; database_init.dart
-          memakai const Uuid().v4() untuk settings.id; helper _generateUuid
-          dihapus.
+          (helper _generateUuid), belum memakai package uuid.
+          Dampak: potensi duplikasi sangat rendah tetapi tidak dijamin
+          RFC-4122 penuh.
+          Status : FIXED (2026-09-02)
+          Catatan: uuid ^4.6.0 dipakai; helper manual dihapus.
 
 TD-QF-004 | migrations/V001_initial_schema.sql hanya pre-seed 3 qari
-          (qari-001..003), sementara ekspektasi Roadmap Phase 1 adalah
-          5 qari populer.
-          Dampak: Tampilan "audio settings" baru lengkap setelah seeder
-          fixture jalan; fresh install tanpa seed hanya punya 3 qari.
-          Status : OPEN (per Hari 10, 2026-09-03, Phase 2)
-          Catatan: Seeder menambah qari-004 (Al-Husary) dan qari-005
-          (Abu Bakr Al-Shatri) via INSERT OR IGNORE + reset. Pertimbangkan
-          migrasi V002 untuk backfill qari bila fixture hapus.
-          Ditinjau ulang pada Hari 10 Phase 2 (cloze deletion): tidak terkait
-          fitur cloze, tetap OPEN.
+          (qari-001..003), sementara roadmap mengharapkan 5 qari populer.
+          Dampak: fresh install tanpa seeder hanya punya 3 qari.
+          Status : OPEN
+          Catatan: SeedDatabase menambah qari-004 (Al-Husary) dan qari-005
+          (Abu Bakr Al-Shatri) via INSERT OR IGNORE. Pertimbangkan migrasi
+          V002 untuk backfill qari pada instalasi produksi.
 
 TD-QF-005 | Benchmark (test/performance/benchmark_suite.dart) berjalan di
-          host (sqflite_common_ffi di WSL/Windows), bukan di hardware asli.
-          Dampak: Latensi terukur (ffi) jauh di bawah realitas eMMC/SoC —
-          baseline, bukan angka produksi.
-          Status : OPEN (verifikasi final Day 10 di perangkat T3 eMMC)
-          Catatan: Semua target p95 terpenuhi di host dengan margin besar
-          (due 0.5-0.8ms vs target 40ms, dsb); hasil ini harus divalidasi
-          ulang minimal sekali di perangkat fisik T3 sebelum release.
+          host (sqflite_common_ffi di WSL/Windows), bukan hardware asli.
+          Dampak: latensi ffi jauh di bawah realitas eMMC/SoC T3; angka host
+          bukan angka produksi.
+          Status : OPEN — GATE RELEASE
+          Catatan: docs/T3_VALIDATION_PLAN.md sudah ada (Redmi 9/Helio G80;
+          target 30 FPS / query <40ms / memory <220MB), tetapi TIDAK ada
+          artefak hasil uji perangkat fisik di repo. Semua target p95 host
+          terpenuhi dengan margin besar (due ~0.4-0.8ms vs 40ms). Uji T3
+          wajib dijalankan sebelum go/no-go; sesi 2026-11-20 TIDAK
+          melakukannya.
 
-TD-QF-006 | PRAGMA journal_mode = WAL di dalam V001_initial_schema.sql
-          tidak efektif: sqflite mengeksekusi onCreate (dan script schema)
-          dalam transaksi, sehingga mode journal default tetap 'delete'.
-          Dampak: WAL tidak aktif di jalur itu; benefit tulis/read belum
-          terpakai bila code path lain lupa applyPragma.
-          Status : ACCEPTED (aktifkan via jalur produksi)
-          Catatan: Jalur produksi adalah DatabaseClient.applyPragma(tier)
-          (Day 3-4) yang dipanggil di initDatabase(). Integration test
-          meng-assert WAL lewat applyPragma('T1'), bukan lewat raw PRAGMA
-          setelah init — lihat LOGBOOK Hari 9.
-==============================================================================
+TD-QF-006 | PRAGMA journal_mode = WAL di dalam V001_initial_schema.sql tidak
+          efektif karena sqflite mengeksekusi onCreate dalam transaksi.
+          Dampak: bila code path lain lupa applyPragma, WAL/cache/busy_timeout
+          tidak aktif.
+          Status : RESOLVED (2026-11-20)
+          Catatan: audit menemukan initDatabase() TIDAK pernah memanggil
+          DatabaseClient sama sekali (klaim lama keliru). Kini
+          database_init.dart mendeteksi tier lalu memanggil
+          applyPragma(tier) + createIndexes() di jalur produksi. Dikunci test
+          "initDatabase menerapkan PRAGMA produksi (WAL + foreign_keys)"
+          yang meng-assert journal_mode=wal, foreign_keys=1,
+          busy_timeout=5000.
+
 TD-QF-007 | Flutter SDK CRLF line endings di WSL.
-          Dampak: flutter analyze dan flutter test gagal dijalankan di WSL
-          karena shell scripts (flutter/bin scripts) punya CRLF line endings.
-          Solusi: Convert line endings (dos2unix) atau jalankan via cmd.exe.
-          Estimasi: 15 menit.
-          Status : RESOLVED-WORKAROUND (2026-09-03, Hari 9 Phase 2)
-          Catatan: Terdeteksi 2026-09-03 pada Hari 8 Phase 2, menghalangi
-          eksekusi flutter test untuk memverifikasi 29 NLP test cases.
-          Resolved via cmd.exe: flutter analyze & flutter test dijalankan
-          melalui cmd.exe /c (bukan WSL shell) untuk menghindari CRLF.
-          Analyzer 0 issue & 33 test passed (Hari 9). Opsional permanen:
-          dos2unix pada flutter/bin scripts.
-==============================================================================
-TD-QF-008 | Domain entity Card tidak memuat deck_id (dan front_text/
-          back_text tidak diwakili di entity).
-          Dampak: ReviewService.getDueCards mengembalikan Card tanpa deckId;
-          ReviewRepositoryImpl.submitReview harus fetch baris DB terpisah
-          untuk mendapatkan deck_id (tidak tersedia di entity domain).
-          Pada Day 13-14 Phase 2 (UI scaffolding), ReviewScreen harus
-          membaca cards.front_text / cards.back_text langsung dari tabel
-          karena entity Card tidak memuat teks tampilan.
-          Status : OPEN (diterima untuk Phase 2)
-          Catatan: Ditinjau pada Hari 11-12 Phase 2 (review workflow),
-          Hari 13-14 Phase 2 (UI scaffolding), dan Hari 15 Phase 2
-          (integration testing). review_flow_test.dart kembali mengandalkan
-          entity Card FSRS-only (tanpa deckId/front_text/back_text) —
-          ReviewService.getNextCard hanya menentukan urutan due, sementara
-          teks tampilan dibaca dari tabel cards. Tetap valid, tidak ada
-          perubahan entity pada hari ini.
-          Bila UI/layer lain butuh deck_id / front_text / back_text pada
-          Card, evaluasi menambah field deckId + frontText + backText serta
-          deck_id di toJson/fromJson — perlu revisi Card, fsrs_isolate,
-          ReviewService, dan test terkait.
+          Dampak: flutter analyze/test gagal dari WSL lama.
+          Status : RESOLVED-WORKAROUND
+          Catatan historis: workaround resmi adalah cmd.exe /c. Pada
+          lingkungan 2026-11-20, cmd.exe/Windows Flutter TIDAK tersedia
+          (C:\flutter kosong, `where flutter` gagal) sehingga WSL Flutter
+          3.47.8 dipakai langsung dan berjalan. Analyze di /mnt/d stall
+          karena I/O 9p, sehingga analyze dijalankan pada salinan identik di
+          /tmp; test penuh dijalankan di direktori asli.
 
-==============================================================================
-VALIDASI PHASE 2 EXIT (2026-09-03, Hari 15)
-==============================================================================
+TD-QF-008 | Domain entity Card tidak memuat deck_id/front_text/back_text/
+          qari_id.
+          Dampak: repository/UI membaca kolom tabel cards langsung; entity
+          Card tetap FSRS-only.
+          Status : ACCEPTED (2026-09-08, hardening)
+          Catatan: review, stats, settings, import/export membaca kolom
+          tabel langsung. Perkayaan entity hanya dievaluasi bila layer lain
+          membutuhkannya.
 
-TD-QF-001 | FIXED     -> diverifikasi ulang hari ini: skema users/settings
-           sudah terpisah benar; tidak diubah.
-TD-QF-002 | OPEN      -> tetap valid (device_info_plus v11 tanpa field RAM);
-           heuristik SoC tetap dipakai.
-TD-QF-003 | FIXED     -> diverifikasi ulang hari ini: uuid ^4.0.0 dipakai;
-           helper manual dihapus; tidak diubah.
-TD-QF-004 | OPEN      -> tetap valid (schema pre-seed 3 qari, seeder +2).
-TD-QF-005 | OPEN      -> tetap valid; benchmark host jauh di bawah realitas
-           eMMC; verifikasi perangkat T3 mandatori sebelum release.
-TD-QF-006 | ACCEPTED  -> tetap valid; WAL aktif via DatabaseClient.applyPragma.
-TD-QF-007 | RESOLVED-WORKAROUND -> diverifikasi ulang hari ini: flutter
-           analyze & flutter test berjalan via cmd.exe /c (CRLF di WSL).
-           Tetap metode yang dipakai.
-TD-QF-008 | OPEN      -> diverifikasi ulang hari ini (lihat catatan di atas).
-           Domain Card tetap FSRS-only; ReviewService hanya urutan due.
+TD-QF-009 | Waveform & audio sync belum nyata.
+          Dampak: waveform yang disimpan selalu kosong; drift sync tidak
+          bermakna.
+          Status : OPEN/PARTIAL
+          Catatan (dikoreksi 2026-11-20):
+          - WaveformGenerator.generateWaveform() mengembalikan list kosong
+            (placeholder TODO).
+          - flutter_audio_waveforms ^1.2.1+8 masih di pubspec.yaml tetapi
+            TIDAK di-import di lib/ maupun test/. Visualizer UI memakai
+            CustomPainter (waveform_visualizer_widget.dart), BUKAN widget
+            AudioWaveforms. Pernyataan lama di register ini keliru.
+          - AudioSyncDetector.calculateSyncDriftFromWaveforms teruji dengan
+            data sintetis, tetapi file-to-ms drift tetap 0.0 selama ekstraksi
+            peak belum ada.
+          - Tabel waveforms/WaveformEntity/WaveformRepository sudah
+            terhubung dan toMap() sinkron dengan schema V001.
 
-CATATAN COVERAGE (kejujuran, bukan klaim):
-        - flutter test --coverage => 68.15% line (552/810). Target roadmap
-          ">=85% (64+/64+)" / checklist ">=90%" BELUM terpenuhi global.
-        - Inti logika domain/data tertutup tinggi (FSRS 100%, review_service
-          100%, review_repository_impl 90.9%, dsb); yang rendah adalah UI
-          presentation (review_screen 0%, home_screen 20.3%) dan pendukung
-          (fsrs_result 5.3%, device_info_service 16.0%) yang belum diuji.
-        - Diprioritaskan menambah cakupan UI/presentation di Phase 4 sebelum
-          klaim exit criteria coverage.
-
-================================================================================
-VALIDASI PHASE 3 (2026-09-03, Hari 1-2 — Qari Audio Playback)
-================================================================================
-
-TD-QF-008 | OPEN -> ditinjau ulang hari ini: ReviewScreen kini membaca lebih
-           banyak kolom langsung dari cards (qari_id, surah, ayah_start,
-           qari_audio_url) karena entity Card FSRS-only masih tidak memuat
-           field tersebut. AudioRepositoryImpl.fetchQariAudio juga meng-query
-           cards.qari_audio_url dan qaris.local_storage_path langsung. Bila
-           entity Card diperkaya (deckId/frontText/backText/qariId), evaluasi
-           perlu meninjau kembali.
-
-TD-QF-009 | flutter_audio_waveforms ^1.2.1+8 ditambahkan ke pubspec tetapi
-           BELUM di-import di kode reproduksi audio (just_audio 0.9.46 yang
-           dipakai untuk playback di QariPlaybackWidget).
-           Dampak: dependency "menggantung" (unused import) sampai fitur
-           waveform display (F007, tabel waveforms) diimplementasikan.
-           Akses: ringan (tidak menambah plugin native aktif bila tak di-import).
-           Status : PARTIAL (placeholder) — per 2026-09-04 import
-           flutter_audio_waveforms dihapus dari waveform_generator.dart karena
-           memanggil API extractWaveformData yang TIDAK ADA di ^1.2.1+8.
-           generateWaveform() kini placeholder (mengembalikan list kosong);
-           MVP merender waveform via widget AudioWaveforms langsung di UI.
-           Dependency pubspec tetap dipertahankan (reserved) karena widget
-           AudioWaveforms masih dipakai di UI. Ekstraksi peak belakang layar
-           ditunda ke fase lanjutan (isar_audio_waveform / custom decoder).
-           Catatan: Versi ^2.1.0 yang awalnya ditulis TIDAK ADA di pub.dev;
-           diganti ^1.2.1+8 sebagai versi rilis stabil. path_provider
-           dipindah ke direct dependency karena audio_storage.dart mengimport-nya
-           (depend_on_referenced_packages dihindari).
-
-================================================================================
-VALIDASI PHASE 3 (2026-09-04, Hari 3-4 — User Audio Recording)
-================================================================================
-
-TD-QF-010 | Dependency record di-upgrade dari ^4.4.4 ke ^5.2.1 pada hari
-           ini. Kode RecordingWidget (AudioRecorder, RecordConfig) ditulis
-           terhadap API record v5+, tetapi pubspec
-           masih membatasi ^4.4.4 (kelas Record tanpa RecordConfig) sehingga
-           flutter analyze gagal (undefined_class/creation_with_non_type).
-           Upgrade ikut menarik record_android 1.5.2 & record_darwin 1.2.2
-           (record_macos 0.2.2 dilepas). Kode lain tak terpengaruh karena
-           record hanya dipakai oleh recording_widget.dart.
-           Status : CLOSED (ter-fix oleh upgrade dependency hari ini).
+TD-QF-010 | Dependency record di-upgrade dari ^4.4.4 ke ^5.2.1 (perubahan API
+          RecordPlatform).
+          Status : CLOSED
+          Catatan: upgrade selesai; test widget memakai fake RecordPlatform.
 
 TD-QF-011 | RecordingWidget menyimpan hasil rekaman langsung ke
-           <application documents>/audio/ sebagai file .aac dan INSERT baris
-           ke tabel audio_files. Belum ada: (a) unit/widget test untuk widget
-           rekaman karena tergantung plugin native record + mikrofon nyata,
-           (b) pembersihan (GC) file audio yatim bila recording di-batalkan /
-           file lolos validasi DB. Recording divalidasi <2.5MB untuk menahan
-           ukuran sinkronisasi cloud ke subscriber.
-           Status : OPEN (penanganan penyimpanan jangka panjang & tests
-           menyusul di Phase lanjutan / saat sync audio diimplementasikan).
-            Catatan terkait: TD-QF-009 (waveform) tetap OPEN; screenshot/
-            waveform recording diserahkan ke fase yang sama.
+          <documents>/audio/ dan INSERT audio_files, tanpa GC file yatim /
+          kebijakan retensi jangka panjang.
+          Status : OPEN
+          Catatan: widget/unit test recording sudah ada
+          (test/widget/recording_widget_test.dart), tetapi lifecycle file
+          (orphan cleanup, kuota, hapus saat card/deck dihapus) belum
+          diimplementasikan dan belum diuji di perangkat.
 
-================================================================================
-VALIDASI PHASE 3 (2026-09-04, Hari 5-6 — Waveform & Audio Sync Finalisasi)
-================================================================================
+TD-QF-012 | Tabel statistics tidak pernah dimuat oleh kode produksi.
+          Statistik layar Stats dihitung langsung dari tabel reviews.
+          Dampak: denormalisasi harian (statistics) tidak terpakai;
+          agregasi live harus tetap cepat di T3.
+          Status : OPEN (accepted untuk MVP)
+          Catatan: seeder hanya menghapus tabel statistics. Bila tabel mulai
+          diisi, UNIQUE(user_id, stats_date, deck_id) TIDAK mencegah
+          duplikasi baris global karena SQLite memperlakukan deck_id NULL
+          sebagai distinct. (Isu ini sempat diberi nomor TD-QF-022, lalu
+          retired dan digabung ke sini.)
 
-TD-QF-009 | Diperbarui hari ini. Import flutter_audio_waveforms dihapus dari
-           waveform_generator.dart karena API extractWaveformData TIDAK ADA di
-           ^1.2.1+8. generateWaveform() kini placeholder (mengembalikan list
-           kosong) — MVP merender waveform via widget AudioWaveforms langsung
-           di UI.
-           Status : PARTIAL (placeholder). Dependency pubspec tetap dipertahankan
-           (widget AudioWaveforms masih dipakai UI). Ekstraksi peak belakang
-           layar ditunda ke fase lanjutan (isar_audio_waveform / custom decoder).
-           flutter analyze : No issues found.
-           flutter test    : 101/101 passing.
+TD-QF-013 | Settings UI skeleton menampilkan nilai hardcoded, bukan data
+          persisten.
+          Status : FIXED (2026-09-05)
+          Catatan: nilai settings kini live dari repository.
 
-===============================================================================
-VALIDASI PHASE 3 (2026-09-04, Hari 7-8 — Qari Selection & Dual-Track Sync)
-===============================================================================
+TD-QF-014 | SettingsModel.fsrsMaxStability tidak memiliki kolom di V001.
+          Dampak: nilai divalidasi (10.0..50.0) tetapi tidak dipersist.
+          Status : OPEN (V002 / V1.1)
+          Catatan: updateSetting('fsrsMaxStability') sengaja return tanpa
+          menulis DB.
 
-TD-QF-009 | PARTIAL (placeholder) -> tetap valid. Hari 7-8 menambahkan
-           QariSelectorWidget dan integrasi pemilihan qari. Drift audio sync
-           (AudioSyncDetector.calculateSyncDriftMs) TETAP dihitung dari
-           WaveformGenerator.generateWaveform placeholder (list kosong),
-           sehingga hasil drift nyata masih 0.0 dan belum diverifikasi pada
-           audio fisik. Badge SLA (T1/T2=100ms, T3=300ms) tampil, namun angka
-           drift belum bermakna sampai ekstraksi peak nyata diimplementasikan
-           (isar_audio_waveform / custom decoder). Target untuk Phase lanjutan.
+TD-QF-015 | Format export CSV masih placeholder (hanya JSON).
+          Status : FIXED (2026-09-08)
+          Catatan: exportDeckToCsv() dengan escaping RFC 4180; tombol CSV
+          aktif; unit + widget test.
 
-TD-QF-011 | OPEN (penanganan penyimpanan audio recording jangka panjang &
-           tests) -> tetap valid. RecordingWidget masih menyimpan file .aac ke
-           <documents>/audio/ dan INSERT ke audio_files. Hari 7-8 tidak
-           mengubah jalur penyimpanan recording; hanya menambah jalur update
-           cards.qari_id (AudioRepositoryImpl.updateCardQari). Belum ada
-           widget/unit test untuk RecordingWidget (tergantung plugin native
-           record + mikrofon nyata). GC file yatim & test menyusul saat sync
-           audio diimplementasikan.
+TD-QF-016 | Import deck dengan nama sama selalu membuat deck baru; belum ada
+          dialog Merge/Skip/Overwrite.
+          Status : FIXED (2026-09-08)
+          Catatan: findConflictingDeckId + importDeckMerged +
+          importDeckOverwrite + dialog 3 pilihan; 4 unit + 4 widget test.
+          importDeckFromJson tetap selalu membuat deck baru (perilaku
+          dipertahankan).
 
-CATATAN PENYEKATAN (kejujuran):
-        - Skema tabel qaris (V001) memakai kolom 'country', bukan
-          'nationality'. Task pilihan meminta 'nationality'; QariSelectorWidget
-          memetakan ke 'country' (kolom yang benar-benar ada).
-        - QariSelectorWidget & AudioRepositoryImpl.updateCardQari belum
-          memiliki unit/widget test tersendiri; cakupan UI/presentation masih
-          rendah (lihat catatan coverage Phase 2 exit).
+TD-QF-017 | Kolom baru (settings.first_run_completed) ditambahkan via
+          "cek + ALTER TABLE" di database_init, tanpa versioned migration
+          runner.
+          Dampak: kegagalan migrasi lebih sulit dilokalisasi (terkait DRP-04).
+          Status : DEFERRED (V1.1 migration runner) — accepted for MVP.
 
+TD-QF-018 | Tutorial F015 tidak dapat dibuka ulang dari menu Help.
+          Status : DEFERRED (V1.1 Help menu) — accepted for MVP.
 
-================================================================================
-VALIDASI PHASE 3 (2026-09-04, Day 20 — Integration, Testing & Memory Profiling)
-================================================================================
+TD-QF-019 | Widget test dengan DB ffi wajib memakai pola tester.runAsync.
+          Dampak: bila DB dibuka/diisi di luar runAsync, completer sqflite
+          tidak selesai (FakeAsync) dan test hang; flutter_tester/dart.exe
+          sisa juga dapat mengunci sqlite3.dll.
+          Status : ACCEPTED sebagai konvensi test
+          Catatan: helper di test/widget/db_test_utils.dart (realAsync,
+          openTestDbAsync, pumpRealAsync, switchTabAsync); tanpa
+          pumpAndSettle di jalur DB.
 
-TD-QF-008 | OPEN  -> tetap valid. Entity Card adalah FSRS-only (tanpa
-           deckId/frontText/backText/qariId). ReviewScreen membaca kolom
-           cards (qari_id, surah, ayah_start, qari_audio_url) langsung dari
-           tabel DB. Hari 20 tidak mengubah entity; keputusan ini dikelola
-           sebagai hutang desain sampai layer/entity lain membutuhkannya.
+TD-QF-020 | Tombol FAB "Create New Deck" di HomeScreen masih placeholder
+          (SnackBar "coming soon").
+          Dampak: user tidak bisa membuat deck baru dari UI; jalur yang ada
+          hanya import JSON atau sample deck otomatis.
+          Status : OPEN (fitur belum diimplementasikan).
 
-TD-QF-009 | PARTIAL (placeholder) -> tetap valid. WaveformGenerator
-           .generateWaveform mengembalikan list kosong; MVP merender waveform
-           via widget AudioWaveforms langsung di UI. Ekstraksi peak nyata
-           (isar_audio_waveform / custom decoder) ditunda. Hari 20 menambah
-           fungsi murni AudioSyncDetector.calculateSyncDriftFromWaveforms yang
-           menguji logika cross-correlation tanpa file audio fisik
-           (test/domain/services/audio_sync_detector_test.dart). Drift nyata
-           (file-to-ms) masih 0.0 sampai ekstraksi peak diimplementasikan.
+TD-QF-021 | Tab "Study" di MainScaffold masih _StudyPlaceholderScreen
+          (instruksi memilih deck dari Home).
+          Dampak: tidak ada sesi belajar mandiri dari tab; review hanya via
+          tap deck di Home.
+          Status : OPEN (UI placeholder, bukan bug data).
 
-TD-QF-010 | CLOSED (ter-fix upgrade record 4.4.4 -> 5.2.1) -> tetap valid.
-           Tidak ada perubahan pada hari 20.
+TD-QF-022 | RETIRED (2026-11-20).
+          Isu "tabel statistics tidak pernah ditulis" sudah tercatat sebagai
+          TD-QF-012. Nomor ini tidak dipakai lagi; tidak ada debt aktif
+          dengan nomor 022.
 
-TD-QF-011 | OPEN -> tetap valid. RecordingWidget menyimpan file .aac ke
-            <documents>/audio/ + INSERT audio_files. Belum ada widget/unit test
-            (tergantung plugin native record + mikrofon), belum ada GC file
-            yatim. Menyusul saat sync audio / storage jangka panjang
-            diimplementasikan di fase lanjutan.
+TD-QF-023 | Implementasi "FSRS 4.5" bersifat heuristik, bukan persamaan
+          FSRS-4.5 penuh (tanpa optimizer/fitting, tanpa state lapse
+          terpisah). calculateRetention dipanggil dengan elapsedDays=0.0
+          sehingga retention turun konstan 0.05 setiap review, bukan
+          dihitung dari waktu tempuh nyata.
+          Dampak: klaim "FSRS 4.5" harus dibaca sebagai pendekatan MVP;
+          perilaku jangka panjang belum divalidasi terhadap dataset review
+          nyata.
+          Status : OPEN
+          Catatan 2026-11-20: FSRSCalculator dan ReviewRepositoryImpl kini
+          memuat doc/comment eksplisit yang menyatakan heuristik ini
+          (kode dan dokumen konsisten). Perilaku tidak diubah; perlu
+          keputusan produk: pertahankan MVP atau migrasi ke library FSRS
+          tervalidasi.
 
-===============================================================================
-VALIDASI PHASE 4 (2026-09-05, Day 3-4 — Statistics Dashboard UI & Charts)
-===============================================================================
+TD-QF-024 | Import hanya menerima JSON yang di-paste; belum ada file picker
+          dan belum ada import CSV (CSV hanya export, TD-QF-015).
+          Dampak: user harus menempel teks JSON manual.
+          Status : OPEN (UI menyebut V1.1).
 
-TD-QF-005 | OPEN -> tetap valid & relevan. Benchmark statistik masih di host
-           (sqflite_common_ffi); latensi real-time agregasi di perangkat T3
-           (Redmi 9) belum diukur. Roadmap Day 3-4 menetapkan target render
-           stats <200ms T1 / <300ms T3 dan agregasi <50ms T1 / <100ms T3 —
-           butuh verifikasi perangkat fisik sebelum release.
+TD-QF-025 | Referensi audio qari tidak disertakan di repo/asset dan
+          fetchQariAudio() hanya menemukan file bila sudah ada di storage
+          lokal (AudioStorage), cards.qari_audio_url, atau
+          qaris.local_storage_path.
+          Dampak: pada instalasi bersih playback dapat tidak menghasilkan
+          audio; just_audio/record belum diuji pada perangkat fisik.
+          Status : OPEN (butuh aset audio nyata + uji perangkat).
+          Catatan 2026-11-20: assets/audio/ kosong; tidak ada jalur copy
+          asset di fetchQariAudio.
 
-TD-QF-007 | RESOLVED-WORKAROUND -> diverifikasi ulang hari ini: flutter
-           analyze & flutter test kembali dijalankan via cmd.exe /c karena
-           CRLF di WSL. Tetap metode yang dipakai.
+TD-QF-026 | TextMatcher hanya membuang harakat; belum menormalkan varian
+          Unicode Arab (alef dengan/tanpa hamza, ya/alef maqsura, ta
+          marbuta/ha, tatweel).
+          Dampak: penulisan yang sama secara bacaan dapat dinilai tidak cocok
+          (false negative) bila ortografinya berbeda.
+          Status : OPEN (keputusan normalisasi NLP V1.1).
 
-TD-QF-012 | (BARU) Roadmap Day 3-4 menetapkan sumber data retention chart
-            (line 30 hari) dari tabel statistics (stats_date, retention_rate),
-            TETAPI tabel statistics TIDAK dimuat oleh kode mana pun di repo
-            (tidak ada INSERT; seeder hanya menghapusnya). Solusi hari ini:
-            StatisticsRepositoryImpl.getRetentionTrend() menghitung retention
-            harian langsung dari tabel reviews (GROUP BY review_date), konsisten
-            dengan pola agregasi live Day 1-2. Tabel statistics tetap kosong di
-            jalur produksi.
-            Dampak: denormalisasi harian (statistics) tidak terpakai; agregasi
-            live harus tetap cepat di perangkat T3.
-            Status : OPEN (accepted untuk MVP; evaluasi populate tabel
-            statistics bila agregasi live >150ms per roadmap).
+TD-QF-027 | Pilihan bahasa onboarding/settings tersimpan, tetapi belum ada
+          mekanisme i18n yang memakai language_code untuk mengganti teks UI.
+          Dampak: memilih English/العربية tetap menampilkan UI Inggris
+          hardcoded; preferensi hanya tersimpan.
+          Status : OPEN (i18n UI belum diimplementasikan).
 
-CATATAN HARI 3-4 (kejujuran, tidak halusinasi):
-        - Average review time (HH:MM) ada di deskripsi Overview roadmap namun
-          tidak diimplementasikan karena belum tersedia sebagai agregasi
-          StatisticsRepositoryImpl (tidak ada method rata-rata durasi review).
-        - Wall chart: fl_chart 0.69.0 dinyatakan di pubspec; pub.dev me-resolve
-          ke 0.69.2 (constraint caret) — sukses pub get.
-        - Widget test untuk stats_screen.dart (roadmap 10 kasus UI +
-          theme awareness) BELUM dikerjakan hari ini; hanya unit test
-          agregasi (getRetentionTrend 3 kasus) yang bertambah. Cakupan
-          UI/presentation tetap rendah (lihat catatan coverage Phase 2 exit).
+==============================================================================
+CATATAN KOREKSI DOKUMEN (2026-11-20)
+==============================================================================
+  - LOGBOOK Hari 1-2 menulis tabel "schema_migrations"; schema aktual
+    menamainya "migrations".
+  - LOGBOOK menyebut semua tabel punya "id_sync_status"; sync_queue memakai
+    "sync_status" dan tidak punya is_deleted.
+  - Register lama mengulang definisi ID yang sama di banyak snapshot fase dan
+    memuat status yang saling bertentangan (mis. TD-QF-006 ACCEPTED vs
+    RESOLVED). File ini dirapikan menjadi satu entri per ID; riwayat eksekusi
+    per fase tetap tersedia di docs/LOGBOOK.txt.
 
-===============================================================================
-RINGKASAN STATUS PHASE 4 (per Day 3-4)
-===============================================================================
-        - Day 1-2  : Statistics Repository & SQL Aggregations : SELESAI [x]
-        - Day 3-4  : Statistics Dashboard UI & Charts         : SELESAI [x]
-                      (Overview cards, fl_chart line/bar, histogram,
-                       streak badge; loading/error/empty state;
-                       getRetentionTrend db-nya)
-        - flutter analyze : No issues found.
-        - flutter test    : 134/134 passing (131 + 3 getRetentionTrend).
-        - Yang BELUM tercapai (target berikutnya):
-            * Widget test stats_screen (roadmap 10 kasus) + theme awareness.
-            * Verifikasi performance render/agregasi di perangkat fisik
-              T1/T2/T3 (TD-QF-005).
-            * Settings UI skeleton (Day 5).
-===============================================================================
-
-===============================================================================
-VALIDASI PHASE 4 (2026-09-05, Day 5 — Settings UI Skeleton & Navigation)
-===============================================================================
-
-TD-QF-013 | (BARU) Settings UI skeleton (Day 5) menampilkan nilai-nilai
-           pengaturan sebagai placeholder:
-             - Language 'id', Theme 'light', Target Retention '0.9',
-               Max Stability '36d', Recording Bitrate '64 kbps' di-hardcode
-               (cocok dengan DEFAULT createDefaultUser/schema, tetapi BELUM
-               dibaca live dari tabel users/settings).
-             - Toggle Autoplay Qari & Waveform Display adalah state lokal
-               widget (init true), BELUM persist ke DB.
-           SATU-SATUNYA nilai yang dibaca live dari DB adalah Device Tier
-           (users.device_tier) via query langsung di SettingsScreen.
-           Dampak: perubahan nilai di hari ini tidak disimpan; layar adalah
-           kerangka tampilan saja.
-           Status : FIXED (2026-09-05, Day 6-7)
-           Catatan: Day 6-7 menggantikan seluruh nilai dengan data live dari
-           SettingsRepositoryImpl (getSettings), implementasi modal save
-           updateSetting, persistence toggle, dan real-time theme. Lihat
-           VALIDASI PHASE 4 Day 6-7 di bagian bawah register ini.
-
-TD-QF-004 | Ditinjau ulang hari ini terkait "Tampilan audio settings":
-           Recording Bitrate tile kini tampil (64 kbps, placeholder) terlepas
-           dari jumlah qari ter-seed; catatan asli tentang 3 vs 5 qari tetap
-           OPEN (tidak berubah).
-
-CATATAN HARI 5 (kejujuran, tidak halusinasi):
-        - Perbaikan import selama validasi: 'settings_screen.dart' awalnya
-          menulis '../../widgets/settings_tile.dart' (salah, menuju
-          lib/widgets); diperbaiki ke '../widgets/settings_tile.dart' —
-          analyzer 12 error -> No issues found.
-        - widget_test.dart diperbarui: ekspektasi 'Settings coming soon...'
-          (placeholder lama) diganti 'APPEARANCE' + 'Language' agar sesuai
-          skeleton baru; total test tetap 134/134 passing.
-        - Modal M-G/H/J (pilihan bahasa/theme/bitrate & slider retention)
-          tetap "Coming soon..." sesuai ruang lingkup Day 5; implementasi
-          penuh di Week 5.
-        - Widget test khusus settings_screen (10 kasus roadmap) belum
-          dikerjakan hari ini (konsisten dengan catatan coverage stats_screen);
-          cakupan UI/presentation tetap rendah.
-
-===============================================================================
-RINGKASAN STATUS PHASE 4 (per Day 5)
-===============================================================================
-        - Day 1-2  : Statistics Repository & SQL Aggregations : SELESAI [x]
-        - Day 3-4  : Statistics Dashboard UI & Charts         : SELESAI [x]
-        - Day 5    : Settings UI Skeleton & Navigation        : SELESAI [x]
-                      (SettingsTile reusable, 5 grup tampilan, modals
-                       placeholder, Device Tier dari users.device_tier,
-                       MainScaffold pass db)
-        - flutter analyze : No issues found.
-        - flutter test    : 134/134 passing.
-        - Yang BELUM tercapai (target berikutnya):
-            * SettingsRepository & persistence + theme/language real
-              (TD-QF-013 -> Day 6-7).
-            * Widget test settings_screen & stats_screen + theme awareness.
-            * Verifikasi performance render/agregasi di perangkat fisik
-              T1/T2/T3 (TD-QF-005).
-===============================================================================
-
-CATATAN HARI 20 (kejujuran, tidak halusinasi):
-        - Audio Murni (pure) diuji: cross-correlation lag search
-          (calculateSyncDriftFromWaveforms) + validasi SLA per tier + perf.
-        - Memory profiling nyata (just_audio / record pada perangkat) TIDAK
-          bisa dijalankan di host tanpa emulator/perangkat; suite
-          test/performance/audio_memory_test.dart memverifikasi proxy yang
-          terukur di host (render waveform sintetis <50ms, alokasi objek
-          WaveformEntity, kecepatan pipeline sync). Profiler native (Android
-          Studio) untuk playback/record tetap verifikasi manual di perangkat
-          fisik (lihat TD-QF-005 / roadmap Day 20).
-
-================================================================================
-RINGKASAN STATUS PHASE 3 (per Day 20)
-================================================================================
-        - Day 11-12  : Qari Audio Playback                : SELESAI [x]
-        - Day 13-14  : User Audio Recording               : SELESAI [x]
-        - Day 15     : Qari Selection UI                  : SELESAI [x]
-        - Day 16-17  : Waveform Visualization             : PARTIAL (placeholder)
-        - Day 18-19  : Dual-Track Audio Sync              : PARTIAL (placeholder)
-        - Day 20     : Integration, Testing, Memory Prof : SELESAI [x]
-        - Exit criteria Phase 3 yang TERCAPAI:
-            * Integrasi 4 komponen audio ke review workflow (playback,
-              recording, qari selection, waveform, sync) : tercapai.
-            * Qari playback & recording flow berfungsi di kode (butuh
-              verifikasi perangkat untuk codec nyata).
-            * Sync drift (cross-correlation) + SLA validation: logika murni
-              diuji & lulus.
-            * Memory profiling proxy di host: waveform render <50ms dst.
-        - Yang BELUM tercapai (hutang ke fase lanjutan / verifikasi manual):
-            * Ekstraksi waveform peak nyata (TD-QF-009) -> drift nyata = 0.0.
-            * Verifikasi perangkat fisik T1/T2/T3 untuk codec audio, memory
-              profiler native, dan drift pada audio nyata (TD-QF-005).
-            * Widget test untuk RecordingWidget / QariSelectorWidget
-              (TD-QF-011) dan GC file audio yatim.
-            * Cakupan UI/presentation audio masih rendah (review_screen,
-              recording_widget, qari_selector_widget belum ter-cover test).
-===============================================================================
-
-===============================================================================
-VALIDASI PHASE 4 (2026-09-05, Day 6-7 — Settings Repository & Persistence)
-===============================================================================
-
-TD-QF-013 | FIXED (2026-09-05, Day 6-7) -> nilai settings kini live dari
-           SettingsRepositoryImpl.getSettings('default-user') via FutureBuilder;
-           modal pilihan (Language/Theme/Target Retention/Max Stability/Bitrate)
-           memanggil updateSetting pada Save; toggle autoplay & waveform
-           dipersist langsung; real-time theme (light/dark) dipakai seluruh app
-           via QFlowApp themeMode (darkTheme) tanpa restart.
-           Yang TIDAK berubah dari Day 5: masih ada beberapa nilai/aksi "Coming
-           soon" di grup ACTIONS (Export/Import/About) dan language hanya
-           mengubah nilai tersimpan (i18n penuh ke Day 8).
-
-TD-QF-014 | (BARU) Field SettingsModel.fsrsMaxStability TIDAK memiliki kolom
-           di migrations/V001_initial_schema.sql (tidak ada fsrs_max_stability
-           di tabel settings/users; tabel settings hanya punya
-           fsrs_target_retention, users hanya punya fsrs_retention_threshold).
-           Dampak: nilai Max Stability (default 36.0) hanya divalidasi oleh
-           updateSetting (ruang 10.0..50.0) dan TIDAK dipersist ke DB; masih
-           ada di model/UI sebagai nilai tampilan.
-Status : OPEN (accepted untuk MVP; kolom fsrs_max_stability perlu
-            dimigrasi di V002 bila fitur diaktifkan penuh).
-            Re-chek Day 8 (2026-09-05): MASIH OPEN. Modal-I FSRS sengaja dibuat
-            placeholder read-only (Target Retention 90%, Max Stability 36 days)
-            sehingga Max Stability tidak bisa diubah user; tidak ada kebutuhan
-            persistensi baru sampai V1.1.
-           Catatan: pemetaan persistensi SettingsModel ke tabel:
-           language/theme/fsrs_target_retention/autoplay -> settings;
-           recording_bitrate_kbps/waveform_display_enabled -> users
-           (kolom tsb TIDAK ada di tabel settings, TD-QF-001 sudah mendokumentasi
-           pemisahan skema).
-
-CATATAN HARI 6-7 (kejujuran, tidak halusinasi):
-        - flutter analyze : No issues found (2x run: 17.7s pertama, 5.4s
-          setelah perbaikan model).
-        - flutter test    : All tests passed! (150 tests) = 134 lama +
-          16 test baru settings_repository_test.
-        - Fix selama validasi: test 'getSettings returns defaults' gagal
-          karena implementasi awal fromMap memakai rangkaian || yang
-          mengembalikan false saat kolom absen (audioAutoplay expected true,
-          actual false). Diperbaiki dengan helper _readBool yang fallback ke
-          default bila semua kolom tidak ada.
-        - fsrsMaxStability tidak dipersist (TD-QF-014). 1 test khusus
-          'validates but is NOT persisted (schema gap)' dikunci agar gap skema
-          ini tetap terlihat (bukan halusinasi persistensi).
-        - Widget test settings_screen (10 kasus roadmap Day 8) BELUM dikerjakan
-          hari ini (implementasi modal penuh di Day 8); cakupan UI/presentation
-          tetap rendah.
-
-===============================================================================
-RINGKASAN STATUS PHASE 4 (per Day 6-7)
-===============================================================================
-        - Day 1-2  : Statistics Repository & SQL Aggregations : SELESAI [x]
-        - Day 3-4  : Statistics Dashboard UI & Charts         : SELESAI [x]
-        - Day 5    : Settings UI Skeleton & Navigation        : SELESAI [x]
-        - Day 6-7  : Settings Repository & Persistence        : SELESAI [x]
-                      (SettingsModel DTO, SettingsRepositoryImpl CRUD +
-                       validasi, FutureBuilder load real data, modal save
-                       updateSetting, real-time theme light/dark)
-        - flutter analyze : No issues found.
-        - flutter test    : 150/150 passing (134 + 16 settings).
-        - Yang BELUM tercapai (target berikutnya):
-            * Modal penuh + preview + i18n (Day 8) dan widget test
-              settings_screen/stats_screen + theme awareness.
-            * Kolom fsrs_max_stability bila fitur aktif (TD-QF-014, V002).
-            * Verifikasi performance render di perangkat fisik T1/T2/T3
-              (TD-QF-005).
-================================================================================
-
-===============================================================================
-VALIDASI PHASE 4 (2026-09-06, Day 9-10 — Amortisation Finalization &
-Import/Export)
-===============================================================================
-
-TD-QF-008 | OPEN -> tetap valid. Import/export dan ReviewScreen memetakan baris
-           tabel direct ke Map<String, Object?> (lihat import_export_repository
-           & _ReviewItem); domain entity Card tetap FSRS-only tanpa deck_id/
-           front_text/back_text/qari_id. Hari 9-10 tidak mengubah entity;
-           hutang desain dikelola terus sampai layer/entity non-FSRS
-           membutuhkannya.
-
-TD-QF-012 | OPEN -> tetap valid. Import deck baru (JSON) dan sample deck F015
-           memasukkan cards ke tabel cards, bukan tabel statistics; tabel
-           statistics masih kosong di jalur produksi dan retention chart tetap
-           memakai agregasi live dari tabel reviews. Denormalisasi harian
-           statistics tetap tidak digunakan (accepted untuk MVP).
-
-TD-QF-015 | (BARU) Format export pada ImportExportScreen menawarkan pilihan
-           JSON | CSV, namun pilihan CSV disabled (placeholder): hanya JSON
-           yang benar-benar diekspor/diimpor.
-           Dampak: roadmap bisnis menyebut "CSV atau JSON"; kebutuhan CSV
-           nyata (format kompatibilitas sumber eksternal) tertunda.
-           Status : OPEN (target V1.1; UI sudah menandai CSV sebagai
-           "coming soon").
-
-TD-QF-016 | (BARU) Import deck dengan nama yang sama dengan deck existing
-           SELALU membuat deck baru dengan UUID baru (eksistensi nama dicek
-           -> ImportExportResult.existed = true, namun deck tetap dibuat
-           karena skema decks.name tidak UNIQUE). Dialog konflik
-           merge/skip/overwrite belum ada.
-           Dampak: user bisa mengakumulasi deck duplikat saat mengimpor
-           deck yang sama berulang kali.
-           Status : OPEN (placeholder per roadmap; target V1.1 resolusi
-           konflik + file picker untuk import).
-
-CATATAN HARI 9-10 (kejujuran, tidak halusinasi):
-        - import_export_usecase.dart, import_export_repository_impl.dart dan
-          import_export_screen.dart SUDAH ada di working tree sebagai file
-          untracked (work-in-progress sebelumnya) saat hari ini dimulai.
-          Sesi ini memverifikasi keempat belas fiturnya (ekspor/impor/preview),
-          merapikan 3 issue analyzer (unused_catch_clause + 2x
-          deprecated_member_use value: -> initialValue: pada
-          DropdownButtonFormField), dan menutup gap integrasi (banner home,
-          Force Review, wiring settings, sample deck).
-        - flutter analyze : No issues found (run ke-2; run ke-1 menemukan
-          3 issue di atas, perbaikan menambahkan NOL test baru).
-        - flutter test    : All tests passed! (177 tests) = 164 lama +
-          13 test baru import_export_repository_test.
-        - Sample deck F015 dibuat DI initDatabase() (bukan di seeder fixture),
-          idempotent (cek deck bernama 'Vocabulary' untuk default-user).
-          Integration test aman: SeedDatabase.seedTestData(reset:true)
-          menghapus semua deck sebelum fixture dimuat, dan review_flow_test
-          memakai createDefaultUser/createDefaultSettings langsung (tidak
-          memanggil initDatabase()).
-        - Widget test import/export screen dan widget test Force Review
-          (mengetuk tombol di UI) BELUM dibuat; pengujian hari ini unit-level
-          (repository + usecase) dan integrasi flow yang sudah ada tetap
-          hijau. Cakupan UI/presentation tetap rendah (konsisten dengan
-          catatan coverage Phase 2 exit).
-
-===============================================================================
-RINGKASAN STATUS PHASE 4 (per Day 9-10)
-===============================================================================
-        - Day 1-2  : Statistics Repository & SQL Aggregations : SELESAI [x]
-        - Day 3-4  : Statistics Dashboard UI & Charts         : SELESAI [x]
-        - Day 5    : Settings UI Skeleton & Navigation        : SELESAI [x]
-        - Day 6-7  : Settings Repository & Persistence        : SELESAI [x]
-        - Day 8    : Settings Modals (G/H/I/J) + i18n         : SELESAI [x]
-        - Day 9-10 : Amortisation Finalization + Import/Export: SELESAI [x]
-                      (banner frozen, Force Review, import/export usecase &
-                       repository & screen, integrasi settings, sample deck
-                       F015)
-        - flutter analyze : No issues found.
-        - flutter test    : 177/177 passing (164 + 13 import/export).
-        - Yang BELUM tercapai (target berikutnya):
-            * CSV export/import (TD-QF-015) & resolusi konflik import
-              (TD-QF-016) -> V1.1.
-            * Widget test import/export_screen & Force Review flow.
-            * Verifikasi performance render di perangkat fisik T1/T2/T3
-              (TD-QF-005).
-
-===============================================================================
-VALIDASI EXIT CRITERIA PHASE 4 (per Day 11-13) — F015 Onboarding & Tutorial
-===============================================================================
-        Validasi terhadap checklist PHASE EXIT CRITERIA (ROADMAP FASE 4.md,
-        bagian Day 14-15). Yang relevan dengan F015:
-
-FEATURE IMPLEMENTATION
-        - F015: Onboarding flow complete (splash, welcome, 3 slides,
-          language selection) -> ✅ SELESAI:
-            splash_screen / welcome_screen / language_selection_screen /
-            tutorial_screen (lib/presentation/pages/), 3 slide tutorial,
-            navigasi splash -> welcome -> language -> tutorial -> main.
-        - Tutorial skippable      -> ✅ Skip di Welcome, Language (tidak
-          ada), dan Tutorial (kanan atas) langsung ke MainScaffold
-          + first_run_completed = 1.
-
-PERSISTENCE & STATE
-        - First-run flag prevents re-running tutorial on subsequent
-          launches -> ✅ settings.first_run_completed (INTEGER DEFAULT 0);
-          splash membaca flag tiap startup (getFirstRun). Migrasi DB lama
-          via ALTER TABLE idempotent (TD-QF-017).
-        - Sample deck created with 5 cards on first run -> ✅ sudah sejak
-          Day 9-10 (DatabaseInit.createSampleDeck); tutorial contoh memanggil
-          ulang idempotent (DatabaseInit.createSampleDeck).
-        - Settings persist across app kills/restarts -> ✅ language_code
-          disimpan via updateSetting di Language Selection (konsisten
-          jalur settings repository Day 6-7).
-
-TESTING
-        - All Phase 4 unit tests passing -> ✅ flutter test 190/190
-          (177 lama + 13 baru Day 11-13: 5 repository first-run + 7 widget
-          onboarding + widget_test.dart diperbarui splash-first).
-        - flutter analyze : No issues found (4.5s).
-        - No crashes on empty dataset -> ✅ db-null di-splash dan
-          onboarding degrades lembut ke MainScaffold (widget test
-          mengecover jalur db:null).
-
-CATATAN KEJADIAN JANGKAR (tidak halusinasi):
-        - Migrasi kolom berjalan nyata: saat flutter test, database file
-          lokal (dibuat sebelum F015) tercatat
-          "F015: added settings.first_run_completed via ALTER TABLE".
-        - Device matrix fisik T1/T2/T3 & performance profiling di perangkat
-          tetap BELUM (TD-QF-005) — tidak bisa divalidasi di lingkungan
-          development ini.
-        - Code coverage >=80% untuk presentation Layer belum diukur;
-          cakupan UI/presentation tetap rendah (konsisten catatan exit
-          Phase 2). F015 menambah widget test onboarding (7) tetapi belum
-          menutup import/export_screen & Force Review flow.
-        - Tutorial "reopenable dari Help menu" belum ada karena Settings
-          belum punya menu Help (TD-QF-018).
-
-===============================================================================
-TD REGISTER - ENTRI BARU (F015)
-===============================================================================
-
-TD-QF-017 | KOLOM BARU TANPA VERSIONED MIGRATION RUNNER.
-           Kolom settings.first_run_completed diperkenalkan di
-           V001_initial_schema.sql (untuk DB fresh) dan ditambahkan ke DB
-           lama lewat ALTER TABLE inline di DatabaseInit
-           (_ensureSettingsFirstRunColumn, idempotent via pragma_table_info).
-           Dampak: selama tidak ada runner migrasi ber-version, pola
-           "cek + ALTER" akan berulang di DatabaseInit untuk kolom/tabel
-           baru berikutnya; risiko inkonsistensi antar-env kecil namun ada.
-Status : DEFERRED (V1.1 migration runner) — Accepted for MVP.
-            Catatan: pola "cek + ALTER" di DatabaseInit tetap berdiri untuk
-            MVP; runner migrasi ber-version (bump DB version + onUpgrade)
-            direncanakan V1.1. Tidak menambah debt baru selama tidak ada
-            kolom/tabel baru yang diperkenalkan pasca-PVVF.
-            Ditinjau ulang Final Hardening (2026-09-08): kolom baru TIDAK
-            ditambahkan di sesi hardening; status tetap DEFERRED (V1.1).
-
-TD-QF-018 | TUTORIAL TIDAK REOPENABLE DARI HELP.
-           F015 acceptance "tutorial skippable AND reopenable from Help
-           menu" baru terpenuhi separuhnya: tutorial bisa di-skip, namun
-           SETTINGS belum punya menu Help/About (tombol "About Q-Flow"
-           menampilkan dialog "Coming soon"). User yang melewati tutorial
-           tidak dapat meninjaunya lagi dari dalam app.
-           Dampak: user baru yang skip tutorial kehilangan konteks bantuan
-           in-app; acceptance criteria F015 tidak penuh.
-Status : DEFERRED (V1.1 Help menu) — Accepted for MVP.
-            Catatan: Settings tetap tanpa menu Help/About; "Show Tutorial
-            Again" dihantar V1.1 bersama halaman Help. User yang melewati
-            tutorial tidak dapat meninjaunya lagi dari dalam app (MVP
-            accepted).
-            Ditinjau ulang Final Hardening (2026-09-08): di luar lingkup
-            sesi ini; status tetap DEFERRED (V1.1 Help menu).
-
-===============================================================================
-VALIDASI PHASE 5 WEEK 6 (2026-09-06 — Unit Testing Foundation & DRP Setup)
-===============================================================================
-
-TD-QF-005 | Benchmark (test/performance/benchmark_suite.dart) berjalan di
-           host (sqflite_common_ffi di WSL/Windows), bukan di hardware asli.
-           Ditinjau ulang hari ini (Phase 5 Week 6): tetap OPEN & valid.
-           Semua target p95 terpenuhi di host (due 0.5-0.8ms vs 40ms) namun
-           itu baseline, bukan angka produksi. Verifikasi di perangkat fisik
-           T1/T2/T3 adalah bagian device matrix validation Week 7 dan
-           mandatori sebelum release (Week 9 go/no-go). Tidak ada perubahan
-           pada benchmark hari ini.
-           Kaitan: DRP-10 (device tier mismatch) menggunakan tier yang sama.
-
-TD-QF-017 | KOLOM BARU TANPA VERSIONED MIGRATION RUNNER.
-            Ditinjau ulang hari ini (Phase 5 Week 6): tetap OPEN & diterima
-            untuk MVP. Pola "cek + ALTER" di database_init masih berdiri
-            (tidak ada kolom baru di Week 6, jadi tidak ada penambahan debt).
-            Dampak langsung terhadap DRP-04 (FSRS Schema Mismatch / Migration
-            Failure, HIGH/P0): tanpa runner versi, kegagalan migrasi lebih
-            sulit dilokalisasi. Test harness DRP framework (test/drp/) sudah
-            menyediakan skenario DRP-04 untuk simulasi di Week 7; runner
-            migrasi versi tetap diusulkan V1.1.
-===============================================================================
-VALIDASI PHASE 5 WEEK 7 (2026-09-06 — Integration Tests, Device Matrix &
-Security Audit)
-===============================================================================
-
-TD-QF-005 | Benchmark (test/performance/benchmark_suite.dart) berjalan di
-           host (sqflite_common_ffi di WSL/Windows), bukan di hardware asli.
-           Ditinjau ulang hari ini (Phase 5 Week 7 = device matrix
-           validation): benchmark T1/T2/T3 dijalankan ulang via cmd.exe dan
-           SEMUA 12 target SLA terpenuhi kembali di baseline host —
-             Due cards p95  : 0.508 / 0.393 / 0.388 ms (T1/T2/T3) vs <40ms
-             Stats agg p95  : 2.005 / 1.309 / 1.999 ms  vs <100ms
-             Search LIKE p95: 0.449 / 0.338 / 0.441 ms  vs <200ms
-             Sync queue p95 : 0.323 / 0.331 / 0.424 ms  vs <5ms
-           Margin terhadap target sangat lebar di host, namun latensi ffi
-           SQLite bukan simulasi eMMC/SoC riil. Device matrix validation
-           BELUM selesai secara definitif karena tidak ada hardware fisik
-           T1/T2/T3 yang tersedia di lingkungan ini — verifikasi di perangkat
-           T3 adalah gate mandatori go/no-go Week 9.
-           Status : OPEN (tetap; menunggu validasi perangkat fisik T3).
-           Catatan: tidak ada perubahan kode benchmark di Week 7; hanya
-           re-run device matrix validation. Hasil tercatat di
-           phase5_week7_benchmark.log.
-
-TD-QF-017 | KOLOM BARU TANPA VERSIONED MIGRATION RUNNER.
-           Ditinjau ulang hari ini (Phase 5 Week 7): tidak ada kolom/tabel
-           baru yang ditambahkan minggu ini (hanya validators + test +
-           path guards), sehingga tidak ada penambahan debt baru. Tetap
-           OPEN untuk V1.1 (runner migrasi versi), tanpa perubahan status.
-
-TAMBAHAN AUDIT WEEK 7 (tidak menambah entri debt baru; semuanya green):
-           - Input validation: lib/security/validators.dart (SQL injection
-             detection, regex-DoS guard, path traversal guard,
-             import amplification guard) + 12 test pass.
-           - Offline-first: scan lib/ menegaskan ZERO network dependency
-             untuk F001-F011 (tidak ada package:http/dio/websocket;
-             dart:io hanya untuk Platform & File lokal).
-           - Permissions: Android main manifest hanya RECORD_AUDIO (tanpa
-             storage/camera/location/contacts); iOS hanya
-             NSMicrophoneUsageDescription. INTERNET hanya di manifest
-             debug/profile (dev tooling), tidak ikut release.
-===============================================================================
-
-===============================================================================
-RINGKASAN STATUS PHASE 4 (per Day 11-13)
-===============================================================================
-        - Day 1-2  : Statistics Repository & SQL Aggregations : SELESAI [x]
-        - Day 3-4  : Statistics Dashboard UI & Charts         : SELESAI [x]
-        - Day 5    : Settings UI Skeleton & Navigation        : SELESAI [x]
-        - Day 6-7  : Settings Repository & Persistence        : SELESAI [x]
-        - Day 8    : Settings Modals (G/H/I/J) + i18n         : SELESAI [x]
-        - Day 9-10 : Amortisation Finalization + Import/Export: SELESAI [x]
-        - Day 11-13: Onboarding & Tutorial (F015) + Exit       : SELESAI [x]
-                      (splash, welcome, language selection, 3-slide tutorial,
-                       first_run flag, migrasi kolom, 13 test baru)
-        - flutter analyze : No issues found.
-        - flutter test    : 190/190 passing (177 + 13 Day 11-13).
-        - Yang BELUM tercapai (target berikutnya):
-            * CSV export/import (TD-QF-015) & resolusi konflik import
-              (TD-QF-016) -> V1.1.
-            * Tutorial reopenable dari Help (TD-QF-018) -> V1.1.
-            * Versioned migration runner (TD-QF-017) -> V1.1.
-            * Widget test import/export_screen & Force Review flow.
-            * Verifikasi performance render di perangkat fisik T1/T2/T3
-              (TD-QF-005).
-            * Code coverage phase-4 >=80% belum diukur.
-================================================================================
-
-================================================================================
-VALIDASI HARDENING (2026-09-08 — Widget Tests, E2E Integration Tests,
-Coverage & Technical Debt Cleanup)
-================================================================================
-
-Tujuan: menutup gap cakupan UI/presentation (juga tercatat sebagai "Yang
-BELUM tercapai" di tiap ringkasan Phase 4) + verifikasi ulang debt register.
-Semua output run tercatat di hardening_full.log.
-
-KEPUTUSAN STATUS DEBT (sesuai instruksi hardening):
-  - TD-QF-005 | OPEN  -> TETAP OPEN. Benchmark masih di host
-    (sqflite_common_ffi di WSL/Windows); verifikasi perangkat fisik T1/T2/T3
-    adalah gate mandatori sebelum release dan tetap tidak tersedia di
-    lingkungan development ini. Hardening TIDAK mengubah status.
-  - TD-QF-008 | ACCEPTED -> Diputuskan ACCEPTED (bukan lagi sekedar OPEN).
-    Entity Card tetap FSRS-only (tanpa deckId/frontText/backText/qariId);
-    review, stats, settings, dan import/export membaca kolom tabel cards
-    langsung. Datangnya 5 widget test review_screen + 2 E2E audio +
-    2 E2E amortisation memperkuat bahwa layanan yang bergantung pada
-    de-normalisasi langsung (ReviewRepositoryImpl.submitReview,
-    ReviewService) berfungsi benar tanpa perubahan entity. Perkayaan entity
-    Card akan dievaluasi hanya bila layer lain membutuhkannya.
-  - TD-QF-009 | PARTIAL (placeholder) -> tidak disentuh hardening (di luar
-    lingkup; tetap valid).
-  - TD-QF-011, TD-QF-014, TD-QF-015, TD-QF-016, TD-QF-017, TD-QF-018 ->
-    tetap valid, tanpa perubahan status (di luar lingkup hardening).
-  - TD-QF-019 | (BARU) widget test dengan DB ffi harus memakai pola
-    tester.runAsync. flutter_test membungkus body test dalam FakeAsync
-    (zone async palsu); sqflite_common_ffi menjalankan eksekusi SQL pada
-    isolate terpisah yang mengirim hasil kembali via completer. Bila DB
-    dibuka/diisi DI LUAR tester.runAsync, completer tidak pernah selesai
-    (isolate real dijadwalkan oleh event loop asli, bukan FakeAsync)
-    sehingga test hang. Kondisi terkait: flutter_tester.exe/dart.exe yang
-    tersisa mengunci build/native_assets/windows/sqlite3.dll milik run
-    sebelumnya; wajib taskkill /F sebelum rerun.
-    Dampak: pola runAsync dikenal dan wajib diikuti di semua widget test
-    yang menyentuh DB (bahkan operator tunggal seperti COUNTER).
-    Status : ACCEPTED sebagai konvensi test (dokumentasi di
-    test/widget/db_test_utils.dart: realAsync, openTestDbAsync,
-    pumpRealAsync, switchTabAsync; TIDAK ada pumpAndSettle di jalur DB).
-
-WIDGET TEST BARU (test/widget/) — pola runAsync + pump() (bukan
-pumpAndSettle; pumpAndSettle hang karena scheduler FakeAsync menunggu
-completer sqflite):
-  - db_test_utils.dart  : helper bersama (realAsync, openTestDbAsync,
-    pumpRealAsync, switchTabAsync, insertDeck/insertCard/insertReview,
-    openFileTestDatabase, ensureFfi).
-  - home_screen_test.dart       : 5 test  (empty/sample-banner, stats
-    elements, due count, Force Review, error db-null)
-  - review_screen_test.dart     : 5 test  (due card front, reveal -> skor,
-    submit -> state lanjut, empty state, frozen Force Review)
-  - stats_screen_test.dart      : 5 test  (empty state, error db-null,
-    Overview cards, Retention tab, Streak tab)
-  - settings_screen_test.dart   : 4 test  (grup tile, modal language, nav
-    export, dialog about) — pakai scrollUntilVisible karena ListView lazy +
-    pump kedua untuk subtitle FutureBuilder 'Unknown'.
-  - import_export_screen_test.dart : 4 test (tab Render, import valid,
-    import invalid JSON, export file) — finder import memakai
-    widgetWithText(FilledButton,'Import') karena ambigu dengan tab; item
-    DropdownButtonFormField baru ter-build saat dropdown dibuka.
-  Total widget test baru : 23. Semua PASS.
-
-E2E INTEGRATION TEST BARU (test/integration/) — pola integration test data-
-layer (plain test() + sqfliteFfiInit + SeedDatabase fixture kanonik 3
-decks/225 cards/5 qaris):
-  - audio_flow_e2e_test.dart       : 2 test (updateCardQari persist + geser
-    updated_at_unix; FK integrity menolak qari_id tidak dikenal qari-999).
-    fetchQariAudio TIDAK dipanggil karena AudioStorage.create() bergantung
-    path_provider (platform channel) di test host.
-  - settings_flow_e2e_test.dart    : 2 test (update multi-setting persisten
-    ke tabel benar — settings vs users; persistensi lintas "restart" via
-    file DB dibuka-ulang).
-  - amortisation_flow_e2e_test.dart: 2 test (threshold: 50 overdue aman,
-    51 memicu freeze dengan frozen_until = now + ceil(51/20)*86400;
-    unfreezeExpiredCards membersihkan freeze kedaluwarsa, freeze aktif
-    dipertahankan, card jadi reviewable lagi).
-  Total E2E baru : 6. Semua PASS.
-
-CATATAN VALIDASI (kejujuran, tidak halusinasi):
-  - debug_probe_test.dart (probe eksperimen runAsync) dihapus; tidak ada
-    lagi file debug di test/.
-  - Widget test langsung menghitung status: 23 widget + 6 E2E = 29 test
-    baru di sesi hardening ini. Verifikasi penuh (analyze + seluruh suite)
-    ada di hardening_full.log dan LOGBOOK.
-================================================================================
-
-================================================================================
-VALIDASI FINAL HARDENING (2026-09-08 — Coverage Summary, CSV Export TD-QF-015,
-Conflict Dialog TD-QF-016, T3 Plan, deferral TD-QF-017/TD-QF-018)
-================================================================================
-
-KEPUTUSAN STATUS DEBT:
-  - TD-QF-005 | OPEN -> TETAP OPEN (verifikasi perangkat fisik T3 adalah gate
-    go/no-go release dan tidak tersedia di lingkungan ini). Sesuai instruksi,
-    docs/T3_VALIDATION_PLAN.md dibuat sebagai rencana eksekusi fisik:
-    device Redmi 9 (Helio G80, 3GB) atau sejenis, steps install/benchmark/
-    FPS/query/memory, target 30 FPS / <40ms query / <220MB memory, Go/No-go.
-    Tidak ada klaim bahwa hardware sudah divalidasi.
-  - TD-QF-015 | FIXED (2026-09-08, Final Hardening). CSV export benaran:
-    ImportExportRepositoryImpl.exportDeckToCsv() dengan escaping RFC 4180
-    (header front_text,back_text,qari_id,harakat_preserved); usecase method;
-    ImportExportScreen kini mengaktifkan tombol CSV (placeholder dihapus) dan
-    menulis file .csv. Unit test (3 CSV + 1 usecase delegation) + widget test
-    format CSV.
-  - TD-QF-016 | FIXED (2026-09-08, Final Hardening). Dialog konflik import:
-    ImportExportScreen mengecek findConflictingDeckId(); bila nama sudah ada
-    menampilkan dialog Merge / Skip / Overwrite. Merge = importDeckMerged
-    (tambah cards ke deck existing + update total_cards/new_cards); Skip =
-    batal import; Overwrite = importDeckOverwrite (soft-delete deck+cards
-    lama lalu import deck baru UUID). importDeckFromJson sengaja TIDAK diubah
-    perilakunya (tetap membuat deck baru). 4 unit test conflict resolution +
-    4 widget test dialog.
-  - TD-QF-017 | DEFERRED (V1.1 migration runner) -> Accepted for MVP.
-    Dibuat DEFERRED di sesi ini sesuai instruksi.
-  - TD-QF-018 | DEFERRED (V1.1 Help menu) -> Accepted for MVP.
-    Dibuat DEFERRED di sesi ini sesuai instruksi.
-
-CATATAN COVERAGE (Final Hardening, honest):
-  - flutter test --coverage (via cmd.exe) -> semua test passed (253);
-    total line coverage 2114/3040 = 69.54%.
-  - File <70%: database_client 60.7%, main 54.5%, review_screen 52.3%,
-    audio_repository 26.8%, device_info_service 16.0%, waveform_generator
-    9.1%, fsrs_result 5.3%, waveform_entity 4.5%, dan 0% pada
-    recording_widget / qari_playback_widget / waveform_visualizer_widget /
-    qari_selector_widget / audio_storage / waveform_repository.
-  - priority presentation & domain/usecases: domain/usecases SUDAH >=70%
-    semua. Presentation masih rendah pada widget audio (tergantung plugin
-    native record/audio) dan review_screen (UI-only). Gap tersisa
-    dikelola sebagai catatan (bukan klaim coverage penuh).
-  - Sesi ini menambah coverage import_export_repository (CSV + conflict)
-    dan import_export_screen (conflict dialog + CSV UI).
-
-VERIFIKASI (Final Hardening, via cmd.exe /c karena TD-QF-007):
-  - flutter analyze        : No issues found! (ran in 48.4s).
-  - Targeted tests (CSV + dialog, 2 file) : 00:09 +30: All tests passed!
-  - Flutter test full suite & coverage : lihat LOGBOOK entry "FINAL
-    HARDENING" (LANGKAH 6).
-================================================================================
-
+==============================================================================
+BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
+==============================================================================
+  - Baseline 2026-11-20 : flutter analyze = 2 warning;
+                          flutter test = 300 pass, 1 fail (DRP-01).
+  - Sesudah audit      : flutter analyze = No issues found! (di salinan /tmp);
+                          flutter test = 306/306 pass (direktori asli).
+  - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
+    3.47.8 dipakai. Analyze di /mnt/d stall karena I/O 9p, sehingga analyze
+    dijalankan pada salinan identik di /tmp/qflow_verify. Test penuh dijalankan
+    di direktori proyek asli.
+  - Perangkat T3      : BELUM diuji (TD-QF-005 tetap OPEN).
+==============================================================================

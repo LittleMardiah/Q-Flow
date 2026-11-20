@@ -273,7 +273,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Score ${result.fsrsResult.newInterval} — Next review in '
+            'Score $score/5 — Next review in '
             '${result.fsrsResult.newInterval} day'
             '${result.fsrsResult.newInterval == 1 ? '' : 's'}',
           ),
