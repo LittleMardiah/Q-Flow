@@ -9,19 +9,14 @@ class FSRSIsolate {
     Card card,
     int userScore,
   ) async {
-    return compute(
-      _fsrsCalculation,
-      <String, dynamic>{
-        'card': card.toJson(),
-        'userScore': userScore,
-      },
-    );
+    return compute(_fsrsCalculation, <String, dynamic>{
+      'card': card.toJson(),
+      'userScore': userScore,
+    });
   }
 
   static FSRSUpdateResult _fsrsCalculation(Map<String, dynamic> data) {
-    final Card card = Card.fromJson(
-      data['card'] as Map<String, dynamic>,
-    );
+    final Card card = Card.fromJson(data['card'] as Map<String, dynamic>);
     final int userScore = data['userScore'] as int;
 
     final double nowRetention = card.retention;

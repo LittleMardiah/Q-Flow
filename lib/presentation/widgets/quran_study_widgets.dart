@@ -1,0 +1,459 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
+import 'package:sqflite/sqflite.dart';
+
+import '../../data/audio/qari_audio_service.dart';
+import '../../domain/entities/qflow_content.dart';
+
+class QuranArabicText extends StatelessWidget {
+  final QuranVerse verse;
+  final bool showTajwid;
+  final double fontSize;
+  final double maxHeight;
+  final TextAlign textAlign;
+
+  const QuranArabicText({
+    super.key,
+    required this.verse,
+    required this.showTajwid,
+    required this.fontSize,
+    this.maxHeight = 230,
+    this.textAlign = TextAlign.right,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final List<TajwidSegment> segments = showTajwid
+        ? verse.tajwidSegments
+        : <TajwidSegment>[TajwidSegment(verse.plainArabic, TajwidRule.none)];
+    final TextStyle base = TextStyle(
+      fontFamily: 'serif',
+      fontSize: fontSize,
+      height: 1.75,
+      color: scheme.onSurface,
+      fontWeight: FontWeight.w500,
+    );
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: SingleChildScrollView(
+        key: ValueKey<String>('quran-text-${verse.id}'),
+        child: Text.rich(
+          TextSpan(
+            children: <InlineSpan>[
+              for (final TajwidSegment segment in segments)
+                TextSpan(
+                  text: segment.text,
+                  style: segment.rule == TajwidRule.none
+                      ? base
+                      : base.copyWith(
+                          color: TajwidPalette.colorFor(scheme, segment.rule),
+                        ),
+                ),
+            ],
+          ),
+          textAlign: textAlign,
+          textDirection: TextDirection.rtl,
+        ),
+      ),
+    );
+  }
+}
+
+/// Warna potongan tajwid yang tetap terbaca pada tema terang dan gelap.
+class TajwidPalette {
+  TajwidPalette._();
+
+  static Color colorFor(ColorScheme scheme, TajwidRule rule) {
+    final bool dark = scheme.brightness == Brightness.dark;
+    switch (rule) {
+      case TajwidRule.mad:
+        return scheme.primary;
+      case TajwidRule.madBadal:
+        return dark ? const Color(0xFFFDBA74) : const Color(0xFFC2410C);
+      case TajwidRule.madMunfasil:
+        return dark ? const Color(0xFFA5B4FC) : const Color(0xFF4338CA);
+      case TajwidRule.ghunnah:
+        return dark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+      case TajwidRule.ikhfa:
+        return dark ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1);
+      case TajwidRule.qalqalah:
+        return dark ? const Color(0xFFFDA4AF) : const Color(0xFFBE123C);
+      case TajwidRule.idgham:
+        return dark ? const Color(0xFFD8B4FE) : const Color(0xFF7E22CE);
+      case TajwidRule.idghamBighunnah:
+        return dark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E);
+      case TajwidRule.iqlab:
+        return dark ? const Color(0xFF86EFAC) : const Color(0xFF15803D);
+      case TajwidRule.none:
+        return scheme.onSurface;
+    }
+  }
+}
+
+/// Tombol murottal yang hanya memutar audio jika file qari benar-benar ada.
+/// Tidak ada audio palsu/placeholder yang diputar.
+class QuranAudioButton extends StatefulWidget {
+  final Database? db;
+  final QuranVerse verse;
+  final String qariId;
+  final String qariName;
+
+  /// Service milik layar agar hanya satu audio aktif. Bila null, tombol
+  /// membuat service sendiri (mis. bottom sheet General) dan membuangnya
+  /// saat widget ditutup.
+  final QariAudioService? audioService;
+
+  const QuranAudioButton({
+    super.key,
+    required this.db,
+    required this.verse,
+    this.qariId = 'qari-001',
+    this.qariName = 'Mishari Al-Ajamy',
+    this.audioService,
+  });
+
+  @override
+  State<QuranAudioButton> createState() => _QuranAudioButtonState();
+}
+
+class _QuranAudioButtonState extends State<QuranAudioButton> {
+  late QariAudioService _audio;
+  late bool _ownsAudio;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _attachService(widget.audioService);
+  }
+
+  @override
+  void didUpdateWidget(covariant QuranAudioButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.audioService != widget.audioService) {
+      if (_ownsAudio) {
+        _audio.dispose();
+      }
+      _attachService(widget.audioService);
+    }
+  }
+
+  void _attachService(QariAudioService? service) {
+    _ownsAudio = service == null;
+    _audio = service ?? QariAudioService();
+  }
+
+  Future<void> _toggle() async {
+    if (_busy) {
+      return;
+    }
+    setState(() => _busy = true);
+    final QariAudioResult result = await _audio.toggle(
+      verse: widget.verse,
+      qariId: widget.qariId,
+      qariName: widget.qariName,
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() => _busy = false);
+    final String? message = result.message;
+    if (message != null && message.isNotEmpty) {
+      _message(message);
+    }
+  }
+
+  void _message(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  @override
+  void dispose() {
+    if (_ownsAudio) {
+      _audio.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _audio,
+      builder: (BuildContext context, Widget? child) {
+        final QariAudioState state = _audio.state;
+        final bool active = state.verseId == widget.verse.id;
+        final bool loading = active && state.status == QariAudioStatus.loading;
+        final bool playing = active && state.status == QariAudioStatus.playing;
+        final bool paused = active && state.status == QariAudioStatus.paused;
+        final bool completed =
+            active && state.status == QariAudioStatus.completed;
+        final bool missing = active && state.status == QariAudioStatus.missing;
+        final bool failed = active && state.status == QariAudioStatus.error;
+
+        final String label;
+        final IconData icon;
+        if (loading) {
+          label = 'Memuat…';
+          icon = Icons.hourglass_top;
+        } else if (playing) {
+          label = 'Hentikan';
+          icon = Icons.stop;
+        } else if (paused) {
+          label = 'Lanjutkan';
+          icon = Icons.play_arrow;
+        } else if (completed) {
+          label = 'Putar Ulang';
+          icon = Icons.replay;
+        } else if (missing) {
+          label = 'Audio Belum Ada';
+          icon = Icons.volume_off_outlined;
+        } else if (failed) {
+          label = 'Coba Lagi';
+          icon = Icons.error_outline;
+        } else {
+          label = 'Dengar Qari';
+          icon = Icons.volume_up_outlined;
+        }
+
+        return OutlinedButton.icon(
+          key: ValueKey<String>('qari-audio-state-${widget.verse.id}-$label'),
+          onPressed: loading || _busy ? null : _toggle,
+          icon: loading
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(icon),
+          label: Text(label),
+        );
+      },
+    );
+  }
+}
+
+/// Perekam mandiri tanpa database: menyimpan file AAC ke dokumen aplikasi.
+class StudyRecorder extends StatefulWidget {
+  const StudyRecorder({super.key});
+
+  @override
+  State<StudyRecorder> createState() => _StudyRecorderState();
+}
+
+class _StudyRecorderState extends State<StudyRecorder> {
+  final AudioRecorder _recorder = AudioRecorder();
+  final AudioPlayer _player = AudioPlayer();
+  final Stopwatch _stopwatch = Stopwatch();
+  StreamSubscription<PlayerState>? _playerStateSubscription;
+  Timer? _timer;
+  bool _recording = false;
+  bool _playing = false;
+  String? _path;
+  Duration _elapsed = Duration.zero;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _playerStateSubscription = _player.playerStateStream.listen((
+      PlayerState state,
+    ) {
+      if (mounted && state.processingState == ProcessingState.completed) {
+        setState(() => _playing = false);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _stopwatch.stop();
+    _playerStateSubscription?.cancel();
+    _recorder.dispose();
+    _player.dispose();
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    await _player.stop();
+    if (mounted) {
+      setState(() {
+        _error = null;
+        _playing = false;
+        _path = null;
+      });
+    }
+    if (!await _recorder.hasPermission()) {
+      setState(() => _error = 'Izin mikrofon ditolak.');
+      return;
+    }
+    try {
+      final Directory docs = await getApplicationDocumentsDirectory();
+      final Directory audio = Directory(p.join(docs.path, 'audio'));
+      if (!audio.existsSync()) {
+        await audio.create(recursive: true);
+      }
+      final String path = p.join(
+        audio.path,
+        'study_${DateTime.now().microsecondsSinceEpoch}.aac',
+      );
+      await _recorder.start(
+        const RecordConfig(
+          encoder: AudioEncoder.aacLc,
+          bitRate: 64000,
+          sampleRate: 44100,
+        ),
+        path: path,
+      );
+      _stopwatch
+        ..reset()
+        ..start();
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) {
+          return;
+        }
+        setState(() => _elapsed = _stopwatch.elapsed);
+        if (_stopwatch.elapsed >= const Duration(minutes: 3)) {
+          _stop();
+        }
+      });
+      if (mounted) {
+        setState(() {
+          _recording = true;
+          _elapsed = Duration.zero;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = 'Gagal merekam: $e');
+      }
+    }
+  }
+
+  Future<void> _stop() async {
+    _timer?.cancel();
+    _stopwatch.stop();
+    final String? path;
+    try {
+      path = await _recorder.stop();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _recording = false;
+          _error = 'Gagal menghentikan rekaman: $e';
+        });
+      }
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _recording = false;
+      _path = path;
+    });
+    if (path != null) {
+      try {
+        await _player.setFilePath(path);
+      } catch (e) {
+        if (mounted) {
+          setState(() => _error = 'Rekaman tersimpan, tetapi gagal dibuka: $e');
+        }
+      }
+    }
+  }
+
+  Future<void> _togglePlayback() async {
+    final String? path = _path;
+    if (path == null) {
+      return;
+    }
+    if (_playing) {
+      await _player.pause();
+      if (mounted) {
+        setState(() => _playing = false);
+      }
+      return;
+    }
+    try {
+      if (_player.audioSource == null) {
+        await _player.setFilePath(path);
+      }
+      if (_player.processingState == ProcessingState.completed) {
+        await _player.seek(Duration.zero);
+      }
+      unawaited(_player.play());
+      if (mounted) {
+        setState(() => _playing = true);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = 'Gagal memutar rekaman: $e');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _recording ? _stop : _start,
+                icon: Icon(
+                  _recording ? Icons.stop_circle : Icons.mic_none,
+                  color: _recording ? scheme.error : null,
+                ),
+                label: Text(
+                  _recording ? 'Berhenti · ${_format(_elapsed)}' : 'Rekam Uji',
+                ),
+              ),
+            ),
+            if (_path != null) ...<Widget>[
+              const SizedBox(width: 8),
+              IconButton.outlined(
+                onPressed: _togglePlayback,
+                tooltip: 'Putar rekaman',
+                icon: Icon(_playing ? Icons.stop : Icons.play_arrow),
+              ),
+            ],
+          ],
+        ),
+        if (_path != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'Rekaman tersimpan lokal di perangkat.',
+              style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+            ),
+          ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              _error!,
+              style: TextStyle(fontSize: 11.5, color: scheme.error),
+            ),
+          ),
+      ],
+    );
+  }
+
+  static String _format(Duration duration) {
+    final int minutes = duration.inMinutes;
+    final int seconds = duration.inSeconds.remainder(60);
+    return '$minutes:${seconds.toString().padLeft(2, '0')}';
+  }
+}

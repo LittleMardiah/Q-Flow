@@ -52,10 +52,7 @@ class DailyStudyMinutes {
   final String date;
   final double studyMinutes;
 
-  const DailyStudyMinutes({
-    required this.date,
-    required this.studyMinutes,
-  });
+  const DailyStudyMinutes({required this.date, required this.studyMinutes});
 }
 
 class DailyRetentionPoint {

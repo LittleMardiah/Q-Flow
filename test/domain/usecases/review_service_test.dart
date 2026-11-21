@@ -69,42 +69,53 @@ void main() {
   }
 
   group('ReviewService.getDueCards', () {
-    test('mengembalikan kartu yang sudah jatuh tempo, diurutkan terlama dulu',
-        () async {
-      await insertCard(id: 'newer', deckId: 'deck-a', nextReviewAt: d - 1);
-      await insertCard(id: 'older', deckId: 'deck-a', nextReviewAt: d - 100);
+    test(
+      'mengembalikan kartu yang sudah jatuh tempo, diurutkan terlama dulu',
+      () async {
+        await insertCard(id: 'newer', deckId: 'deck-a', nextReviewAt: d - 1);
+        await insertCard(id: 'older', deckId: 'deck-a', nextReviewAt: d - 100);
 
-      final List<Card> due = await service.getDueCards('deck-a');
+        final List<Card> due = await service.getDueCards('deck-a');
 
-      expect(due.length, 2);
-      expect(due.first.id, 'older');
-    });
+        expect(due.length, 2);
+        expect(due.first.id, 'older');
+      },
+    );
 
-    test('mengecualikan kartu yang belum jatuh tempo (next_review > now)',
-        () async {
-      await insertCard(id: 'due', deckId: 'deck-a', nextReviewAt: d - 10);
-      await insertCard(id: 'future', deckId: 'deck-a', nextReviewAt: d + 86400);
+    test(
+      'mengecualikan kartu yang belum jatuh tempo (next_review > now)',
+      () async {
+        await insertCard(id: 'due', deckId: 'deck-a', nextReviewAt: d - 10);
+        await insertCard(
+          id: 'future',
+          deckId: 'deck-a',
+          nextReviewAt: d + 86400,
+        );
 
-      final List<Card> due = await service.getDueCards('deck-a');
+        final List<Card> due = await service.getDueCards('deck-a');
 
-      expect(due.map((c) => c.id), isNot(contains('future')));
-      expect(due.length, 1);
-    });
+        expect(due.map((c) => c.id), isNot(contains('future')));
+        expect(due.length, 1);
+      },
+    );
 
-    test('mengecualikan kartu yang masih frozen (frozen_until > now)', () async {
-      await insertCard(id: 'due', deckId: 'deck-a', nextReviewAt: d - 10);
-      await insertCard(
-        id: 'frozen',
-        deckId: 'deck-a',
-        nextReviewAt: d - 10,
-        frozenUntil: d + 86400,
-      );
+    test(
+      'mengecualikan kartu yang masih frozen (frozen_until > now)',
+      () async {
+        await insertCard(id: 'due', deckId: 'deck-a', nextReviewAt: d - 10);
+        await insertCard(
+          id: 'frozen',
+          deckId: 'deck-a',
+          nextReviewAt: d - 10,
+          frozenUntil: d + 86400,
+        );
 
-      final List<Card> due = await service.getDueCards('deck-a');
+        final List<Card> due = await service.getDueCards('deck-a');
 
-      expect(due.map((c) => c.id), isNot(contains('frozen')));
-      expect(due.length, 1);
-    });
+        expect(due.map((c) => c.id), isNot(contains('frozen')));
+        expect(due.length, 1);
+      },
+    );
 
     test('menyertakan kartu yang frozen sudah lewat', () async {
       await insertCard(
@@ -160,7 +171,11 @@ void main() {
 
     test('hanya memproses deck yang diminta', () async {
       await insertCard(id: 'in-deck', deckId: 'deck-a', nextReviewAt: d - 10);
-      await insertCard(id: 'other-deck', deckId: 'deck-b', nextReviewAt: d - 10);
+      await insertCard(
+        id: 'other-deck',
+        deckId: 'deck-b',
+        nextReviewAt: d - 10,
+      );
 
       final List<Card> due = await service.getDueCards('deck-a');
 

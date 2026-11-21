@@ -15,10 +15,7 @@ import 'db_test_utils.dart';
 /// Tanpa pumpAndSettle.
 void main() {
   Future<void> pumpImportExport(WidgetTester tester, Database db) async {
-    await pumpRealAsync(
-      tester,
-      MaterialApp(home: ImportExportScreen(db: db)),
-    );
+    await pumpRealAsync(tester, MaterialApp(home: ImportExportScreen(db: db)));
   }
 
   Future<void> tapAsync(
@@ -29,9 +26,7 @@ void main() {
   }) async {
     await tester.tap(finder);
     await tester.pump();
-    await tester.runAsync(
-      () => Future<void>.delayed(dwell),
-    );
+    await tester.runAsync(() => Future<void>.delayed(dwell));
     await tester.pump(settle);
   }
 
@@ -54,8 +49,9 @@ void main() {
     });
   }
 
-  testWidgets('renders Import tab with form and Preview/Import actions',
-      (tester) async {
+  testWidgets('renders Import tab with form and Preview/Import actions', (
+    tester,
+  ) async {
     final Database db = await openTestDbAsync(tester);
 
     await pumpImportExport(tester, db);
@@ -72,12 +68,7 @@ void main() {
   testWidgets('Export tab lists decks from DB', (tester) async {
     final Database db = await openTestDbAsync(tester);
     await realAsync(tester, () async {
-      await insertDeck(
-        db,
-        id: 'deck-exp',
-        name: 'Alpha Deck',
-        totalCards: 3,
-      );
+      await insertDeck(db, id: 'deck-exp', name: 'Alpha Deck', totalCards: 3);
     });
 
     await pumpImportExport(tester, db);
@@ -115,8 +106,9 @@ void main() {
     await realAsync(tester, db.close);
   });
 
-  testWidgets('importing valid JSON inserts deck and shows confirmation',
-      (tester) async {
+  testWidgets('importing valid JSON inserts deck and shows confirmation', (
+    tester,
+  ) async {
     final Database db = await openTestDbAsync(tester);
 
     await pumpImportExport(tester, db);
@@ -146,10 +138,8 @@ void main() {
       'dialog (TD-QF-016)', (tester) async {
     final Database db = await openTestDbAsync(tester);
     await realAsync(tester, () async {
-      await ImportExportRepositoryImpl(db).importDeckFromJson(
-        validDeckJson(),
-        null,
-      );
+      await ImportExportRepositoryImpl(db)
+          .importDeckFromJson(validDeckJson(), null);
     });
 
     await pumpImportExport(tester, db);
@@ -164,14 +154,13 @@ void main() {
     await realAsync(tester, db.close);
   });
 
-  testWidgets('conflict dialog Skip cancels import, deck untouched',
-      (tester) async {
+  testWidgets('conflict dialog Skip cancels import, deck untouched', (
+    tester,
+  ) async {
     final Database db = await openTestDbAsync(tester);
     await realAsync(tester, () async {
-      await ImportExportRepositoryImpl(db).importDeckFromJson(
-        validDeckJson(),
-        null,
-      );
+      await ImportExportRepositoryImpl(db)
+          .importDeckFromJson(validDeckJson(), null);
     });
 
     await pumpImportExport(tester, db);
@@ -210,14 +199,13 @@ void main() {
     await realAsync(tester, db.close);
   });
 
-  testWidgets('conflict dialog Merge adds cards to the existing deck',
-      (tester) async {
+  testWidgets('conflict dialog Merge adds cards to the existing deck', (
+    tester,
+  ) async {
     final Database db = await openTestDbAsync(tester);
     await realAsync(tester, () async {
-      await ImportExportRepositoryImpl(db).importDeckFromJson(
-        validDeckJson(),
-        null,
-      );
+      await ImportExportRepositoryImpl(db)
+          .importDeckFromJson(validDeckJson(), null);
     });
 
     await pumpImportExport(tester, db);
@@ -253,7 +241,11 @@ void main() {
       );
       return Sqflite.firstIntValue(rows) ?? 0;
     });
-    expect(activeDeckCount, 1, reason: 'merge harus menambah card ke deck sama');
+    expect(
+      activeDeckCount,
+      1,
+      reason: 'merge harus menambah card ke deck sama',
+    );
     expect(activeCardCount, 2);
 
     await realAsync(tester, db.close);
@@ -264,11 +256,8 @@ void main() {
     final Database db = await openTestDbAsync(tester);
     String? oldDeckId;
     await realAsync(tester, () async {
-      final ImportExportResult result =
-          await ImportExportRepositoryImpl(db).importDeckFromJson(
-        validDeckJson(),
-        null,
-      );
+      final ImportExportResult result = await ImportExportRepositoryImpl(db)
+          .importDeckFromJson(validDeckJson(), null);
       oldDeckId = result.deckId;
     });
 
@@ -310,10 +299,8 @@ void main() {
   testWidgets('Export tab supports CSV formatting (TD-QF-015)', (tester) async {
     final Database db = await openTestDbAsync(tester);
     await realAsync(tester, () async {
-      await ImportExportRepositoryImpl(db).importDeckFromJson(
-        validDeckJson(),
-        null,
-      );
+      await ImportExportRepositoryImpl(db)
+          .importDeckFromJson(validDeckJson(), null);
     });
 
     await pumpImportExport(tester, db);
@@ -335,10 +322,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Download CSV'), findsOneWidget);
-    expect(
-      find.textContaining('front_text,back_text,qari_id'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('front_text,back_text,qari_id'), findsOneWidget);
 
     await realAsync(tester, db.close);
   });

@@ -1,0 +1,137 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:q_flow/data/corpus/qflow_corpus.dart';
+import 'package:q_flow/data/repositories/deck_repository_impl.dart';
+import 'package:q_flow/data/repositories/study_repository_impl.dart';
+
+import '../../widget/db_test_utils.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late dynamic db;
+  late StudyRepositoryImpl repo;
+
+  setUp(() async {
+    db = await openTestDatabase();
+    repo = StudyRepositoryImpl(db);
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  test(
+    'records 3-level sessions and computes distribution/weak items',
+    () async {
+      await repo.recordSession(
+        kind: 'quran',
+        contentKey: 'fatihah-1',
+        title: 'Al-Fatihah : 1',
+        score: 3,
+        surah: 'Al-Fatihah',
+        ayah: 1,
+      );
+      await repo.recordSession(
+        kind: 'quran',
+        contentKey: 'fatihah-2',
+        title: 'Al-Fatihah : 2',
+        score: 2,
+        surah: 'Al-Fatihah',
+        ayah: 2,
+      );
+      await repo.recordSession(
+        kind: 'quran',
+        contentKey: 'fatihah-1',
+        title: 'Al-Fatihah : 1',
+        score: 1,
+        surah: 'Al-Fatihah',
+        ayah: 1,
+      );
+      await repo.recordSession(
+        kind: 'vocabulary',
+        contentKey: 'vocab-1',
+        title: 'Belajar',
+        score: 3,
+      );
+
+      final stats = await repo.getStats();
+
+      expect(stats.totalSessions, 4);
+      expect(stats.veryStrong, 2);
+      expect(stats.fairlyStrong, 1);
+      expect(stats.notRemembered, 1);
+      expect(stats.activeDays, 1);
+      expect(stats.percentOf(stats.veryStrong), 50);
+      expect(stats.weakItems, hasLength(1));
+      expect(stats.weakItems.single.title, 'Al-Fatihah : 1');
+      expect(stats.recentSessions.first.title, 'Belajar');
+    },
+  );
+
+  test('stats keeps the full recent window for 7-day frequency', () async {
+    final repo = StudyRepositoryImpl(db);
+    for (int i = 0; i < 16; i++) {
+      await repo.recordSession(
+        kind: 'quran',
+        contentKey: 'frequency-$i',
+        title: 'Frequency $i',
+        score: 3,
+      );
+    }
+
+    final stats = await repo.getStats();
+    expect(stats.totalSessions, 16);
+    expect(stats.recentSessions, hasLength(16));
+  });
+
+  test('invalid score is rejected without writing', () async {
+    await expectLater(
+      repo.recordSession(
+        kind: 'quran',
+        contentKey: 'fatihah-1',
+        title: 'Al-Fatihah : 1',
+        score: 0,
+      ),
+      throwsArgumentError,
+    );
+    final stats = await repo.getStats();
+    expect(stats.totalSessions, 0);
+  });
+
+  test('Quran setup filters a surah by an inclusive ayah range', () {
+    final verses = QFlowCorpus.versesFor(
+      juz: 1,
+      surah: 'Al-Fatihah',
+      fromAyah: 2,
+      toAyah: 4,
+    );
+
+    expect(verses.map((verse) => verse.ayah), <int>[2, 3, 4]);
+  });
+
+  test('creates an empty deck that is visible from the database', () async {
+    final id = await DeckRepositoryImpl(db)
+        .createDeck(name: '  Deck Baru  ', category: 'quran');
+
+    final rows = await db.query(
+      'decks',
+      where: 'id = ?',
+      whereArgs: <Object?>[id],
+    );
+    expect(rows, hasLength(1));
+    expect(rows.single['name'], 'Deck Baru');
+    expect(rows.single['category'], 'quran');
+    expect(rows.single['total_cards'], 0);
+    expect(rows.single['icon_emoji'], '📖');
+  });
+
+  test('verse-to-deck conversion is idempotent per verse', () async {
+    final verse = QFlowCorpus.verseById('fatihah-1')!;
+    final first = await repo.addVerseAsDeck(verse);
+    final second = await repo.addVerseAsDeck(verse);
+
+    expect(second.id, first.id);
+    expect(first.name, 'Murojaah Al-Fatihah : 1');
+    expect(await repo.getDecks(), hasLength(1));
+  });
+}

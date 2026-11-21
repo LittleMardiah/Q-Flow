@@ -70,13 +70,13 @@ void main() {
         'id': id,
         'deck_id': deckId,
         'frozen_until': frozenUntilUnix != null
-            ? DateTime.fromMillisecondsSinceEpoch(
-                frozenUntilUnix * 1000,
-              ).toIso8601String()
+            ? DateTime.fromMillisecondsSinceEpoch(frozenUntilUnix * 1000)
+                  .toIso8601String()
             : null,
         'frozen_until_unix': frozenUntilUnix,
-        'frozen_reason':
-            frozenUntilUnix != null ? 'backlog_amortisation' : null,
+        'frozen_reason': frozenUntilUnix != null
+            ? 'backlog_amortisation'
+            : null,
         'updated_at': DateTime.now().toIso8601String(),
         'updated_at_unix': DateTime.now().millisecondsSinceEpoch ~/ 1000,
         'is_deleted': isDeleted,

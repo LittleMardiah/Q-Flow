@@ -8,10 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../datasources/local/audio_storage.dart';
 
 class AudioRepositoryImpl {
-  AudioRepositoryImpl({
-    required this.db,
-    this.audioStorage,
-  });
+  AudioRepositoryImpl({required this.db, this.audioStorage});
 
   final Database db;
   AudioStorage? audioStorage;

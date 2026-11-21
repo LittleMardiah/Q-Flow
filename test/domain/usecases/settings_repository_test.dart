@@ -96,10 +96,10 @@ void main() {
 
     test('reads persisted values from settings & users tables', () async {
       await insertDefaultSettingsRow();
-      await db.update(
-        'users',
-        {'recording_bitrate_kbps': 128, 'waveform_display_enabled': 0},
-      );
+      await db.update('users', {
+        'recording_bitrate_kbps': 128,
+        'waveform_display_enabled': 0,
+      });
 
       final SettingsModel s = await repo.getSettings('default-user');
 
@@ -223,13 +223,16 @@ void main() {
       expect(s.audioWaveformDisplay, isFalse);
     });
 
-    test('fsrsMaxStability validates but is NOT persisted (schema gap)', () async {
-      await insertDefaultSettingsRow();
-      await repo.updateSetting('default-user', 'fsrsMaxStability', 48.0);
+    test(
+      'fsrsMaxStability validates but is NOT persisted (schema gap)',
+      () async {
+        await insertDefaultSettingsRow();
+        await repo.updateSetting('default-user', 'fsrsMaxStability', 48.0);
 
-      final SettingsModel s = await repo.getSettings('default-user');
-      expect(s.fsrsMaxStability, 36.0);
-    });
+        final SettingsModel s = await repo.getSettings('default-user');
+        expect(s.fsrsMaxStability, 36.0);
+      },
+    );
 
     test('throws when no settings row exists for user', () async {
       await expectLater(
@@ -286,10 +289,10 @@ void main() {
   group('resetSettings', () {
     test('restores all defaults in settings and users tables', () async {
       await insertDefaultSettingsRow();
-      await db.update(
-        'users',
-        {'recording_bitrate_kbps': 128, 'waveform_display_enabled': 0},
-      );
+      await db.update('users', {
+        'recording_bitrate_kbps': 128,
+        'waveform_display_enabled': 0,
+      });
       await repo.updateSetting('default-user', 'languageCode', 'ar');
       await repo.updateSetting('default-user', 'themeMode', 'dark');
       await repo.updateSetting('default-user', 'fsrsTargetRetention', 0.7);

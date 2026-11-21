@@ -38,7 +38,8 @@ void main() {
         expect(
           query.p95Ms,
           lessThanOrEqualTo(query.targetMs),
-          reason: '${query.name} ($tier): p95=${query.p95Ms.toStringAsFixed(3)}ms'
+          reason:
+              '${query.name} ($tier): p95=${query.p95Ms.toStringAsFixed(3)}ms'
               ' > target ${query.targetMs}ms',
         );
       }
@@ -56,8 +57,9 @@ Future<Database> _openTierDatabase(String tier) async {
     options: OpenDatabaseOptions(singleInstance: false),
   );
 
-  final String schema = await rootBundle
-      .loadString('migrations/V001_initial_schema.sql');
+  final String schema = await rootBundle.loadString(
+    'migrations/V001_initial_schema.sql',
+  );
   await db.execute(schema);
   await db.execute('PRAGMA foreign_keys = ON');
 
@@ -95,8 +97,9 @@ Future<void> _loadSyntheticWorkload(Database db) async {
     final String deckId = deckIdForCardGlobalIndex(globalIndex);
 
     final int reviewUnix = nowUnix - (i % 90) * 86400;
-    final DateTime reviewDt =
-        DateTime.fromMillisecondsSinceEpoch(reviewUnix * 1000);
+    final DateTime reviewDt = DateTime.fromMillisecondsSinceEpoch(
+      reviewUnix * 1000,
+    );
     final String reviewDate =
         '${reviewDt.year.toString().padLeft(4, '0')}-'
         '${reviewDt.month.toString().padLeft(2, '0')}-'
@@ -126,8 +129,9 @@ Future<void> _loadSyntheticWorkload(Database db) async {
 
   for (int day = 0; day < 30; day++) {
     final int statsUnix = nowUnix - day * 86400;
-    final DateTime statsDt =
-        DateTime.fromMillisecondsSinceEpoch(statsUnix * 1000);
+    final DateTime statsDt = DateTime.fromMillisecondsSinceEpoch(
+      statsUnix * 1000,
+    );
     final String statsDate =
         '${statsDt.year.toString().padLeft(4, '0')}-'
         '${statsDt.month.toString().padLeft(2, '0')}-'
@@ -296,9 +300,13 @@ void _printReport(String tier, Map<String, _BenchmarkQuery> queries) {
   }
 
   final bool allPassed = queries.values.every((_BenchmarkQuery q) => q.passed);
-  buffer.writeln('---------------------------------------------'
-      '-----------------------------');
-  buffer.writeln(allPassed ? 'ALL BENCHMARK TARGETS PASS [$tier]' : 'FAIL [$tier]');
+  buffer.writeln(
+    '---------------------------------------------'
+    '-----------------------------',
+  );
+  buffer.writeln(
+    allPassed ? 'ALL BENCHMARK TARGETS PASS [$tier]' : 'FAIL [$tier]',
+  );
   buffer.writeln(
     'Catatan: latensi host (ffi SQLite) bukan simulasi eMMC/SoC riil; '
     'verifikasi T3 di perangkat tetap mandatori.',
@@ -338,8 +346,9 @@ class _BenchmarkQuery {
     required this.targetMs,
   });
 
-  double get meanMs =>
-      samples.isEmpty ? 0.0 : samples.reduce((double a, double b) => a + b) / samples.length;
+  double get meanMs => samples.isEmpty
+      ? 0.0
+      : samples.reduce((double a, double b) => a + b) / samples.length;
 
   double get p95Ms => _percentile(0.95);
   double get p99Ms => _percentile(0.99);

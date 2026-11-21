@@ -9,8 +9,9 @@ import 'package:q_flow/presentation/widgets/main_scaffold.dart';
 
 void main() {
   group('SplashScreen (F015)', () {
-    testWidgets('renders logo, app name and tagline, then routes to main',
-        (WidgetTester tester) async {
+    testWidgets('renders logo, app name and tagline, then routes to main', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(const MaterialApp(home: SplashScreen()));
 
       expect(find.text('Q-Flow'), findsOneWidget);
@@ -25,8 +26,9 @@ void main() {
   });
 
   group('WelcomeScreen (F015)', () {
-    testWidgets('renders title, description, Get Started and Skip buttons',
-        (WidgetTester tester) async {
+    testWidgets('renders title, description, Get Started and Skip buttons', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(const MaterialApp(home: WelcomeScreen()));
 
       expect(find.text('Welcome to Q-Flow'), findsOneWidget);
@@ -34,8 +36,9 @@ void main() {
       expect(find.text('Skip'), findsOneWidget);
     });
 
-    testWidgets('Get Started opens Language Selection',
-        (WidgetTester tester) async {
+    testWidgets('Get Started opens Language Selection', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(const MaterialApp(home: WelcomeScreen()));
 
       await tester.tap(find.text('Get Started'));
@@ -44,8 +47,9 @@ void main() {
       expect(find.byType(LanguageSelectionScreen), findsOneWidget);
     });
 
-    testWidgets('Skip jumps straight to MainScaffold',
-        (WidgetTester tester) async {
+    testWidgets('Skip jumps straight to MainScaffold', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(const MaterialApp(home: WelcomeScreen()));
 
       await tester.tap(find.text('Skip'));
@@ -56,8 +60,9 @@ void main() {
   });
 
   group('LanguageSelectionScreen (F015)', () {
-    testWidgets('shows 3 language radio options and Continue',
-        (WidgetTester tester) async {
+    testWidgets('shows 3 language radio options and Continue', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(
         const MaterialApp(home: LanguageSelectionScreen()),
       );
@@ -69,8 +74,7 @@ void main() {
       expect(find.byType(RadioListTile<String>), findsNWidgets(3));
     });
 
-    testWidgets('Continue proceeds to Tutorial',
-        (WidgetTester tester) async {
+    testWidgets('Continue proceeds to Tutorial', (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(home: LanguageSelectionScreen()),
       );
@@ -83,8 +87,9 @@ void main() {
   });
 
   group('TutorialScreen (F015)', () {
-    testWidgets('walks through 3 slides then Get Started opens main',
-        (WidgetTester tester) async {
+    testWidgets('walks through 3 slides then Get Started opens main', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(const MaterialApp(home: TutorialScreen()));
 
       expect(find.text('Organize Your Study'), findsOneWidget);
@@ -104,8 +109,9 @@ void main() {
       expect(find.byType(MainScaffold), findsOneWidget);
     });
 
-    testWidgets('Skip jumps straight to MainScaffold',
-        (WidgetTester tester) async {
+    testWidgets('Skip jumps straight to MainScaffold', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(const MaterialApp(home: TutorialScreen()));
 
       await tester.tap(find.text('Skip'));

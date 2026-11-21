@@ -30,10 +30,7 @@ void main() {
   // periodik seperti sinus bisa menghasilkan beberapa lag dengan korelasi
   // hampir sama, sehingga pencarian lag terbaik tidak deterministik).
   List<double> impulseWave(int n, {required int pulseIndex}) {
-    return List<double>.generate(
-      n,
-      (i) => i == pulseIndex ? 1.0 : 0.0,
-    );
+    return List<double>.generate(n, (i) => i == pulseIndex ? 1.0 : 0.0);
   }
 
   group('AudioSyncDetector.calculateSyncDriftFromWaveforms', () {

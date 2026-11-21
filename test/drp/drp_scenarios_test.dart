@@ -66,21 +66,24 @@ void main() {
     });
 
     test('P0 scenarios are identifiable', () {
-      final Iterable<DrpScenario> p0 =
-          drpScenarios.where((s) => s.isP0);
-      expect(p0.map((s) => s.id),
-          containsAll(<String>['DRP-01', 'DRP-02', 'DRP-04', 'DRP-06', 'DRP-09']));
+      final Iterable<DrpScenario> p0 = drpScenarios.where((s) => s.isP0);
+      expect(
+        p0.map((s) => s.id),
+        containsAll(<String>['DRP-01', 'DRP-02', 'DRP-04', 'DRP-06', 'DRP-09']),
+      );
     });
 
-    test('withResult produces an executed copy without mutating the source',
-        () {
-      final DrpScenario source = drpScenarios.first;
-      final DrpScenario withExecutedFlag = source.withResult(
-        DrpResult(scenarioId: 'DRP-01', passed: true, notes: 'ok'),
-      );
-      expect(source.executed, isFalse);
-      expect(withExecutedFlag.executed, isTrue);
-    });
+    test(
+      'withResult produces an executed copy without mutating the source',
+      () {
+        final DrpScenario source = drpScenarios.first;
+        final DrpScenario withExecutedFlag = source.withResult(
+          DrpResult(scenarioId: 'DRP-01', passed: true, notes: 'ok'),
+        );
+        expect(source.executed, isFalse);
+        expect(withExecutedFlag.executed, isTrue);
+      },
+    );
   });
 
   group('DRP-01 database corruption simulator', () {
@@ -92,7 +95,11 @@ void main() {
 
       final List<int> bytes = await dbFile.readAsBytes();
       expect(bytes.length, 1024, reason: 'file truncated to garbage length');
-      expect(bytes.any((b) => b != 0x55), isTrue, reason: 'content overwritten');
+      expect(
+        bytes.any((b) => b != 0x55),
+        isTrue,
+        reason: 'content overwritten',
+      );
     });
 
     test('throws when target database file is missing', () async {
@@ -105,16 +112,18 @@ void main() {
   });
 
   group('DRP-06 WAL lock/corruption simulator', () {
-    test('simulateWalLock creates -wal, -shm and .lockfile artifacts',
-        () async {
-      final File dbFile = File('${tempDir.path}/qflow_drp06.db');
+    test(
+      'simulateWalLock creates -wal, -shm and .lockfile artifacts',
+      () async {
+        final File dbFile = File('${tempDir.path}/qflow_drp06.db');
 
-      await DrpSimulator.simulateWalLock(dbFile);
+        await DrpSimulator.simulateWalLock(dbFile);
 
-      expect(await File('${dbFile.path}-wal').exists(), isTrue);
-      expect(await File('${dbFile.path}-shm').exists(), isTrue);
-      expect(await File('${dbFile.path}.lockfile').exists(), isTrue);
-    });
+        expect(await File('${dbFile.path}-wal').exists(), isTrue);
+        expect(await File('${dbFile.path}-shm').exists(), isTrue);
+        expect(await File('${dbFile.path}.lockfile').exists(), isTrue);
+      },
+    );
   });
 
   group('DRP-03 storage full simulator', () {

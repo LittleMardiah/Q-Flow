@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Q-Flow — Model 02: Verdant Sanctuary Green Mobile Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Verdant Sanctuary Palette (Light - Sage & Forest Green) */
+      --stage-bg: #e9f1ec;
+      --stage-dot: rgba(20, 83, 58, 0.08);
+      --stage-surface: #f7fbf8;
+      --stage-ink: #12281e;
+      --stage-muted: #4b6b5c;
+      --stage-line: rgba(18, 40, 30, 0.12);
+
+      --bezel: #11241c;
+      --app-bg: #f1f7f3;
+      --app-surface: #ffffff;
+      --app-surface-2: #e4efe8;
+      --app-ink: #12281e;
+      --app-muted: #4c6b5d;
+      --app-line: rgba(18, 40, 30, 0.11);
+
+      --forest: #165b3e;
+      --forest-ink: #ffffff;
+      --sage-soft: rgba(22, 91, 62, 0.11);
+
+      --emerald: #0f766e;
+      --emerald-soft: rgba(15, 118, 110, 0.13);
+
+      --amber: #9a5b00;
+      --amber-soft: rgba(180, 108, 0, 0.14);
+
+      --rose: #b4232c;
+      --rose-soft: rgba(180, 35, 44, 0.12);
+
+      --stage-shadow: 0 22px 54px rgba(18, 40, 30, 0.09);
+      --phone-shadow: 0 28px 68px rgba(17, 36, 28, 0.25);
+    }
+
+    [data-theme="dark"] {
+      /* Verdant Sanctuary Palette (Dark - Deep Forest & Mint) */
+      --stage-bg: #0a1410;
+      --stage-dot: rgba(110, 231, 183, 0.06);
+      --stage-surface: #101f19;
+      --stage-ink: #ecfdf5;
+      --stage-muted: #94b8a8;
+      --stage-line: rgba(236, 253, 245, 0.12);
+
+      --bezel: #1b3328;
+      --app-bg: #0c1712;
+      --app-surface: #13241c;
+      --app-surface-2: #1b3127;
+      --app-ink: #effdf7;
+      --app-muted: #98bcae;
+      --app-line: rgba(239, 253, 247, 0.11);
+
+      --forest: #34d399;
+      --forest-ink: #071912;
+      --sage-soft: rgba(52, 211, 153, 0.15);
+
+      --emerald: #2dd4bf;
+      --emerald-soft: rgba(45, 212, 191, 0.14);
+
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.15);
+
+      --rose: #fb7185;
+      --rose-soft: rgba(251, 113, 133, 0.15);
+
+      --stage-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+      --phone-shadow: 0 32px 75px rgba(0, 0, 0, 0.7);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      overflow-x: hidden;
+    }
+
+    body {
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--stage-bg);
+      background-image: radial-gradient(var(--stage-dot) 1.25px, transparent 1.25px);
+      background-size: 22px 22px;
+      color: var(--stage-ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 18px 16px 40px;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* ── Top Showcase Control Bar ── */
+    .showcase-bar {
+      width: 100%;
+      max-width: 1060px;
+      background: var(--stage-surface);
+      border: 1px solid var(--stage-line);
+      border-radius: 22px;
+      padding: 14px 18px;
+      box-shadow: var(--stage-shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .showcase-kicker {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--forest);
+    }
+
+    .showcase-title {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.15;
+      margin-top: 2px;
+    }
+
+    .showcase-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      padding: 8px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--stage-line);
+      background: var(--app-surface-2);
+      color: var(--stage-ink);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .ctrl-btn:hover {
+      border-color: var(--forest);
+    }
+
+    .ctrl-btn.primary {
+      background: var(--forest);
+      color: var(--forest-ink);
+      border-color: var(--forest);
+    }
+
+    /* ── Main Layout ── */
+    .main-grid {
+      width: 100%;
+      max-width: 1060px;
+      display: grid;
+      grid-template-columns: minmax(0, 396px) minmax(0, 1fr);
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (max-width: 880px) {
+      .main-grid {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+      }
+    }
+
+    /* ── Portrait Phone Frame ── */
+    .phone-outer {
+      width: 100%;
+      max-width: 390px;
+      height: 780px;
+      background: var(--bezel);
+      border-radius: 44px;
+      padding: 12px;
+      box-shadow: var(--phone-shadow);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-inner {
+      flex: 1;
+      min-height: 0;
+      background: var(--app-bg);
+      color: var(--app-ink);
+      border-radius: 34px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .status-strip {
+      padding: 10px 18px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--app-muted);
+      background: var(--app-surface-2);
+      border-bottom: 1px solid var(--app-line);
+      flex-shrink: 0;
+    }
+
+    .screen-header {
+      padding: 12px 18px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--app-bg);
+      border-bottom: 1px solid var(--app-line);
+      flex-shrink: 0;
+    }
+
+    .screen-heading {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .screen-sub {
+      font-size: 11px;
+      color: var(--app-muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mini-icon-btn {
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 12px;
+      border: 1px solid var(--app-line);
+      background: var(--app-surface);
+      color: var(--app-ink);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .mini-icon-btn:hover {
+      border-color: var(--forest);
+    }
+
+    .screen-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 15px 18px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    /* ── Green Sanctuary Surface Elements ── */
+    .surface-card {
+      background: var(--app-surface);
+      border: 1px solid var(--app-line);
+      border-radius: 20px;
+      padding: 15px;
+    }
+
+    .surface-sage {
+      background: var(--app-surface-2);
+      border: 1px solid var(--app-line);
+      border-radius: 20px;
+      padding: 14px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .tag-forest {
+      background: var(--sage-soft);
+      color: var(--forest);
+    }
+
+    .tag-emerald {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+    }
+
+    .tag-amber {
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+
+    .tag-rose {
+      background: var(--rose-soft);
+      color: var(--rose);
+    }
+
+    .btn-forest {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 15px;
+      border: none;
+      background: var(--forest);
+      color: var(--forest-ink);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-forest:hover {
+      opacity: 0.92;
+    }
+
+    .btn-ghost-full {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 15px;
+      border: 1px solid var(--app-line);
+      background: var(--app-surface);
+      color: var(--app-ink);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-ghost-full:hover {
+      border-color: var(--forest);
+    }
+
+    .action-pill {
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: 1px solid var(--app-line);
+      background: var(--app-surface);
+      color: var(--app-ink);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .action-pill.active {
+      background: var(--sage-soft);
+      border-color: var(--forest);
+      color: var(--forest);
+    }
+
+    .quran-panel {
+      font-family: "Amiri", "Fraunces", serif;
+      direction: rtl;
+      text-align: center;
+      font-size: 28px;
+      line-height: 1.95;
+      font-weight: 700;
+      padding: 16px 14px;
+      border-radius: 18px;
+      background: var(--app-surface-2);
+      border: 1px solid var(--app-line);
+      color: var(--app-ink);
+    }
+
+    .deck-tile {
+      background: var(--app-surface);
+      border: 1px solid var(--app-line);
+      border-radius: 18px;
+      padding: 13px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+
+    .deck-tile:hover {
+      transform: translateY(-1px);
+      border-color: var(--forest);
+    }
+
+    .leaf-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      background: var(--sage-soft);
+      color: var(--forest);
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .muted-sm {
+      font-size: 12px;
+      color: var(--app-muted);
+      line-height: 1.45;
+    }
+
+    .row-sp {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .wave-box {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      height: 36px;
+      padding: 6px 10px;
+      border-radius: 12px;
+      background: var(--app-surface);
+      border: 1px solid var(--app-line);
+    }
+
+    .wave-stick {
+      flex: 1;
+      border-radius: 3px;
+      background: var(--forest);
+      opacity: 0.72;
+      transition: height 0.18s ease;
+    }
+
+    .score-box-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .score-num-btn {
+      padding: 9px 2px;
+      border-radius: 12px;
+      border: 1px solid var(--app-line);
+      background: var(--app-surface-2);
+      color: var(--app-ink);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .score-num-btn:hover {
+      background: var(--forest);
+      color: var(--forest-ink);
+      border-color: var(--forest);
+    }
+
+    .bar-chart-7 {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 7px;
+      height: 106px;
+      align-items: end;
+      padding-top: 10px;
+    }
+
+    .bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      gap: 5px;
+    }
+
+    .bar-rect {
+      width: 100%;
+      border-radius: 7px 7px 3px 3px;
+      background: var(--forest);
+    }
+
+    .bar-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--app-muted);
+    }
+
+    /* ── Bottom Tab Bar ── */
+    .nav-dock {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 8px 10px 12px;
+      background: var(--app-surface);
+      border-top: 1px solid var(--app-line);
+      flex-shrink: 0;
+    }
+
+    .dock-item {
+      border: none;
+      background: transparent;
+      color: var(--app-muted);
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 6px 4px;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+    }
+
+    .dock-item.active {
+      background: var(--sage-soft);
+      color: var(--forest);
+    }
+
+    /* ── Sheet Modal ── */
+    .modal-mask {
+      position: absolute;
+      inset: 0;
+      background: rgba(10, 20, 16, 0.5);
+      display: none;
+      align-items: flex-end;
+      z-index: 25;
+    }
+
+    .modal-mask.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-height: 82%;
+      overflow-y: auto;
+      background: var(--app-surface);
+      color: var(--app-ink);
+      border-top-left-radius: 26px;
+      border-top-right-radius: 26px;
+      border-top: 1px solid var(--app-line);
+      padding: 18px 18px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .input-box {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--app-line);
+      background: var(--app-surface-2);
+      color: var(--app-ink);
+      font-family: inherit;
+      font-size: 13px;
+    }
+
+    .snack-float {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 70px;
+      background: var(--bezel);
+      color: #ffffff;
+      padding: 10px 13px;
+      border-radius: 14px;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-align: center;
+      z-index: 35;
+      display: none;
+    }
+
+    .snack-float.show {
+      display: block;
+    }
+
+    /* ── Right Side Simulation & Design Guide ── */
+    .guide-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      width: 100%;
+    }
+
+    .guide-card {
+      background: var(--stage-surface);
+      border: 1px solid var(--stage-line);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: var(--stage-shadow);
+    }
+
+    .guide-card h2 {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 22px;
+      margin-bottom: 8px;
+    }
+
+    .guide-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 13px;
+      color: var(--stage-muted);
+      line-height: 1.5;
+    }
+
+    .guide-list li strong {
+      color: var(--stage-ink);
+    }
+
+    .jump-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 10px;
+    }
+
+    .jump-btn {
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--stage-line);
+      background: var(--app-surface);
+      color: var(--stage-ink);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .jump-btn:hover {
+      border-color: var(--forest);
+      color: var(--forest);
+    }
+  </style>
+</head>
+<body>
+  <header class="showcase-bar">
+    <div>
+      <div class="showcase-kicker">Q-Flow · Model 02 · Nuansa Hijau Ketenangan</div>
+      <div class="showcase-title">Verdant Sanctuary Mobile Prototype</div>
+    </div>
+    <div class="showcase-actions">
+      <button class="ctrl-btn" onclick="toggleTheme()">
+        <span id="themeIcon">🌙</span>
+        <span id="themeText">Mode Gelap</span>
+      </button>
+      <button class="ctrl-btn" onclick="openTutorialDirect()">
+        <span>✦</span>
+        <span>Tutorial</span>
+      </button>
+      <button class="ctrl-btn" onclick="openTab('home')">
+        <span>⌂</span>
+        <span>Home</span>
+      </button>
+      <button class="ctrl-btn" onclick="openTab('study')">
+        <span>◈</span>
+        <span>Study</span>
+      </button>
+      <button class="ctrl-btn primary" onclick="openReview(state.decks[0])">
+        <span>▶</span>
+        <span>Review &amp; Audio</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="main-grid">
+    <section class="phone-outer" aria-label="Simulasi Mobile Q-Flow Hijau">
+      <div class="phone-inner">
+        <div class="status-strip">
+          <span>09:41</span>
+          <span>100% Offline · Lokal</span>
+          <span id="audioSimStatus">Suara: Siap Uji</span>
+        </div>
+
+        <div id="headerMount"></div>
+        <div class="screen-scroll" id="bodyMount"></div>
+        <div class="snack-float" id="snackMount"></div>
+
+        <nav class="nav-dock" id="navMount" aria-label="Tab Navigasi">
+          <button class="dock-item active" data-tab="home" onclick="openTab('home')">
+            <span>⌂</span>
+            <span>Home</span>
+          </button>
+          <button class="dock-item" data-tab="study" onclick="openTab('study')">
+            <span>◈</span>
+            <span>Study</span>
+          </button>
+          <button class="dock-item" data-tab="stats" onclick="openTab('stats')">
+            <span>▤</span>
+            <span>Stats</span>
+          </button>
+          <button class="dock-item" data-tab="settings" onclick="openTab('settings')">
+            <span>⚙</span>
+            <span>Settings</span>
+          </button>
+        </nav>
+
+        <div class="modal-mask" id="modalMask" onclick="closeModal(event)">
+          <div class="modal-sheet" id="modalSheet" onclick="event.stopPropagation()"></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="guide-col">
+      <div class="guide-card">
+        <span class="tag tag-forest">MODEL 02 · HIJAU ZAMRUD &amp; SAGE</span>
+        <h2 style="margin-top: 10px;">Simulasi Interaktif &amp; Suara Qari</h2>
+        <p class="muted-sm" style="margin-bottom: 12px;">
+          Berbeda dari model pertama yang bernuansa hangat/ungu, model kedua ini memakai hijau hutan, zamrud, dan <em>sage</em> yang teduh serta ringan untuk perangkat <em>offline-first</em>.
+        </p>
+        <ul class="guide-list">
+          <li><strong>Simulasi Suara Qari (Web Audio API):</strong> saat tombol <em>Putar Simulasi Suara</em> ditekan di layar <em>Review</em> atau panel uji, browser mensimulasikan lantunan nada tilawah lembut berpola agar terasa apakah suara keluar atau tidak, sekaligus memberi keterangan jujur bahwa file audio Qari lokal di repositori memang belum tersedia (<code>TD-QF-025</code>).</li>
+          <li><strong>Simulasi Rekaman &amp; Sync:</strong> tombol <em>Rekam</em> menjalankan penghitung waktu &amp; <em>bar</em> gelombang, dan tombol <em>Sync</em> menjelaskan bahwa ekstraksi <em>peak waveform</em> nyata masih berstatus <em>placeholder</em> (<code>TD-QF-009</code>).</li>
+          <li><strong>Akses Langsung Alur Utama:</strong> gunakan tombol cepat di bawah untuk langsung melihat <em>Tutorial</em>, <em>Home</em>, <em>Study</em>, <em>Review</em>, <em>Stats</em>, atau <em>Settings</em>.</li>
+        </ul>
+
+        <div style="margin-top: 14px;">
+          <span class="tag tag-emerald">Lompat Langsung ke Layar</span>
+          <div class="jump-wrap">
+            <button class="jump-btn" onclick="openOnboarding('splash')">Splash</button>
+            <button class="jump-btn" onclick="openOnboarding('welcome')">Welcome</button>
+            <button class="jump-btn" onclick="openOnboarding('language')">Bahasa</button>
+            <button class="jump-btn" onclick="openTutorialDirect()">Tutorial (3 Slide)</button>
+            <button class="jump-btn" onclick="openTab('home')">Home</button>
+            <button class="jump-btn" onclick="openTab('study')">Study</button>
+            <button class="jump-btn" onclick="openReview(state.decks[0])">Review</button>
+            <button class="jump-btn" onclick="openTab('stats')">Stats</button>
+            <button class="jump-btn" onclick="openTab('settings')">Settings</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="guide-card">
+        <span class="tag tag-amber">UJI CEPAT SIMULASI SUARA</span>
+        <h2 style="font-size: 19px; margin-top: 8px;">Tes Suara di Browser</h2>
+        <p class="muted-sm" style="margin-bottom: 12px;">
+          Pastikan volume perangkat/browser aktif lalu klik tombol di bawah untuk menguji apakah suara simulasi terdengar:
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="ctrl-btn primary" onclick="playSimulatedQari(true)">▶ Mainkan Simulasi Suara</button>
+          <button class="ctrl-btn" onclick="stopSimulatedAudio()">⏹ Hentikan Suara</button>
+        </div>
+        <p class="muted-sm" id="audioDiagText" style="margin-top:10px;">
+          Status: Belum dimainkan. (Simulasi nada Web Audio API di browser; bukan rekaman MP3/AAC Qari asli).
+        </p>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const state = {
+      mode: 'app', // 'onboarding' | 'app'
+      onboardingStep: 'tutorial',
+      tutorialSlide: 0,
+      tab: 'review',
+      theme: 'light',
+      language: 'id',
+      qariName: 'Mishary Al-Afasy (Simulasi Nada)',
+      revealed: false,
+      isSimPlaying: false,
+      isRecording: false,
+      hasRecorded: false,
+      recordSec: 0,
+      syncTested: false,
+      reviewedCount: 14,
+      streakDays: 8,
+      cardIdx: 0,
+      activeDeck: {
+        id: 'deck-quranic',
+        name: 'Mutasyabihat Juz 1',
+        category: 'Quran',
+        symbol: '🌿',
+        total: 50,
+        due: 4
+      },
+      frozenInfo: {
+        count: 7,
+        until: '2026-11-25'
+      },
+      decks: [
+        { id: 'deck-quranic', name: 'Mutasyabihat Juz 1', category: 'Quran', symbol: '🌿', total: 50, due: 4 },
+        { id: 'deck-vocab', name: 'Vocabulary Dasar', category: 'Sample Deck', symbol: '✦', total: 5, due: 5 },
+        { id: 'deck-murojaah', name: 'Murojaah Harian', category: 'Hafalan', symbol: '◈', total: 60, due: 0 }
+      ],
+      cards: [
+        {
+          ref: 'QS. Al-Anfal (8:46) · Mutasyabihat',
+          front: 'إِنَّ اللَّهَ مَعَ الصَّابِرِينَ',
+          guide: 'Perhatikan panjang mad & kejelasan harakat pada akhir ayat.',
+          back: 'Sungguh, Allah beserta orang-orang yang sabar. Fokus murojaah: pastikan tidak tertukar dengan ayat serupa di surah lain.'
+        },
+        {
+          ref: 'QS. Al-Baqarah (2:153) · Sabar & Shalat',
+          front: 'وَاسْتَعِينُوا بِالصَّبْرِ وَالصَّلَاةِ',
+          guide: 'Jaga dengung/shadda dan harakat kasra/fatha dengan tenang.',
+          back: 'Dan mohonlah pertolongan (kepada Allah) dengan sabar dan shalat. Sungguh, Allah beserta orang-orang yang sabar.'
+        },
+        {
+          ref: 'QS. Al-Fatihah (1:2) · Pembuka',
+          front: 'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ',
+          guide: 'Latihan harakat fatha, kasra, damma, dan sukun.',
+          back: 'Segala puji bagi Allah, Tuhan seluruh alam.'
+        }
+      ],
+      slides: [
+        {
+          badge: 'TUTORIAL 1/3 · HOME & DECK',
+          symbol: '🌿',
+          title: 'Kelola Deck di Halaman Home',
+          text: 'Lihat jumlah kartu siap ulas (due), pantau banner amortisasi saat tertinggal, dan buka deck hafalan langsung dari Home.'
+        },
+        {
+          badge: 'TUTORIAL 2/3 · STUDY & SKOR',
+          symbol: '◈',
+          title: 'Fokus Belajar di Study & Review',
+          text: 'Masuk ke Study untuk peluncur cepat sesi belajar, buka jawaban kartu, lalu beri skor 0–5 sesuai tingkat ketepatan hafalan.'
+        },
+        {
+          badge: 'TUTORIAL 3/3 · AUDIO MUROJAAH',
+          symbol: '🎙',
+          title: 'Simak Qari & Latih Suara',
+          text: 'Uji lantunan Qari, rekam suara murojaah Anda secara lokal (64kbps AAC), dan cek status sinkronisasi secara offline.'
+        }
+      ],
+      scoreMap: {
+        0: 'Ulangi',
+        1: 'Berat',
+        2: 'Kurang',
+        3: 'Cukup',
+        4: 'Lancar',
+        5: 'Sangat Lancar'
+      },
+      weekBars: [
+        { label: 'Sen', val: 50 },
+        { label: 'Sel', val: 75 },
+        { label: 'Rab', val: 60 },
+        { label: 'Kam', val: 88 },
+        { label: 'Jum', val: 70 },
+        { label: 'Sab', val: 95 },
+        { label: 'Min', val: 80 }
+      ]
+    };
+
+    let audioCtx = null;
+    let simTimer = null;
+    let recTimer = null;
+
+    function notify(msg) {
+      const el = document.getElementById('snackMount');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(notify._t);
+      notify._t = setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
+    function setAudioStatusLabel(text, diag) {
+      const topEl = document.getElementById('audioSimStatus');
+      const diagEl = document.getElementById('audioDiagText');
+      if (topEl) topEl.textContent = text;
+      if (diag && diagEl) diagEl.textContent = diag;
+    }
+
+    function playSimulatedQari(fromPanel) {
+      stopSimulatedAudio(true);
+      state.isSimPlaying = true;
+      setAudioStatusLabel('Suara: Memutar Simulasi', 'Status: Sedang memutar nada simulasi Web Audio API (bukan file audio Qari asli; aset lokal belum tersedia di repo).');
+      if (fromPanel) notify('Memainkan simulasi suara Qari (Web Audio API).');
+
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) {
+          setAudioStatusLabel('Suara: Tidak Didukung', 'Status: Browser tidak mendukung Web Audio API, tetapi status simulasi tetap ditampilkan.');
+          render();
+          return;
+        }
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        // Pola nada lembut (bayangan alunan murattal sederhana)
+        const notes = [293.66, 329.63, 392.00, 329.63, 293.66, 261.63];
+        let step = 0;
+
+        const playStep = () => {
+          if (!state.isSimPlaying) return;
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(notes[step % notes.length], now);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(0.06, now + 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.52);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.55);
+
+          step += 1;
+          if (step >= notes.length * 2) {
+            stopSimulatedAudio(true);
+            setAudioStatusLabel('Suara: Selesai Uji', 'Status: Simulasi nada selesai. (Catatan: file audio Qari lokal belum ada di assets/audio/).');
+            render();
+          }
+        };
+
+        playStep();
+        simTimer = setInterval(playStep, 600);
+      } catch (err) {
+        setAudioStatusLabel('Suara: Mode Visual', 'Status: Audio browser diblokir/tidak tersedia (' + err.message + '), tampilan simulasi tetap aktif.');
+      }
+      render();
+    }
+
+    function stopSimulatedAudio(silent) {
+      state.isSimPlaying = false;
+      if (simTimer) {
+        clearInterval(simTimer);
+        simTimer = null;
+      }
+      if (!silent) {
+        setAudioStatusLabel('Suara: Dihentikan', 'Status: Simulasi suara dihentikan.');
+        notify('Simulasi suara dihentikan.');
+        render();
+      }
+    }
+
+    function toggleRecordingSim() {
+      if (!state.isRecording) {
+        stopSimulatedAudio(true);
+        state.isRecording = true;
+        state.recordSec = 0;
+        notify('Simulasi rekaman dimulai...');
+        recTimer = setInterval(() => {
+          state.recordSec += 1;
+          render();
+        }, 1000);
+      } else {
+        state.isRecording = false;
+        state.hasRecording = true;
+        if (recTimer) {
+          clearInterval(recTimer);
+          recTimer = null;
+        }
+        notify(`Simulasi rekaman tersimpan (${state.recordSec} dtk · target 64kbps AAC).`);
+      }
+      render();
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', state.theme);
+      const icon = document.getElementById('themeIcon');
+      const txt = document.getElementById('themeText');
+      if (icon) icon.textContent = state.theme === 'light' ? '🌙' : '☀️';
+      if (txt) txt.textContent = state.theme === 'light' ? 'Mode Gelap' : 'Mode Terang';
+      render();
+    }
+
+    function openOnboarding(step) {
+      stopSimulatedAudio(true);
+      state.mode = 'onboarding';
+      state.onboardingStep = step || 'splash';
+      if (step === 'tutorial') state.tutorialSlide = 0;
+      closeModal();
+      render();
+    }
+
+    function openTutorialDirect() {
+      stopSimulatedAudio(true);
+      state.mode = 'onboarding';
+      state.onboardingStep = 'tutorial';
+      state.tutorialSlide = 0;
+      closeModal();
+      render();
+    }
+
+    function openTab(tab) {
+      stopSimulatedAudio(true);
+      state.mode = 'app';
+      state.tab = tab;
+      closeModal();
+      render();
+    }
+
+    function openReview(deck) {
+      stopSimulatedAudio(true);
+      state.mode = 'app';
+      state.tab = 'review';
+      state.activeDeck = deck;
+      state.revealed = false;
+      state.isRecording = false;
+      state.syncTested = false;
+      if (recTimer) {
+        clearInterval(recTimer);
+        recTimer = null;
+      }
+      closeModal();
+      render();
+    }
+
+    function submitReviewScore(q) {
+      stopSimulatedAudio(true);
+      state.reviewedCount += 1;
+      state.cardIdx = (state.cardIdx + 1) % state.cards.length;
+      state.revealed = false;
+      state.isRecording = false;
+      state.syncTested = false;
+      const days = q < 3 ? 1 : (q === 3 ? 2 : (q === 4 ? 5 : 8));
+      notify(`Skor ${q} (${state.scoreMap[q]}) · Ulas berikut ${days} hari lagi`);
+      render();
+    }
+
+    function openNewDeckModal() {
+      const sheet = document.getElementById('modalSheet');
+      sheet.innerHTML = `
+        <div class="row-sp">
+          <div>
+            <div class="tag tag-forest">DECK BARU</div>
+            <h3 style="font-family:'Fraunces',serif;font-size:21px;margin-top:4px;">Tambah Deck Hafalan</h3>
+          </div>
+          <button class="mini-icon-btn" onclick="closeModal()">✕</button>
+        </div>
+        <div>
+          <label class="muted-sm" style="display:block;font-weight:700;margin-bottom:4px;">Nama Deck</label>
+          <input class="input-box" id="deckNameInput" type="text" placeholder="Contoh: Juz 29 Murojaah" />
+        </div>
+        <div>
+          <label class="muted-sm" style="display:block;font-weight:700;margin-bottom:4px;">Kategori</label>
+          <select class="input-box" id="deckCatInput">
+            <option value="Quran">Quran</option>
+            <option value="Vocabulary">Vocabulary</option>
+            <option value="Science">Science</option>
+            <option value="General">General</option>
+          </select>
+        </div>
+        <button class="btn-forest" onclick="createDeckItem()">Simpan Deck</button>
+      `;
+      document.getElementById('modalMask').classList.add('open');
+    }
+
+    function createDeckItem() {
+      const nameEl = document.getElementById('deckNameInput');
+      const catEl = document.getElementById('deckCatInput');
+      const name = (nameEl && nameEl.value || '').trim();
+      const category = (catEl && catEl.value) || 'Quran';
+      if (!name) {
+        notify('Masukkan nama deck dulu.');
+        return;
+      }
+      const symMap = { Quran: '🌿', Vocabulary: '✦', Science: '◈', General: '❖' };
+      state.decks.push({
+        id: 'd-' + Date.now(),
+        name,
+        category,
+        symbol: symMap[category] || '🌿',
+        total: 8,
+        due: 8
+      });
+      closeModal();
+      notify(`Deck "${name}" ditambahkan di simulasi.`);
+      render();
+    }
+
+    function openQariModal() {
+      const list = [
+        'Mishary Al-Afasy (Simulasi Nada)',
+        'Abdul Basit (Simulasi Nada)',
+        'Al-Husary (Simulasi Nada)'
+      ];
+      const sheet = document.getElementById('modalSheet');
+      sheet.innerHTML = `
+        <div class="row-sp">
+          <div>
+            <div class="tag tag-emerald">F010 · QARI</div>
+            <h3 style="font-family:'Fraunces',serif;font-size:21px;margin-top:4px;">Pilih Qari</h3>
+          </div>
+          <button class="mini-icon-btn" onclick="closeModal()">✕</button>
+        </div>
+        ${list.map(item => `
+          <button class="action-pill ${state.qariName === item ? 'active' : ''}" style="justify-content:space-between;padding:12px;" onclick="state.qariName='${item}';closeModal();notify('Qari diubah ke ${item}');render();">
+            <span>${item}</span>
+            <span>${state.qariName === item ? '✓' : ''}</span>
+          </button>
+        `).join('')}
+        <p class="muted-sm">Status jujur: aset audio Qari lokal belum ada di folder assets/audio/ (TD-QF-025).</p>
+      `;
+      document.getElementById('modalMask').classList.add('open');
+    }
+
+    function openImportExportModal() {
+      const sheet = document.getElementById('modalSheet');
+      sheet.innerHTML = `
+        <div class="row-sp">
+          <div>
+            <div class="tag tag-forest">F012 · IMPORT / EXPORT</div>
+            <h3 style="font-family:'Fraunces',serif;font-size:21px;margin-top:4px;">Cadangan Lokal</h3>
+          </div>
+          <button class="mini-icon-btn" onclick="closeModal()">✕</button>
+        </div>
+        <div class="surface-sage">
+          <div style="font-size:13px;font-weight:700;">Export Deck (${state.activeDeck.name})</div>
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <button class="action-pill" style="flex:1;" onclick="notify('Simulasi Export JSON siap.')">JSON</button>
+            <button class="action-pill" style="flex:1;" onclick="notify('Simulasi Export CSV siap.')">CSV</button>
+          </div>
+        </div>
+        <div class="surface-sage">
+          <div style="font-size:13px;font-weight:700;">Import Deck JSON</div>
+          <p class="muted-sm" style="margin:4px 0 8px;">Mendukung opsi konflik Skip / Overwrite / Merge.</p>
+          <textarea class="input-box" rows="2" placeholder='{"deck_name":"...","cards":[]}'></textarea>
+          <button class="btn-forest" style="margin-top:8px;" onclick="closeModal();notify('Pratinjau import siap.')">Validasi Import</button>
+        </div>
+      `;
+      document.getElementById('modalMask').classList.add('open');
+    }
+
+    function closeModal(ev) {
+      const mask = document.getElementById('modalMask');
+      if (!mask) return;
+      if (ev && ev.target !== mask) return;
+      mask.classList.remove('open');
+    }
+
+    function render() {
+      const headerMount = document.getElementById('headerMount');
+      const bodyMount = document.getElementById('bodyMount');
+      const navMount = document.getElementById('navMount');
+
+      document.querySelectorAll('.dock-item').forEach(btn => {
+        const matchReview = state.tab === 'review' && btn.dataset.tab === 'study';
+        btn.classList.toggle('active', state.mode === 'app' && (btn.dataset.tab === state.tab || matchReview));
+      });
+
+      if (state.mode === 'onboarding') {
+        navMount.style.display = 'none';
+        headerMount.innerHTML = `
+          <div class="screen-header">
+            <div>
+              <div class="tag tag-forest">F015 · ONBOARDING</div>
+              <div class="screen-heading" style="margin-top:3px;">Q-Flow Hijau</div>
+            </div>
+            <button class="mini-icon-btn" onclick="openTab('home')">Lewati →</button>
+          </div>
+        `;
+
+        if (state.onboardingStep === 'splash') {
+          bodyMount.innerHTML = `
+            <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:14px;">
+              <div class="leaf-badge" style="width:80px;height:80px;font-size:34px;border-radius:24px;">🌿</div>
+              <div>
+                <div style="font-family:'Fraunces',serif;font-size:32px;font-weight:700;">Q-Flow</div>
+                <p class="muted-sm" style="margin-top:4px;">Smart Memory &amp; Quran Murojaah Engine</p>
+              </div>
+              <span class="tag tag-emerald">100% Offline · Hijau Ketenangan</span>
+              <button class="btn-forest" style="max-width:220px;margin-top:8px;" onclick="openOnboarding('welcome')">
+                Mulai Perkenalan →
+              </button>
+            </div>
+          `;
+          return;
+        }
+
+        if (state.onboardingStep === 'welcome') {
+          bodyMount.innerHTML = `
+            <div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+              <div style="display:flex;flex-direction:column;gap:10px;margin-top:6px;">
+                <span class="tag tag-forest" style="align-self:flex-start;">✓ Ringan · Offline-First</span>
+                <h2 style="font-family:'Fraunces',serif;font-size:28px;line-height:1.15;">
+                  Ketenangan Murojaah<br/>dalam Genggaman
+                </h2>
+                <p class="muted-sm">
+                  Belajar kosakata dan murojaah hafalan dengan alur yang teduh, terjadwal, dan tetap ringan di perangkat harian.
+                </p>
+                <div class="surface-sage">
+                  <strong style="font-size:12.5px;">Alur Lengkap Siap Dicoba</strong>
+                  <p class="muted-sm" style="margin-top:3px;">Pilih bahasa, jelajahi 3 slide tutorial, lalu masuk ke Home, Study, Review, Stats, dan Settings.</p>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <button class="btn-forest" onclick="openOnboarding('language')">Get Started</button>
+                <button class="btn-ghost-full" onclick="openTab('home')">Langsung ke Home</button>
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        if (state.onboardingStep === 'language') {
+          const langs = [
+            { code: 'id', label: 'Bahasa Indonesia', sample: 'Selamat datang · Mari murojaah dengan tenang.' },
+            { code: 'en', label: 'English', sample: 'Welcome · Begin your calm review session.' },
+            { code: 'ar', label: 'العربية', sample: 'أهلاً بك · لنبدأ المراجعة اليومية' }
+          ];
+          const curr = langs.find(x => x.code === state.language) || langs[0];
+          bodyMount.innerHTML = `
+            <div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+              <div style="display:flex;flex-direction:column;gap:9px;">
+                <span class="tag tag-forest" style="align-self:flex-start;">LANGKAH BAHASA</span>
+                <h2 style="font-family:'Fraunces',serif;font-size:24px;">Pilih Bahasa</h2>
+                ${langs.map(l => `
+                  <div class="deck-tile" style="border-color:${state.language === l.code ? 'var(--forest)' : 'var(--app-line)'};background:${state.language === l.code ? 'var(--sage-soft)' : 'var(--app-surface)'};" onclick="state.language='${l.code}';render();">
+                    <strong style="font-size:13px;">${l.label}</strong>
+                    <span class="tag ${state.language === l.code ? 'tag-forest' : ''}">${state.language === l.code ? 'Aktif' : l.code.toUpperCase()}</span>
+                  </div>
+                `).join('')}
+                <div class="surface-sage">
+                  <div class="muted-sm" style="font-weight:700;">Pratinjau</div>
+                  <div style="margin-top:4px;font-weight:600;${state.language === 'ar' ? 'font-family:Amiri,serif;font-size:20px;direction:rtl;text-align:right;' : 'font-size:13px;'}">${curr.sample}</div>
+                </div>
+              </div>
+              <button class="btn-forest" onclick="openTutorialDirect()">Lanjut ke Tutorial →</button>
+            </div>
+          `;
+          return;
+        }
+
+        // 3-Slide Tutorial (Home, Study, Review/Audio)
+        const s = state.slides[state.tutorialSlide];
+        const last = state.tutorialSlide === state.slides.length - 1;
+        bodyMount.innerHTML = `
+          <div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+            <div class="row-sp">
+              <span class="tag tag-forest">${s.badge}</span>
+              <button class="mini-icon-btn" onclick="openTab('home')">Skip</button>
+            </div>
+            <div class="surface-card" style="text-align:center;padding:22px 16px;display:flex;flex-direction:column;align-items:center;gap:12px;">
+              <div class="leaf-badge" style="width:66px;height:66px;font-size:28px;border-radius:20px;">${s.symbol}</div>
+              <h2 style="font-family:'Fraunces',serif;font-size:24px;line-height:1.15;">${s.title}</h2>
+              <p class="muted-sm">${s.text}</p>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:center;gap:6px;margin-bottom:12px;">
+                ${state.slides.map((_, idx) => `
+                  <span style="height:7px;width:${idx === state.tutorialSlide ? '24px' : '7px'};border-radius:999px;background:${idx === state.tutorialSlide ? 'var(--forest)' : 'var(--app-line)'};display:inline-block;"></span>
+                `).join('')}
+              </div>
+              <div style="display:flex;gap:8px;">
+                ${state.tutorialSlide > 0 ? `<button class="btn-ghost-full" style="width:auto;padding:11px 14px;" onclick="state.tutorialSlide--;render();">Kembali</button>` : ''}
+                <button class="btn-forest" onclick="${last ? 'openTab(\'home\')' : 'state.tutorialSlide++;render();'}">
+                  ${last ? 'Selesai · Buka Home' : 'Berikutnya →'}
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      navMount.style.display = 'grid';
+      const totalDue = state.decks.reduce((acc, d) => acc + d.due, 0);
+
+      if (state.tab === 'home') {
+        headerMount.innerHTML = `
+          <div class="screen-header">
+            <div>
+              <div class="tag tag-forest">HOME · DECK HUB</div>
+              <div class="screen-heading" style="margin-top:3px;">Daftar Deck</div>
+            </div>
+            <span class="tag tag-emerald">${totalDue} due</span>
+          </div>
+        `;
+        bodyMount.innerHTML = `
+          <div class="surface-sage" style="background:var(--amber-soft);border-color:transparent;">
+            <div class="row-sp">
+              <span class="tag tag-amber">❄ Amortisasi Backlog</span>
+              <span class="muted-sm" style="color:var(--amber);font-weight:700;">s.d. ${state.frozenInfo.until}</span>
+            </div>
+            <p class="muted-sm" style="color:var(--amber);margin-top:5px;">
+              <strong>${state.frozenInfo.count} kartu</strong> dijadwalkan bertahap agar ulasan tetap ringan dan tidak menumpuk.
+            </p>
+          </div>
+
+          <div class="row-sp">
+            <span class="muted-sm" style="font-weight:700;">PILIH DECK (${state.decks.length})</span>
+            <button class="action-pill active" onclick="openNewDeckModal()">+ Deck Baru</button>
+          </div>
+
+          ${state.decks.map((d, idx) => `
+            <div class="deck-tile" onclick="openReview(state.decks[${idx}])">
+              <div style="display:flex;align-items:center;gap:11px;min-width:0;">
+                <div class="leaf-badge">${d.symbol}</div>
+                <div style="min-width:0;">
+                  <div style="font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${d.name}</div>
+                  <div class="muted-sm">${d.category} · ${d.total} kartu</div>
+                </div>
+              </div>
+              <span class="tag ${d.due > 0 ? 'tag-rose' : 'tag-emerald'}">${d.due > 0 ? d.due + ' due' : 'Tuntas'}</span>
+            </div>
+          `).join('')}
+
+          <div class="surface-card">
+            <div class="row-sp">
+              <span class="muted-sm">Progres Hari Ini</span>
+              <strong style="font-size:13px;">${state.reviewedToday} kartu · ${state.streakDays} hari streak</strong>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.tab === 'study') {
+        const targetDeck = state.decks.find(d => d.due > 0) || state.decks[0];
+        headerMount.innerHTML = `
+          <div class="screen-header">
+            <div>
+              <div class="tag tag-emerald">STUDY · SESI FOKUS</div>
+              <div class="screen-heading" style="margin-top:3px;">Mulai Belajar</div>
+            </div>
+            <button class="mini-icon-btn" onclick="openTutorialDirect()">Tutorial</button>
+          </div>
+        `;
+        bodyMount.innerHTML = `
+          <div class="surface-card" style="padding:18px;">
+            <span class="tag tag-forest">DECK SIAP ULAS</span>
+            <h2 style="font-family:'Fraunces',serif;font-size:25px;line-height:1.15;margin-top:10px;">${targetDeck.name}</h2>
+            <p class="muted-sm" style="margin-top:6px;">
+              Ada <strong>${targetDeck.due} kartu due</strong>. Tekan tombol di bawah untuk masuk ke layar review dan uji simulasi audio.
+            </p>
+            <button class="btn-forest" style="margin-top:14px;" onclick="openReview(state.decks.find(x=>x.id==='${targetDeck.id}')||state.decks[0])">
+              Masuk ke Review · ${targetDeck.name}
+            </button>
+          </div>
+
+          <span class="muted-sm" style="font-weight:700;">SEMUA DECK</span>
+          ${state.decks.map((d, idx) => `
+            <div class="deck-tile" onclick="openReview(state.decks[${idx}])">
+              <div>
+                <div style="font-size:13.5px;font-weight:700;">${d.symbol} ${d.name}</div>
+                <div class="muted-sm">${d.due} due dari ${d.total} kartu</div>
+              </div>
+              <span class="tag tag-forest">Review →</span>
+            </div>
+          `).join('')}
+        `;
+        return;
+      }
+
+      if (state.tab === 'review') {
+        const c = state.cards[state.cardIdx];
+        const waveHeights = [28, 72, 48, 86, 38, 64, 90, 44, 68, 36, 58, 42];
+        headerMount.innerHTML = `
+          <div class="screen-header">
+            <button class="mini-icon-btn" onclick="openTab('home')">← Home</button>
+            <div style="min-width:0;flex:1;">
+              <div class="screen-heading" style="font-size:17px;">${state.activeDeck.name}</div>
+              <div class="screen-sub">Kartu ${state.cardIdx + 1}/${state.cards.length} · Terulas ${state.reviewedToday}</div>
+            </div>
+            <button class="mini-icon-btn" onclick="openQariModal()">Qari ▾</button>
+          </div>
+        `;
+
+        bodyMount.innerHTML = `
+          <div class="surface-card" style="display:flex;flex-direction:column;gap:10px;">
+            <div class="row-sp">
+              <span class="muted-sm" style="font-weight:700;">${c.ref}</span>
+              <span class="tag tag-forest">RTL · Harakat</span>
+            </div>
+            <div class="quran-panel">${c.front}</div>
+            <p class="muted-sm" style="text-align:center;">${c.guide}</p>
+
+            <div class="surface-sage" style="padding:11px;display:flex;flex-direction:column;gap:8px;">
+              <div class="row-sp">
+                <span style="font-size:12px;font-weight:700;">${state.qariName}</span>
+                <span class="tag tag-amber" style="font-size:10px;">Simulasi · TD-009/025</span>
+              </div>
+
+              <div class="wave-box">
+                ${waveHeights.map((h, i) => {
+                  const activeWave = state.isSimPlaying || state.isRecording;
+                  const nextH = activeWave ? Math.min(100, h + ((i + state.recordSec) % 3) * 12) : h;
+                  const barCol = state.isRecording ? 'var(--rose)' : 'var(--forest)';
+                  return `<div class="wave-stick" style="height:${nextH}%;background:${barCol};"></div>`;
+                }).join('')}
+              </div>
+
+              <div class="row-sp">
+                <span class="muted-sm">${state.isSimPlaying ? '▶ Simulasi nada aktif…' : 'Nada simulasi siap'}</span>
+                <span class="muted-sm">${state.isRecording ? '⏺ Rekam ' + state.recordSec + 'd' : (state.hasRecording ? '✓ Rekaman ' + state.recordSec + 'd' : 'Belum rekam')}</span>
+              </div>
+
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+                <button class="action-pill ${state.isSimPlaying ? 'active' : ''}" onclick="${state.isSimPlaying ? 'stopSimulatedAudio()' : 'playSimulatedQari(false)'}">
+                  ${state.isSimPlaying ? '⏹ Stop Suara' : '▶ Suara Qari'}
+                </button>
+                <button class="action-pill ${state.isRecording ? 'active' : ''}" onclick="toggleRecordingSim()">
+                  ${state.isRecording ? '⏹ Stop Rekam' : '⏺ Rekam'}
+                </button>
+                <button class="action-pill ${state.syncTested ? 'active' : ''}" onclick="state.syncTested=true;render();">
+                  ⟳ Cek Sync
+                </button>
+              </div>
+
+              <div class="muted-sm" style="font-size:11px;">
+                Catatan jujur: suara di atas memakai nada simulasi browser (aset audio Qari lokal belum tersedia di repo, TD-QF-025).
+              </div>
+
+              ${state.syncTested ? `
+                <div class="tag tag-amber" style="white-space:normal;text-align:left;line-height:1.4;border-radius:12px;">
+                  Simulasi Sync: WaveformGenerator masih mengembalikan [] (TD-QF-009); drift akurat aktif setelah ekstraksi peak nyata tersedia.
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          ${!state.revealed ? `
+            <button class="btn-forest" onclick="state.revealed=true;render();">
+              Buka Jawaban (Reveal)
+            </button>
+          ` : `
+            <div class="surface-sage" style="display:flex;flex-direction:column;gap:5px;">
+              <span class="tag tag-emerald" style="align-self:flex-start;">JAWABAN &amp; CATATAN</span>
+              <p style="font-size:13px;line-height:1.55;">${c.back}</p>
+            </div>
+
+            <div class="surface-card" style="display:flex;flex-direction:column;gap:6px;">
+              <div class="row-sp">
+                <strong style="font-size:13px;">Skor Ulasan (0–5)</strong>
+                <span class="muted-sm">0–2 Ulang · 3–5 Lancar</span>
+              </div>
+              <div class="score-box-grid">
+                ${[0, 1, 2, 3, 4, 5].map(q => `
+                  <button class="score-num-btn" title="${state.scoreMap[q]}" onclick="submitReviewScore(${q})">${q}</button>
+                `).join('')}
+              </div>
+              <p class="muted-sm" style="text-align:center;margin-top:4px;">
+                0: Ulangi · 1: Berat · 2: Kurang · 3: Cukup · 4: Lancar · 5: Sangat Lancar
+              </p>
+            </div>
+          `}
+        `;
+        return;
+      }
+
+      if (state.tab === 'stats') {
+        headerMount.innerHTML = `
+          <div class="screen-header">
+            <div>
+              <div class="tag tag-emerald">STATS · RINGKASAN</div>
+              <div class="screen-heading" style="margin-top:3px;">Statistik</div>
+            </div>
+            <span class="tag tag-forest">30 Hari</span>
+          </div>
+        `;
+        bodyMount.innerHTML = `
+          <div class="surface-card">
+            <span class="muted-sm" style="font-weight:700;">RETENSI ULASAN</span>
+            <div style="font-family:'Fraunces',serif;font-size:42px;font-weight:700;color:var(--forest);line-height:1.05;margin-top:4px;">
+              91.8%
+            </div>
+            <p class="muted-sm" style="margin-top:4px;">
+              Terulas hari ini: <strong>${state.reviewedToday} kartu</strong> · Streak: <strong>${state.streakDays} hari</strong>.
+            </p>
+          </div>
+
+          <div class="surface-card">
+            <div class="row-sp">
+              <strong style="font-size:13px;">Aktivitas 7 Hari</strong>
+              <span class="muted-sm">Ringan · Lokal</span>
+            </div>
+            <div class="bar-chart-7">
+              ${state.weekBars.map(b => `
+                <div class="bar-col">
+                  <div class="bar-rect" style="height:${b.val}%;"></div>
+                  <span class="bar-lbl">${b.label}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.tab === 'settings') {
+        headerMount.innerHTML = `
+          <div class="screen-header">
+            <div>
+              <div class="tag tag-forest">SETTINGS · PREFERENSI</div>
+              <div class="screen-heading" style="margin-top:3px;">Pengaturan</div>
+            </div>
+            <span class="tag tag-emerald">Tier T3</span>
+          </div>
+        `;
+        bodyMount.innerHTML = `
+          <div class="surface-card" style="display:flex;flex-direction:column;gap:12px;">
+            <div class="row-sp">
+              <div>
+                <div style="font-size:13px;font-weight:700;">Tema Hijau</div>
+                <div class="muted-sm">Mode: ${state.theme === 'light' ? 'Terang (Sage & Forest)' : 'Gelap (Deep Forest)'}</div>
+              </div>
+              <button class="action-pill" onclick="toggleTheme()">Ganti</button>
+            </div>
+            <div class="row-sp">
+              <div>
+                <div style="font-size:13px;font-weight:700;">Bahasa</div>
+                <div class="muted-sm">Dipilih: ${state.language.toUpperCase()} (TD-QF-027)</div>
+              </div>
+              <button class="action-pill" onclick="openOnboarding('language')">Pilih</button>
+            </div>
+          </div>
+
+          <div class="surface-card" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="row-sp">
+              <span class="muted-sm" style="font-weight:700;">Kualitas Rekaman</span>
+              <span class="tag tag-emerald">AAC 64kbps</span>
+            </div>
+            <div class="row-sp">
+              <span class="muted-sm" style="font-weight:700;">Status Penjadwalan</span>
+              <span class="tag tag-amber">Heuristik · TD-023</span>
+            </div>
+          </div>
+
+          <div class="surface-sage" style="display:flex;flex-direction:column;gap:8px;">
+            <button class="btn-ghost-full" onclick="openImportExportModal()">Import / Export Deck (JSON &amp; CSV)</button>
+            <button class="btn-ghost-full" onclick="openTutorialDirect()">Buka Ulang Tutorial (3 Slide)</button>
+          </div>
+        `;
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>

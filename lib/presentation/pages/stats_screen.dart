@@ -5,11 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/repositories/statistics_repository_impl.dart';
+import '../../data/repositories/study_repository_impl.dart';
 
 class StatsScreen extends StatefulWidget {
   final Database? db;
 
-  const StatsScreen({super.key, this.db});
+  /// Perubahan progres Study/restore membuat tab statistik memuat ulang data.
+  final ValueNotifier<int>? refreshListenable;
+
+  const StatsScreen({super.key, this.db, this.refreshListenable});
 
   @override
   State<StatsScreen> createState() => _StatsScreenState();
@@ -18,38 +22,86 @@ class StatsScreen extends StatefulWidget {
 class _StatsScreenState extends State<StatsScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  int _revision = 0;
 
-  static const _tabs = ['Overview', 'Retention', 'Ease Factor', 'Streak'];
+  static const _tabs = [
+    'Overview',
+    'Study',
+    'Retention',
+    'Ease Factor',
+    'Streak',
+  ];
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: _tabs.length, vsync: this);
+    widget.refreshListenable?.addListener(_refreshStats);
+  }
+
+  @override
+  void didUpdateWidget(covariant StatsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshListenable != widget.refreshListenable) {
+      oldWidget.refreshListenable?.removeListener(_refreshStats);
+      widget.refreshListenable?.addListener(_refreshStats);
+    }
   }
 
   @override
   void dispose() {
+    widget.refreshListenable?.removeListener(_refreshStats);
     _tabController.dispose();
     super.dispose();
+  }
+
+  void _refreshStats() {
+    if (mounted) {
+      setState(() => _revision++);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Statistics'),
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: _tabs.map((t) => Tab(text: t)).toList(),
-        ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _OverviewTab(db: widget.db),
-          _RetentionTab(db: widget.db),
-          _EaseFactorTab(db: widget.db),
-          _StreakTab(db: widget.db),
+      body: Column(
+        children: <Widget>[
+          Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: TabBar(
+              controller: _tabController,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              tabs: _tabs.map((String t) => Tab(text: t)).toList(),
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: <Widget>[
+                KeyedSubtree(
+                  key: ValueKey<String>('stats-overview-$_revision'),
+                  child: _OverviewTab(db: widget.db),
+                ),
+                KeyedSubtree(
+                  key: ValueKey<String>('stats-study-$_revision'),
+                  child: _StudyTab(db: widget.db),
+                ),
+                KeyedSubtree(
+                  key: ValueKey<String>('stats-retention-$_revision'),
+                  child: _RetentionTab(db: widget.db),
+                ),
+                KeyedSubtree(
+                  key: ValueKey<String>('stats-ease-$_revision'),
+                  child: _EaseFactorTab(db: widget.db),
+                ),
+                KeyedSubtree(
+                  key: ValueKey<String>('stats-streak-$_revision'),
+                  child: _StreakTab(db: widget.db),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -138,10 +190,7 @@ Widget _buildError({required VoidCallback onRetry}) {
         children: [
           const Icon(Icons.error_outline, size: 48, color: Colors.blueGrey),
           const SizedBox(height: 12),
-          const Text(
-            _errorMessage,
-            textAlign: TextAlign.center,
-          ),
+          const Text(_errorMessage, textAlign: TextAlign.center),
           const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: onRetry,
@@ -163,10 +212,7 @@ Widget _buildEmpty(IconData icon, String message) {
         children: [
           Icon(icon, size: 48, color: Colors.blueGrey),
           const SizedBox(height: 12),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-          ),
+          Text(message, textAlign: TextAlign.center),
         ],
       ),
     ),
@@ -318,7 +364,9 @@ class _DueForecastCard extends StatelessWidget {
                   alignment: BarChartAlignment.spaceAround,
                   maxY: _forecastMaxY(bars),
                   minY: 0,
-                  barGroups: List<BarChartGroupData>.generate(bars.length, (int i) {
+                  barGroups: List<BarChartGroupData>.generate(bars.length, (
+                    int i,
+                  ) {
                     final _ForecastBar bar = bars[i];
                     return BarChartGroupData(
                       x: i,
@@ -373,13 +421,18 @@ class _DueForecastCard extends StatelessWidget {
                   barTouchData: BarTouchData(
                     touchTooltipData: BarTouchTooltipData(
                       getTooltipColor: (_) => scheme.inverseSurface,
-                      getTooltipItem: (BarChartGroupData group, int groupIndex,
-                          BarChartRodData rod, int rodIndex) {
-                        return BarTooltipItem(
-                          '${rod.toY.toInt()} cards',
-                          TextStyle(color: scheme.onInverseSurface),
-                        );
-                      },
+                      getTooltipItem:
+                          (
+                            BarChartGroupData group,
+                            int groupIndex,
+                            BarChartRodData rod,
+                            int rodIndex,
+                          ) {
+                            return BarTooltipItem(
+                              '${rod.toY.toInt()} cards',
+                              TextStyle(color: scheme.onInverseSurface),
+                            );
+                          },
                     ),
                   ),
                 ),
@@ -392,9 +445,7 @@ class _DueForecastCard extends StatelessWidget {
   }
 
   double _forecastMaxY(List<_ForecastBar> bars) {
-    final int maxBar = bars
-        .map((_ForecastBar b) => b.value)
-        .reduce(math.max);
+    final int maxBar = bars.map((_ForecastBar b) => b.value).reduce(math.max);
     if (maxBar <= 0) return 10;
     return (maxBar * 1.2).ceilToDouble();
   }
@@ -440,9 +491,8 @@ class _StreakBadgeCard extends StatelessWidget {
               children: [
                 Text(
                   '${streak.currentStreak}',
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                  style: Theme.of(context).textTheme.headlineMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 Text(
                   'day streak',
@@ -465,6 +515,345 @@ class _StreakBadgeCard extends StatelessWidget {
                 ),
               ],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Study (3-level evaluation) ───────────────────────────────────────────
+
+class _StudyTab extends StatelessWidget {
+  final Database? db;
+
+  const _StudyTab({this.db});
+
+  @override
+  Widget build(BuildContext context) {
+    return _StatsLoader<StudyProgressStats>(
+      db: db,
+      load: (_) => StudyRepositoryImpl(db!).getStats(),
+      isEmpty: (stats) => stats.totalSessions == 0,
+      empty: _buildEmpty(
+        Icons.school_outlined,
+        'Belum ada sesi Study. Mulai dari tab Study untuk melihat sebaran '
+        'evaluasi 3 tingkat.',
+      ),
+      builder: (context, stats) => _StudyStatsBody(stats: stats),
+    );
+  }
+}
+
+class _StudyStatsBody extends StatelessWidget {
+  final StudyProgressStats stats;
+
+  const _StudyStatsBody({required this.stats});
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final int retention = stats.totalSessions == 0
+        ? 0
+        : (((stats.veryStrong + stats.fairlyStrong) / stats.totalSessions) *
+                  100)
+              .round();
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: <Widget>[
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: <Widget>[
+                SizedBox(
+                  width: 92,
+                  height: 92,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: <Widget>[
+                      CircularProgressIndicator(
+                        value: retention / 100,
+                        strokeWidth: 9,
+                        backgroundColor: scheme.surfaceContainerHighest,
+                        color: scheme.primary,
+                      ),
+                      Center(
+                        child: Text(
+                          '$retention%',
+                          style: TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            color: scheme.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 18),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'Retensi Sesi Study',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${stats.totalSessions} sesi · ${stats.activeDays} hari '
+                        'aktif · ${stats.notRemembered} perlu diulang.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.45,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _ScoreDistributionCard(stats: stats),
+        const SizedBox(height: 12),
+        _SessionFrequencyCard(sessions: stats.recentSessions),
+        const SizedBox(height: 12),
+        _WeakItemsCard(items: stats.weakItems),
+      ],
+    );
+  }
+}
+
+class _ScoreDistributionCard extends StatelessWidget {
+  final StudyProgressStats stats;
+
+  const _ScoreDistributionCard({required this.stats});
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final List<_DistributionRow> rows = <_DistributionRow>[
+      _DistributionRow(
+        label: '3 · Sangat Ingat',
+        count: stats.veryStrong,
+        percent: stats.percentOf(stats.veryStrong),
+        color: scheme.primary,
+      ),
+      _DistributionRow(
+        label: '2 · Cukup Ingat',
+        count: stats.fairlyStrong,
+        percent: stats.percentOf(stats.fairlyStrong),
+        color: const Color(0xFFB45309),
+      ),
+      _DistributionRow(
+        label: '1 · Masih Tidak Ingat',
+        count: stats.notRemembered,
+        percent: stats.percentOf(stats.notRemembered),
+        color: const Color(0xFFBE123C),
+      ),
+    ];
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              'Sebaran Evaluasi 3 Tingkat',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 14),
+            for (final _DistributionRow row in rows) ...<Widget>[
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      row.label,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${row.count} · ${row.percent}%',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: row.color,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  minHeight: 8,
+                  value: row.percent / 100,
+                  backgroundColor: scheme.surfaceContainerHighest,
+                  color: row.color,
+                ),
+              ),
+              const SizedBox(height: 13),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DistributionRow {
+  final String label;
+  final int count;
+  final int percent;
+  final Color color;
+
+  const _DistributionRow({
+    required this.label,
+    required this.count,
+    required this.percent,
+    required this.color,
+  });
+}
+
+class _SessionFrequencyCard extends StatelessWidget {
+  final List<StudySessionEntry> sessions;
+
+  const _SessionFrequencyCard({required this.sessions});
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final DateTime today = DateUtils.dateOnly(DateTime.now());
+    final List<int> counts = List<int>.filled(7, 0);
+    for (final StudySessionEntry session in sessions) {
+      final int diff = today
+          .difference(DateUtils.dateOnly(session.createdAt))
+          .inDays;
+      if (diff >= 0 && diff < 7) {
+        counts[6 - diff]++;
+      }
+    }
+    final int maxCount = counts.fold<int>(1, math.max);
+    const List<String> labels = <String>['6', '5', '4', '3', '2', '1', 'K'];
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              'Frekuensi Sesi · 7 Hari',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 110,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  for (int i = 0; i < 7; i++)
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: <Widget>[
+                          Text(
+                            '${counts[i]}',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            height: 6 + (counts[i] / maxCount) * 60,
+                            margin: const EdgeInsets.symmetric(horizontal: 5),
+                            decoration: BoxDecoration(
+                              color: counts[i] == 0
+                                  ? scheme.surfaceContainerHighest
+                                  : scheme.primary,
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(5),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            labels[i],
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WeakItemsCard extends StatelessWidget {
+  final List<StudyWeakItem> items;
+
+  const _WeakItemsCard({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              'Perlu Diulang',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Item dengan evaluasi terakhir “Masih Tidak Ingat”.',
+              style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 10),
+            if (items.isEmpty)
+              Text(
+                'Tidak ada item yang tertinggal. Pertahankan istiqamah.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              )
+            else
+              for (final StudyWeakItem item in items.take(6))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: Icon(Icons.replay, color: scheme.error, size: 20),
+                  title: Text(item.title),
+                  subtitle: Text(
+                    item.surah == null
+                        ? 'Evaluasi terakhir perlu diulang'
+                        : '${item.surah} : ${item.ayah}',
+                  ),
+                ),
           ],
         ),
       ),
@@ -588,23 +977,18 @@ class _RetentionLineChart extends StatelessWidget {
                 final int index = value.round();
                 if (index < 0 || index >= n) return const SizedBox.shrink();
                 final String date = points[index].date;
-                final String label =
-                    date.length >= 10 ? date.substring(5) : date;
+                final String label = date.length >= 10
+                    ? date.substring(5)
+                    : date;
                 return Padding(
                   padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    label,
-                    style: const TextStyle(fontSize: 10),
-                  ),
+                  child: Text(label, style: const TextStyle(fontSize: 10)),
                 );
               },
             ),
           ),
         ),
-        gridData: const FlGridData(
-          show: true,
-          drawVerticalLine: false,
-        ),
+        gridData: const FlGridData(show: true, drawVerticalLine: false),
         borderData: FlBorderData(show: false),
         lineTouchData: LineTouchData(
           enabled: spots.isNotEmpty,
@@ -645,8 +1029,7 @@ class _EaseFactorTab extends StatelessWidget {
     return _StatsLoader<EaseFactorBreakdown>(
       db: db,
       load: (repo) => repo.getEaseFactorBreakdown(),
-      isEmpty: (data) =>
-          data.easy == 0 && data.normal == 0 && data.hard == 0,
+      isEmpty: (data) => data.easy == 0 && data.normal == 0 && data.hard == 0,
       empty: _buildEmpty(Icons.bar_chart, _emptyMessage),
       builder: (context, data) {
         return ListView(
@@ -688,12 +1071,25 @@ class _EaseHistogram extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final List<_EaseBucket> buckets = [
-      _EaseBucket(label: 'Easy', count: breakdown.easy, color: const Color(0xFF2E7D32)),
-      _EaseBucket(label: 'Normal', count: breakdown.normal, color: const Color(0xFFF9A825)),
-      _EaseBucket(label: 'Hard', count: breakdown.hard, color: const Color(0xFFE53935)),
+      _EaseBucket(
+        label: 'Easy',
+        count: breakdown.easy,
+        color: const Color(0xFF2E7D32),
+      ),
+      _EaseBucket(
+        label: 'Normal',
+        count: breakdown.normal,
+        color: const Color(0xFFF9A825),
+      ),
+      _EaseBucket(
+        label: 'Hard',
+        count: breakdown.hard,
+        color: const Color(0xFFE53935),
+      ),
     ];
-    final int maxCount =
-        buckets.map((_EaseBucket b) => b.count).reduce(math.max);
+    final int maxCount = buckets
+        .map((_EaseBucket b) => b.count)
+        .reduce(math.max);
     final double scale = maxCount == 0 ? 1 : 100.0 / maxCount;
 
     return Column(
@@ -754,9 +1150,8 @@ class _EaseBucketRow extends StatelessWidget {
           child: Text(
             '${bucket.count}',
             textAlign: TextAlign.end,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
         ),
       ],
@@ -840,9 +1235,8 @@ class _StreakMetricCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   '$value $unit',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                  style: Theme.of(context).textTheme.headlineSmall
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
               ],
             ),

@@ -1,0 +1,368 @@
+import 'dart:convert';
+
+import 'package:sqflite/sqflite.dart';
+
+import 'study_repository_impl.dart';
+
+class BackupRestoreResult {
+  final int decks;
+  final int cards;
+  final int reviews;
+  final int studySessions;
+  final int studyDecks;
+  final DateTime restoredAt;
+
+  const BackupRestoreResult({
+    required this.decks,
+    required this.cards,
+    required this.reviews,
+    required this.studySessions,
+    required this.studyDecks,
+    required this.restoredAt,
+  });
+}
+
+class BackupValidationException implements Exception {
+  final String message;
+
+  const BackupValidationException(this.message);
+
+  @override
+  String toString() => 'BackupValidationException: $message';
+}
+
+/// Backup penuh data pengguna (deck, kartu, jadwal, review, statistik,
+/// preferensi, dan progres Study) ke JSON.
+///
+/// Prinsip keamanan restore:
+///   - seluruh isi file divalidasi SEBELUM database diubah;
+///   - penggantian data berjalan dalam satu transaksi, sehingga kegagalan
+///     apa pun me-rollback dan data lama tetap utuh.
+class BackupRepositoryImpl {
+  static const String formatName = 'qflow-backup';
+  static const int formatVersion = 2;
+  static const List<String> requiredLists = <String>[
+    'users',
+    'settings',
+    'decks',
+    'cards',
+    'reviews',
+  ];
+  static const List<String> optionalLists = <String>[
+    'statistics',
+    'audio_files',
+    'waveforms',
+    'study_sessions',
+    'study_decks',
+  ];
+
+  final Database _db;
+
+  const BackupRepositoryImpl(this._db);
+
+  Future<String> exportBackupJson() async {
+    // Tabel progres Study bersifat aditif; pastikan ada sebelum membaca agar
+    // backup tetap berhasil pada database yang baru dibuka/uji.
+    await StudyRepositoryImpl(_db).ensureSchema();
+    final Map<String, Object?> data = <String, Object?>{};
+    for (final String table in <String>[...requiredLists, ...optionalLists]) {
+      data[table] = await _db.query(table);
+    }
+    final Map<String, Object?> payload = <String, Object?>{
+      'app': 'Q-Flow',
+      'format': formatName,
+      'version': formatVersion,
+      'schema_version': 1,
+      'exported_at': DateTime.now().toIso8601String(),
+      'data': data,
+    };
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  Future<BackupRestoreResult> restoreFromJson(String jsonString) async {
+    await StudyRepositoryImpl(_db).ensureSchema();
+    final Map<String, dynamic> payload = _decodeAndValidate(jsonString);
+    final Map<String, dynamic> data = payload['data'] as Map<String, dynamic>;
+
+    final List<Map<String, dynamic>> users = _rows(data, 'users');
+    final List<Map<String, dynamic>> settings = _rows(data, 'settings');
+    final List<Map<String, dynamic>> decks = _rows(data, 'decks');
+    final List<Map<String, dynamic>> cards = _rows(data, 'cards');
+    final List<Map<String, dynamic>> reviews = _rows(data, 'reviews');
+    final List<Map<String, dynamic>> statistics = _rows(data, 'statistics');
+    final List<Map<String, dynamic>> audioFiles = _rows(data, 'audio_files');
+    final List<Map<String, dynamic>> waveforms = _rows(data, 'waveforms');
+    final List<Map<String, dynamic>> sessions = _rows(data, 'study_sessions');
+    final List<Map<String, dynamic>> studyDecks = _rows(data, 'study_decks');
+
+    _validateRows(users, settings, decks, cards, reviews, sessions, studyDecks);
+
+    final DateTime now = DateTime.now();
+    await _db.transaction((Transaction txn) async {
+      for (final String table in <String>[
+        'waveforms',
+        'audio_files',
+        'reviews',
+        'statistics',
+        'study_sessions',
+        'study_decks',
+        'cards',
+        'decks',
+        'settings',
+        'users',
+      ]) {
+        await txn.delete(table);
+      }
+
+      await _insertAll(txn, 'users', users);
+      await _insertAll(txn, 'settings', settings);
+      await _insertAll(txn, 'decks', decks);
+      await _insertAll(txn, 'cards', cards);
+      await _insertAll(txn, 'reviews', reviews);
+      await _insertAll(txn, 'statistics', statistics);
+      await _insertAll(txn, 'audio_files', audioFiles);
+      await _insertAll(txn, 'waveforms', waveforms);
+      await _insertAll(txn, 'study_sessions', sessions);
+      await _insertAll(txn, 'study_decks', studyDecks);
+    });
+
+    return BackupRestoreResult(
+      decks: decks.length,
+      cards: cards.length,
+      reviews: reviews.length,
+      studySessions: sessions.length,
+      studyDecks: studyDecks.length,
+      restoredAt: now,
+    );
+  }
+
+  Map<String, dynamic> _decodeAndValidate(String jsonString) {
+    if (jsonString.trim().isEmpty) {
+      throw const BackupValidationException('File backup kosong.');
+    }
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(jsonString);
+    } on FormatException {
+      throw const BackupValidationException('File bukan JSON yang valid.');
+    }
+    if (decoded is! Map<String, dynamic>) {
+      throw const BackupValidationException('Akar JSON harus berupa objek.');
+    }
+    if (decoded['app'] != 'Q-Flow' || decoded['format'] != formatName) {
+      throw const BackupValidationException(
+        'File bukan backup Q-Flow yang dikenali.',
+      );
+    }
+    if (decoded['version'] != formatVersion) {
+      throw BackupValidationException(
+        'Versi backup tidak didukung '
+        '(ditemukan ${decoded['version']}, didukung $formatVersion).',
+      );
+    }
+    final Object? dataValue = decoded['data'];
+    if (dataValue is! Map<String, dynamic>) {
+      throw const BackupValidationException(
+        'Bagian "data" tidak ditemukan atau rusak.',
+      );
+    }
+    for (final String key in requiredLists) {
+      if (dataValue[key] is! List) {
+        throw BackupValidationException('Bagian data.$key wajib berupa array.');
+      }
+    }
+    for (final String key in optionalLists) {
+      if (dataValue.containsKey(key) && dataValue[key] is! List) {
+        throw BackupValidationException('Bagian data.$key tidak valid.');
+      }
+    }
+    if ((dataValue['users'] as List<dynamic>).isEmpty) {
+      throw const BackupValidationException('Backup tidak berisi user.');
+    }
+    if ((dataValue['settings'] as List<dynamic>).isEmpty) {
+      throw const BackupValidationException('Backup tidak berisi settings.');
+    }
+    return decoded;
+  }
+
+  static List<Map<String, dynamic>> _rows(
+    Map<String, dynamic> data,
+    String key,
+  ) {
+    final Object? value = data[key];
+    if (value is! List) {
+      return <Map<String, dynamic>>[];
+    }
+    final List<Map<String, dynamic>> rows = <Map<String, dynamic>>[];
+    for (final Object? item in value) {
+      if (item is! Map<String, dynamic>) {
+        throw BackupValidationException('Baris data.$key tidak valid.');
+      }
+      rows.add(item);
+    }
+    return rows;
+  }
+
+  void _validateRows(
+    List<Map<String, dynamic>> users,
+    List<Map<String, dynamic>> settings,
+    List<Map<String, dynamic>> decks,
+    List<Map<String, dynamic>> cards,
+    List<Map<String, dynamic>> reviews,
+    List<Map<String, dynamic>> sessions,
+    List<Map<String, dynamic>> studyDecks,
+  ) {
+    _requireUniqueIds(users, 'id', 'users');
+    final Set<String> userIds = <String>{};
+    for (final Map<String, dynamic> row in users) {
+      _requireString(row, 'id', 'users');
+      userIds.add(row['id'] as String);
+    }
+
+    _requireUniqueIds(settings, 'id', 'settings');
+    _requireUniqueIds(settings, 'user_id', 'settings');
+    for (final Map<String, dynamic> row in settings) {
+      _requireString(row, 'id', 'settings');
+      _requireString(row, 'user_id', 'settings');
+      if (!userIds.contains(row['user_id'])) {
+        throw const BackupValidationException(
+          'Settings merujuk user yang tidak ada di backup.',
+        );
+      }
+    }
+
+    _requireUniqueIds(decks, 'id', 'decks');
+    final Set<String> deckIds = <String>{};
+    for (final Map<String, dynamic> row in decks) {
+      _requireString(row, 'id', 'decks');
+      _requireString(row, 'user_id', 'decks');
+      _requireString(row, 'name', 'decks');
+      if (!userIds.contains(row['user_id'])) {
+        throw const BackupValidationException(
+          'Deck merujuk user yang tidak ada di backup.',
+        );
+      }
+      deckIds.add(row['id'] as String);
+    }
+
+    _requireUniqueIds(cards, 'id', 'cards');
+    final Set<String> cardIds = <String>{};
+    for (final Map<String, dynamic> row in cards) {
+      _requireString(row, 'id', 'cards');
+      _requireString(row, 'deck_id', 'cards');
+      _requireString(row, 'user_id', 'cards');
+      _requireString(row, 'front_text', 'cards');
+      _requireString(row, 'back_text', 'cards');
+      if (!deckIds.contains(row['deck_id'])) {
+        throw const BackupValidationException(
+          'Kartu merujuk deck yang tidak ada di backup.',
+        );
+      }
+      if (!userIds.contains(row['user_id'])) {
+        throw const BackupValidationException(
+          'Kartu merujuk user yang tidak ada di backup.',
+        );
+      }
+      cardIds.add(row['id'] as String);
+    }
+
+    _requireUniqueIds(reviews, 'id', 'reviews');
+    for (final Map<String, dynamic> row in reviews) {
+      _requireString(row, 'id', 'reviews');
+      _requireString(row, 'card_id', 'reviews');
+      _requireString(row, 'deck_id', 'reviews');
+      _requireString(row, 'user_id', 'reviews');
+      if (!cardIds.contains(row['card_id']) ||
+          !deckIds.contains(row['deck_id'])) {
+        throw const BackupValidationException(
+          'Review merujuk kartu/deck yang tidak ada di backup.',
+        );
+      }
+      if (!userIds.contains(row['user_id'])) {
+        throw const BackupValidationException(
+          'Review merujuk user yang tidak ada di backup.',
+        );
+      }
+      final int? score = (row['score'] as num?)?.toInt();
+      if (score == null || score < 0 || score > 5) {
+        throw const BackupValidationException('Skor review di luar 0..5.');
+      }
+    }
+
+    _requireUniqueIds(sessions, 'id', 'study_sessions');
+    for (final Map<String, dynamic> row in sessions) {
+      _requireString(row, 'id', 'study_sessions');
+      _requireString(row, 'user_id', 'study_sessions');
+      if (!userIds.contains(row['user_id'])) {
+        throw const BackupValidationException(
+          'Sesi Study merujuk user yang tidak ada di backup.',
+        );
+      }
+      final int? score = (row['score'] as num?)?.toInt();
+      if (score == null || score < 1 || score > 3) {
+        throw const BackupValidationException('Skor sesi Study di luar 1..3.');
+      }
+    }
+
+    _requireUniqueIds(studyDecks, 'id', 'study_decks');
+    _requireUniqueIds(studyDecks, 'verse_id', 'study_decks');
+    for (final Map<String, dynamic> row in studyDecks) {
+      _requireString(row, 'id', 'study_decks');
+      _requireString(row, 'user_id', 'study_decks');
+      _requireString(row, 'name', 'study_decks');
+      _requireString(row, 'verse_id', 'study_decks');
+      if (!userIds.contains(row['user_id'])) {
+        throw const BackupValidationException(
+          'Deck murojaah merujuk user yang tidak ada di backup.',
+        );
+      }
+    }
+  }
+
+  static void _requireUniqueIds(
+    List<Map<String, dynamic>> rows,
+    String key,
+    String table,
+  ) {
+    final Set<String> seen = <String>{};
+    for (final Map<String, dynamic> row in rows) {
+      final Object? value = row[key];
+      if (value is! String || value.isEmpty) {
+        continue;
+      }
+      if (!seen.add(value)) {
+        throw BackupValidationException(
+          'Backup memuat $table.$key duplikat: $value.',
+        );
+      }
+    }
+  }
+
+  static void _requireString(
+    Map<String, dynamic> row,
+    String key,
+    String table,
+  ) {
+    final Object? value = row[key];
+    if (value is! String || value.isEmpty) {
+      throw BackupValidationException(
+        'Kolom $table.$key wajib berupa teks tidak kosong.',
+      );
+    }
+  }
+
+  static Future<void> _insertAll(
+    Transaction txn,
+    String table,
+    List<Map<String, dynamic>> rows,
+  ) async {
+    if (rows.isEmpty) {
+      return;
+    }
+    final Batch batch = txn.batch();
+    for (final Map<String, dynamic> row in rows) {
+      batch.insert(table, row, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+    await batch.commit(noResult: true);
+  }
+}

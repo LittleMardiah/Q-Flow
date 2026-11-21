@@ -12,10 +12,7 @@ import 'db_test_utils.dart';
 /// Tanpa pumpAndSettle.
 void main() {
   Future<void> pumpStats(WidgetTester tester, Database? db) async {
-    await pumpRealAsync(
-      tester,
-      MaterialApp(home: StatsScreen(db: db)),
-    );
+    await pumpRealAsync(tester, MaterialApp(home: StatsScreen(db: db)));
   }
 
   Future<void> switchTab(WidgetTester tester, String label) async {
@@ -42,8 +39,9 @@ void main() {
     await realAsync(tester, db.close);
   });
 
-  testWidgets('shows error state with Try again button when db is null',
-      (tester) async {
+  testWidgets('shows error state with Try again button when db is null', (
+    tester,
+  ) async {
     await pumpStats(tester, null);
 
     expect(
@@ -53,8 +51,9 @@ void main() {
     expect(find.text('Try again'), findsOneWidget);
   });
 
-  testWidgets('Overview renders retention rate, forecast and streak cards',
-      (tester) async {
+  testWidgets('Overview renders retention rate, forecast and streak cards', (
+    tester,
+  ) async {
     final Database db = await openTestDbAsync(tester);
     final String today = todayDate();
     await realAsync(tester, () async {
@@ -102,8 +101,57 @@ void main() {
     await realAsync(tester, db.close);
   });
 
-  testWidgets('Retention tab renders daily retention chart card',
-      (tester) async {
+  testWidgets('refreshListenable reloads statistics after data changes', (
+    tester,
+  ) async {
+    final Database db = await openTestDbAsync(tester);
+    final ValueNotifier<int> refresh = ValueNotifier<int>(0);
+    addTearDown(refresh.dispose);
+
+    await pumpRealAsync(
+      tester,
+      MaterialApp(
+        home: StatsScreen(db: db, refreshListenable: refresh),
+      ),
+    );
+    expect(
+      find.text('No review data yet. Start studying to see your progress.'),
+      findsOneWidget,
+    );
+
+    final String today = todayDate();
+    await realAsync(tester, () async {
+      await insertDeck(db, id: 'deck-refresh', name: 'Refresh Deck');
+      await insertCard(
+        db,
+        id: 'refresh-001',
+        deckId: 'deck-refresh',
+        frontText: 'الفجر',
+        backText: 'dawn',
+      );
+      await insertReview(
+        db,
+        id: 'refresh-review',
+        cardId: 'refresh-001',
+        deckId: 'deck-refresh',
+        score: 4,
+        reviewDate: today,
+      );
+    });
+
+    refresh.value++;
+    await tester.pump();
+    await settleAsync(tester);
+
+    expect(find.text('Retention Rate (30 days)'), findsOneWidget);
+    expect(find.text('100.0%'), findsOneWidget);
+
+    await realAsync(tester, db.close);
+  });
+
+  testWidgets('Retention tab renders daily retention chart card', (
+    tester,
+  ) async {
     final Database db = await openTestDbAsync(tester);
     final String today = todayDate();
     await realAsync(tester, () async {
@@ -133,8 +181,9 @@ void main() {
     await realAsync(tester, db.close);
   });
 
-  testWidgets('Streak tab renders current and longest streak metric cards',
-      (tester) async {
+  testWidgets('Streak tab renders current and longest streak metric cards', (
+    tester,
+  ) async {
     final Database db = await openTestDbAsync(tester);
     final String today = todayDate();
     await realAsync(tester, () async {

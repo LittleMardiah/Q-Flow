@@ -73,8 +73,9 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
 
     setState(() => _exporting = true);
     try {
-      final ImportExportUsecase usecase =
-          ImportExportUsecase(ImportExportRepositoryImpl(db));
+      final ImportExportUsecase usecase = ImportExportUsecase(
+        ImportExportRepositoryImpl(db),
+      );
       final bool isCsv = _exportFormat == 'CSV';
       final String content = isCsv
           ? await usecase.exportDeckToCsv(deckId)
@@ -154,12 +155,15 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
 
     setState(() => _importing = true);
     try {
-      final ImportExportRepositoryImpl repository =
-          ImportExportRepositoryImpl(db);
+      final ImportExportRepositoryImpl repository = ImportExportRepositoryImpl(
+        db,
+      );
       final String deckName = _deckNameController.text.trim();
 
-      final String? conflictingDeckId =
-          await repository.findConflictingDeckId(json, deckName);
+      final String? conflictingDeckId = await repository.findConflictingDeckId(
+        json,
+        deckName,
+      );
 
       if (!mounted) {
         return;
@@ -175,8 +179,10 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
         return;
       }
 
-      final ImportExportResult result =
-          await repository.importDeckFromJson(json, deckName);
+      final ImportExportResult result = await repository.importDeckFromJson(
+        json,
+        deckName,
+      );
       if (!mounted) {
         return;
       }
@@ -283,9 +289,8 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
   }
 
   void _showSnack(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -310,10 +315,7 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
           ),
         ),
         body: TabBarView(
-          children: <Widget>[
-            _buildImportTab(),
-            _buildExportTab(),
-          ],
+          children: <Widget>[_buildImportTab(), _buildExportTab()],
         ),
       ),
     );
@@ -326,10 +328,7 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(
-            'Import Deck',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
+          Text('Import Deck', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(
             'Paste an exported Q-Flow deck JSON below. File picker comes in '
@@ -401,34 +400,34 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(
-            'Export Deck',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
+          Text('Export Deck', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 16),
           FutureBuilder<List<_DeckOption>>(
             future: _decksFuture,
             builder:
                 (BuildContext context, AsyncSnapshot<List<_DeckOption>> snap) {
-              final List<_DeckOption> decks = snap.data ?? const <_DeckOption>[];
-              return DropdownButtonFormField<String>(
-                initialValue: _selectedDeckId,
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  labelText: 'Select Deck',
-                ),
-                items: <DropdownMenuItem<String>>[
-                  for (final _DeckOption deck in decks)
-                    DropdownMenuItem<String>(
-                      value: deck.id,
-                      child: Text('${deck.name} (${deck.totalCards} cards)'),
+                  final List<_DeckOption> decks =
+                      snap.data ?? const <_DeckOption>[];
+                  return DropdownButtonFormField<String>(
+                    initialValue: _selectedDeckId,
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                      labelText: 'Select Deck',
                     ),
-                ],
-                onChanged: (String? value) {
-                  setState(() => _selectedDeckId = value);
+                    items: <DropdownMenuItem<String>>[
+                      for (final _DeckOption deck in decks)
+                        DropdownMenuItem<String>(
+                          value: deck.id,
+                          child: Text(
+                            '${deck.name} (${deck.totalCards} cards)',
+                          ),
+                        ),
+                    ],
+                    onChanged: (String? value) {
+                      setState(() => _selectedDeckId = value);
+                    },
+                  );
                 },
-              );
-            },
           ),
           const SizedBox(height: 16),
           Row(
@@ -480,8 +479,8 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
               _exporting
                   ? 'Exporting…'
                   : _exportFormat == 'CSV'
-                      ? 'Download CSV'
-                      : 'Download JSON',
+                  ? 'Download CSV'
+                  : 'Download JSON',
             ),
           ),
         ],

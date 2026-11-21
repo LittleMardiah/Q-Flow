@@ -1,0 +1,538 @@
+import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart';
+
+import '../../../data/corpus/qflow_corpus.dart';
+import '../../../data/corpus/tajwid_catalog.dart';
+import '../../../data/repositories/settings_repository_impl.dart';
+import '../../../data/repositories/study_repository_impl.dart';
+import '../../../domain/entities/settings_model.dart';
+import 'general_search_flow.dart';
+import 'quran_study_flow.dart';
+import 'tajwid_study_flow.dart';
+import 'vocabulary_study_flow.dart';
+
+enum StudyFlow { quran, vocabulary, tajwid, general }
+
+class StudyScreen extends StatefulWidget {
+  final Database? db;
+  final ValueNotifier<SettingsModel>? settingsListenable;
+  final ValueNotifier<StudyFlow?>? flowRequest;
+  final ValueNotifier<int>? restoreListenable;
+  final VoidCallback? onStudyDataChanged;
+
+  const StudyScreen({
+    super.key,
+    this.db,
+    this.settingsListenable,
+    this.flowRequest,
+    this.restoreListenable,
+    this.onStudyDataChanged,
+  });
+
+  @override
+  State<StudyScreen> createState() => _StudyScreenState();
+}
+
+class _StudyScreenState extends State<StudyScreen> {
+  StudyFlow? _flow;
+  SettingsModel _settings = const SettingsModel();
+  StudyProgressStats? _stats;
+  List<StudyDeckEntry> _decks = <StudyDeckEntry>[];
+  bool _loading = true;
+  String? _error;
+
+  StudyRepositoryImpl? get _repository {
+    final Database? db = widget.db;
+    return db == null ? null : StudyRepositoryImpl(db);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _settings = widget.settingsListenable?.value ?? const SettingsModel();
+    widget.settingsListenable?.addListener(_onSettingsChanged);
+    widget.flowRequest?.addListener(_onFlowRequested);
+    widget.restoreListenable?.addListener(_load);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    widget.settingsListenable?.removeListener(_onSettingsChanged);
+    widget.flowRequest?.removeListener(_onFlowRequested);
+    widget.restoreListenable?.removeListener(_load);
+    super.dispose();
+  }
+
+  void _onFlowRequested() {
+    final StudyFlow? requested = widget.flowRequest?.value;
+    if (requested == null || !mounted) {
+      return;
+    }
+    widget.flowRequest?.value = null;
+    _openFlow(requested);
+  }
+
+  void _onSettingsChanged() {
+    final ValueNotifier<SettingsModel>? notifier = widget.settingsListenable;
+    if (notifier != null && mounted) {
+      setState(() => _settings = notifier.value);
+    }
+  }
+
+  Future<void> _load() async {
+    final Database? db = widget.db;
+    if (db == null) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _stats = null;
+        });
+      }
+      return;
+    }
+    try {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+      final SettingsModel loaded = await SettingsRepositoryImpl(db)
+          .getSettings(SettingsRepositoryImpl.defaultUserId);
+      if (widget.settingsListenable != null &&
+          widget.settingsListenable!.value != loaded) {
+        widget.settingsListenable!.value = loaded;
+      }
+      final StudyRepositoryImpl repository = StudyRepositoryImpl(db);
+      await repository.ensureSchema();
+      final StudyProgressStats stats = await repository.getStats();
+      final List<StudyDeckEntry> decks = await repository.getDecks();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _settings = loaded;
+        _stats = stats;
+        _decks = decks;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _loading = false;
+        _error = 'Gagal memuat progres: $e';
+      });
+    }
+  }
+
+  Future<void> _refreshProgress() async {
+    final StudyRepositoryImpl? repository = _repository;
+    if (repository == null) {
+      return;
+    }
+    try {
+      final StudyProgressStats stats = await repository.getStats();
+      if (mounted) {
+        setState(() => _stats = stats);
+      }
+    } catch (_) {
+      // Progres tetap bisa dilanjutkan; kegagalan refresh tidak memblokir sesi.
+    }
+    widget.onStudyDataChanged?.call();
+  }
+
+  Future<void> _refreshDecks() async {
+    final StudyRepositoryImpl? repository = _repository;
+    if (repository == null) {
+      return;
+    }
+    try {
+      final List<StudyDeckEntry> decks = await repository.getDecks();
+      if (mounted) {
+        setState(() => _decks = decks);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _openFlow(StudyFlow flow) async {
+    if (flow == StudyFlow.quran) {
+      await _refreshDecks();
+    }
+    if (mounted) {
+      setState(() => _flow = flow);
+    }
+  }
+
+  Future<void> _openQuranFromSearch() async {
+    await _refreshDecks();
+    if (mounted) {
+      setState(() => _flow = StudyFlow.quran);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (Widget child, Animation<double> animation) {
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0.02, 0),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        );
+      },
+      child: _flow == null ? _buildHub() : _buildFlow(_flow!),
+    );
+  }
+
+  Widget _buildFlow(StudyFlow flow) {
+    void back() {
+      setState(() => _flow = null);
+      _load();
+    }
+
+    switch (flow) {
+      case StudyFlow.quran:
+        return QuranStudyFlow(
+          key: const ValueKey<String>('quran-flow'),
+          db: widget.db,
+          settings: _settings,
+          repository: _repository,
+          studyDecks: _decks,
+          onBack: back,
+          onProgressChanged: _refreshProgress,
+        );
+      case StudyFlow.vocabulary:
+        return VocabularyStudyFlow(
+          key: const ValueKey<String>('vocabulary-flow'),
+          settings: _settings,
+          repository: _repository,
+          onBack: back,
+          onProgressChanged: _refreshProgress,
+        );
+      case StudyFlow.tajwid:
+        return TajwidStudyFlow(
+          key: const ValueKey<String>('tajwid-flow'),
+          db: widget.db,
+          settings: _settings,
+          onBack: back,
+        );
+      case StudyFlow.general:
+        return GeneralSearchFlow(
+          key: const ValueKey<String>('general-flow'),
+          db: widget.db,
+          settings: _settings,
+          repository: _repository,
+          onBack: back,
+          onDeckCreated: () {
+            _refreshDecks();
+            widget.onStudyDataChanged?.call();
+          },
+          onOpenQuran: _openQuranFromSearch,
+        );
+    }
+  }
+
+  Widget _buildHub() {
+    if (_loading) {
+      return const Center(
+        key: ValueKey<String>('study-loading'),
+        child: CircularProgressIndicator(),
+      );
+    }
+    if (_error != null) {
+      return Center(
+        key: const ValueKey<String>('study-error'),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(_error!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final StudyProgressStats? stats = _stats;
+    final int sessions = stats?.totalSessions ?? 0;
+    final int activeDays = stats?.activeDays ?? 0;
+    final int notRemembered = stats?.notRemembered ?? 0;
+    final int retention = sessions == 0
+        ? 0
+        : ((((stats!.veryStrong + stats.fairlyStrong) / sessions) * 100)
+              .round());
+
+    return ListView(
+      key: const ValueKey<String>('study-hub'),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      children: <Widget>[
+        Text(
+          'RUANG BELAJAR UTAMA',
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: scheme.primary, letterSpacing: 0.9),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Mau latihan apa sekarang?',
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Pilih kategori. Semua progres tersimpan offline.',
+          style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: <Color>[
+                scheme.primary,
+                scheme.primary.withValues(alpha: 0.82),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.eco_outlined,
+                    size: 17,
+                    color: scheme.onPrimary.withValues(alpha: 0.9),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '$activeDays hari aktif · $sessions sesi',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onPrimary.withValues(alpha: 0.9),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                sessions == 0
+                    ? 'Mulai satu ayat hari ini.'
+                    : 'Retensi sampel $retention%',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: scheme.onPrimary,
+                  height: 1.2,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                sessions == 0
+                    ? 'Pilih deck di bawah; hasil evaluasi 1–3 akan muncul '
+                          'di Statistik.'
+                    : '$notRemembered bahan perlu diulang. Lanjutkan dengan '
+                          'tenang.',
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.45,
+                  color: scheme.onPrimary.withValues(alpha: 0.86),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        _StudyCategoryCard(
+          icon: '📖',
+          title: 'Deck Quran',
+          description:
+              '30 Juz → Surah → rentang ayat, murottal Qari per ayat, '
+              'warna Tajwid, dan 3 tingkat ingatan.',
+          featured: true,
+          count: '114 surah · 6.236 ayat',
+          onTap: () => _openFlow(StudyFlow.quran),
+        ),
+        _StudyCategoryCard(
+          icon: '🗣️',
+          title: 'Vocabulary',
+          description:
+              'Kosakata Arab per topik dengan filter langsung dan contoh '
+              'kalimat.',
+          count: '${QFlowCorpus.vocabulary.length} kata',
+          onTap: () => _openFlow(StudyFlow.vocabulary),
+        ),
+        _StudyCategoryCard(
+          icon: '🎨',
+          title: 'Tajwid',
+          description:
+              'Jalur pilih ayat atau pilih hukum, mode belajar/tes, audio '
+              'Qari, dan rekam uji. Anotasi bertahap pada ayat terpilih.',
+          count:
+              '${TajwidCatalog.items.length} contoh · '
+              '${TajwidCatalog.laws.length} hukum',
+          onTap: () => _openFlow(StudyFlow.tajwid),
+        ),
+        _StudyCategoryCard(
+          icon: '🔍',
+          title: 'General · Pencarian',
+          description:
+              'Cari kata Indonesia/Arab, buka ayat, lalu jadikan bahan '
+              'murojaah di Deck Quran.',
+          featured: true,
+          count: '${_decks.length} deck murojaah',
+          onTap: () => _openFlow(StudyFlow.general),
+        ),
+        if (stats != null && stats.weakItems.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 10),
+          Text(
+            'PERLU DIULANG',
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: scheme.onSurfaceVariant, letterSpacing: 0.8),
+          ),
+          const SizedBox(height: 6),
+          for (final StudyWeakItem item in stats.weakItems.take(3))
+            Card(
+              margin: const EdgeInsets.only(bottom: 7),
+              child: ListTile(
+                dense: true,
+                leading: Icon(Icons.replay, color: scheme.error, size: 20),
+                title: Text(item.title),
+                subtitle: Text(
+                  item.surah == null
+                      ? 'Evaluasi terakhir: Masih Tidak Ingat'
+                      : '${item.surah} : ${item.ayah} · perlu diulang',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _openFlow(StudyFlow.quran),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+class _StudyCategoryCard extends StatelessWidget {
+  final String icon;
+  final String title;
+  final String description;
+  final String count;
+  final bool featured;
+  final VoidCallback onTap;
+
+  const _StudyCategoryCard({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.count,
+    required this.onTap,
+    this.featured = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      color: featured ? scheme.primaryContainer.withValues(alpha: 0.55) : null,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: scheme.surface.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(icon, style: const TextStyle(fontSize: 21)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          Icons.arrow_forward,
+                          size: 17,
+                          color: scheme.primary,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      description,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.42,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.surface,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        count,
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

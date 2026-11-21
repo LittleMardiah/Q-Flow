@@ -18,24 +18,27 @@ void main() {
         await Directory(tmp.path).delete(recursive: true);
       }
     });
-    const MethodChannel channel =
-        MethodChannel('plugins.flutter.io/path_provider');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-      channel,
-      (MethodCall call) async => tmp.path,
+    const MethodChannel channel = MethodChannel(
+      'plugins.flutter.io/path_provider',
     );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (MethodCall call) async => tmp.path);
     return AudioStorage.create();
   }
 
   group('AudioStorage.getQariAudioPath', () {
-    test('returns correct relative path for given qariId, surah, ayah',
-        () async {
-      final AudioStorage storage = await makeStorage();
-      final String path =
-          storage.getQariAudioPath('qari-001', 'Al-Fatiha', 1);
-      expect(path, p.join('qari_audio', 'qari-001', 'Al-Fatiha_1.aac'));
-    });
+    test(
+      'returns correct relative path for given qariId, surah, ayah',
+      () async {
+        final AudioStorage storage = await makeStorage();
+        final String path = storage.getQariAudioPath(
+          'qari-001',
+          'Al-Fatiha',
+          1,
+        );
+        expect(path, p.join('qari_audio', 'qari-001', 'Al-Fatiha_1.aac'));
+      },
+    );
 
     test('sanitizes illegal characters in surah name', () async {
       final AudioStorage storage = await makeStorage();
@@ -113,21 +116,27 @@ void main() {
   });
 
   group('AudioStorage.getFullAudioPath (safe path)', () {
-    test('returns absolute full path anchored under the documents parent',
-        () async {
-      final AudioStorage storage = await makeStorage();
-      const String relative = 'qari_audio/qari-001/Al-Fatiha_1.aac';
-      final String full = await storage.getFullAudioPath(relative);
-      expect(p.isAbsolute(full), isTrue,
-          reason: 'should be anchored under the app documents directory');
-      expect(full, endsWith(relative));
-      expect(full, isNot(equals(relative)));
-    });
+    test(
+      'returns absolute full path anchored under the documents parent',
+      () async {
+        final AudioStorage storage = await makeStorage();
+        const String relative = 'qari_audio/qari-001/Al-Fatiha_1.aac';
+        final String full = await storage.getFullAudioPath(relative);
+        expect(
+          p.isAbsolute(full),
+          isTrue,
+          reason: 'should be anchored under the app documents directory',
+        );
+        expect(full, endsWith(relative));
+        expect(full, isNot(equals(relative)));
+      },
+    );
 
     test('resolves a nested safe path without throwing', () async {
       final AudioStorage storage = await makeStorage();
       final String full = await storage.getFullAudioPath(
-          'qari_audio/qari-002/An-Nas_114.aac');
+        'qari_audio/qari-002/An-Nas_114.aac',
+      );
       expect(full, endsWith('An-Nas_114.aac'));
     });
   });

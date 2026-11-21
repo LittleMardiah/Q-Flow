@@ -67,7 +67,9 @@ class DatabaseClient {
         await _db.execute(statement);
       } catch (_) {
         final int match = statement.indexOf('CREATE INDEX IF NOT EXISTS');
-        final String rest = statement.substring(match + 'CREATE INDEX IF NOT EXISTS'.length).trim();
+        final String rest = statement
+            .substring(match + 'CREATE INDEX IF NOT EXISTS'.length)
+            .trim();
         final String name = rest.substring(0, rest.indexOf(' '));
         failures.add(name);
       }

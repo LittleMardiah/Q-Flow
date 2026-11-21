@@ -17,6 +17,9 @@ class SettingsModel {
   static const bool defaultAudioAutoplay = true;
   static const int defaultAudioRecordingBitrate = 64;
   static const bool defaultAudioWaveformDisplay = true;
+  static const bool defaultShowTranslation = true;
+  static const double defaultArabicFontSize = 28.0;
+  static const double defaultTranslationFontSize = 14.0;
 
   final String languageCode;
   final String themeMode;
@@ -25,6 +28,9 @@ class SettingsModel {
   final bool audioAutoplay;
   final int audioRecordingBitrate;
   final bool audioWaveformDisplay;
+  final bool showTranslation;
+  final double arabicFontSize;
+  final double translationFontSize;
 
   const SettingsModel({
     this.languageCode = defaultLanguageCode,
@@ -34,6 +40,9 @@ class SettingsModel {
     this.audioAutoplay = defaultAudioAutoplay,
     this.audioRecordingBitrate = defaultAudioRecordingBitrate,
     this.audioWaveformDisplay = defaultAudioWaveformDisplay,
+    this.showTranslation = defaultShowTranslation,
+    this.arabicFontSize = defaultArabicFontSize,
+    this.translationFontSize = defaultTranslationFontSize,
   });
 
   SettingsModel copyWith({
@@ -44,6 +53,9 @@ class SettingsModel {
     bool? audioAutoplay,
     int? audioRecordingBitrate,
     bool? audioWaveformDisplay,
+    bool? showTranslation,
+    double? arabicFontSize,
+    double? translationFontSize,
   }) {
     return SettingsModel(
       languageCode: languageCode ?? this.languageCode,
@@ -51,36 +63,46 @@ class SettingsModel {
       fsrsTargetRetention: fsrsTargetRetention ?? this.fsrsTargetRetention,
       fsrsMaxStability: fsrsMaxStability ?? this.fsrsMaxStability,
       audioAutoplay: audioAutoplay ?? this.audioAutoplay,
-      audioRecordingBitrate: audioRecordingBitrate ?? this.audioRecordingBitrate,
+      audioRecordingBitrate:
+          audioRecordingBitrate ?? this.audioRecordingBitrate,
       audioWaveformDisplay: audioWaveformDisplay ?? this.audioWaveformDisplay,
+      showTranslation: showTranslation ?? this.showTranslation,
+      arabicFontSize: arabicFontSize ?? this.arabicFontSize,
+      translationFontSize: translationFontSize ?? this.translationFontSize,
     );
   }
 
   factory SettingsModel.fromMap(Map<String, Object?> map) {
     return SettingsModel(
-      languageCode:
-          map['language_code'] as String? ?? defaultLanguageCode,
+      languageCode: map['language_code'] as String? ?? defaultLanguageCode,
       themeMode: map['theme_mode'] as String? ?? defaultThemeMode,
       fsrsTargetRetention:
           (map['fsrs_target_retention'] as num?)?.toDouble() ??
-              defaultFsrsTargetRetention,
+          defaultFsrsTargetRetention,
       fsrsMaxStability:
           (map['fsrs_max_stability'] as num?)?.toDouble() ??
-              defaultFsrsMaxStability,
-      audioAutoplay: _readBool(
-        map,
-        const <String>['autoplay_qari_audio', 'audio_autoplay'],
-        defaultAudioAutoplay,
-      ),
+          defaultFsrsMaxStability,
+      audioAutoplay: _readBool(map, const <String>[
+        'autoplay_qari_audio',
+        'audio_autoplay',
+      ], defaultAudioAutoplay),
       audioRecordingBitrate:
           (map['audio_recording_bitrate'] as num?)?.toInt() ??
-              (map['recording_bitrate_kbps'] as num?)?.toInt() ??
-              defaultAudioRecordingBitrate,
-      audioWaveformDisplay: _readBool(
-        map,
-        const <String>['waveform_display_enabled', 'audio_waveform_display'],
-        defaultAudioWaveformDisplay,
-      ),
+          (map['recording_bitrate_kbps'] as num?)?.toInt() ??
+          defaultAudioRecordingBitrate,
+      audioWaveformDisplay: _readBool(map, const <String>[
+        'waveform_display_enabled',
+        'audio_waveform_display',
+      ], defaultAudioWaveformDisplay),
+      showTranslation: _readBool(map, const <String>[
+        'show_translation',
+      ], defaultShowTranslation),
+      arabicFontSize:
+          (map['arabic_font_size'] as num?)?.toDouble() ??
+          defaultArabicFontSize,
+      translationFontSize:
+          (map['translation_font_size'] as num?)?.toDouble() ??
+          defaultTranslationFontSize,
     );
   }
 
@@ -113,6 +135,9 @@ class SettingsModel {
       'audioAutoplay': audioAutoplay,
       'audioRecordingBitrate': audioRecordingBitrate,
       'audioWaveformDisplay': audioWaveformDisplay,
+      'showTranslation': showTranslation,
+      'arabicFontSize': arabicFontSize,
+      'translationFontSize': translationFontSize,
     };
   }
 }

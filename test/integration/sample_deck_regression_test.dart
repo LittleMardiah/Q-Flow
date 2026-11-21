@@ -19,8 +19,9 @@ void main() {
       inMemoryDatabasePath,
       options: OpenDatabaseOptions(singleInstance: false),
     );
-    final String schema =
-        await rootBundle.loadString('migrations/V001_initial_schema.sql');
+    final String schema = await rootBundle.loadString(
+      'migrations/V001_initial_schema.sql',
+    );
     await db.execute(schema);
     await db.execute('PRAGMA foreign_keys = ON');
     await DatabaseInit.createDefaultUser(db, 'T1');
@@ -41,29 +42,31 @@ void main() {
   }
 
   group('DatabaseInit.createSampleDeck', () {
-    test('idempotent: dipanggil dua kali tetap 1 deck aktif + 5 cards',
-        () async {
-      await DatabaseInit.createSampleDeck(db);
-      await DatabaseInit.createSampleDeck(db);
+    test(
+      'idempotent: dipanggil dua kali tetap 1 deck aktif + 5 cards',
+      () async {
+        await DatabaseInit.createSampleDeck(db);
+        await DatabaseInit.createSampleDeck(db);
 
-      expect(await activeSampleDeckCount(), 1);
+        expect(await activeSampleDeckCount(), 1);
 
-      final List<Map<String, Object?>> decks = await db.query(
-        'decks',
-        columns: const <String>['id'],
-        where: 'name = ? AND is_deleted = 0',
-        whereArgs: <Object?>['Vocabulary'],
-      );
-      final String deckId = decks.first['id']! as String;
+        final List<Map<String, Object?>> decks = await db.query(
+          'decks',
+          columns: const <String>['id'],
+          where: 'name = ? AND is_deleted = 0',
+          whereArgs: <Object?>['Vocabulary'],
+        );
+        final String deckId = decks.first['id']! as String;
 
-      final int cardCount = Sqflite.firstIntValue(
-        await db.rawQuery(
-          'SELECT COUNT(*) FROM cards WHERE deck_id = ? AND is_deleted = 0',
-          <Object?>[deckId],
-        ),
-      )!;
-      expect(cardCount, 5);
-    });
+        final int cardCount = Sqflite.firstIntValue(
+          await db.rawQuery(
+            'SELECT COUNT(*) FROM cards WHERE deck_id = ? AND is_deleted = 0',
+            <Object?>[deckId],
+          ),
+        )!;
+        expect(cardCount, 5);
+      },
+    );
 
     test('tidak membuat ulang deck yang sudah di-soft-delete', () async {
       await DatabaseInit.createSampleDeck(db);
@@ -91,8 +94,11 @@ void main() {
 
       await DatabaseInit.createSampleDeck(db);
 
-      expect(await activeSampleDeckCount(), 0,
-          reason: 'deck sample yang dihapus user tidak boleh muncul kembali');
+      expect(
+        await activeSampleDeckCount(),
+        0,
+        reason: 'deck sample yang dihapus user tidak boleh muncul kembali',
+      );
 
       final int allRows = Sqflite.firstIntValue(
         await db.rawQuery(

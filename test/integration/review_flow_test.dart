@@ -33,96 +33,95 @@ void main() {
   });
 
   group('Review Workflow E2E', () {
-    test(
-      'Full review flow: seed data -> fetch due -> review 5 cards '
-      '-> verify FSRS update',
-      () async {
-        final int nowBefore = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-        final String deckId = SeedDatabase.deckQuranId;
+    test('Full review flow: seed data -> fetch due -> review 5 cards '
+        '-> verify FSRS update', () async {
+      final int nowBefore = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final String deckId = SeedDatabase.deckQuranId;
 
-        final List<Card> dueBefore = await reviewService.getDueCards(deckId);
-        expect(dueBefore.length, greaterThanOrEqualTo(5));
+      final List<Card> dueBefore = await reviewService.getDueCards(deckId);
+      expect(dueBefore.length, greaterThanOrEqualTo(5));
 
-        final List<Card> five = dueBefore.take(5).toList();
-        expect(five.length, 5);
+      final List<Card> five = dueBefore.take(5).toList();
+      expect(five.length, 5);
 
-        final ReviewRepositoryImpl repo = ReviewRepositoryImpl(db: db);
-        const List<int> scores = <int>[3, 4, 5, 2, 1];
+      final ReviewRepositoryImpl repo = ReviewRepositoryImpl(db: db);
+      const List<int> scores = <int>[3, 4, 5, 2, 1];
 
-        for (int i = 0; i < five.length; i++) {
-          final Card card = five[i];
-          final int? oldNextReview = card.dueDate == null
-              ? null
-              : (card.dueDate!.millisecondsSinceEpoch ~/ 1000);
+      for (int i = 0; i < five.length; i++) {
+        final Card card = five[i];
+        final int? oldNextReview = card.dueDate == null
+            ? null
+            : (card.dueDate!.millisecondsSinceEpoch ~/ 1000);
 
-          final review = await repo.submitReview(
-            cardId: card.id,
-            userScore: scores[i],
-            textMatchResult: null,
-          );
+        final review = await repo.submitReview(
+          cardId: card.id,
+          userScore: scores[i],
+          textMatchResult: null,
+        );
 
-          expect(review.cardId, card.id);
-          expect(review.fsrsResult.newStability, greaterThan(0));
-          expect(review.fsrsResult.newInterval, greaterThanOrEqualTo(1));
+        expect(review.cardId, card.id);
+        expect(review.fsrsResult.newStability, greaterThan(0));
+        expect(review.fsrsResult.newInterval, greaterThanOrEqualTo(1));
 
-          final List<Map<String, Object?>> rows = await db.query(
-            'cards',
-            where: 'id = ?',
-            whereArgs: <Object?>[card.id],
-          );
-          expect(rows, hasLength(1));
+        final List<Map<String, Object?>> rows = await db.query(
+          'cards',
+          where: 'id = ?',
+          whereArgs: <Object?>[card.id],
+        );
+        expect(rows, hasLength(1));
 
-          final int newNextReview =
-              rows.first['next_review_at_unix']! as int;
+        final int newNextReview = rows.first['next_review_at_unix']! as int;
+        expect(
+          newNextReview,
+          greaterThan(nowBefore),
+          reason:
+              'card ${card.id} next_review_at_unix harus bergerak '
+              'ke masa depan setelah di-review',
+        );
+
+        if (oldNextReview != null) {
           expect(
             newNextReview,
-            greaterThan(nowBefore),
-            reason: 'card ${card.id} next_review_at_unix harus bergerak '
-                'ke masa depan setelah di-review',
+            greaterThan(oldNextReview),
+            reason:
+                'card ${card.id} next_review_at_unix harus bertambah '
+                'dari nilai lama',
           );
-
-          if (oldNextReview != null) {
-            expect(
-              newNextReview,
-              greaterThan(oldNextReview),
-              reason: 'card ${card.id} next_review_at_unix harus bertambah '
-                  'dari nilai lama',
-            );
-          }
         }
+      }
 
-        final List<Map<String, Object?>> deckRows = await db.query(
-          'decks',
-          where: 'id = ?',
-          whereArgs: <Object?>[deckId],
-        );
-        expect(deckRows, hasLength(1));
-        expect(deckRows.first['total_cards'], SeedDatabase.quranDeckCards);
-        expect(
-          deckRows.first['due_cards'],
-          isNotNull,
-          reason: 'deck.due_cards tercatat setelah review',
-        );
-        expect(
-          (deckRows.first['cards_reviewed_today']! as int),
-          5,
-          reason: 'deck.cards_reviewed_today harus berisi review HARI INI '
-              '(5), bukan total historis seluruh deck',
-        );
+      final List<Map<String, Object?>> deckRows = await db.query(
+        'decks',
+        where: 'id = ?',
+        whereArgs: <Object?>[deckId],
+      );
+      expect(deckRows, hasLength(1));
+      expect(deckRows.first['total_cards'], SeedDatabase.quranDeckCards);
+      expect(
+        deckRows.first['due_cards'],
+        isNotNull,
+        reason: 'deck.due_cards tercatat setelah review',
+      );
+      expect(
+        (deckRows.first['cards_reviewed_today']! as int),
+        5,
+        reason:
+            'deck.cards_reviewed_today harus berisi review HARI INI '
+            '(5), bukan total historis seluruh deck',
+      );
 
-        final int reviewCount = Sqflite.firstIntValue(
-          await db.rawQuery(
-            'SELECT COUNT(*) FROM reviews WHERE deck_id = ?',
-            <Object?>[deckId],
-          ),
-        )!;
-        expect(
-          reviewCount,
-          greaterThanOrEqualTo(5),
-          reason: 'reviews table harus bertambah minimal 5 row',
-        );
-      },
-    );
+      final int reviewCount = Sqflite.firstIntValue(
+        await db.rawQuery(
+          'SELECT COUNT(*) FROM reviews WHERE deck_id = ?',
+          <Object?>[deckId],
+        ),
+      )!;
+      expect(
+        reviewCount,
+        greaterThanOrEqualTo(5),
+        reason: 'reviews table harus bertambah minimal 5 row',
+      );
+    });
 
     test('Amortisation triggers when overdue > 50', () async {
       final String deckId = SeedDatabase.deckScienceId;
@@ -182,10 +181,12 @@ void main() {
       expect(rows.first['frozen_until_unix'], isNotNull);
       expect(rows.first['frozen_reason'], 'backlog_amortisation');
 
-      final int expected =
-          nowUnix + ((backlogCount / 20).ceil() * 86400);
-      expect(review.frozenUntilUnix, closeTo(expected, 5),
-          reason: 'frozen_until_unix harus = nowUnix + ceil(overdue/20)*86400');
+      final int expected = nowUnix + ((backlogCount / 20).ceil() * 86400);
+      expect(
+        review.frozenUntilUnix,
+        closeTo(expected, 5),
+        reason: 'frozen_until_unix harus = nowUnix + ceil(overdue/20)*86400',
+      );
 
       final DateTime ref = DateTime.now();
       expect(
@@ -218,9 +219,8 @@ void main() {
           'cards',
           <String, Object?>{
             'next_review_at_unix': target,
-            'next_review_at': DateTime.fromMillisecondsSinceEpoch(
-              target * 1000,
-            ).toIso8601String(),
+            'next_review_at': DateTime.fromMillisecondsSinceEpoch(target * 1000)
+                .toIso8601String(),
             'is_new': 0,
           },
           where: 'id = ?',
@@ -231,8 +231,7 @@ void main() {
       final Card? first = await reviewService.getNextCard(deckId);
 
       expect(first, isNotNull, reason: 'deck harus punya card due');
-      final int firstUnix =
-          first!.dueDate!.millisecondsSinceEpoch ~/ 1000;
+      final int firstUnix = first!.dueDate!.millisecondsSinceEpoch ~/ 1000;
       expect(
         firstUnix,
         closeTo(now + offsets[0], 5),
@@ -256,7 +255,8 @@ void main() {
       expect(
         second!.dueDate!.millisecondsSinceEpoch ~/ 1000,
         closeTo(now + offsets[1], 5),
-        reason: 'setelah card-051 dijadwalkan jauh ke depan, yang tertua berikutnya'
+        reason:
+            'setelah card-051 dijadwalkan jauh ke depan, yang tertua berikutnya'
             ' harus muncul',
       );
     });
@@ -300,7 +300,11 @@ void main() {
             <Object?>['card-001', SeedDatabase.defaultUserId],
           ),
         )!;
-        expect(linked, 1, reason: 'audio_files harus terkait ke card via card_id');
+        expect(
+          linked,
+          1,
+          reason: 'audio_files harus terkait ke card via card_id',
+        );
 
         final int orphan = Sqflite.firstIntValue(
           await db.rawQuery(
@@ -313,47 +317,50 @@ void main() {
       },
     );
 
-    test('saveRecording rejects unknown card and duplicate file path', () async {
-      final AudioRepositoryImpl audioRepo = AudioRepositoryImpl(db: db);
+    test(
+      'saveRecording rejects unknown card and duplicate file path',
+      () async {
+        final AudioRepositoryImpl audioRepo = AudioRepositoryImpl(db: db);
 
-      await expectLater(
-        audioRepo.saveRecording(
-          filePath: '/audio/default-user/does-not-exist/a.aac',
-          cardId: 'card-999',
-          durationMs: 1000,
-          fileSizeBytes: 100,
-        ),
-        throwsA(isA<StateError>()),
-        reason: 'card tidak dikenal harus ditolak (integritas referensial)',
-      );
+        await expectLater(
+          audioRepo.saveRecording(
+            filePath: '/audio/default-user/does-not-exist/a.aac',
+            cardId: 'card-999',
+            durationMs: 1000,
+            fileSizeBytes: 100,
+          ),
+          throwsA(isA<StateError>()),
+          reason: 'card tidak dikenal harus ditolak (integritas referensial)',
+        );
 
-      const String path = '/audio/default-user/card-002/rec1.aac';
-      await audioRepo.saveRecording(
-        filePath: path,
-        cardId: 'card-002',
-        durationMs: 1200,
-        fileSizeBytes: 4096,
-      );
-
-      await expectLater(
-        audioRepo.saveRecording(
+        const String path = '/audio/default-user/card-002/rec1.aac';
+        await audioRepo.saveRecording(
           filePath: path,
           cardId: 'card-002',
-          durationMs: 1300,
+          durationMs: 1200,
           fileSizeBytes: 4096,
-        ),
-        throwsA(isA<Exception>()),
-        reason: 'file_path UNIQUE harus menolak duplikasi recording',
-      );
+        );
 
-      final int count = Sqflite.firstIntValue(
-        await db.rawQuery(
-          'SELECT COUNT(*) FROM audio_files WHERE file_path = ?',
-          <Object?>[path],
-        ),
-      )!;
-      expect(count, 1);
-    });
+        await expectLater(
+          audioRepo.saveRecording(
+            filePath: path,
+            cardId: 'card-002',
+            durationMs: 1300,
+            fileSizeBytes: 4096,
+          ),
+          throwsA(isA<Exception>()),
+          reason: 'file_path UNIQUE harus menolak duplikasi recording',
+        );
+
+        final int count = Sqflite.firstIntValue(
+          await db.rawQuery(
+            'SELECT COUNT(*) FROM audio_files WHERE file_path = ?',
+            <Object?>[path],
+          ),
+        )!;
+        expect(count, 1);
+      },
+    );
   });
 }
 
@@ -363,8 +370,9 @@ Future<Database> _openSeededDatabase() async {
     options: OpenDatabaseOptions(singleInstance: false),
   );
 
-  final String schema = await rootBundle
-      .loadString('migrations/V001_initial_schema.sql');
+  final String schema = await rootBundle.loadString(
+    'migrations/V001_initial_schema.sql',
+  );
   await db.execute(schema);
   await db.execute('PRAGMA foreign_keys = ON');
 

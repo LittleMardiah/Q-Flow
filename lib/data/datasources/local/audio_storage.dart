@@ -47,13 +47,18 @@ class AudioStorage {
     return p.join(base.parent.path, relativePath);
   }
 
-  Future<void> copyAssetToLocal(String assetPath, String localRelativePath) async {
+  Future<void> copyAssetToLocal(
+    String assetPath,
+    String localRelativePath,
+  ) async {
     if (!InputValidator.isSafeRelativePath(localRelativePath)) {
       throw ArgumentError('Unsafe local path: $localRelativePath');
     }
     final Directory base = await _baseDir;
     final String targetParentDir = p.dirname(localRelativePath);
-    final Directory targetDir = Directory(p.join(base.parent.path, targetParentDir));
+    final Directory targetDir = Directory(
+      p.join(base.parent.path, targetParentDir),
+    );
     if (!targetDir.existsSync()) {
       await targetDir.create(recursive: true);
     }

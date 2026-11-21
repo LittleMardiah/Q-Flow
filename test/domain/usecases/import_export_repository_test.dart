@@ -14,32 +14,32 @@ final int _nowUnix = _now.millisecondsSinceEpoch ~/ 1000;
 final String _sourceDeckId = 'deck-export-source';
 
 String get _sampleJson => jsonEncode(<String, Object?>{
-      'format_version': '1.0',
-      'deck_name': 'Surah Al-Fatihah',
-      'deck_description': 'Bagian awal Al-Fatihah',
-      'card_count': 3,
-      'created_at': _nowIso,
-      'cards': <Map<String, Object?>>[
-        <String, Object?>{
-          'front': 'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ',
-          'back': 'In the name of Allah',
-          'qari_id': 'qari-001',
-          'harakat_preserved': true,
-        },
-        <String, Object?>{
-          'front': 'الْحَمْدُ لِلَّهِ',
-          'back': 'All praise is due to Allah',
-          'qari_id': null,
-          'harakat_preserved': true,
-        },
-        <String, Object?>{
-          'front': 'الرَّحْمَنِ',
-          'back': 'The Entirely Merciful',
-          'qari_id': 'qari-001',
-          'harakat_preserved': false,
-        },
-      ],
-    });
+  'format_version': '1.0',
+  'deck_name': 'Surah Al-Fatihah',
+  'deck_description': 'Bagian awal Al-Fatihah',
+  'card_count': 3,
+  'created_at': _nowIso,
+  'cards': <Map<String, Object?>>[
+    <String, Object?>{
+      'front': 'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ',
+      'back': 'In the name of Allah',
+      'qari_id': 'qari-001',
+      'harakat_preserved': true,
+    },
+    <String, Object?>{
+      'front': 'الْحَمْدُ لِلَّهِ',
+      'back': 'All praise is due to Allah',
+      'qari_id': null,
+      'harakat_preserved': true,
+    },
+    <String, Object?>{
+      'front': 'الرَّحْمَنِ',
+      'back': 'The Entirely Merciful',
+      'qari_id': 'qari-001',
+      'harakat_preserved': false,
+    },
+  ],
+});
 
 Future<Database> _openDatabase() async {
   final Database db = await databaseFactory.openDatabase(
@@ -47,8 +47,9 @@ Future<Database> _openDatabase() async {
     options: OpenDatabaseOptions(singleInstance: false),
   );
 
-  final String schema = await rootBundle
-      .loadString('migrations/V001_initial_schema.sql');
+  final String schema = await rootBundle.loadString(
+    'migrations/V001_initial_schema.sql',
+  );
   await db.execute(schema);
   await db.execute('PRAGMA foreign_keys = ON');
 
@@ -116,8 +117,9 @@ void main() {
     test('menghasilkan JSON format_version 1.0 dengan cards [front, back, '
         'qari_id, harakat_preserved]', () async {
       final Database db = await _openDatabase();
-      final dynamic decoded =
-          jsonDecode(await ImportExportRepositoryImpl(db).exportDeckToJson(_sourceDeckId));
+      final dynamic decoded = jsonDecode(
+        await ImportExportRepositoryImpl(db).exportDeckToJson(_sourceDeckId),
+      );
 
       expect(decoded is Map<String, dynamic>, isTrue);
       final Map<String, dynamic> payload = decoded as Map<String, dynamic>;
@@ -149,13 +151,11 @@ void main() {
   group('ImportExportRepositoryImpl.exportDeckToCsv (TD-QF-015)', () {
     test('menghasilkan header CSV + 1 baris per card aktif', () async {
       final Database db = await _openDatabase();
-      final String csv =
-          await ImportExportRepositoryImpl(db).exportDeckToCsv(_sourceDeckId);
+      final String csv = await ImportExportRepositoryImpl(db)
+          .exportDeckToCsv(_sourceDeckId);
 
-      final List<String> lines =
-          csv.trimRight().split('\n');
-      expect(lines.first,
-          'front_text,back_text,qari_id,harakat_preserved');
+      final List<String> lines = csv.trimRight().split('\n');
+      expect(lines.first, 'front_text,back_text,qari_id,harakat_preserved');
       expect(lines, hasLength(4));
 
       expect(lines[1], 'front-text-0,back-text-0,qari-001,1');
@@ -211,34 +211,42 @@ void main() {
         'is_deleted': 0,
       });
 
-      final String csv =
-          await ImportExportRepositoryImpl(db).exportDeckToCsv('deck-csv-escape');
+      final String csv = await ImportExportRepositoryImpl(db)
+          .exportDeckToCsv('deck-csv-escape');
 
-      expect(csv, contains('"front, ""quoted"", line\nbreak"'),
-          reason: 'koma + kutip ganda + newline di-escape RFC 4180 '
-              '(dibungkus kutip, kutip di-double-kan, newline dipertahankan)');
-      expect(csv, contains('"back ""x"" text",qari-001,1'),
-          reason: 'kolom kutip ganda lain juga di-escape (dibungkus kutip)');
-      await db.close();
-    });
-
-    test('export deck yang tidak ada melempar StateError (konsisten JSON)',
-        () async {
-      final Database db = await _openDatabase();
-      await expectLater(
-        ImportExportRepositoryImpl(db).exportDeckToCsv('deck-gone'),
-        throwsStateError,
+      expect(
+        csv,
+        contains('"front, ""quoted"", line\nbreak"'),
+        reason:
+            'koma + kutip ganda + newline di-escape RFC 4180 '
+            '(dibungkus kutip, kutip di-double-kan, newline dipertahankan)',
+      );
+      expect(
+        csv,
+        contains('"back ""x"" text",qari-001,1'),
+        reason: 'kolom kutip ganda lain juga di-escape (dibungkus kutip)',
       );
       await db.close();
     });
+
+    test(
+      'export deck yang tidak ada melempar StateError (konsisten JSON)',
+      () async {
+        final Database db = await _openDatabase();
+        await expectLater(
+          ImportExportRepositoryImpl(db).exportDeckToCsv('deck-gone'),
+          throwsStateError,
+        );
+        await db.close();
+      },
+    );
   });
 
   group('ImportExportRepositoryImpl.importDeckFromJson', () {
-    test('membuat deck baru + cards dengan UUID baru, existed=false',
-        () async {
+    test('membuat deck baru + cards dengan UUID baru, existed=false', () async {
       final Database db = await _openDatabase();
-      final ImportExportResult result =
-          await ImportExportRepositoryImpl(db).importDeckFromJson(_sampleJson, null);
+      final ImportExportResult result = await ImportExportRepositoryImpl(db)
+          .importDeckFromJson(_sampleJson, null);
 
       expect(result.existed, isFalse);
       expect(result.cardsInserted, 3);
@@ -268,38 +276,46 @@ void main() {
       await db.close();
     });
 
-    test('roundtrip: export -> import -> data integrity (harakat preserved)',
-        () async {
-      final Database db = await _openDatabase();
-      final ImportExportRepositoryImpl repo = ImportExportRepositoryImpl(db);
+    test(
+      'roundtrip: export -> import -> data integrity (harakat preserved)',
+      () async {
+        final Database db = await _openDatabase();
+        final ImportExportRepositoryImpl repo = ImportExportRepositoryImpl(db);
 
-      final String json = await repo.exportDeckToJson(_sourceDeckId);
-      final ImportExportResult result = await repo.importDeckFromJson(json, 'Imported Source');
+        final String json = await repo.exportDeckToJson(_sourceDeckId);
+        final ImportExportResult result = await repo.importDeckFromJson(
+          json,
+          'Imported Source',
+        );
 
-      expect(result.cardsInserted, 3);
-      expect(result.existed, isFalse);
+        expect(result.cardsInserted, 3);
+        expect(result.existed, isFalse);
 
-      final List<Map<String, Object?>> cards = await db.query(
-        'cards',
-        where: 'deck_id = ?',
-        whereArgs: <Object?>[result.deckId],
-        orderBy: 'created_at_unix ASC',
-      );
-      expect(cards, hasLength(3));
-      for (int i = 0; i < 3; i++) {
-        expect(cards[i]['front_text'], 'front-text-$i');
-        expect(cards[i]['back_text'], 'back-text-$i');
-        expect(cards[i]['qari_id'], 'qari-001');
-        expect(cards[i]['harakat_preserved'], i.isEven ? 1 : 0,
-            reason: 'harakat_preserved harus dipertahankan');
-      }
-      await db.close();
-    });
+        final List<Map<String, Object?>> cards = await db.query(
+          'cards',
+          where: 'deck_id = ?',
+          whereArgs: <Object?>[result.deckId],
+          orderBy: 'created_at_unix ASC',
+        );
+        expect(cards, hasLength(3));
+        for (int i = 0; i < 3; i++) {
+          expect(cards[i]['front_text'], 'front-text-$i');
+          expect(cards[i]['back_text'], 'back-text-$i');
+          expect(cards[i]['qari_id'], 'qari-001');
+          expect(
+            cards[i]['harakat_preserved'],
+            i.isEven ? 1 : 0,
+            reason: 'harakat_preserved harus dipertahankan',
+          );
+        }
+        await db.close();
+      },
+    );
 
     test('harakat_preserved=false dari JSON dipetakan ke 0', () async {
       final Database db = await _openDatabase();
-      final ImportExportResult result =
-          await ImportExportRepositoryImpl(db).importDeckFromJson(_sampleJson, null);
+      final ImportExportResult result = await ImportExportRepositoryImpl(db)
+          .importDeckFromJson(_sampleJson, null);
 
       final List<Map<String, Object?>> cards = await db.query(
         'cards',
@@ -313,47 +329,63 @@ void main() {
       await db.close();
     });
 
-    test('conflict: deck_name sudah ada -> existed=true, deck baru tetap '
-        'dibuat oleh importDeckFromJson (strategi resolver dipakai screen)',
-        () async {
-      final Database db = await _openDatabase();
-      final ImportExportRepositoryImpl repo = ImportExportRepositoryImpl(db);
+    test(
+      'conflict: deck_name sudah ada -> existed=true, deck baru tetap '
+      'dibuat oleh importDeckFromJson (strategi resolver dipakai screen)',
+      () async {
+        final Database db = await _openDatabase();
+        final ImportExportRepositoryImpl repo = ImportExportRepositoryImpl(db);
 
-      final ImportExportResult first =
-          await repo.importDeckFromJson(_sampleJson, 'Surah Al-Fatihah');
-      expect(first.existed, isFalse);
+        final ImportExportResult first = await repo.importDeckFromJson(
+          _sampleJson,
+          'Surah Al-Fatihah',
+        );
+        expect(first.existed, isFalse);
 
-      final ImportExportResult second =
-          await repo.importDeckFromJson(_sampleJson, 'Surah Al-Fatihah');
-      expect(second.existed, isTrue);
-      expect(second.deckId, isNot(first.deckId));
+        final ImportExportResult second = await repo.importDeckFromJson(
+          _sampleJson,
+          'Surah Al-Fatihah',
+        );
+        expect(second.existed, isTrue);
+        expect(second.deckId, isNot(first.deckId));
 
-      final int deckCount = Sqflite.firstIntValue(
-        await db.rawQuery(
-          "SELECT COUNT(*) FROM decks WHERE name = 'Surah Al-Fatihah'",
-        ),
-      )!;
-      expect(deckCount, 2,
-          reason: 'importDeckFromJson selalu membuat deck baru; strategi '
+        final int deckCount = Sqflite.firstIntValue(
+          await db.rawQuery(
+            "SELECT COUNT(*) FROM decks WHERE name = 'Surah Al-Fatihah'",
+          ),
+        )!;
+        expect(
+          deckCount,
+          2,
+          reason:
+              'importDeckFromJson selalu membuat deck baru; strategi '
               'merge/skip/overwrite di-resolve oleh ImportExportScreen via '
-              'findConflictingDeckId + importDeckMerged/importDeckOverwrite');
-      await db.close();
-    });
+              'findConflictingDeckId + importDeckMerged/importDeckOverwrite',
+        );
+        await db.close();
+      },
+    );
 
-    test('deckName override dipakai, fallback ke payload deck_name bila kosong',
-        () async {
-      final Database db = await _openDatabase();
-      final ImportExportRepositoryImpl repo = ImportExportRepositoryImpl(db);
+    test(
+      'deckName override dipakai, fallback ke payload deck_name bila kosong',
+      () async {
+        final Database db = await _openDatabase();
+        final ImportExportRepositoryImpl repo = ImportExportRepositoryImpl(db);
 
-      final ImportExportResult withName =
-          await repo.importDeckFromJson(_sampleJson, 'Overridden Name');
-      expect(withName.deckName, 'Overridden Name');
+        final ImportExportResult withName = await repo.importDeckFromJson(
+          _sampleJson,
+          'Overridden Name',
+        );
+        expect(withName.deckName, 'Overridden Name');
 
-      final ImportExportResult withoutName =
-          await repo.importDeckFromJson(_sampleJson, '');
-      expect(withoutName.deckName, 'Surah Al-Fatihah');
-      await db.close();
-    });
+        final ImportExportResult withoutName = await repo.importDeckFromJson(
+          _sampleJson,
+          '',
+        );
+        expect(withoutName.deckName, 'Surah Al-Fatihah');
+        await db.close();
+      },
+    );
 
     test('error handling: malformed JSON throws FormatException', () async {
       final Database db = await _openDatabase();
@@ -364,19 +396,24 @@ void main() {
       await db.close();
     });
 
-    test('error handling: JSON root bukan object throws FormatException',
-        () async {
-      final Database db = await _openDatabase();
-      await expectLater(
-        ImportExportRepositoryImpl(db).importDeckFromJson('[1, 2, 3]', null),
-        throwsFormatException,
-      );
-      await db.close();
-    });
+    test(
+      'error handling: JSON root bukan object throws FormatException',
+      () async {
+        final Database db = await _openDatabase();
+        await expectLater(
+          ImportExportRepositoryImpl(db).importDeckFromJson('[1, 2, 3]', null),
+          throwsFormatException,
+        );
+        await db.close();
+      },
+    );
 
     test('error handling: cards bukan array throws FormatException', () async {
       final Database db = await _openDatabase();
-      final String bad = jsonEncode(<String, Object?>{'deck_name': 'X', 'cards': 'nope'});
+      final String bad = jsonEncode(<String, Object?>{
+        'deck_name': 'X',
+        'cards': 'nope',
+      });
       await expectLater(
         ImportExportRepositoryImpl(db).importDeckFromJson(bad, null),
         throwsFormatException,
@@ -386,30 +423,40 @@ void main() {
   });
 
   group('ImportExportRepositoryImpl conflict resolution (TD-QF-016)', () {
-    test('findConflictingDeckId mengembalikan id deck existing saat nama sama',
-        () async {
-      final Database db = await _openDatabase();
-      final ImportExportRepositoryImpl repo = ImportExportRepositoryImpl(db);
+    test(
+      'findConflictingDeckId mengembalikan id deck existing saat nama sama',
+      () async {
+        final Database db = await _openDatabase();
+        final ImportExportRepositoryImpl repo = ImportExportRepositoryImpl(db);
 
-      await repo.importDeckFromJson(_sampleJson, 'Surah Al-Fatihah');
-      final String? existing =
-          await repo.findConflictingDeckId(_sampleJson, 'Surah Al-Fatihah');
-      expect(existing, isNotNull);
+        await repo.importDeckFromJson(_sampleJson, 'Surah Al-Fatihah');
+        final String? existing = await repo.findConflictingDeckId(
+          _sampleJson,
+          'Surah Al-Fatihah',
+        );
+        expect(existing, isNotNull);
 
-      final String? free =
-          await repo.findConflictingDeckId(_sampleJson, 'Fresh Name');
-      expect(free, isNull);
-      await db.close();
-    });
+        final String? free = await repo.findConflictingDeckId(
+          _sampleJson,
+          'Fresh Name',
+        );
+        expect(free, isNull);
+        await db.close();
+      },
+    );
 
     test('merge menambahkan cards ke deck existing tanpa deck baru', () async {
       final Database db = await _openDatabase();
       final ImportExportRepositoryImpl repo = ImportExportRepositoryImpl(db);
 
-      final ImportExportResult first =
-          await repo.importDeckFromJson(_sampleJson, 'Merge Deck');
-      final String? existing =
-          await repo.findConflictingDeckId(_sampleJson, 'Merge Deck');
+      final ImportExportResult first = await repo.importDeckFromJson(
+        _sampleJson,
+        'Merge Deck',
+      );
+      final String? existing = await repo.findConflictingDeckId(
+        _sampleJson,
+        'Merge Deck',
+      );
       expect(existing, first.deckId);
 
       final ImportExportResult merged = await repo.importDeckMerged(
@@ -426,8 +473,7 @@ void main() {
           "SELECT COUNT(*) FROM decks WHERE name = 'Merge Deck' AND is_deleted = 0",
         ),
       )!;
-      expect(deckCount, 1,
-          reason: 'merge tidak boleh membuat deck baru');
+      expect(deckCount, 1, reason: 'merge tidak boleh membuat deck baru');
 
       final int cardCount = Sqflite.firstIntValue(
         await db.rawQuery(
@@ -438,15 +484,18 @@ void main() {
       await db.close();
     });
 
-    test('overwrite soft-delete deck lama (cards + decks) lalu import baru',
-        () async {
+    test('overwrite soft-delete deck lama (cards + decks) lalu import baru', () async {
       final Database db = await _openDatabase();
       final ImportExportRepositoryImpl repo = ImportExportRepositoryImpl(db);
 
-      final ImportExportResult first =
-          await repo.importDeckFromJson(_sampleJson, 'Ow Deck');
-      final String? existing =
-          await repo.findConflictingDeckId(_sampleJson, 'Ow Deck');
+      final ImportExportResult first = await repo.importDeckFromJson(
+        _sampleJson,
+        'Ow Deck',
+      );
+      final String? existing = await repo.findConflictingDeckId(
+        _sampleJson,
+        'Ow Deck',
+      );
       expect(existing, isNotNull);
 
       final ImportExportResult overwritten = await repo.importDeckOverwrite(
@@ -480,16 +529,18 @@ void main() {
       await db.close();
     });
 
-    test('merge dengan deck target yang tidak ada melempar StateError',
-        () async {
-      final Database db = await _openDatabase();
-      final ImportExportRepositoryImpl repo = ImportExportRepositoryImpl(db);
-      await expectLater(
-        repo.importDeckMerged(_sampleJson, 'X', targetDeckId: 'deck-gone'),
-        throwsStateError,
-      );
-      await db.close();
-    });
+    test(
+      'merge dengan deck target yang tidak ada melempar StateError',
+      () async {
+        final Database db = await _openDatabase();
+        final ImportExportRepositoryImpl repo = ImportExportRepositoryImpl(db);
+        await expectLater(
+          repo.importDeckMerged(_sampleJson, 'X', targetDeckId: 'deck-gone'),
+          throwsStateError,
+        );
+        await db.close();
+      },
+    );
   });
 
   group('ImportPreview (usecase helper)', () {
@@ -508,27 +559,31 @@ void main() {
   group('ImportExportUsecase delegation', () {
     test('exportDeckToJson & importDeckFromJson bekerja via usecase', () async {
       final Database db = await _openDatabase();
-      final ImportExportUsecase usecase =
-          ImportExportUsecase(ImportExportRepositoryImpl(db));
+      final ImportExportUsecase usecase = ImportExportUsecase(
+        ImportExportRepositoryImpl(db),
+      );
 
       final String json = await usecase.exportDeckToJson(_sourceDeckId);
 
       await usecase.importDeckFromJson(json, 'Via Usecase');
 
-      final ImportExportResult result =
-          await ImportExportRepositoryImpl(db).importDeckFromJson(_sampleJson, null);
+      final ImportExportResult result = await ImportExportRepositoryImpl(db)
+          .importDeckFromJson(_sampleJson, null);
       expect(result.cardsInserted, 3);
       await db.close();
     });
 
     test('exportDeckToCsv bekerja via usecase', () async {
       final Database db = await _openDatabase();
-      final ImportExportUsecase usecase =
-          ImportExportUsecase(ImportExportRepositoryImpl(db));
+      final ImportExportUsecase usecase = ImportExportUsecase(
+        ImportExportRepositoryImpl(db),
+      );
 
       final String csv = await usecase.exportDeckToCsv(_sourceDeckId);
-      expect(csv.startsWith('front_text,back_text,qari_id,harakat_preserved'),
-          isTrue);
+      expect(
+        csv.startsWith('front_text,back_text,qari_id,harakat_preserved'),
+        isTrue,
+      );
       await db.close();
     });
   });

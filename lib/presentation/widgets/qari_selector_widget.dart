@@ -60,45 +60,49 @@ class _QariSelectorWidgetState extends State<QariSelectorWidget> {
     return SafeArea(
       child: FutureBuilder<List<_QariEntry>>(
         future: _fetchQaris(),
-        builder: (BuildContext context, AsyncSnapshot<List<_QariEntry>> snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const SizedBox(
-              height: 200,
-              child: Center(child: CircularProgressIndicator()),
-            );
-          }
-
-          final List<_QariEntry> qaris = snapshot.data ?? const <_QariEntry>[];
-
-          if (qaris.isEmpty) {
-            return const SizedBox(
-              height: 160,
-              child: Center(child: Text('No qaris available.')),
-            );
-          }
-
-          return RadioGroup<String>(
-            groupValue: _selectedQariId,
-            onChanged: (String? value) {
-              if (value != null) {
-                _selectQari(value);
-              }
-            },
-            child: ListView.separated(
-              shrinkWrap: true,
-              itemCount: qaris.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (BuildContext context, int index) {
-                final _QariEntry qari = qaris[index];
-                return RadioListTile<String>(
-                  title: Text(qari.name),
-                  subtitle: qari.country.isNotEmpty ? Text(qari.country) : null,
-                  value: qari.id,
+        builder:
+            (BuildContext context, AsyncSnapshot<List<_QariEntry>> snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const SizedBox(
+                  height: 200,
+                  child: Center(child: CircularProgressIndicator()),
                 );
-              },
-            ),
-          );
-        },
+              }
+
+              final List<_QariEntry> qaris =
+                  snapshot.data ?? const <_QariEntry>[];
+
+              if (qaris.isEmpty) {
+                return const SizedBox(
+                  height: 160,
+                  child: Center(child: Text('No qaris available.')),
+                );
+              }
+
+              return RadioGroup<String>(
+                groupValue: _selectedQariId,
+                onChanged: (String? value) {
+                  if (value != null) {
+                    _selectQari(value);
+                  }
+                },
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: qaris.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (BuildContext context, int index) {
+                    final _QariEntry qari = qaris[index];
+                    return RadioListTile<String>(
+                      title: Text(qari.name),
+                      subtitle: qari.country.isNotEmpty
+                          ? Text(qari.country)
+                          : null,
+                      value: qari.id,
+                    );
+                  },
+                ),
+              );
+            },
       ),
     );
   }

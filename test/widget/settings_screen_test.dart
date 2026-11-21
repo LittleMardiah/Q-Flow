@@ -36,10 +36,7 @@ void main() {
     expect(find.text('FSRS Settings'), findsOneWidget);
     expect(find.text('90% retention · 36 days'), findsOneWidget);
     expect(find.text('Audio Settings'), findsOneWidget);
-    expect(
-      find.text('64 kbps · Autoplay on · Waveform on'),
-      findsOneWidget,
-    );
+    expect(find.text('64 kbps · Autoplay on · Waveform on'), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('Device Tier'), 150);
     await tester.pump();
@@ -53,8 +50,9 @@ void main() {
     expect(find.text('About Q-Flow'), findsOneWidget);
   });
 
-  testWidgets('Language tile opens modal with 3 options and preview',
-      (tester) async {
+  testWidgets('Language tile opens modal with 3 options and preview', (
+    tester,
+  ) async {
     await pumpSettings(tester);
     await openTile(tester, 'Language');
 
@@ -75,11 +73,12 @@ void main() {
     expect(find.text('Import / Export'), findsOneWidget);
   });
 
-  testWidgets('About Q-Flow opens Coming soon dialog', (tester) async {
+  testWidgets('About Q-Flow shows real app information', (tester) async {
     await pumpSettings(tester);
     await openTile(tester, 'About Q-Flow');
 
-    expect(find.text('Coming soon...'), findsOneWidget);
-    expect(find.text('OK'), findsOneWidget);
+    expect(find.widgetWithText(AlertDialog, 'About Q-Flow'), findsOneWidget);
+    expect(find.textContaining('offline-first'), findsOneWidget);
+    expect(find.text('Tutup'), findsOneWidget);
   });
 }

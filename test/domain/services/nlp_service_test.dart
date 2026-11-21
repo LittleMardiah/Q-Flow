@@ -29,11 +29,14 @@ void main() {
       expect(HarakatStripper.strip(input), expected);
     });
 
-    test('A4: strips SHADDA + FATHA (U+0651 + U+064E): الرَّحْمَٰن -> الرحمن', () {
-      const input = 'الرَّحْمَٰن';
-      const expected = 'الرحمن';
-      expect(HarakatStripper.strip(input), expected);
-    });
+    test(
+      'A4: strips SHADDA + FATHA (U+0651 + U+064E): الرَّحْمَٰن -> الرحمن',
+      () {
+        const input = 'الرَّحْمَٰن';
+        const expected = 'الرحمن';
+        expect(HarakatStripper.strip(input), expected);
+      },
+    );
 
     test('A5: strips SUKUN (U+0652): يَوْم -> يوم', () {
       const input = 'يَوْم';
@@ -92,11 +95,14 @@ void main() {
       expect(HarakatStripper.strip(input), expected);
     });
 
-    test('A15: harakat in mixed Arabic + Latin text: Hello مُحَمَّد -> Hello محمد', () {
-      const input = 'Hello مُحَمَّد';
-      const expected = 'Hello محمد';
-      expect(HarakatStripper.strip(input), expected);
-    });
+    test(
+      'A15: harakat in mixed Arabic + Latin text: Hello مُحَمَّد -> Hello محمد',
+      () {
+        const input = 'Hello مُحَمَّد';
+        const expected = 'Hello محمد';
+        expect(HarakatStripper.strip(input), expected);
+      },
+    );
   });
 
   group('LevenshteinCalculator.distance', () {
@@ -127,11 +133,17 @@ void main() {
 
   group('LevenshteinCalculator.ratio', () {
     test('C1: identical strings have ratio 1.0', () {
-      expect(LevenshteinCalculator.ratio('hello', 'hello'), closeTo(1.0, 0.001));
+      expect(
+        LevenshteinCalculator.ratio('hello', 'hello'),
+        closeTo(1.0, 0.001),
+      );
     });
 
     test('C2: one edit in a 5-char word: hello/hallo = 0.9', () {
-      expect(LevenshteinCalculator.ratio('hello', 'hallo'), closeTo(0.9, 0.001));
+      expect(
+        LevenshteinCalculator.ratio('hello', 'hallo'),
+        closeTo(0.9, 0.001),
+      );
     });
 
     test('C3: completely different words: abc/xyz = 0.5 (low ratio)', () {
@@ -197,10 +209,7 @@ void main() {
 
     test('R2: throws when no expected answer is known', () {
       final repo = ReviewRepositoryImpl();
-      expect(
-        () => repo.validateAnswer('card-X', 'كتاب'),
-        throwsArgumentError,
-      );
+      expect(() => repo.validateAnswer('card-X', 'كتاب'), throwsArgumentError);
     });
   });
 
@@ -215,8 +224,9 @@ void main() {
     });
 
     test('E2: Parse multiple clozes: [France] [Paris]', () {
-      final clozes =
-          ClozeDeletionParser.parse('Country is [France], capital is [Paris]');
+      final clozes = ClozeDeletionParser.parse(
+        'Country is [France], capital is [Paris]',
+      );
       expect(clozes, hasLength(2));
       expect(clozes[0].expectedAnswer, 'France');
       expect(clozes[0].index, 0);
@@ -227,11 +237,14 @@ void main() {
 
   group('ClozeDeletionParser.generatePrompt', () {
     test('E3: Generate prompt with underscores', () {
-      final prompt =
-          ClozeDeletionParser.generatePrompt('The capital is [Paris]');
+      final prompt = ClozeDeletionParser.generatePrompt(
+        'The capital is [Paris]',
+      );
       expect(prompt, 'The capital is _____');
-      expect(ClozeDeletionParser.generatePrompt('[France] [Paris]'),
-          '______ _____');
+      expect(
+        ClozeDeletionParser.generatePrompt('[France] [Paris]'),
+        '______ _____',
+      );
     });
 
     test('E4: No cloze detected', () {
@@ -246,8 +259,10 @@ void main() {
     });
 
     test('E6: extractAnswers returns bracket contents', () {
-      expect(ClozeDeletionParser.extractAnswers('[France] [Paris]'),
-          ['France', 'Paris']);
+      expect(ClozeDeletionParser.extractAnswers('[France] [Paris]'), [
+        'France',
+        'Paris',
+      ]);
     });
   });
 
@@ -261,7 +276,10 @@ void main() {
     });
 
     test('E8: Cloze match validation - incorrect answer', () {
-      final result = ClozeMatcher.matchCloze('London', 'The capital is [Paris]');
+      final result = ClozeMatcher.matchCloze(
+        'London',
+        'The capital is [Paris]',
+      );
       expect(result.isMatch, isFalse);
       expect(result.clozesInCard, 1);
       expect(result.clozesAnswered, 0);
@@ -270,7 +288,9 @@ void main() {
 
     test('E9: Cloze match validation - all clozes must match', () {
       final result = ClozeMatcher.matchCloze(
-          'France Paris', 'Country is [France], capital is [Paris]');
+        'France Paris',
+        'Country is [France], capital is [Paris]',
+      );
       expect(result.isMatch, isTrue);
       expect(result.clozesInCard, 2);
       expect(result.clozesAnswered, 2);

@@ -29,8 +29,10 @@ void main() {
       const int iterations = 100;
       double sum = 0.0;
       for (int i = 0; i < iterations; i++) {
-        final List<double> waveform =
-            List<double>.generate(200, (k) => (math.sin(k / 30.0) + 1) / 2);
+        final List<double> waveform = List<double>.generate(
+          200,
+          (k) => (math.sin(k / 30.0) + 1) / 2,
+        );
         // Simulasi folding / pain (mirip Canvas painting di WaveformPainter).
         for (final double v in waveform) {
           sum += v;
@@ -63,15 +65,22 @@ void main() {
 
       final int growth = _currentRss() - before;
       // Alokasi objek ringan; pertumbuhan > 5MB mengindikasikan kebocoran.
-      expect(growth, lessThan(5 * 1024 * 1024),
-          reason: 'RSS growth ${growth ~/ 1024}KB');
+      expect(
+        growth,
+        lessThan(5 * 1024 * 1024),
+        reason: 'RSS growth ${growth ~/ 1024}KB',
+      );
     });
 
     test('sync drift pipeline (pure) computes under 500ms target', () {
-      final List<double> qari =
-          List<double>.generate(200, (i) => (math.sin(i / 10.0).abs()));
-      final List<double> user =
-          List<double>.generate(200, (i) => (math.sin(i / 10.0).abs()));
+      final List<double> qari = List<double>.generate(
+        200,
+        (i) => (math.sin(i / 10.0).abs()),
+      );
+      final List<double> user = List<double>.generate(
+        200,
+        (i) => (math.sin(i / 10.0).abs()),
+      );
 
       final Stopwatch stopwatch = Stopwatch()..start();
       for (int i = 0; i < 1000; i++) {
@@ -81,16 +90,22 @@ void main() {
 
       final double totalMs = stopwatch.elapsedMilliseconds.toDouble();
       // 1000 iterasi -> total harus jauh di bawah target 500ms per call.
-      expect(totalMs, lessThan(500),
-          reason: 'total ${totalMs.toStringAsFixed(2)}ms for 1000 calls');
+      expect(
+        totalMs,
+        lessThan(500),
+        reason: 'total ${totalMs.toStringAsFixed(2)}ms for 1000 calls',
+      );
     });
 
-    test('WaveformGenerator placeholder returns empty list without allocation', () async {
-      final List<double> result = await WaveformGenerator.generateWaveform(
-        '/nonexistent/file.aac',
-      );
-      expect(result, isEmpty);
-    });
+    test(
+      'WaveformGenerator placeholder returns empty list without allocation',
+      () async {
+        final List<double> result = await WaveformGenerator.generateWaveform(
+          '/nonexistent/file.aac',
+        );
+        expect(result, isEmpty);
+      },
+    );
   });
 }
 

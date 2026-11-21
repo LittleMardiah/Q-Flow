@@ -428,6 +428,9 @@ CREATE TABLE settings (
   language_code TEXT DEFAULT 'id',              -- 'id', 'en', 'ar'
   font_size_scale REAL DEFAULT 1.0,             -- 0.8-1.5
   show_phonetic_hints INTEGER DEFAULT 1,
+  show_translation INTEGER DEFAULT 1,           -- tampilkan terjemahan ayat
+  arabic_font_size REAL DEFAULT 28,             -- px, 22..38
+  translation_font_size REAL DEFAULT 14,        -- px, 12..20
 
   -- Onboarding (F015) - 1 = tutorial/onboarding sudah selesai
   first_run_completed INTEGER DEFAULT 0,

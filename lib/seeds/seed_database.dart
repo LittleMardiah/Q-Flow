@@ -21,13 +21,16 @@ class SeedDatabase {
   static const int scienceDeckCards = 75;
 
   /// Total cards = 50 + 100 + 75 = 225.
-  static const int sampleCardCount = quranDeckCards + englishDeckCards + scienceDeckCards;
+  static const int sampleCardCount =
+      quranDeckCards + englishDeckCards + scienceDeckCards;
 
   static const String qarianHusaryId = 'qari-004';
   static const String qarianShatriId = 'qari-005';
 
   /// Fixture decks (3). Berisi statistik denormalized yang dihitung dari cards.
-  static final List<Map<String, Object?>> sampleDecks = _buildSampleDecks(sampleCards);
+  static final List<Map<String, Object?>> sampleDecks = _buildSampleDecks(
+    sampleCards,
+  );
 
   /// Fixture cards (225) dengan variasi FSRS: new, learning (S 1-7), mature
   /// (S > 30) dan difficulty spread (0.1 / 0.5 / 0.9).
@@ -61,23 +64,38 @@ class SeedDatabase {
 
       final Batch batch = txn.batch();
       for (final Map<String, Object?> qari in sampleQaris) {
-        batch.insert('qaris', qari, conflictAlgorithm: ConflictAlgorithm.ignore);
+        batch.insert(
+          'qaris',
+          qari,
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
       }
       for (final Map<String, Object?> deck in sampleDecks) {
-        batch.insert('decks', deck, conflictAlgorithm: ConflictAlgorithm.ignore);
+        batch.insert(
+          'decks',
+          deck,
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
       }
       for (final Map<String, Object?> card in sampleCards) {
-        batch.insert('cards', card, conflictAlgorithm: ConflictAlgorithm.ignore);
+        batch.insert(
+          'cards',
+          card,
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
       }
       await batch.commit(noResult: true);
     });
 
-    final int deckCount =
-        Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM decks'))!;
-    final int cardCount =
-        Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM cards'))!;
-    final int qariCount =
-        Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM qaris'))!;
+    final int deckCount = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM decks'),
+    )!;
+    final int cardCount = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM cards'),
+    )!;
+    final int qariCount = Sqflite.firstIntValue(
+      await db.rawQuery('SELECT COUNT(*) FROM qaris'),
+    )!;
 
     debugPrint(
       'SeedDatabase: $deckCount decks, $cardCount cards, $qariCount qaris loaded.',
@@ -264,7 +282,9 @@ class SeedDatabase {
         s.newCards++;
       }
       final int? nextReviewUnix = card['next_review_at_unix'] as int?;
-      if (card['is_new'] == 0 && nextReviewUnix != null && nextReviewUnix <= dueCutoff) {
+      if (card['is_new'] == 0 &&
+          nextReviewUnix != null &&
+          nextReviewUnix <= dueCutoff) {
         s.dueCards++;
       }
     }
@@ -315,32 +335,38 @@ class SeedDatabase {
     final List<Map<String, Object?>> cards = <Map<String, Object?>>[];
     int seq = 0;
 
-    cards.addAll(_buildCardsForDeck(
-      deckQuranId,
-      quranDeckCards,
-      seq,
-      now,
-      nowIso,
-      nowUnix,
-    ));
+    cards.addAll(
+      _buildCardsForDeck(
+        deckQuranId,
+        quranDeckCards,
+        seq,
+        now,
+        nowIso,
+        nowUnix,
+      ),
+    );
     seq += quranDeckCards;
-    cards.addAll(_buildCardsForDeck(
-      deckEnglishId,
-      englishDeckCards,
-      seq,
-      now,
-      nowIso,
-      nowUnix,
-    ));
+    cards.addAll(
+      _buildCardsForDeck(
+        deckEnglishId,
+        englishDeckCards,
+        seq,
+        now,
+        nowIso,
+        nowUnix,
+      ),
+    );
     seq += englishDeckCards;
-    cards.addAll(_buildCardsForDeck(
-      deckScienceId,
-      scienceDeckCards,
-      seq,
-      now,
-      nowIso,
-      nowUnix,
-    ));
+    cards.addAll(
+      _buildCardsForDeck(
+        deckScienceId,
+        scienceDeckCards,
+        seq,
+        now,
+        nowIso,
+        nowUnix,
+      ),
+    );
 
     return cards;
   }
@@ -356,9 +382,7 @@ class SeedDatabase {
     final List<Map<String, Object?>> cards = <Map<String, Object?>>[];
     for (int i = 0; i < count; i++) {
       final int seq = startSeq + i + 1;
-      cards.add(
-        _buildSampleCard(seq, deckId, i, now, nowIso, nowUnix),
-      );
+      cards.add(_buildSampleCard(seq, deckId, i, now, nowIso, nowUnix));
     }
     return cards;
   }
@@ -399,7 +423,12 @@ class SeedDatabase {
       lastReviewIso = null;
     } else {
       if (isMature) {
-        const List<double> matureStabilities = <double>[40.0, 60.0, 90.0, 120.0];
+        const List<double> matureStabilities = <double>[
+          40.0,
+          60.0,
+          90.0,
+          120.0,
+        ];
         final int m = cycle - 8;
         stability = matureStabilities[m];
         retention = 0.9 - m * 0.04;
@@ -431,9 +460,8 @@ class SeedDatabase {
       }
 
       lastReviewUnix = nowUnix - (reps + 2) * 86400;
-      lastReviewIso = DateTime.fromMillisecondsSinceEpoch(
-        lastReviewUnix * 1000,
-      ).toIso8601String();
+      lastReviewIso = DateTime.fromMillisecondsSinceEpoch(lastReviewUnix * 1000)
+          .toIso8601String();
     }
 
     final _CardContent content = _contentFor(deckId, indexInDeck);
@@ -600,9 +628,14 @@ class _DeckStats {
   int newCards;
   int dueCards;
 
-  _DeckStats({required this.totalCards, required this.newCards, required this.dueCards});
+  _DeckStats({
+    required this.totalCards,
+    required this.newCards,
+    required this.dueCards,
+  });
 
-  static _DeckStats zero() => _DeckStats(totalCards: 0, newCards: 0, dueCards: 0);
+  static _DeckStats zero() =>
+      _DeckStats(totalCards: 0, newCards: 0, dueCards: 0);
 }
 
 /// Hasil proses seed: jumlah baris per tabel.

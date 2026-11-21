@@ -25,8 +25,7 @@ Card cardFromFixtureRow(Map<String, Object?> row) {
   final String id = row['id'] as String;
   final double stability =
       (row['fsrs_stability_days'] as num?)?.toDouble() ?? 1.0;
-  final double difficulty =
-      (row['fsrs_difficulty'] as num?)?.toDouble() ?? 0.5;
+  final double difficulty = (row['fsrs_difficulty'] as num?)?.toDouble() ?? 0.5;
   final double retention =
       (row['fsrs_retention_prob'] as num?)?.toDouble() ?? 0.95;
   final int repetitions = row['fsrs_reps'] as int? ?? 0;

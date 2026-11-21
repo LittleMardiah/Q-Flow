@@ -81,11 +81,7 @@ class FSRSCalculator {
         break;
     }
 
-    return _clamp(
-      difficulty + delta,
-      _minDifficulty,
-      _maxDifficulty,
-    );
+    return _clamp(difficulty + delta, _minDifficulty, _maxDifficulty);
   }
 
   static double calculateRetention(

@@ -47,9 +47,11 @@ class DatabaseInit {
     // F015: kolom first_run_completed diperkenalkan setelah V001 dirilis.
     // Bagi DB lama (tanpa kolom) tambahkan lewat ALTER TABLE idempotent.
     await _ensureSettingsFirstRunColumn(db);
+    await _ensureStudyDisplayColumns(db);
 
-    final List<Map<String, Object?>> result =
-        await db.rawQuery('PRAGMA integrity_check');
+    final List<Map<String, Object?>> result = await db.rawQuery(
+      'PRAGMA integrity_check',
+    );
     debugPrint('PRAGMA integrity_check: ${result.first.values.first}');
 
     await createDefaultUser(db, deviceTier);
@@ -77,6 +79,27 @@ class DatabaseInit {
       'ADD COLUMN first_run_completed INTEGER NOT NULL DEFAULT 0',
     );
     debugPrint('F015: added settings.first_run_completed via ALTER TABLE');
+  }
+
+  /// Kolom preferensi tampilan Study untuk DB lama. Idempotent.
+  static Future<void> _ensureStudyDisplayColumns(Database db) async {
+    const Map<String, String> columns = <String, String>{
+      'show_translation': 'INTEGER NOT NULL DEFAULT 1',
+      'arabic_font_size': 'REAL NOT NULL DEFAULT 28',
+      'translation_font_size': 'REAL NOT NULL DEFAULT 14',
+    };
+    for (final MapEntry<String, String> entry in columns.entries) {
+      final List<Map<String, Object?>> found = await db.rawQuery(
+        "SELECT name FROM pragma_table_info('settings') WHERE name = ?",
+        <Object?>[entry.key],
+      );
+      if (found.isEmpty) {
+        await db.execute(
+          'ALTER TABLE settings ADD COLUMN ${entry.key} ${entry.value}',
+        );
+        debugPrint('Study display: added settings.${entry.key}');
+      }
+    }
   }
 
   static Future<void> _onCreate(Database db, int version) async {
@@ -269,5 +292,4 @@ class DatabaseInit {
       await batch.commit(noResult: true);
     });
   }
-
 }

@@ -1,0 +1,483 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart';
+
+import '../../../data/repositories/quran_corpus_repository.dart';
+import '../../../data/repositories/study_repository_impl.dart';
+import '../../../domain/entities/qflow_content.dart';
+import '../../../domain/entities/settings_model.dart';
+import '../../widgets/quran_study_widgets.dart';
+import '../../widgets/study_flow_header.dart';
+
+class GeneralSearchFlow extends StatefulWidget {
+  final Database? db;
+  final SettingsModel settings;
+  final StudyRepositoryImpl? repository;
+  final QuranCorpusRepository? corpus;
+  final VoidCallback onBack;
+  final VoidCallback onDeckCreated;
+  final VoidCallback? onOpenQuran;
+
+  const GeneralSearchFlow({
+    super.key,
+    required this.db,
+    required this.settings,
+    required this.repository,
+    this.corpus,
+    required this.onBack,
+    required this.onDeckCreated,
+    this.onOpenQuran,
+  });
+
+  @override
+  State<GeneralSearchFlow> createState() => _GeneralSearchFlowState();
+}
+
+class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
+  static const int _pageSize = 6;
+
+  final TextEditingController _query = TextEditingController(text: 'Allah');
+  late final QuranCorpusRepository _corpus;
+  Timer? _debounce;
+  bool _loading = true;
+  bool _fullCorpus = false;
+  String? _error;
+  int _searchToken = 0;
+  int _page = 1;
+  int _pageCount = 1;
+  int _total = 0;
+  List<QuranVerse> _results = <QuranVerse>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _corpus = widget.corpus ?? QuranCorpusRepository(db: widget.db);
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    await _corpus.initialize();
+    if (!mounted) {
+      return;
+    }
+    _fullCorpus = _corpus.hasFullCorpus;
+    await _search(page: 1);
+  }
+
+  void _onQueryChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 250), () {
+      _search(page: 1);
+    });
+    setState(() => _page = 1);
+  }
+
+  Future<void> _search({required int page}) async {
+    final int token = ++_searchToken;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final QuranSearchPage result = await _corpus.searchPage(
+        _query.text,
+        page: page,
+        pageSize: _pageSize,
+      );
+      if (!mounted || token != _searchToken) {
+        return;
+      }
+      setState(() {
+        _results = result.verses;
+        _total = result.total;
+        _page = result.page;
+        _pageCount = result.pageCount;
+        _loading = false;
+        _fullCorpus = _corpus.hasFullCorpus;
+      });
+    } catch (e) {
+      if (mounted && token == _searchToken) {
+        setState(() {
+          _loading = false;
+          _error = 'Gagal mencari ayat: $e';
+        });
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _query.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openVerse(QuranVerse verse) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (BuildContext context) {
+        final ColorScheme scheme = Theme.of(context).colorScheme;
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            verse.location,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: scheme.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            'Baca & jadikan murojaah',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.05),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: QuranArabicText(
+                    verse: verse,
+                    showTajwid: true,
+                    fontSize: widget.settings.arabicFontSize,
+                    maxHeight: 240,
+                  ),
+                ),
+                if (widget.settings.showTranslation) ...<Widget>[
+                  const SizedBox(height: 12),
+                  Text(
+                    verse.translation,
+                    style: TextStyle(
+                      fontSize: widget.settings.translationFontSize,
+                      height: 1.55,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                QuranAudioButton(db: widget.db, verse: verse),
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: () => _addDeck(verse),
+                  icon: const Icon(Icons.bookmark_add_outlined),
+                  label: const Text('Jadikan Bahan Latihan Quran'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _addDeck(QuranVerse verse) async {
+    final StudyRepositoryImpl? repository = widget.repository;
+    if (repository == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Database tidak tersedia.')),
+        );
+      }
+      return;
+    }
+    try {
+      final StudyDeckEntry deck = await repository.addVerseAsDeck(verse);
+      widget.onDeckCreated();
+      if (!mounted) {
+        return;
+      }
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${deck.name} ditambahkan ke Deck Quran.'),
+          action: widget.onOpenQuran == null
+              ? null
+              : SnackBarAction(
+                  label: 'Buka Deck',
+                  onPressed: widget.onOpenQuran!,
+                ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Gagal menambah deck: $e')));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final List<QuranVerse> visible = _results;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      children: <Widget>[
+        StudyFlowHeader(
+          eyebrow: 'GENERAL · PENCARIAN',
+          title: 'Cari Kata Kunci Al-Qur’an',
+          onBack: widget.onBack,
+        ),
+        if (!_loading && !_fullCorpus) ...<Widget>[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: scheme.errorContainer,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              'Korpus penuh belum termuat; pencarian memakai sampel Juz 1 '
+              'dan Juz 30.',
+              style: TextStyle(fontSize: 11.5, color: scheme.onErrorContainer),
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
+        TextField(
+          controller: _query,
+          onChanged: _onQueryChanged,
+          decoration: InputDecoration(
+            hintText: 'Cari kata kunci (mis. Allah, Pengasih)…',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: IconButton(
+              onPressed: () {
+                _query.clear();
+                _search(page: 1);
+              },
+              icon: const Icon(Icons.close),
+            ),
+          ),
+        ),
+        if (_loading && visible.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 8),
+          const LinearProgressIndicator(minHeight: 2),
+        ],
+        const SizedBox(height: 12),
+        if (_loading && visible.isEmpty)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          )
+        else if (_error != null)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                children: <Widget>[
+                  Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: scheme.error),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () => _search(page: _page),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Coba lagi'),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else if (_query.text.trim().isEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(22),
+              child: Text(
+                'Ketik kata kunci untuk mencari ayat pada korpus lengkap.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: scheme.onSurfaceVariant),
+              ),
+            ),
+          )
+        else if (visible.isEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(22),
+              child: Text(
+                'Kata kunci tidak ditemukan pada korpus lengkap.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: scheme.onSurfaceVariant),
+              ),
+            ),
+          )
+        else
+          for (final QuranVerse verse in visible)
+            Card(
+              margin: const EdgeInsets.only(bottom: 9),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => _openVerse(verse),
+                child: Padding(
+                  padding: const EdgeInsets.all(15),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              verse.location,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: scheme.primary,
+                              ),
+                            ),
+                          ),
+                          const Text(
+                            'Buka Ayat →',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        verse.arabic,
+                        textAlign: TextAlign.right,
+                        textDirection: TextDirection.rtl,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'serif',
+                          fontSize: widget.settings.arabicFontSize - 5,
+                          height: 1.6,
+                        ),
+                      ),
+                      if (widget.settings.showTranslation) ...<Widget>[
+                        const SizedBox(height: 5),
+                        Text.rich(
+                          _highlight(
+                            verse.translation,
+                            _query.text,
+                            scheme,
+                            widget.settings.translationFontSize,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        const SizedBox(height: 6),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _loading || _page <= 1
+                    ? null
+                    : () => _search(page: _page - 1),
+                child: const Text('Hal Prev'),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text(
+                'Hal $_page / $_pageCount · $_total hasil',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _loading || _page >= _pageCount
+                    ? null
+                    : () => _search(page: _page + 1),
+                child: const Text('Hal Next'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          _fullCorpus
+              ? 'Pencarian mencakup teks Arab dan terjemahan pada 114 surah '
+                    '/ 6.236 ayat. Hasil dibatasi per halaman agar tetap ringan.'
+              : 'Pencarian memakai korpus sampel karena aset korpus penuh '
+                    'belum dapat dimuat.',
+          style: TextStyle(
+            fontSize: 11,
+            color: scheme.onSurfaceVariant,
+            height: 1.4,
+          ),
+        ),
+      ],
+    );
+  }
+
+  static TextSpan _highlight(
+    String text,
+    String query,
+    ColorScheme scheme,
+    double fontSize,
+  ) {
+    final TextStyle base = TextStyle(
+      fontSize: fontSize,
+      height: 1.45,
+      color: scheme.onSurfaceVariant,
+    );
+    if (query.trim().isEmpty) {
+      return TextSpan(text: text, style: base);
+    }
+    final RegExp regex = RegExp(
+      RegExp.escape(query.trim()),
+      caseSensitive: false,
+    );
+    final List<InlineSpan> spans = <InlineSpan>[];
+    int cursor = 0;
+    for (final RegExpMatch match in regex.allMatches(text)) {
+      if (match.start > cursor) {
+        spans.add(TextSpan(text: text.substring(cursor, match.start)));
+      }
+      spans.add(
+        TextSpan(
+          text: text.substring(match.start, match.end),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+      );
+      cursor = match.end;
+    }
+    if (cursor < text.length) {
+      spans.add(TextSpan(text: text.substring(cursor)));
+    }
+    return TextSpan(style: base, children: spans);
+  }
+}

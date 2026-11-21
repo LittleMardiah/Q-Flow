@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart';
 import '../../data/datasources/local/database_init.dart';
 import '../../data/repositories/settings_repository_impl.dart';
 import '../../domain/entities/settings_model.dart';
+import '../navigation/qflow_route.dart';
 import '../widgets/main_scaffold.dart';
 
 /// F015: Tutorial 3 slide (first run).
@@ -28,7 +29,8 @@ class _TutorialScreenState extends State<TutorialScreen> {
       icon: Icons.school_outlined,
       color: Color(0xFF2E7D32),
       title: 'Organize Your Study',
-      body: 'Create decks for anything you want to memorize — Quran, '
+      body:
+          'Create decks for anything you want to memorize — Quran, '
           'vocabulary, and more. Each deck groups cards by topic.',
       feature: 'Deck creation',
     ),
@@ -36,15 +38,18 @@ class _TutorialScreenState extends State<TutorialScreen> {
       icon: Icons.psychology_outlined,
       color: Color(0xFF1565C0),
       title: 'Smart Review Scheduling',
-      body: 'Q-Flow uses the FSRS algorithm to schedule reviews at the '
-          'perfect time, maximizing long-term retention with minimal effort.',
-      feature: 'FSRS spaced repetition',
+      body:
+          'Q-Flow schedules reviews adaptively so each session stays '
+          'light. Scheduling is currently heuristic (TD-QF-023), not a '
+          'full FSRS-4.5 implementation.',
+      feature: 'Adaptive scheduling · heuristic',
     ),
     _Slide(
       icon: Icons.graphic_eq,
       color: Color(0xFFE65100),
       title: 'Audio Murojaah',
-      body: 'Listen to Qari recitations and record your own voice. '
+      body:
+          'Listen to Qari recitations and record your own voice. '
           'Q-Flow syncs your audio with the text automatically.',
       feature: 'Playback + recording',
     ),
@@ -79,11 +84,9 @@ class _TutorialScreenState extends State<TutorialScreen> {
       return;
     }
     await Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (_) => MainScaffold(
-          db: db,
-          onSettingsChanged: widget.onSettingsChanged,
-        ),
+      QFlowPageRoute<void>(
+        builder: (_) =>
+            MainScaffold(db: db, onSettingsChanged: widget.onSettingsChanged),
       ),
     );
   }
@@ -96,8 +99,8 @@ class _TutorialScreenState extends State<TutorialScreen> {
     }
     _pageController.animateToPage(
       next,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeInOut,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
     );
   }
 

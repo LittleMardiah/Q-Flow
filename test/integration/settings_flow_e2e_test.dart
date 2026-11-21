@@ -18,51 +18,59 @@ void main() {
   databaseFactory = databaseFactoryFfi;
 
   group('Settings workflow E2E', () {
-    test('update multi-setting mempersist ke tabel benar (settings vs users)',
-        () async {
-      final Database db = await _openSeededDatabase();
-      final SettingsRepositoryImpl repo = SettingsRepositoryImpl(db);
-      const String userId = SettingsRepositoryImpl.defaultUserId;
+    test(
+      'update multi-setting mempersist ke tabel benar (settings vs users)',
+      () async {
+        final Database db = await _openSeededDatabase();
+        final SettingsRepositoryImpl repo = SettingsRepositoryImpl(db);
+        const String userId = SettingsRepositoryImpl.defaultUserId;
 
-      await repo.updateSetting(userId, 'languageCode', 'en');
-      await repo.updateSetting(userId, 'themeMode', 'dark');
-      await repo.updateSetting(userId, 'fsrsTargetRetention', 0.85);
-      await repo.updateSetting(userId, 'audioAutoplay', false);
-      await repo.updateSetting(userId, 'audioRecordingBitrate', 128);
-      await repo.updateSetting(userId, 'audioWaveformDisplay', false);
+        await repo.updateSetting(userId, 'languageCode', 'en');
+        await repo.updateSetting(userId, 'themeMode', 'dark');
+        await repo.updateSetting(userId, 'fsrsTargetRetention', 0.85);
+        await repo.updateSetting(userId, 'audioAutoplay', false);
+        await repo.updateSetting(userId, 'audioRecordingBitrate', 128);
+        await repo.updateSetting(userId, 'audioWaveformDisplay', false);
 
-      final SettingsModel settings = await repo.getSettings(userId);
-      expect(settings.languageCode, 'en');
-      expect(settings.themeMode, 'dark');
-      expect(settings.fsrsTargetRetention, 0.85);
-      expect(settings.audioAutoplay, isFalse);
-      expect(settings.audioRecordingBitrate, 128);
-      expect(settings.audioWaveformDisplay, isFalse);
+        final SettingsModel settings = await repo.getSettings(userId);
+        expect(settings.languageCode, 'en');
+        expect(settings.themeMode, 'dark');
+        expect(settings.fsrsTargetRetention, 0.85);
+        expect(settings.audioAutoplay, isFalse);
+        expect(settings.audioRecordingBitrate, 128);
+        expect(settings.audioWaveformDisplay, isFalse);
 
-      final List<Map<String, Object?>> settingsRows = await db.query(
-        'settings',
-        columns: const <String>['language_code', 'theme_mode', 'autoplay_qari_audio'],
-        where: 'user_id = ?',
-        whereArgs: <Object?>[userId],
-      );
-      expect(settingsRows.first['language_code'], 'en');
-      expect(settingsRows.first['theme_mode'], 'dark');
-      expect(settingsRows.first['autoplay_qari_audio'], 0);
+        final List<Map<String, Object?>> settingsRows = await db.query(
+          'settings',
+          columns: const <String>[
+            'language_code',
+            'theme_mode',
+            'autoplay_qari_audio',
+          ],
+          where: 'user_id = ?',
+          whereArgs: <Object?>[userId],
+        );
+        expect(settingsRows.first['language_code'], 'en');
+        expect(settingsRows.first['theme_mode'], 'dark');
+        expect(settingsRows.first['autoplay_qari_audio'], 0);
 
-      final List<Map<String, Object?>> userRows = await db.query(
-        'users',
-        columns: const <String>['recording_bitrate_kbps', 'waveform_display_enabled'],
-        where: 'id = ?',
-        whereArgs: <Object?>[userId],
-      );
-      expect(userRows.first['recording_bitrate_kbps'], 128);
-      expect(userRows.first['waveform_display_enabled'], 0);
+        final List<Map<String, Object?>> userRows = await db.query(
+          'users',
+          columns: const <String>[
+            'recording_bitrate_kbps',
+            'waveform_display_enabled',
+          ],
+          where: 'id = ?',
+          whereArgs: <Object?>[userId],
+        );
+        expect(userRows.first['recording_bitrate_kbps'], 128);
+        expect(userRows.first['waveform_display_enabled'], 0);
 
-      await db.close();
-    });
+        await db.close();
+      },
+    );
 
-    test('update setting audio di tabel users menggeser updated_at',
-        () async {
+    test('update setting audio di tabel users menggeser updated_at', () async {
       final Database db = await _openSeededDatabase();
       final SettingsRepositoryImpl repo = SettingsRepositoryImpl(db);
       const String userId = SettingsRepositoryImpl.defaultUserId;
@@ -89,15 +97,15 @@ void main() {
       expect(
         rows.first['updated_at_unix']! as int,
         greaterThan(1),
-        reason: 'kolom audio users harus menggeser updated_at_unix '
+        reason:
+            'kolom audio users harus menggeser updated_at_unix '
             '(fix audit 2026-11-20)',
       );
 
       await db.close();
     });
 
-    test('settings bertahan melewati restart (file DB dibuka ulang)',
-        () async {
+    test('settings bertahan melewati restart (file DB dibuka ulang)', () async {
       final String path =
           '${Directory.systemTemp.path}${Platform.pathSeparator}'
           'qflow_settings_e2e_${DateTime.now().millisecondsSinceEpoch}.db';
@@ -115,15 +123,22 @@ void main() {
           path,
           options: OpenDatabaseOptions(singleInstance: false),
         );
-        final SettingsRepositoryImpl reopenedRepo =
-            SettingsRepositoryImpl(reopened);
-        final SettingsModel restored =
-            await reopenedRepo.getSettings(userId);
-        expect(restored.themeMode, 'auto',
-            reason: 'theme_mode harus persist setelah DB dibuka ulang');
-        expect(restored.audioRecordingBitrate, 96,
-            reason: 'recording_bitrate_kbps (tabel users) harus persist '
-                'setelah DB dibuka ulang');
+        final SettingsRepositoryImpl reopenedRepo = SettingsRepositoryImpl(
+          reopened,
+        );
+        final SettingsModel restored = await reopenedRepo.getSettings(userId);
+        expect(
+          restored.themeMode,
+          'auto',
+          reason: 'theme_mode harus persist setelah DB dibuka ulang',
+        );
+        expect(
+          restored.audioRecordingBitrate,
+          96,
+          reason:
+              'recording_bitrate_kbps (tabel users) harus persist '
+              'setelah DB dibuka ulang',
+        );
         expect(restored.languageCode, SettingsModel.defaultLanguageCode);
         await reopened.close();
       } finally {
@@ -155,8 +170,9 @@ Future<Database> _openSeededFileDatabase(String path) async {
 }
 
 Future<void> _execSchemaAndSeed(Database db) async {
-  final String schema =
-      await rootBundle.loadString('migrations/V001_initial_schema.sql');
+  final String schema = await rootBundle.loadString(
+    'migrations/V001_initial_schema.sql',
+  );
   await db.execute(schema);
   await db.execute('PRAGMA foreign_keys = ON');
   await DatabaseInit.createDefaultUser(db, 'T1');

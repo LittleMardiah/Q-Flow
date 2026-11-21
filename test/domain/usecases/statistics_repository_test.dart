@@ -81,8 +81,7 @@ void main() {
     await db.close();
   });
 
-  DateTime daysAgo(int days) =>
-      DateTime.now().subtract(Duration(days: days));
+  DateTime daysAgo(int days) => DateTime.now().subtract(Duration(days: days));
 
   int toUnix(DateTime dt) => dt.millisecondsSinceEpoch ~/ 1000;
 
@@ -220,9 +219,18 @@ void main() {
     test('gap [day1, day2, day4, day5] -> current streak 2', () async {
       final now = DateTime.now();
       await insertReview(score: 4, reviewDate: now);
-      await insertReview(score: 4, reviewDate: now.subtract(const Duration(days: 1)));
-      await insertReview(score: 4, reviewDate: now.subtract(const Duration(days: 3)));
-      await insertReview(score: 4, reviewDate: now.subtract(const Duration(days: 4)));
+      await insertReview(
+        score: 4,
+        reviewDate: now.subtract(const Duration(days: 1)),
+      );
+      await insertReview(
+        score: 4,
+        reviewDate: now.subtract(const Duration(days: 3)),
+      );
+      await insertReview(
+        score: 4,
+        reviewDate: now.subtract(const Duration(days: 4)),
+      );
 
       final result = await repo.getDailyStreak();
       expect(result.currentStreak, 2);
@@ -284,37 +292,39 @@ void main() {
       expect(forecast.dueToday, 0);
     });
 
-    test('suspended cards and soft-deleted decks excluded from forecast',
-        () async {
-      final nowUnix = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    test(
+      'suspended cards and soft-deleted decks excluded from forecast',
+      () async {
+        final nowUnix = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-      await db.insert('cards', {
-        'id': 'c-suspended',
-        'deck_id': 'deck-1',
-        'next_review_at_unix': nowUnix - 100,
-        'is_suspended': 1,
-      });
-      await db.insert('decks', {
-        'id': 'deck-deleted',
-        'user_id': 'default-user',
-        'name': 'Deleted Deck',
-        'is_deleted': 1,
-      });
-      await db.insert('cards', {
-        'id': 'c-in-deleted-deck',
-        'deck_id': 'deck-deleted',
-        'next_review_at_unix': nowUnix - 100,
-      });
-      await db.insert('cards', {
-        'id': 'c-soft-deleted',
-        'deck_id': 'deck-1',
-        'next_review_at_unix': nowUnix - 100,
-        'is_deleted': 1,
-      });
+        await db.insert('cards', {
+          'id': 'c-suspended',
+          'deck_id': 'deck-1',
+          'next_review_at_unix': nowUnix - 100,
+          'is_suspended': 1,
+        });
+        await db.insert('decks', {
+          'id': 'deck-deleted',
+          'user_id': 'default-user',
+          'name': 'Deleted Deck',
+          'is_deleted': 1,
+        });
+        await db.insert('cards', {
+          'id': 'c-in-deleted-deck',
+          'deck_id': 'deck-deleted',
+          'next_review_at_unix': nowUnix - 100,
+        });
+        await db.insert('cards', {
+          'id': 'c-soft-deleted',
+          'deck_id': 'deck-1',
+          'next_review_at_unix': nowUnix - 100,
+          'is_deleted': 1,
+        });
 
-      final forecast = await repo.getDueCardsForecast();
-      expect(forecast.dueToday, 0);
-    });
+        final forecast = await repo.getDueCardsForecast();
+        expect(forecast.dueToday, 0);
+      },
+    );
   });
 
   // ─── daily_study_minutes_trend ─────────────────────────────────────────

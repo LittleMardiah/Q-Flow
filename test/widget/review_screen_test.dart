@@ -44,9 +44,7 @@ void main() {
   }) async {
     await tester.tap(finder);
     await tester.pump();
-    await tester.runAsync(
-      () => Future<void>.delayed(dwell),
-    );
+    await tester.runAsync(() => Future<void>.delayed(dwell));
     await tester.pump(settle);
   }
 
@@ -75,17 +73,13 @@ void main() {
     Duration dwell = const Duration(milliseconds: 150),
   }) async {
     for (int i = 0; i < rounds; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(dwell),
-      );
+      await tester.runAsync(() => Future<void>.delayed(dwell));
       await tester.pump(const Duration(milliseconds: 50));
     }
   }
 
-  final int overdue =
-      DateTime.now().millisecondsSinceEpoch ~/ 1000 - 86400;
-  final int future =
-      DateTime.now().millisecondsSinceEpoch ~/ 1000 + 86400 * 5;
+  final int overdue = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 86400;
+  final int future = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 86400 * 5;
 
   testWidgets('shows due card front text and Reveal button', (tester) async {
     final Database db = await openTestDbAsync(tester);
@@ -110,8 +104,9 @@ void main() {
     await realAsync(tester, db.close);
   });
 
-  testWidgets('Reveal Answer shows back text and score buttons',
-      (tester) async {
+  testWidgets('Reveal Answer shows back text and score buttons', (
+    tester,
+  ) async {
     final Database db = await openTestDbAsync(tester);
     await realAsync(tester, () async {
       await insertDeck(db, id: deckId, name: deckName, totalCards: 1);
@@ -140,8 +135,9 @@ void main() {
     await realAsync(tester, db.close);
   });
 
-  testWidgets('submitting a score saves review and loads next state',
-      (tester) async {
+  testWidgets('submitting a score saves review and loads next state', (
+    tester,
+  ) async {
     final Database db = await openTestDbAsync(tester);
     await realAsync(tester, () async {
       await insertDeck(db, id: deckId, name: deckName, totalCards: 1);
@@ -180,8 +176,9 @@ void main() {
     await realAsync(tester, db.close);
   });
 
-  testWidgets('frozen card shows Force Review and can be force-reviewed',
-      (tester) async {
+  testWidgets('frozen card shows Force Review and can be force-reviewed', (
+    tester,
+  ) async {
     final Database db = await openTestDbAsync(tester);
     await realAsync(tester, () async {
       await insertDeck(db, id: deckId, name: deckName, totalCards: 1);
@@ -216,8 +213,7 @@ void main() {
   });
 
   group('QariPlaybackWidget (mock audio repository)', () {
-    testWidgets('shows loading then error when audio missing',
-        (tester) async {
+    testWidgets('shows loading then error when audio missing', (tester) async {
       final _FakeAudioRepository repo = _FakeAudioRepository();
       addTearDown(_closeRepoStreams);
 
@@ -285,67 +281,66 @@ void main() {
   });
 
   group('ReviewScreen qari + recording integration', () {
-    testWidgets('Qari selector: selecting qari persists and opens recording UI',
-        (tester) async {
-      final Directory tmp = await createTempAsync(tester);
-      addTearDown(() async {
-        await tester.runAsync(() async {
-          if (Directory(tmp.path).existsSync()) {
-            await Directory(tmp.path).delete(recursive: true);
-          }
+    testWidgets(
+      'Qari selector: selecting qari persists and opens recording UI',
+      (tester) async {
+        final Directory tmp = await createTempAsync(tester);
+        addTearDown(() async {
+          await tester.runAsync(() async {
+            if (Directory(tmp.path).existsSync()) {
+              await Directory(tmp.path).delete(recursive: true);
+            }
+          });
         });
-      });
-      _mockPathProvider(tester, tmp.path);
+        _mockPathProvider(tester, tmp.path);
 
-      final Database db = await openTestDbAsync(tester);
-      await realAsync(tester, () async {
-        await insertDeck(db, id: deckId, name: deckName, totalCards: 1);
-        await insertCard(
-          db,
-          id: 'rv-qari-001',
-          deckId: deckId,
-          frontText: 'نور',
-          backText: 'light',
-          nextReviewUnix: overdue,
+        final Database db = await openTestDbAsync(tester);
+        await realAsync(tester, () async {
+          await insertDeck(db, id: deckId, name: deckName, totalCards: 1);
+          await insertCard(
+            db,
+            id: 'rv-qari-001',
+            deckId: deckId,
+            frontText: 'نور',
+            backText: 'light',
+            nextReviewUnix: overdue,
+          );
+          await insertQari(
+            db,
+            id: 'qari-001',
+            name: 'Mishari Al-Ajamy',
+            country: 'Kuwait',
+          );
+        });
+
+        await pumpReview(tester, db);
+
+        await tester.tap(find.byTooltip('Select Qari'));
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 300)),
         );
-        await insertQari(
-          db,
-          id: 'qari-001',
-          name: 'Mishari Al-Ajamy',
-          country: 'Kuwait',
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.text('Select Qari'), findsOneWidget);
+        expect(find.text('Mishari Al-Ajamy'), findsOneWidget);
+
+        await tester.tap(
+          find.widgetWithText(RadioListTile<String>, 'Mishari Al-Ajamy'),
+          warnIfMissed: false,
         );
-      });
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 400)),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
 
-      await pumpReview(tester, db);
+        expect(find.text('Qari selected.'), findsOneWidget);
+        expect(find.byType(RecordingWidget), findsOneWidget);
+        expect(find.text('Tap to start'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Select Qari'));
-      await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 300)),
-      );
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(find.text('Select Qari'), findsOneWidget);
-      expect(find.text('Mishari Al-Ajamy'), findsOneWidget);
-
-      await tester.tap(
-        find.widgetWithText(RadioListTile<String>, 'Mishari Al-Ajamy'),
-        warnIfMissed: false,
-      );
-      await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 400)),
-      );
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(milliseconds: 400));
-
-      expect(find.text('Qari selected.'), findsOneWidget);
-      expect(find.byType(RecordingWidget), findsOneWidget);
-      expect(find.text('Tap to start'), findsOneWidget);
-
-      final String? storedQari = await realAsync<String?>(
-        tester,
-        () async {
+        final String? storedQari = await realAsync<String?>(tester, () async {
           final List<Map<String, Object?>> rows = await db.query(
             'cards',
             columns: <String>['qari_id'],
@@ -354,15 +349,16 @@ void main() {
             limit: 1,
           );
           return rows.first['qari_id'] as String?;
-        },
-      );
-      expect(storedQari, 'qari-001');
+        });
+        expect(storedQari, 'qari-001');
 
-      await realAsync(tester, db.close);
-    });
+        await realAsync(tester, db.close);
+      },
+    );
 
-    testWidgets('QariPlaybackWidget renders after qari is set on card',
-        (tester) async {
+    testWidgets('QariPlaybackWidget renders after qari is set on card', (
+      tester,
+    ) async {
       final Directory tmp = await createTempAsync(tester);
       addTearDown(() async {
         await tester.runAsync(() async {
@@ -407,8 +403,9 @@ void main() {
       await realAsync(tester, db.close);
     });
 
-    testWidgets('recording shows Play Recording and waveform after stop',
-        (tester) async {
+    testWidgets('recording shows Play Recording and waveform after stop', (
+      tester,
+    ) async {
       final Directory tmp = await createTempAsync(tester);
       addTearDown(() async {
         await tester.runAsync(() async {
@@ -472,8 +469,9 @@ void main() {
 
 /// Mock path_provider sehingga plugin tidak diakses pada host test.
 void _mockPathProvider(WidgetTester tester, String docsPath) {
-  const MethodChannel channel =
-      MethodChannel('plugins.flutter.io/path_provider');
+  const MethodChannel channel = MethodChannel(
+    'plugins.flutter.io/path_provider',
+  );
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
     channel,
     (MethodCall call) async => docsPath,
@@ -530,8 +528,7 @@ class _FakeRecordPlatform extends RecordPlatform {
   Future<bool> isEncoderSupported(
     String recorderId,
     AudioEncoder encoder,
-  ) async =>
-      true;
+  ) async => true;
 
   @override
   Future<Amplitude> getAmplitude(String recorderId) async =>

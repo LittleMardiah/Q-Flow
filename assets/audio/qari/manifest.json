@@ -1,0 +1,26 @@
+{
+  "format": "qflow-qari-audio",
+  "version": 1,
+  "qaris": {
+    "qari-001": {
+      "name": "Mishari Al-Ajamy",
+      "files": {}
+    },
+    "qari-002": {
+      "name": "Abdul Basit",
+      "files": {}
+    },
+    "qari-003": {
+      "name": "Muhammad Ayyoub",
+      "files": {}
+    },
+    "qari-004": {
+      "name": "Mahmoud Khalil Al-Husary",
+      "files": {}
+    },
+    "qari-005": {
+      "name": "Abu Bakr Al-Shatri",
+      "files": {}
+    }
+  }
+}

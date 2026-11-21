@@ -37,8 +37,9 @@ void main() {
       expect(find.textContaining('Selamat datang'), findsNothing);
     });
 
-    testWidgets('Save persists new language sub to settings list',
-        (tester) async {
+    testWidgets('Save persists new language sub to settings list', (
+      tester,
+    ) async {
       await pumpSettings(tester);
       expect(find.text('id'), findsOneWidget);
 
@@ -63,8 +64,9 @@ void main() {
       expect(find.text('id'), findsOneWidget);
     });
 
-    testWidgets('Save is disabled when nothing is selected differently',
-        (tester) async {
+    testWidgets('Save is disabled when nothing is selected differently', (
+      tester,
+    ) async {
       await pumpSettings(tester);
       await openTile(tester, 'Language');
 
@@ -77,8 +79,9 @@ void main() {
 
   // ─── Modal-H: Theme ──────────────────────────────────────────────────────
   group('Theme modal (Modal-H)', () {
-    testWidgets('shows Light, Dark and Auto options with a preview mockup',
-        (tester) async {
+    testWidgets('shows Light, Dark and Auto options with a preview mockup', (
+      tester,
+    ) async {
       await pumpSettings(tester);
       await openTile(tester, 'Theme');
 
@@ -88,8 +91,9 @@ void main() {
       expect(find.text('Preview'), findsOneWidget);
     });
 
-    testWidgets('Save dark theme updates settings list subtitle',
-        (tester) async {
+    testWidgets('Save dark theme updates settings list subtitle', (
+      tester,
+    ) async {
       await pumpSettings(tester);
       expect(find.text('light'), findsOneWidget);
 
@@ -102,8 +106,9 @@ void main() {
       expect(find.text('dark'), findsOneWidget);
     });
 
-    testWidgets('Save auto theme updates settings list subtitle',
-        (tester) async {
+    testWidgets('Save auto theme updates settings list subtitle', (
+      tester,
+    ) async {
       await pumpSettings(tester);
       await openTile(tester, 'Theme');
 
@@ -118,8 +123,9 @@ void main() {
 
   // ─── Modal-J: Audio Settings ─────────────────────────────────────────────
   group('Audio Settings modal (Modal-J)', () {
-    testWidgets('renders 2 toggles, bitrate dropdown and size preview',
-        (tester) async {
+    testWidgets('renders 2 toggles, bitrate dropdown and size preview', (
+      tester,
+    ) async {
       await pumpSettings(tester);
       await openTile(tester, 'Audio Settings');
 
@@ -131,8 +137,9 @@ void main() {
       expect(find.text('2.3 MB at 64 kbps'), findsOneWidget);
     });
 
-    testWidgets('bitrate preview updates when dropdown value changes',
-        (tester) async {
+    testWidgets('bitrate preview updates when dropdown value changes', (
+      tester,
+    ) async {
       await pumpSettings(tester);
       await openTile(tester, 'Audio Settings');
 
@@ -144,8 +151,9 @@ void main() {
       expect(find.textContaining('at 128 kbps'), findsOneWidget);
     });
 
-    testWidgets('Save persists draft values into settings list subtitle',
-        (tester) async {
+    testWidgets('Save persists draft values into settings list subtitle', (
+      tester,
+    ) async {
       await pumpSettings(tester);
       expect(find.textContaining('64 kbps'), findsOneWidget);
 
@@ -173,8 +181,9 @@ void main() {
 
   // ─── Modal-I: FSRS Settings (V1.1 placeholder) ───────────────────────────
   group('FSRS Settings modal (Modal-I)', () {
-    testWidgets('shows placeholder message and read-only current values',
-        (tester) async {
+    testWidgets('shows placeholder message and read-only current values', (
+      tester,
+    ) async {
       await pumpSettings(tester);
       await openTile(tester, 'FSRS Settings');
 

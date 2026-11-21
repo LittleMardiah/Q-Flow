@@ -76,10 +76,15 @@ class InputValidator {
   }
 
   /// Sanitasi nama deck: trim, buang karakter kontrol, potong ke batas.
-  static String sanitizeDeckName(String name, {String fallback = 'Imported Deck'}) {
+  static String sanitizeDeckName(
+    String name, {
+    String fallback = 'Imported Deck',
+  }) {
     final String trimmed = name.trim();
-    final String cleaned =
-        trimmed.replaceAll(RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]'), '');
+    final String cleaned = trimmed.replaceAll(
+      RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]'),
+      '',
+    );
     if (cleaned.isEmpty) {
       return fallback;
     }
@@ -90,8 +95,10 @@ class InputValidator {
 
   /// Sanitasi teks kartu: buang karakter kontrol, potong ke batas.
   static String sanitizeCardText(String text) {
-    final String cleaned =
-        text.replaceAll(RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]'), '');
+    final String cleaned = text.replaceAll(
+      RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]'),
+      '',
+    );
     return cleaned.length > maxCardTextLength
         ? cleaned.substring(0, maxCardTextLength)
         : cleaned;
@@ -143,9 +150,9 @@ class InputValidator {
     if (relativePath.split(RegExp(r'[\\/]')).contains('..')) {
       return false;
     }
-    return relativePath.split(RegExp(r'[\\/]')).every(
-          (String part) => !_illegalFileNameChars.hasMatch(part),
-        );
+    return relativePath
+        .split(RegExp(r'[\\/]'))
+        .every((String part) => !_illegalFileNameChars.hasMatch(part));
   }
 
   /// Validasi payload import JSON sebelum diproses.

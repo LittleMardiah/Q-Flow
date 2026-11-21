@@ -19,11 +19,12 @@ void main() {
   databaseFactory = databaseFactoryFfi;
 
   group('Input validation — deck name & card text', () {
-    test('deck name menolak kosong, terlalu panjang, dan karakter kontrol',
-        () {
+    test('deck name menolak kosong, terlalu panjang, dan karakter kontrol', () {
       expect(InputValidator.validateDeckName(''), isNotNull);
       expect(
-        InputValidator.validateDeckName('a' * (InputValidator.maxDeckNameLength + 1)),
+        InputValidator.validateDeckName(
+          'a' * (InputValidator.maxDeckNameLength + 1),
+        ),
         isNotNull,
         reason: 'nama deck > 120 chars harus ditolak',
       );
@@ -102,20 +103,31 @@ void main() {
       final int deckCount = Sqflite.firstIntValue(
         await db.rawQuery('SELECT COUNT(*) FROM decks'),
       )!;
-      expect(deckCount, greaterThanOrEqualTo(4),
-          reason: 'tabel decks harus SELAMAT (tidak ter-DROP oleh payload)');
+      expect(
+        deckCount,
+        greaterThanOrEqualTo(4),
+        reason: 'tabel decks harus SELAMAT (tidak ter-DROP oleh payload)',
+      );
       final int reviewCount = Sqflite.firstIntValue(
         await db.rawQuery('SELECT COUNT(*) FROM reviews'),
       )!;
-      expect(reviewCount, 0,
-          reason: 'tabel reviews harus utuh (payload tidak tereksekusi)');
+      expect(
+        reviewCount,
+        0,
+        reason: 'tabel reviews harus utuh (payload tidak tereksekusi)',
+      );
     });
 
     test('validator mendeteksi pola SQL injection umum', () {
-      expect(InputValidator.hasSqlInjectionRisk("'; DROP TABLE decks; --"), isTrue);
+      expect(
+        InputValidator.hasSqlInjectionRisk("'; DROP TABLE decks; --"),
+        isTrue,
+      );
       expect(InputValidator.hasSqlInjectionRisk("1' OR '1'='1"), isTrue);
-      expect(InputValidator.hasSqlInjectionRisk('UNION SELECT * FROM users'),
-          isTrue);
+      expect(
+        InputValidator.hasSqlInjectionRisk('UNION SELECT * FROM users'),
+        isTrue,
+      );
       expect(InputValidator.hasSqlInjectionRisk('bismillah biasa'), isFalse);
     });
   });
@@ -123,7 +135,9 @@ void main() {
   group('Input validation — regex DoS', () {
     test('input sangat panjang ditolak untuk operasi regex', () {
       expect(
-        InputValidator.isRegexInputSafe('a' * (InputValidator.maxRegexInputLength + 1)),
+        InputValidator.isRegexInputSafe(
+          'a' * (InputValidator.maxRegexInputLength + 1),
+        ),
         isFalse,
       );
       expect(InputValidator.isRegexInputSafe('a' * 10), isTrue);
@@ -139,7 +153,10 @@ void main() {
   group('Input validation — file path traversal', () {
     test('path traversal menolak .., absolute, dan drive letter', () {
       expect(InputValidator.isSafeRelativePath('../../etc/passwd'), isFalse);
-      expect(InputValidator.isSafeRelativePath('audio\\..\\..\\secret'), isFalse);
+      expect(
+        InputValidator.isSafeRelativePath('audio\\..\\..\\secret'),
+        isFalse,
+      );
       expect(InputValidator.isSafeRelativePath('/absolute/path'), isFalse);
       expect(InputValidator.isSafeRelativePath('C:\\\\evil.exe'), isFalse);
       expect(InputValidator.isSafeRelativePath('path\x00withnull'), isFalse);
@@ -154,8 +171,10 @@ void main() {
         () => InputValidator.sanitizeFileName('../../etc/passwd'),
         returnsNormally,
       );
-      expect(InputValidator.sanitizeFileName('a/\\b:c*d?"e<f>g|h'),
-          'a__b_c_d__e_f_g_h');
+      expect(
+        InputValidator.sanitizeFileName('a/\\b:c*d?"e<f>g|h'),
+        'a__b_c_d__e_f_g_h',
+      );
       expect(InputValidator.sanitizeFileName('..'), isNot('..'));
       expect(
         InputValidator.sanitizeFileName('..').split(RegExp(r'[\\/]')),
@@ -189,35 +208,37 @@ void main() {
         'cards': <dynamic>[],
       });
 
-      final ImportExportResult result =
-          await ImportExportRepositoryImpl(db).importDeckFromJson(json, null);
+      final ImportExportResult result = await ImportExportRepositoryImpl(db)
+          .importDeckFromJson(json, null);
       expect(result.deckName.length, InputValidator.maxDeckNameLength);
     });
 
-    test('payload dengan cards raksasa ditolak (amplification guard)',
-        () async {
-      final List<Map<String, Object?>> manyCards = <Map<String, Object?>>[
-        for (int i = 0; i < 100001; i++)
-          <String, Object?>{
-            'front': 'front-$i',
-            'back': 'back-$i',
-            'qari_id': null,
-            'harakat_preserved': true,
-          },
-      ];
-      final String json = jsonEncode(<String, Object?>{
-        'format_version': '1.0',
-        'deck_name': 'Flood',
-        'card_count': manyCards.length,
-        'cards': manyCards,
-      });
+    test(
+      'payload dengan cards raksasa ditolak (amplification guard)',
+      () async {
+        final List<Map<String, Object?>> manyCards = <Map<String, Object?>>[
+          for (int i = 0; i < 100001; i++)
+            <String, Object?>{
+              'front': 'front-$i',
+              'back': 'back-$i',
+              'qari_id': null,
+              'harakat_preserved': true,
+            },
+        ];
+        final String json = jsonEncode(<String, Object?>{
+          'format_version': '1.0',
+          'deck_name': 'Flood',
+          'card_count': manyCards.length,
+          'cards': manyCards,
+        });
 
-      await expectLater(
-        ImportExportRepositoryImpl(db).importDeckFromJson(json, null),
-        throwsFormatException,
-        reason: 'payload dengan >100k cards harus ditolak sebelum insert',
-      );
-    });
+        await expectLater(
+          ImportExportRepositoryImpl(db).importDeckFromJson(json, null),
+          throwsFormatException,
+          reason: 'payload dengan >100k cards harus ditolak sebelum insert',
+        );
+      },
+    );
 
     test('deck_name dengan control character disanitasi saat import', () async {
       final String json = jsonEncode(<String, Object?>{
@@ -234,10 +255,13 @@ void main() {
         ],
       });
 
-      final ImportExportResult result =
-          await ImportExportRepositoryImpl(db).importDeckFromJson(json, null);
-      expect(result.deckName, 'DeckClean',
-          reason: 'control character dihapus dari nama deck saat import');
+      final ImportExportResult result = await ImportExportRepositoryImpl(db)
+          .importDeckFromJson(json, null);
+      expect(
+        result.deckName,
+        'DeckClean',
+        reason: 'control character dihapus dari nama deck saat import',
+      );
     });
   });
 }
@@ -248,8 +272,9 @@ Future<Database> _openSeededDatabase() async {
     options: OpenDatabaseOptions(singleInstance: false),
   );
 
-  final String schema = await rootBundle
-      .loadString('migrations/V001_initial_schema.sql');
+  final String schema = await rootBundle.loadString(
+    'migrations/V001_initial_schema.sql',
+  );
   await db.execute(schema);
   await db.execute('PRAGMA foreign_keys = ON');
 

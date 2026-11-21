@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../data/repositories/settings_repository_impl.dart';
 import '../../domain/entities/settings_model.dart';
+import '../navigation/qflow_route.dart';
 import 'tutorial_screen.dart';
 
 /// F015: Language selection (first run).
@@ -23,10 +24,10 @@ class LanguageSelectionScreen extends StatefulWidget {
 class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
   static const List<({String code, String label})> _options =
       <({String code, String label})>[
-    (code: 'id', label: 'Bahasa Indonesia'),
-    (code: 'en', label: 'English'),
-    (code: 'ar', label: 'العربية'),
-  ];
+        (code: 'id', label: 'Bahasa Indonesia'),
+        (code: 'en', label: 'English'),
+        (code: 'ar', label: 'العربية'),
+      ];
 
   String _selected = SettingsModel.defaultLanguageCode;
 
@@ -43,9 +44,9 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         if (!mounted) {
           return;
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save language: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to save language: $e')));
         return;
       }
     }
@@ -54,11 +55,9 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
       return;
     }
     await Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (_) => TutorialScreen(
-          db: db,
-          onSettingsChanged: widget.onSettingsChanged,
-        ),
+      QFlowPageRoute<void>(
+        builder: (_) =>
+            TutorialScreen(db: db, onSettingsChanged: widget.onSettingsChanged),
       ),
     );
   }

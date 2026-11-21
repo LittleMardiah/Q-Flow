@@ -82,8 +82,10 @@ class _WaveformPainter extends CustomPainter {
 
     final int totalMs = duration.inMilliseconds;
     if (totalMs > 0) {
-      final double progress =
-          (currentPosition.inMilliseconds / totalMs).clamp(0.0, 1.0);
+      final double progress = (currentPosition.inMilliseconds / totalMs).clamp(
+        0.0,
+        1.0,
+      );
       final double playheadX = progress * size.width;
 
       final Paint playheadPaint = Paint()

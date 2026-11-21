@@ -30,8 +30,9 @@ void main() {
         }
       });
     });
-    const MethodChannel channel =
-        MethodChannel('plugins.flutter.io/path_provider');
+    const MethodChannel channel = MethodChannel(
+      'plugins.flutter.io/path_provider',
+    );
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       channel,
       (MethodCall call) async => tmp.path,
@@ -87,17 +88,22 @@ void main() {
     expect(find.byIcon(Icons.stop_circle), findsOneWidget);
   });
 
-  testWidgets('RecordingWidget stops, reports completed path via callback',
-      (tester) async {
+  testWidgets('RecordingWidget stops, reports completed path via callback', (
+    tester,
+  ) async {
     final Directory tmp = await mockPathProvider(tester);
     final String recPath = p.join(tmp.path, 'rec.aac');
     File(recPath).writeAsBytesSync(<int>[1, 2, 3]);
     RecordPlatform.instance = _FakeRecordPlatform(stopPath: recPath);
 
     String? completedPath;
-    await tester.pumpWidget(wrap(onRecordingComplete: (String path) {
-      completedPath = path;
-    }));
+    await tester.pumpWidget(
+      wrap(
+        onRecordingComplete: (String path) {
+          completedPath = path;
+        },
+      ),
+    );
 
     await tapInRunAsync(tester, find.byTooltip('Start Recording'));
     expect(find.text('Recording…'), findsOneWidget);
@@ -149,8 +155,7 @@ class _FakeRecordPlatform extends RecordPlatform {
   Future<bool> isEncoderSupported(
     String recorderId,
     AudioEncoder encoder,
-  ) async =>
-      true;
+  ) async => true;
 
   @override
   Future<Amplitude> getAmplitude(String recorderId) async =>

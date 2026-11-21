@@ -28,8 +28,9 @@ Future<Database> openTestDatabase({String deviceTier = 'T1'}) async {
     inMemoryDatabasePath,
     options: OpenDatabaseOptions(singleInstance: false),
   );
-  final String schema =
-      await rootBundle.loadString('migrations/V001_initial_schema.sql');
+  final String schema = await rootBundle.loadString(
+    'migrations/V001_initial_schema.sql',
+  );
   await db.execute(schema);
   await db.execute('PRAGMA foreign_keys = ON');
   await DatabaseInit.createDefaultUser(db, deviceTier);
@@ -138,19 +139,17 @@ Future<String> insertCard(
     'fsrs_lapses': 0,
     'next_review_at': nextReviewUnix != null
         ? DateTime.fromMillisecondsSinceEpoch(nextReviewUnix * 1000)
-            .toIso8601String()
+              .toIso8601String()
         : null,
     'next_review_at_unix': nextReviewUnix,
     'last_review_at': null,
     'last_review_at_unix': null,
     'frozen_until': frozenUntilUnix != null
         ? DateTime.fromMillisecondsSinceEpoch(frozenUntilUnix * 1000)
-            .toIso8601String()
+              .toIso8601String()
         : null,
     'frozen_until_unix': frozenUntilUnix,
-    'frozen_reason': frozenUntilUnix != null
-        ? 'backlog_amortisation'
-        : null,
+    'frozen_reason': frozenUntilUnix != null ? 'backlog_amortisation' : null,
     'is_new': isNew ? 1 : 0,
     'is_suspended': 0,
     'is_buried': 0,
@@ -184,8 +183,8 @@ Future<String> insertReview(
     'deck_id': deckId,
     'user_id': 'default-user',
     'review_date': reviewDate,
-    'review_datetime':
-        DateTime.fromMillisecondsSinceEpoch(now * 1000).toIso8601String(),
+    'review_datetime': DateTime.fromMillisecondsSinceEpoch(now * 1000)
+        .toIso8601String(),
     'review_datetime_unix': now,
     'score': score,
     'score_label': 'test',
@@ -223,8 +222,9 @@ Future<Database> openFileTestDatabase(String path) async {
     path,
     options: OpenDatabaseOptions(singleInstance: false),
   );
-  final String schema =
-      await rootBundle.loadString('migrations/V001_initial_schema.sql');
+  final String schema = await rootBundle.loadString(
+    'migrations/V001_initial_schema.sql',
+  );
   await db.execute(schema);
   await db.execute('PRAGMA foreign_keys = ON');
   await DatabaseInit.createDefaultUser(db, 'T1');
@@ -248,10 +248,7 @@ Future<Database> openFileTestDatabase(String path) async {
 ///   await tester.pump();
 
 /// Jalankan operasi DB (open/insert/close) dalam real-async zone.
-Future<T> realAsync<T>(
-  WidgetTester tester,
-  Future<T> Function() action,
-) async {
+Future<T> realAsync<T>(WidgetTester tester, Future<T> Function() action) async {
   late T result;
   await tester.runAsync(() async {
     result = await action();

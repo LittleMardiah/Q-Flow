@@ -14,8 +14,7 @@ void main() {
   const int iterations = 1000;
 
   test('Harakat stripping + Levenshtein ratio <10ms (avg)', () {
-    final String arabicText =
-        _buildArabicText(100);
+    final String arabicText = _buildArabicText(100);
     final String variant = '${arabicText.substring(0, 97)}م';
 
     // Pastikan fixture bermakna (punya harakat dan bukan identik penuh).
@@ -28,8 +27,10 @@ void main() {
 
       final String strippedUser = HarakatStripper.strip(arabicText);
       final String strippedExpected = HarakatStripper.strip(variant);
-      final int distance =
-          LevenshteinCalculator.distance(strippedUser, strippedExpected);
+      final int distance = LevenshteinCalculator.distance(
+        strippedUser,
+        strippedExpected,
+      );
       final double ratio = LevenshteinCalculator.clampRatio(
         LevenshteinCalculator.ratio(strippedUser, strippedExpected),
       );
@@ -60,8 +61,7 @@ void main() {
   test('TextMatcher.match full pipeline <10ms (avg)', () {
     final String userInput =
         'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ';
-    final String expected =
-        'بسم الله الرحمن الرحيم الحمد لله رب العالمين';
+    final String expected = 'بسم الله الرحمن الرحيم الحمد لله رب العالمين';
 
     final List<double> samples = <double>[];
     for (int i = 0; i < iterations; i++) {

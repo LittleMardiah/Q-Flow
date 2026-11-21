@@ -25,7 +25,8 @@ class AmortisationService {
         'updated_at': nowIso,
         'updated_at_unix': now,
       },
-      where: 'deck_id = ? AND frozen_until_unix IS NOT NULL '
+      where:
+          'deck_id = ? AND frozen_until_unix IS NOT NULL '
           'AND frozen_until_unix <= ? AND is_deleted = 0',
       whereArgs: <Object?>[deckId, now],
     );

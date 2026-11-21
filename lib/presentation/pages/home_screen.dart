@@ -1,25 +1,37 @@
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../../data/repositories/deck_repository_impl.dart';
+import '../../data/repositories/study_repository_impl.dart';
 import '../../domain/usecases/amortisation_service.dart';
 import '../../domain/usecases/review_service.dart';
+import '../navigation/qflow_route.dart';
 import 'review_screen.dart';
 
 class _HomeData {
   final List<_DeckRow> decks;
   final int frozenCards;
   final DateTime? frozenUntil;
+  final int studySessions;
+  final int activeDays;
+  final List<StudyDeckEntry> studyDecks;
+  final List<StudySessionEntry> recentSessions;
 
   const _HomeData({
     required this.decks,
     required this.frozenCards,
     this.frozenUntil,
+    this.studySessions = 0,
+    this.activeDays = 0,
+    this.studyDecks = const <StudyDeckEntry>[],
+    this.recentSessions = const <StudySessionEntry>[],
   });
 }
 
 class _DeckRow {
   final String id;
   final String name;
+  final String category;
   final int totalCards;
   final int dueCards;
   final int newCards;
@@ -29,6 +41,7 @@ class _DeckRow {
   const _DeckRow({
     required this.id,
     required this.name,
+    required this.category,
     required this.totalCards,
     required this.dueCards,
     required this.newCards,
@@ -39,14 +52,41 @@ class _DeckRow {
 
 class HomeScreen extends StatefulWidget {
   final Database? db;
+  final ValueNotifier<int>? refreshListenable;
+  final VoidCallback? onOpenStudy;
+  final VoidCallback? onReviewCompleted;
 
-  const HomeScreen({super.key, this.db});
+  const HomeScreen({
+    super.key,
+    this.db,
+    this.refreshListenable,
+    this.onOpenStudy,
+    this.onReviewCompleted,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    widget.refreshListenable?.addListener(_onRefreshRequested);
+  }
+
+  @override
+  void dispose() {
+    widget.refreshListenable?.removeListener(_onRefreshRequested);
+    super.dispose();
+  }
+
+  void _onRefreshRequested() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   Future<_HomeData> _loadHomeData() async {
     final Database? db = widget.db;
     if (db == null) {
@@ -73,6 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _DeckRow(
           id: deckId,
           name: row['name'] as String? ?? 'Untitled Deck',
+          category: row['category'] as String? ?? 'general',
           totalCards: (row['total_cards'] as num?)?.toInt() ?? 0,
           dueCards: dueCount,
           newCards: (row['new_cards'] as num?)?.toInt() ?? 0,
@@ -94,9 +135,24 @@ class _HomeScreenState extends State<HomeScreen> {
       <Object?>[now],
     );
 
-    final int frozenCards =
-        (frozen.first['cnt'] as num?)?.toInt() ?? 0;
+    final int frozenCards = (frozen.first['cnt'] as num?)?.toInt() ?? 0;
     final int maxFrozen = (frozen.first['mx'] as num?)?.toInt() ?? 0;
+
+    int studySessions = 0;
+    int activeDays = 0;
+    List<StudyDeckEntry> studyDecks = const <StudyDeckEntry>[];
+    List<StudySessionEntry> recentSessions = const <StudySessionEntry>[];
+    try {
+      final StudyRepositoryImpl studyRepo = StudyRepositoryImpl(db);
+      final StudyProgressStats stats = await studyRepo.getStats();
+      studySessions = stats.totalSessions;
+      activeDays = stats.activeDays;
+      studyDecks = await studyRepo.getDecks();
+      recentSessions = stats.recentSessions.take(3).toList();
+    } catch (_) {
+      // Ringkasan Study bersifat pelengkap; kegagalan tabel progres tidak
+      // boleh memblokir daftar deck review yang sudah ada.
+    }
 
     return _HomeData(
       decks: decks,
@@ -104,21 +160,62 @@ class _HomeScreenState extends State<HomeScreen> {
       frozenUntil: maxFrozen > 0
           ? DateTime.fromMillisecondsSinceEpoch(maxFrozen * 1000)
           : null,
+      studySessions: studySessions,
+      activeDays: activeDays,
+      studyDecks: studyDecks,
+      recentSessions: recentSessions,
     );
   }
 
   Future<void> _onDeckTap(_DeckRow deck) async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ReviewScreen(db: widget.db, deckId: deck.id, deckName: deck.name),
+      QFlowPageRoute<void>(
+        builder: (_) =>
+            ReviewScreen(db: widget.db, deckId: deck.id, deckName: deck.name),
       ),
     );
+    if (!mounted) {
+      return;
+    }
+    // Review mengubah jadwal kartu; muat ulang ringkasan Home setelah kembali.
+    // Callback MainScaffold juga menyegarkan tab lain yang menyimpan cache.
+    widget.onReviewCompleted?.call();
+    if (mounted) {
+      setState(() {});
+    }
   }
 
-  void _onCreateNewDeck() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Create New Deck coming soon (Phase 4)')),
+  Future<void> _onCreateNewDeck() async {
+    final Database? db = widget.db;
+    if (db == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Database is not available.')),
+      );
+      return;
+    }
+    final _NewDeckDraft? draft = await showDialog<_NewDeckDraft>(
+      context: context,
+      builder: (_) => const _CreateDeckDialog(),
     );
+    if (draft == null || !mounted) {
+      return;
+    }
+    try {
+      await DeckRepositoryImpl(db)
+          .createDeck(name: draft.name, category: draft.category);
+      if (!mounted) {
+        return;
+      }
+      setState(() {});
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Deck "${draft.name}" dibuat.')));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Gagal membuat deck: $e')));
+      }
+    }
   }
 
   @override
@@ -126,13 +223,13 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _onCreateNewDeck,
+        elevation: 1,
         icon: const Icon(Icons.add),
         label: const Text('Create New Deck'),
       ),
       body: FutureBuilder<_HomeData>(
         future: _loadHomeData(),
-        builder:
-            (BuildContext context, AsyncSnapshot<_HomeData> snapshot) {
+        builder: (BuildContext context, AsyncSnapshot<_HomeData> snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
@@ -141,37 +238,289 @@ class _HomeScreenState extends State<HomeScreen> {
             return Center(child: Text('Error: ${snapshot.error}'));
           }
 
-          final _HomeData data = snapshot.data ??
+          final _HomeData data =
+              snapshot.data ??
               const _HomeData(decks: <_DeckRow>[], frozenCards: 0);
           final List<_DeckRow> decks = data.decks;
-
-          if (decks.isEmpty) {
-            return const Center(
-              child: Text('No decks yet. Tap "Create New Deck" to begin.'),
-            );
-          }
+          final int totalDue = decks.fold<int>(
+            0,
+            (int sum, _DeckRow deck) => sum + deck.dueCards,
+          );
 
           return ListView(
-            padding: const EdgeInsets.only(
-              left: 16,
-              right: 16,
-              top: 16,
-              bottom: 88,
-            ),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
             children: <Widget>[
               if (data.frozenCards > 0)
-                _FrozenBanner(
-                  count: data.frozenCards,
-                  until: data.frozenUntil,
+                _FrozenBanner(count: data.frozenCards, until: data.frozenUntil),
+              _TodayHero(
+                deckCount: decks.length,
+                dueCount: totalDue,
+                sessions: data.studySessions,
+                activeDays: data.activeDays,
+              ),
+              const SizedBox(height: 16),
+              _DeckListHeader(deckCount: decks.length, dueCount: totalDue),
+              const SizedBox(height: 10),
+              if (decks.isEmpty)
+                const _EmptyDeckState()
+              else
+                for (final _DeckRow deck in decks)
+                  _DeckCard(deck: deck, onTap: () => _onDeckTap(deck)),
+              if (data.studyDecks.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 16),
+                Card(
+                  color: Theme.of(context).colorScheme.primaryContainer
+                      .withValues(alpha: 0.55),
+                  child: ListTile(
+                    leading: const Icon(Icons.bookmark_outline),
+                    title: Text(
+                      '${data.studyDecks.length} deck murojaah dari pencarian',
+                    ),
+                    subtitle: const Text(
+                      'Buka Deck Quran untuk melatih ayat pilihan.',
+                    ),
+                    trailing: const Icon(Icons.arrow_forward),
+                    onTap: widget.onOpenStudy,
+                  ),
                 ),
-              for (final _DeckRow deck in decks)
-                _DeckCard(
-                  deck: deck,
-                  onTap: () => _onDeckTap(deck),
+              ],
+              if (data.recentSessions.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 16),
+                Text(
+                  'RIWAYAT TERAKHIR',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    letterSpacing: 0.7,
+                  ),
                 ),
+                const SizedBox(height: 6),
+                for (final StudySessionEntry session in data.recentSessions)
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 7),
+                    child: ListTile(
+                      dense: true,
+                      leading: CircleAvatar(
+                        radius: 17,
+                        backgroundColor: Theme.of(context)
+                            .colorScheme
+                            .primaryContainer,
+                        child: Text(
+                          '${session.score}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                      title: Text(session.title),
+                      subtitle: Text(
+                        '${session.scoreLabel} · '
+                        '${session.kind == 'quran' ? 'Quran' : 'Vocabulary'}',
+                      ),
+                    ),
+                  ),
+              ],
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _TodayHero extends StatelessWidget {
+  final int deckCount;
+  final int dueCount;
+  final int sessions;
+  final int activeDays;
+
+  const _TodayHero({
+    required this.deckCount,
+    required this.dueCount,
+    required this.sessions,
+    required this.activeDays,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: <Color>[
+            scheme.primary,
+            scheme.primary.withValues(alpha: 0.84),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(
+                Icons.eco_outlined,
+                size: 16,
+                color: scheme.onPrimary.withValues(alpha: 0.9),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                activeDays == 0
+                    ? 'Mulai istiqamah hari ini'
+                    : '$activeDays hari aktif · $sessions sesi',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onPrimary.withValues(alpha: 0.9),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          Text(
+            'Lanjutkan hafalan & murojaah dengan tenang.',
+            style: TextStyle(
+              fontSize: 19,
+              height: 1.3,
+              fontWeight: FontWeight.w800,
+              color: scheme.onPrimary,
+            ),
+          ),
+          const SizedBox(height: 13),
+          Row(
+            children: <Widget>[
+              _HeroMetric(
+                value: '$deckCount',
+                label: 'Deck aktif',
+                color: scheme.onPrimary,
+              ),
+              const SizedBox(width: 26),
+              _HeroMetric(
+                value: '$dueCount',
+                label: 'Kartu due',
+                color: scheme.onPrimary,
+              ),
+              const SizedBox(width: 26),
+              _HeroMetric(
+                value: '$sessions',
+                label: 'Sesi selesai',
+                color: scheme.onPrimary,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroMetric extends StatelessWidget {
+  final String value;
+  final String label;
+  final Color color;
+
+  const _HeroMetric({
+    required this.value,
+    required this.label,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: color,
+          ),
+        ),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10.5,
+            color: color.withValues(alpha: 0.82),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DeckListHeader extends StatelessWidget {
+  final int deckCount;
+  final int dueCount;
+
+  const _DeckListHeader({required this.deckCount, required this.dueCount});
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            'DECKS ($deckCount)',
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: scheme.primary.withValues(alpha: 0.11),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            '$dueCount total due',
+            style: TextStyle(
+              color: scheme.primary,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _EmptyDeckState extends StatelessWidget {
+  const _EmptyDeckState();
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 30, 24, 30),
+        child: Column(
+          children: <Widget>[
+            Container(
+              width: 62,
+              height: 62,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Icon(Icons.menu_book_outlined, color: scheme.primary),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'No decks yet. Tap "Create New Deck" to begin.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: scheme.onSurfaceVariant, height: 1.45),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -186,26 +535,28 @@ class _FrozenBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String date = _formatDate(until);
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF3E0),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFFB74D)),
+        color: scheme.tertiary.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: scheme.tertiary.withValues(alpha: 0.28)),
       ),
       child: Row(
         children: <Widget>[
-          const Icon(Icons.ac_unit, color: Color(0xFFE65100)),
-          const SizedBox(width: 12),
+          Icon(Icons.ac_unit, size: 20, color: scheme.tertiary),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               '$count cards frozen until $date — auto-unfrozen when the '
               'interval expires.',
-              style: const TextStyle(
-                color: Color(0xFFE65100),
+              style: TextStyle(
+                color: scheme.tertiary,
                 fontWeight: FontWeight.w600,
-                fontSize: 13,
+                fontSize: 12.5,
+                height: 1.4,
               ),
             ),
           ),
@@ -233,38 +584,63 @@ class _DeckCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final Color accent = _parseHex(deck.colorHex);
     return Card(
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(13, 13, 13, 13),
           child: Row(
             children: <Widget>[
-              CircleAvatar(
-                backgroundColor: _parseHex(deck.colorHex).withValues(alpha: 0.15),
-                child: Text(deck.iconEmoji, style: const TextStyle(fontSize: 20)),
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  deck.iconEmoji,
+                  style: const TextStyle(fontSize: 20),
+                ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
                       deck.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${deck.totalCards} cards',
-                      style: Theme.of(context).textTheme.bodyMedium,
+                    const SizedBox(height: 5),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        Text(
+                          '${deck.totalCards} cards',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        _CategoryTag(category: deck.category),
+                      ],
                     ),
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -272,18 +648,16 @@ class _DeckCard extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   color: deck.dueCards > 0
-                      ? const Color(0xFFE53935).withValues(alpha: 0.1)
-                      : const Color(0xFF2E7D32).withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(16),
+                      ? scheme.error.withValues(alpha: 0.10)
+                      : scheme.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   deck.dueCards > 0 ? '${deck.dueCards} due' : 'All caught up',
                   style: TextStyle(
-                    color: deck.dueCards > 0
-                        ? const Color(0xFFE53935)
-                        : const Color(0xFF2E7D32),
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
+                    color: deck.dueCards > 0 ? scheme.error : scheme.primary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 11.5,
                   ),
                 ),
               ),
@@ -301,5 +675,125 @@ class _DeckCard extends StatelessWidget {
     }
     final int? value = int.tryParse(cleaned, radix: 16);
     return value != null ? Color(value) : const Color(0xFF3498DB);
+  }
+}
+
+class _NewDeckDraft {
+  final String name;
+  final String category;
+
+  const _NewDeckDraft({required this.name, required this.category});
+}
+
+class _CreateDeckDialog extends StatefulWidget {
+  const _CreateDeckDialog();
+
+  @override
+  State<_CreateDeckDialog> createState() => _CreateDeckDialogState();
+}
+
+class _CreateDeckDialogState extends State<_CreateDeckDialog> {
+  final TextEditingController _name = TextEditingController();
+  String _category = 'quran';
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final String name = _name.text.trim();
+    if (name.length < 2) {
+      setState(() => _error = 'Nama deck minimal 2 karakter.');
+      return;
+    }
+    if (name.length > 80) {
+      setState(() => _error = 'Nama deck maksimal 80 karakter.');
+      return;
+    }
+    Navigator.of(context).pop(_NewDeckDraft(name: name, category: _category));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Create New Deck'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          TextField(
+            controller: _name,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: 'Deck name',
+              errorText: _error,
+            ),
+            onSubmitted: (_) => _submit(),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: _category,
+            decoration: const InputDecoration(labelText: 'Category'),
+            items: const <DropdownMenuItem<String>>[
+              DropdownMenuItem<String>(value: 'quran', child: Text('Quran')),
+              DropdownMenuItem<String>(
+                value: 'vocabulary',
+                child: Text('Vocabulary'),
+              ),
+              DropdownMenuItem<String>(value: 'tajwid', child: Text('Tajwid')),
+              DropdownMenuItem<String>(
+                value: 'general',
+                child: Text('General'),
+              ),
+            ],
+            onChanged: (String? value) {
+              if (value != null) {
+                setState(() => _category = value);
+              }
+            },
+          ),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Create')),
+      ],
+    );
+  }
+}
+
+class _CategoryTag extends StatelessWidget {
+  final String category;
+
+  const _CategoryTag({required this.category});
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final String label = category.trim().isEmpty
+        ? 'GENERAL'
+        : category.trim().toUpperCase();
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 9.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.5,
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
+    );
   }
 }

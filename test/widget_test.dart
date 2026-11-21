@@ -6,8 +6,9 @@ import 'package:q_flow/presentation/pages/splash_screen.dart';
 import 'package:q_flow/presentation/widgets/main_scaffold.dart';
 
 void main() {
-  testWidgets('QFlowApp shows splash first, then tab navigation',
-      (WidgetTester tester) async {
+  testWidgets('QFlowApp shows splash first, then tab navigation', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const QFlowApp(db: null));
 
     expect(find.byType(SplashScreen), findsOneWidget);

@@ -36,7 +36,10 @@ class TextMatcher {
     final cleanedUser = HarakatStripper.strip(userInput.trim());
     final cleanedExpected = HarakatStripper.strip(expectedAnswer.trim());
 
-    final distance = LevenshteinCalculator.distance(cleanedUser, cleanedExpected);
+    final distance = LevenshteinCalculator.distance(
+      cleanedUser,
+      cleanedExpected,
+    );
     final ratio = LevenshteinCalculator.clampRatio(
       LevenshteinCalculator.ratio(cleanedUser, cleanedExpected),
     );

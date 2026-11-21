@@ -5,7 +5,9 @@ import 'package:q_flow/presentation/widgets/waveform_visualizer_widget.dart';
 
 void main() {
   Widget makeTestable(Widget child) {
-    return MaterialApp(home: Scaffold(body: Center(child: child)));
+    return MaterialApp(
+      home: Scaffold(body: Center(child: child)),
+    );
   }
 
   WaveformEntity makeWaveform(List<double> peaks) {
@@ -13,20 +15,23 @@ void main() {
       id: 'w1',
       audioFileId: 'af1',
       peakHeights: peaks,
-      peakAmplitude: peaks.isEmpty ? 0.0 : peaks.reduce((a, b) => a > b ? a : b),
+      peakAmplitude: peaks.isEmpty
+          ? 0.0
+          : peaks.reduce((a, b) => a > b ? a : b),
       computedAt: DateTime(2025),
       computedAtUnix: 1700000000,
     );
   }
 
   Finder paintersInside(WidgetTester tester) => find.descendant(
-        of: find.byType(WaveformVisualizerWidget),
-        matching: find.byType(CustomPaint),
-      );
+    of: find.byType(WaveformVisualizerWidget),
+    matching: find.byType(CustomPaint),
+  );
 
   group('WaveformVisualizerWidget', () {
-    testWidgets('renders container even when waveform is null',
-        (WidgetTester tester) async {
+    testWidgets('renders container even when waveform is null', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(
         makeTestable(
           const WaveformVisualizerWidget(
@@ -42,10 +47,12 @@ void main() {
       expect(paintersInside(tester), findsOneWidget);
     });
 
-    testWidgets('renders bars when waveform has data',
-        (WidgetTester tester) async {
-      final WaveformEntity waveform =
-          makeWaveform(List<double>.generate(50, (i) => (i % 10) / 10.0));
+    testWidgets('renders bars when waveform has data', (
+      WidgetTester tester,
+    ) async {
+      final WaveformEntity waveform = makeWaveform(
+        List<double>.generate(50, (i) => (i % 10) / 10.0),
+      );
 
       await tester.pumpWidget(
         makeTestable(
@@ -62,10 +69,12 @@ void main() {
       expect(paintersInside(tester), findsOneWidget);
     });
 
-    testWidgets('playhead position changes do not break rendering',
-        (WidgetTester tester) async {
-      final WaveformEntity waveform =
-          makeWaveform(List<double>.generate(20, (i) => (i % 5) / 5.0));
+    testWidgets('playhead position changes do not break rendering', (
+      WidgetTester tester,
+    ) async {
+      final WaveformEntity waveform = makeWaveform(
+        List<double>.generate(20, (i) => (i % 5) / 5.0),
+      );
 
       Widget build(Duration pos) {
         return makeTestable(
@@ -88,8 +97,9 @@ void main() {
       expect(paintersInside(tester), findsOneWidget);
     });
 
-    testWidgets('renders without crashing when peaks list is empty',
-        (WidgetTester tester) async {
+    testWidgets('renders without crashing when peaks list is empty', (
+      WidgetTester tester,
+    ) async {
       final WaveformEntity waveform = makeWaveform(<double>[]);
 
       await tester.pumpWidget(
@@ -106,8 +116,9 @@ void main() {
       expect(paintersInside(tester), findsOneWidget);
     });
 
-    testWidgets('height parameter is applied to the outer SizedBox',
-        (WidgetTester tester) async {
+    testWidgets('height parameter is applied to the outer SizedBox', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(
         makeTestable(
           const WaveformVisualizerWidget(

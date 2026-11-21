@@ -70,15 +70,21 @@ class _QariPlaybackWidgetState extends State<QariPlaybackWidget> {
 
       if (!mounted) return;
 
-      _positionSub = widget.audioRepository.positionStream.listen((Duration pos) {
+      _positionSub = widget.audioRepository.positionStream.listen((
+        Duration pos,
+      ) {
         if (mounted) setState(() => _position = pos);
       });
 
-      _durationSub = widget.audioRepository.durationStream.listen((Duration? dur) {
+      _durationSub = widget.audioRepository.durationStream.listen((
+        Duration? dur,
+      ) {
         if (mounted) setState(() => _duration = dur);
       });
 
-      _stateSub = widget.audioRepository.playerStateStream.listen((PlayerState state) {
+      _stateSub = widget.audioRepository.playerStateStream.listen((
+        PlayerState state,
+      ) {
         if (mounted) {
           setState(() {
             _isPlaying = state.playing;
@@ -172,9 +178,9 @@ class _QariPlaybackWidgetState extends State<QariPlaybackWidget> {
 
     final double maxValue = (_duration?.inMilliseconds ?? 0).toDouble();
     final double currentValue = _position.inMilliseconds.toDouble().clamp(
-          0.0,
-          maxValue > 0 ? maxValue : 1.0,
-        );
+      0.0,
+      maxValue > 0 ? maxValue : 1.0,
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -186,7 +192,9 @@ class _QariPlaybackWidgetState extends State<QariPlaybackWidget> {
               IconButton(
                 onPressed: _togglePlayPause,
                 icon: Icon(
-                  _isPlaying ? Icons.pause_circle_filled : Icons.play_circle_filled,
+                  _isPlaying
+                      ? Icons.pause_circle_filled
+                      : Icons.play_circle_filled,
                   size: 36,
                 ),
                 color: Theme.of(context).colorScheme.primary,
@@ -195,10 +203,16 @@ class _QariPlaybackWidgetState extends State<QariPlaybackWidget> {
                 child: SliderTheme(
                   data: SliderThemeData(
                     trackHeight: 3,
-                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                    thumbShape: const RoundSliderThumbShape(
+                      enabledThumbRadius: 6,
+                    ),
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 14,
+                    ),
                     activeTrackColor: Theme.of(context).colorScheme.primary,
-                    inactiveTrackColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    inactiveTrackColor: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
                     thumbColor: Theme.of(context).colorScheme.primary,
                   ),
                   child: Slider(

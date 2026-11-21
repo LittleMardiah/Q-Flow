@@ -4,7 +4,8 @@ class HarakatStripper {
 
   static String strip(String text) => text.replaceAll(harakatRegex, '');
 
-  static List<Match> findHarakat(String text) => harakatRegex.allMatches(text).toList();
+  static List<Match> findHarakat(String text) =>
+      harakatRegex.allMatches(text).toList();
 
   static bool hasHarakat(String text) => harakatRegex.hasMatch(text);
 }

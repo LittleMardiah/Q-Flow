@@ -14,7 +14,16 @@ import 'dart:io';
 /// helper operates on a caller-supplied File/Directory so Week 7 drills can
 /// build isolated database instances per scenario.
 
-enum DrpCategory { database, sync, audio, cache, state, storage, config, memory }
+enum DrpCategory {
+  database,
+  sync,
+  audio,
+  cache,
+  state,
+  storage,
+  config,
+  memory,
+}
 
 class DrpScenario {
   final String id;
@@ -44,16 +53,16 @@ class DrpScenario {
   /// Week 7 drill result record; assigned from `DrpResult`, never mutated
   /// here (keeps the scenario description immutable).
   DrpScenario withResult(DrpResult result) => DrpScenario(
-        id: id,
-        name: name,
-        category: category,
-        severity: severity,
-        priority: priority,
-        recovery: recovery,
-        rootCause: rootCause,
-        detectionSignals: detectionSignals,
-        executed: result.passed,
-      );
+    id: id,
+    name: name,
+    category: category,
+    severity: severity,
+    priority: priority,
+    recovery: recovery,
+    rootCause: rootCause,
+    detectionSignals: detectionSignals,
+    executed: result.passed,
+  );
 }
 
 class DrpResult {
@@ -79,9 +88,11 @@ const List<DrpScenario> drpScenarios = <DrpScenario>[
     category: DrpCategory.database,
     severity: 'CRITICAL',
     priority: 'P0',
-    recovery: 'Re-init database + acceptance of data loss (restore from '
+    recovery:
+        'Re-init database + acceptance of data loss (restore from '
         'backup when available)',
-    rootCause: 'App/device crash mid-write, power loss during transaction, '
+    rootCause:
+        'App/device crash mid-write, power loss during transaction, '
         'corrupted WAL file, memory corruption',
     detectionSignals: [
       'PRAGMA integrity_check returns errors',
@@ -95,9 +106,11 @@ const List<DrpScenario> drpScenarios = <DrpScenario>[
     category: DrpCategory.database,
     severity: 'CRITICAL',
     priority: 'P0',
-    recovery: 'Restore from user backup (exported deck JSON); warn user on '
+    recovery:
+        'Restore from user backup (exported deck JSON); warn user on '
         'empty-store detection',
-    rootCause: 'Uninstall, device wipe, manual database deletion, failed '
+    rootCause:
+        'Uninstall, device wipe, manual database deletion, failed '
         'app update',
     detectionSignals: [
       'zero active decks/cards after launch',
@@ -110,9 +123,11 @@ const List<DrpScenario> drpScenarios = <DrpScenario>[
     category: DrpCategory.storage,
     severity: 'HIGH',
     priority: 'P1',
-    recovery: 'Graceful message + suggest cleanup (free space before writing '
+    recovery:
+        'Graceful message + suggest cleanup (free space before writing '
         'DB or recording audio)',
-    rootCause: 'Large audio files (qari reference, user recordings), system '
+    rootCause:
+        'Large audio files (qari reference, user recordings), system '
         'files, disk filling up',
     detectionSignals: [
       'write to database hangs / throws SQLITE_FULL',
@@ -125,9 +140,11 @@ const List<DrpScenario> drpScenarios = <DrpScenario>[
     category: DrpCategory.database,
     severity: 'HIGH',
     priority: 'P0',
-    recovery: 'Resolve via versioned migration runner; re-seed FSRS columns '
+    recovery:
+        'Resolve via versioned migration runner; re-seed FSRS columns '
         'from defaults',
-    rootCause: 'Incomplete migration during app update, corrupted '
+    rootCause:
+        'Incomplete migration during app update, corrupted '
         'schema_migrations table, manual DB manipulation',
     detectionSignals: [
       'cards show NaN stability',
@@ -141,12 +158,10 @@ const List<DrpScenario> drpScenarios = <DrpScenario>[
     severity: 'HIGH',
     priority: 'P1',
     recovery: 'Skip playback, log warning, allow re-record',
-    rootCause: 'Incomplete write on crash, corrupted filesystem, audio codec '
+    rootCause:
+        'Incomplete write on crash, corrupted filesystem, audio codec '
         'issue',
-    detectionSignals: [
-      '.aac recording unplayable',
-      'waveform cannot render',
-    ],
+    detectionSignals: ['.aac recording unplayable', 'waveform cannot render'],
   ),
   DrpScenario(
     id: 'DRP-06',
@@ -154,9 +169,11 @@ const List<DrpScenario> drpScenarios = <DrpScenario>[
     category: DrpCategory.database,
     severity: 'HIGH',
     priority: 'P0',
-    recovery: 'Retry with exponential backoff; if lock persists, checkpoint '
+    recovery:
+        'Retry with exponential backoff; if lock persists, checkpoint '
         'or reset WAL (restore per DRP.md SCENARIO 6)',
-    rootCause: 'Abrupt process termination during checkpoint, memory '
+    rootCause:
+        'Abrupt process termination during checkpoint, memory '
         'corruption, filesystem corruption',
     detectionSignals: [
       'SQLITE_CANTOPEN / SQLITE_BUSY on read',
@@ -169,7 +186,8 @@ const List<DrpScenario> drpScenarios = <DrpScenario>[
     category: DrpCategory.memory,
     severity: 'MEDIUM',
     priority: 'P1',
-    recovery: 'Cap playback buffers, release waveform samples; crash-'
+    recovery:
+        'Cap playback buffers, release waveform samples; crash-'
         'recovery on relaunch',
     rootCause: 'Unreleased audio buffers, long waveforms held in memory',
     detectionSignals: [
@@ -223,7 +241,8 @@ const List<DrpScenario> drpScenarios = <DrpScenario>[
     severity: 'LOW',
     priority: 'P1',
     recovery: 'Skip playback + log warning; text matching still works',
-    rootCause: 'Asset moved/deleted, local_storage_path stale, seed data '
+    rootCause:
+        'Asset moved/deleted, local_storage_path stale, seed data '
         'incomplete',
     detectionSignals: [
       'reference audio cannot be located on disk',
@@ -271,7 +290,9 @@ abstract class DrpSimulator {
   }) async {
     if (!await dbFile.exists()) {
       throw DrpSimulationException(
-          'DRP-01', 'database file does not exist: ${dbFile.path}');
+        'DRP-01',
+        'database file does not exist: ${dbFile.path}',
+      );
     }
     // FileMode.write (bukan append): mode append pada sebagian filesystem
     // menulis di akhir file sehingga truncate(0) lalu write menghasilkan
@@ -289,7 +310,9 @@ abstract class DrpSimulator {
     final File wal = File('${dbFile.path}-wal');
     if (!await wal.exists()) {
       throw DrpSimulationException(
-          'DRP-06', 'WAL file does not exist: ${wal.path}');
+        'DRP-06',
+        'WAL file does not exist: ${wal.path}',
+      );
     }
     final RandomAccessFile raf = await wal.open(mode: FileMode.write);
     await raf.writeFrom(
@@ -310,7 +333,9 @@ abstract class DrpSimulator {
     await lock.writeAsString('drp-lock-simulation\n');
     if (!await wal.exists() || !await shm.exists() || !await lock.exists()) {
       throw DrpSimulationException(
-          'DRP-06', 'failed to create WAL lock artifacts');
+        'DRP-06',
+        'failed to create WAL lock artifacts',
+      );
     }
   }
 
@@ -354,9 +379,10 @@ abstract class DrpSimulator {
     if (after > capBytes) {
       await sentinel.writeAsString('$after');
       throw DrpSimulationException(
-          'DRP-03',
-          'storage full: claimed $after/$capBytes bytes '
-          '(SQLITE_FULL equivalent)');
+        'DRP-03',
+        'storage full: claimed $after/$capBytes bytes '
+            '(SQLITE_FULL equivalent)',
+      );
     }
 
     await sentinel.writeAsString('$after');

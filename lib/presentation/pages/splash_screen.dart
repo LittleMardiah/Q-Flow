@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart';
 import '../../data/datasources/local/database_init.dart';
 import '../../data/repositories/settings_repository_impl.dart';
 import '../../domain/entities/settings_model.dart';
+import '../navigation/qflow_route.dart';
 import '../widgets/main_scaffold.dart';
 import 'welcome_screen.dart';
 
@@ -80,9 +81,8 @@ class _SplashScreenState extends State<SplashScreen> {
         ? WelcomeScreen(db: db, onSettingsChanged: widget.onSettingsChanged)
         : MainScaffold(db: db, onSettingsChanged: widget.onSettingsChanged);
 
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => next),
-    );
+    Navigator.of(context)
+        .pushReplacement(QFlowPageRoute<void>(builder: (_) => next));
   }
 
   @override
@@ -91,38 +91,76 @@ class _SplashScreenState extends State<SplashScreen> {
     return Scaffold(
       backgroundColor: scheme.surface,
       body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Container(
-              width: 104,
-              height: 104,
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer,
-                shape: BoxShape.circle,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Container(
+                width: 96,
+                height: 96,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(28),
+                ),
+                child: Icon(
+                  Icons.auto_stories,
+                  size: 50,
+                  color: scheme.primary,
+                ),
               ),
-              child: Icon(
-                Icons.auto_stories,
-                size: 56,
-                color: scheme.primary,
+              const SizedBox(height: 24),
+              const Text(
+                'Q-Flow',
+                style: TextStyle(
+                  fontSize: 34,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.6,
+                ),
               ),
-            ),
-            const SizedBox(height: 24),
-            const Text(
-              'Q-Flow',
-              style: TextStyle(fontSize: 34, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Smart Quran Memorization',
-              style: TextStyle(fontSize: 15, color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 48),
-            Text(
-              'Powered by FSRS · Offline-first',
-              style: TextStyle(fontSize: 12, color: scheme.outline),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Text(
+                'Smart Quran Memorization',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 15, color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 22),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      Icons.offline_bolt_outlined,
+                      size: 15,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '100% Offline · Local',
+                      style: TextStyle(
+                        color: scheme.primary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 44),
+              Text(
+                'Local-first · Lightweight',
+                style: TextStyle(fontSize: 12, color: scheme.outline),
+              ),
+            ],
+          ),
         ),
       ),
     );

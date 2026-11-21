@@ -15,11 +15,7 @@ class LevenshteinCalculator {
       curr[0] = i;
       for (var j = 1; j <= len2; j++) {
         final cost = s1[i - 1] == s2[j - 1] ? 0 : 1;
-        curr[j] = _min(
-          prev[j] + 1,
-          curr[j - 1] + 1,
-          prev[j - 1] + cost,
-        );
+        curr[j] = _min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
       }
       final temp = prev;
       prev = curr;

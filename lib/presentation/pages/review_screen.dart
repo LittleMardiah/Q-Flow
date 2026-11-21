@@ -286,9 +286,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
         return;
       }
       setState(() => _submitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Error: $e')));
     }
   }
 
@@ -363,14 +362,12 @@ class _ReviewScreenState extends State<ReviewScreen> {
         _syncError = null;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Qari selected.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Qari selected.')));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to save qari: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Failed to save qari: $e')));
     }
   }
 
@@ -405,8 +402,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
       if (!mounted) return;
       setState(() {
         _recordingWaveform = waveform;
-        _recordingDuration =
-            Duration(milliseconds: (rows.first['duration_ms'] as num?)?.toInt() ?? 0);
+        _recordingDuration = Duration(
+          milliseconds: (rows.first['duration_ms'] as num?)?.toInt() ?? 0,
+        );
       });
     } catch (_) {
       // Waveform is optional; silently ignore failures.
@@ -476,9 +474,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
       await _recordingPlayer!.play();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to play recording: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to play recording: $e')));
     }
   }
 
@@ -524,27 +522,74 @@ class _ReviewScreenState extends State<ReviewScreen> {
       );
     }
 
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           if (current.isFrozen)
             _FrozenReviewBanner(frozenUntil: current.frozenUntilIso),
           Card(
-            elevation: 3,
             child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: SizedBox(
-                height: 220,
-                child: Center(
-                  child: SingleChildScrollView(
-                    child: Text(
-                      current.frontText,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineMedium,
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Text(
+                        'CURRENT CARD',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          letterSpacing: 0.9,
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'RTL · Harakat',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 190),
+                    child: Center(
+                      child: SingleChildScrollView(
+                        child: Text(
+                          current.frontText,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.headlineMedium
+                              ?.copyWith(height: 1.6),
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Read calmly, then reveal the answer.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -603,9 +648,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.sync),
-                label: Text(
-                  _analyzingSync ? 'Analyzing…' : 'Analyze Sync',
-                ),
+                label: Text(_analyzingSync ? 'Analyzing…' : 'Analyze Sync'),
               ),
             ),
           if (_syncDriftMs != null)
@@ -628,42 +671,62 @@ class _ReviewScreenState extends State<ReviewScreen> {
               ),
             ),
           const SizedBox(height: 16),
-          if (_revealed)
-            Card(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: <Widget>[
-                    Text(
-                      'Answer',
-                      style: Theme.of(context).textTheme.labelLarge,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      current.backText,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ],
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            transitionBuilder: (Widget child, Animation<double> animation) {
+              return FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0, 0.035),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
                 ),
-              ),
-            )
-          else
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _submitting
-                    ? null
-                    : () => setState(() => _revealed = true),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-                child: const Text('Reveal Answer'),
-              ),
-            ),
-          const SizedBox(height: 24),
-          if (_revealed) _buildScoreButtons(),
+              );
+            },
+            child: _revealed
+                ? Column(
+                    key: const ValueKey<String>('answer'),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Card(
+                        color: scheme.surfaceContainer,
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            children: <Widget>[
+                              Text(
+                                'Answer',
+                                style: Theme.of(context).textTheme.labelLarge,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                current.backText,
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      _buildScoreButtons(),
+                    ],
+                  )
+                : SizedBox(
+                    key: const ValueKey<String>('reveal'),
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _submitting
+                          ? null
+                          : () => setState(() => _revealed = true),
+                      child: const Text('Reveal Answer'),
+                    ),
+                  ),
+          ),
         ],
       ),
     );
@@ -703,6 +766,15 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   Widget _buildScoreButtons() {
+    const List<String> labels = <String>[
+      'Again',
+      'Hard',
+      'Weak',
+      'Okay',
+      'Smooth',
+      'Very smooth',
+    ];
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -711,20 +783,35 @@ class _ReviewScreenState extends State<ReviewScreen> {
           style: Theme.of(context).textTheme.titleMedium,
           textAlign: TextAlign.center,
         ),
+        const SizedBox(height: 4),
+        Text(
+          '0–2 again · 3–5 smooth',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+        ),
         const SizedBox(height: 12),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: List<Widget>.generate(6, (int q) {
-            return FilledButton.tonal(
-              onPressed: _submitting ? null : () => _submitScore(q),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(52, 48),
+        Row(
+          children: <Widget>[
+            for (int q = 0; q < 6; q++) ...<Widget>[
+              if (q > 0) const SizedBox(width: 6),
+              Expanded(
+                child: Tooltip(
+                  message: labels[q],
+                  child: FilledButton.tonal(
+                    onPressed: _submitting ? null : () => _submitScore(q),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 50),
+                      padding: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text('$q'),
+                  ),
+                ),
               ),
-              child: Text('$q'),
-            );
-          }),
+            ],
+          ],
         ),
       ],
     );
@@ -732,10 +819,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
 }
 
 class _SyncResultBadge extends StatelessWidget {
-  const _SyncResultBadge({
-    required this.driftMs,
-    required this.withinSla,
-  });
+  const _SyncResultBadge({required this.driftMs, required this.withinSla});
 
   final double driftMs;
   final bool withinSla;

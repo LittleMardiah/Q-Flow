@@ -289,8 +289,10 @@ class ImportExportRepositoryImpl {
 
     int inserted = 0;
     await _db.transaction((Transaction txn) async {
-      final _DeckCounters? existing =
-          await _readDeckCounters(txn, targetDeckId);
+      final _DeckCounters? existing = await _readDeckCounters(
+        txn,
+        targetDeckId,
+      );
       if (existing == null) {
         throw StateError('Deck not found: $targetDeckId');
       }
@@ -485,10 +487,7 @@ class ImportExportRepositoryImpl {
     return inserted;
   }
 
-  static String _firstString(
-    Map<dynamic, dynamic> map,
-    List<String> keys,
-  ) {
+  static String _firstString(Map<dynamic, dynamic> map, List<String> keys) {
     for (final String key in keys) {
       final Object? value = map[key];
       if (value is String) {
@@ -502,7 +501,8 @@ class ImportExportRepositoryImpl {
   /// mengandung koma, tanda kutip, atau newline; kutip ganda di-double-kan.
   static String _csvField(Object? value) {
     final String raw = value?.toString() ?? '';
-    final bool needsQuotes = raw.contains(',') ||
+    final bool needsQuotes =
+        raw.contains(',') ||
         raw.contains('"') ||
         raw.contains('\n') ||
         raw.contains('\r');

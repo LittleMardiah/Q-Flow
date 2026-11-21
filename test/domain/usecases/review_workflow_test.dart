@@ -6,60 +6,64 @@ import 'package:q_flow/domain/usecases/fsrs_calculator.dart';
 
 void main() {
   group('NLP + FSRS + Amortisation integrated', () {
-    test('NLP match, FSRS q=4, dan amortisation bekerja bersama tanpa error',
-        () {
-      // NLP: 'kitab' vs 'kitab' -> match (real TextMatcher, tidak di-mock)
-      final MatchResult match = TextMatcher.match('kitab', 'kitab');
-      expect(match.isMatch, isTrue);
-      expect(match.ratio, closeTo(1.0, 0.001));
-      expect(match.distance, 0);
+    test(
+      'NLP match, FSRS q=4, dan amortisation bekerja bersama tanpa error',
+      () {
+        // NLP: 'kitab' vs 'kitab' -> match (real TextMatcher, tidak di-mock)
+        final MatchResult match = TextMatcher.match('kitab', 'kitab');
+        expect(match.isMatch, isTrue);
+        expect(match.ratio, closeTo(1.0, 0.001));
+        expect(match.distance, 0);
 
-      // FSRS: q=4 -> stability naik, difficulty turun, interval panjang
-      const double stability = 10.0;
-      const double difficulty = 0.5;
-      const double retention = 0.9;
-      const int score = 4;
+        // FSRS: q=4 -> stability naik, difficulty turun, interval panjang
+        const double stability = 10.0;
+        const double difficulty = 0.5;
+        const double retention = 0.9;
+        const int score = 4;
 
-      final double newStability = FSRSCalculator.calculateStability(
-        stability,
-        score,
-        difficulty,
-        retention,
-      );
-      final double newDifficulty =
-          FSRSCalculator.calculateDifficulty(difficulty, score);
-      final double newRetention = FSRSCalculator.calculateRetention(
-        retention,
-        0.0,
-        newStability,
-      );
-      final int newInterval = FSRSCalculator.calculateInterval(
-        score,
-        newStability,
-      );
+        final double newStability = FSRSCalculator.calculateStability(
+          stability,
+          score,
+          difficulty,
+          retention,
+        );
+        final double newDifficulty = FSRSCalculator.calculateDifficulty(
+          difficulty,
+          score,
+        );
+        final double newRetention = FSRSCalculator.calculateRetention(
+          retention,
+          0.0,
+          newStability,
+        );
+        final int newInterval = FSRSCalculator.calculateInterval(
+          score,
+          newStability,
+        );
 
-      expect(newStability, greaterThan(stability));
-      expect(newStability, lessThanOrEqualTo(36500.0));
-      expect(newDifficulty, lessThan(difficulty));
-      expect(newRetention, greaterThanOrEqualTo(0.0));
-      expect(newInterval, greaterThanOrEqualTo(1));
+        expect(newStability, greaterThan(stability));
+        expect(newStability, lessThanOrEqualTo(36500.0));
+        expect(newDifficulty, lessThan(difficulty));
+        expect(newRetention, greaterThanOrEqualTo(0.0));
+        expect(newInterval, greaterThanOrEqualTo(1));
 
-      // Amortisation: overdue=60 (>50) -> frozen now + ceil(60/20)=3 hari
-      final DateTime now = DateTime(2026, 9, 3, 12, 0, 0);
-      final int frozen = AmortisationService.calculateFrozenUntil(60, now);
-      expect(frozen, greaterThan(0));
-      expect(
-        frozen,
-        now.millisecondsSinceEpoch ~/ 1000 + 3 * 86400,
-        reason: 'ceil(60/20)=3 hari -> nowUnix + 3*86400',
-      );
+        // Amortisation: overdue=60 (>50) -> frozen now + ceil(60/20)=3 hari
+        final DateTime now = DateTime(2026, 9, 3, 12, 0, 0);
+        final int frozen = AmortisationService.calculateFrozenUntil(60, now);
+        expect(frozen, greaterThan(0));
+        expect(
+          frozen,
+          now.millisecondsSinceEpoch ~/ 1000 + 3 * 86400,
+          reason: 'ceil(60/20)=3 hari -> nowUnix + 3*86400',
+        );
 
-      // Seluruh komponen bekerja utuh dalam satu alur (tidak ada error).
-      final MatchResult nested = TextMatcher.match('كِتَاب', 'كتاب');
-      expect(nested.isMatch, isTrue);
-      expect(nested.cleanedUser, 'كتاب');
-      expect(nested.cleanedExpected, 'كتاب');
-    });
+        // Seluruh komponen bekerja utuh dalam satu alur (tidak ada error).
+        final MatchResult nested = TextMatcher.match('كِتَاب', 'كتاب');
+        expect(nested.isMatch, isTrue);
+        expect(nested.cleanedUser, 'كتاب');
+        expect(nested.cleanedExpected, 'كتاب');
+      },
+    );
 
     test('Match result diteruskan ke submitReview dengan benar', () async {
       // Buat repo tanpa memerlukan Database: cukup untuk menelusuri alur

@@ -69,7 +69,10 @@ class _RecordingWidgetState extends State<RecordingWidget> {
       }
 
       final String timestamp = DateTime.now().microsecondsSinceEpoch.toString();
-      final String filePath = p.join(audioDir.path, '${widget.cardId}_$timestamp.aac');
+      final String filePath = p.join(
+        audioDir.path,
+        '${widget.cardId}_$timestamp.aac',
+      );
 
       await _recorder.start(
         const RecordConfig(
@@ -230,9 +233,7 @@ class _RecordingWidgetState extends State<RecordingWidget> {
                 tooltip: _isRecording ? 'Stop Recording' : 'Start Recording',
                 icon: Icon(
                   _isRecording ? Icons.stop_circle : Icons.fiber_manual_record,
-                  color: _isRecording
-                      ? scheme.error
-                      : scheme.primary,
+                  color: _isRecording ? scheme.error : scheme.primary,
                 ),
               ),
               const SizedBox(width: 12),
@@ -243,9 +244,8 @@ class _RecordingWidgetState extends State<RecordingWidget> {
               const SizedBox(width: 8),
               Text(
                 _isRecording ? 'Recording…' : 'Tap to start',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Colors.grey[600],
-                    ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: Colors.grey[600]),
               ),
             ],
           ),

@@ -33,8 +33,7 @@ void main() {
   });
 
   group('Import/Export workflow E2E', () {
-    test('export deck -> delete deck -> import -> data integrity verified',
-        () async {
+    test('export deck -> delete deck -> import -> data integrity verified', () async {
       final String deckId = SeedDatabase.deckEnglishId;
       final int expectedCards = SeedDatabase.englishDeckCards;
 
@@ -71,12 +70,13 @@ void main() {
       });
 
       final int activeCount = Sqflite.firstIntValue(
-        await db.rawQuery(
-          'SELECT COUNT(*) FROM decks WHERE is_deleted = 0',
-        ),
+        await db.rawQuery('SELECT COUNT(*) FROM decks WHERE is_deleted = 0'),
       )!;
-      expect(activeCount, 2,
-          reason: 'setelah soft-delete, hanya 2 deck aktif tersisa');
+      expect(
+        activeCount,
+        2,
+        reason: 'setelah soft-delete, hanya 2 deck aktif tersisa',
+      );
 
       await expectLater(
         repo.exportDeckToJson(deckId),
@@ -85,8 +85,10 @@ void main() {
       );
 
       // 3) IMPORT kembali JSON yang tadi di-export.
-      final ImportExportResult result =
-          await repo.importDeckFromJson(json, 'English Vocabulary');
+      final ImportExportResult result = await repo.importDeckFromJson(
+        json,
+        'English Vocabulary',
+      );
 
       expect(result.existed, isFalse);
       expect(result.cardsInserted, expectedCards);
@@ -94,12 +96,13 @@ void main() {
       expect(result.deckName, 'English Vocabulary');
 
       final int activeAfterImport = Sqflite.firstIntValue(
-        await db.rawQuery(
-          'SELECT COUNT(*) FROM decks WHERE is_deleted = 0',
-        ),
+        await db.rawQuery('SELECT COUNT(*) FROM decks WHERE is_deleted = 0'),
       )!;
-      expect(activeAfterImport, 3,
-          reason: 'deck hasil import menjadi deck aktif ke-3');
+      expect(
+        activeAfterImport,
+        3,
+        reason: 'deck hasil import menjadi deck aktif ke-3',
+      );
 
       // 4) VERIFY integritas: jumlah card & konten identik dengan eksport.
       final int importedCount = Sqflite.firstIntValue(
@@ -127,8 +130,12 @@ void main() {
           .map((Map<String, Object?> c) => c['front_text'] as String)
           .toSet();
       final Set<String> exportedFrontSet = exportedFronts.toSet();
-      expect(importedFronts, exportedFrontSet,
-          reason: 'setiap front_text yang di-export harus ada di deck hasil import');
+      expect(
+        importedFronts,
+        exportedFrontSet,
+        reason:
+            'setiap front_text yang di-export harus ada di deck hasil import',
+      );
     });
 
     test('roundtrip kedua: export ulang deck hasil import menghasilkan JSON '
@@ -136,8 +143,10 @@ void main() {
       final String deckId = SeedDatabase.deckScienceId;
       final String originalJson = await repo.exportDeckToJson(deckId);
 
-      final ImportExportResult result =
-          await repo.importDeckFromJson(originalJson, 'Islamic Science');
+      final ImportExportResult result = await repo.importDeckFromJson(
+        originalJson,
+        'Islamic Science',
+      );
 
       final String reExportedJson = await repo.exportDeckToJson(result.deckId);
       final Map<String, dynamic> reExported =
@@ -153,15 +162,22 @@ void main() {
       expect(reCards, hasLength(origCards.length));
 
       final Set<String> origSet = origCards
-          .map((dynamic c) =>
-              '${(c as Map<String, dynamic>)['front']}|${c['back']}|${c['qari_id']}|${c['harakat_preserved']}')
+          .map(
+            (dynamic c) =>
+                '${(c as Map<String, dynamic>)['front']}|${c['back']}|${c['qari_id']}|${c['harakat_preserved']}',
+          )
           .toSet();
       final Set<String> reSet = reCards
-          .map((dynamic c) =>
-              '${(c as Map<String, dynamic>)['front']}|${c['back']}|${c['qari_id']}|${c['harakat_preserved']}')
+          .map(
+            (dynamic c) =>
+                '${(c as Map<String, dynamic>)['front']}|${c['back']}|${c['qari_id']}|${c['harakat_preserved']}',
+          )
           .toSet();
-      expect(reSet, origSet,
-          reason: 'roundtrip export->import->export harus setara konten card');
+      expect(
+        reSet,
+        origSet,
+        reason: 'roundtrip export->import->export harus setara konten card',
+      );
     });
 
     test('import JSON dengan deck baru (non-fixture) tercatat di decks aktif '
@@ -211,8 +227,11 @@ void main() {
       // di alur review.
       expect(cardRows.first['next_review_at_unix'], isNotNull);
       expect(deckRows.first['new_cards'], 1);
-      expect(deckRows.first['due_cards'], 0,
-          reason: 'konvensi schema: kartu baru masuk new_cards, bukan due_cards');
+      expect(
+        deckRows.first['due_cards'],
+        0,
+        reason: 'konvensi schema: kartu baru masuk new_cards, bukan due_cards',
+      );
 
       final ReviewService reviewService = ReviewService(db);
       expect(await reviewService.getCardsDueCount(result.deckId), 1);
@@ -221,23 +240,27 @@ void main() {
       expect(due.first.id, cardRows.first['id']);
 
       // Buktikan end-to-end: import -> due -> submitReview -> terjadwal ulang.
-      final review = await ReviewRepositoryImpl(db: db).submitReview(
-        cardId: due.first.id,
-        userScore: 4,
-        textMatchResult: null,
-      );
+      final review = await ReviewRepositoryImpl(
+        db: db,
+      ).submitReview(cardId: due.first.id, userScore: 4, textMatchResult: null);
       expect(review.fsrsResult.newInterval, greaterThanOrEqualTo(1));
 
-      final Map<String, Object?> reviewedCard =
-          (await db.query('cards', where: 'id = ?', whereArgs: <Object?>[due.first.id])).first;
+      final Map<String, Object?> reviewedCard = (await db.query(
+        'cards',
+        where: 'id = ?',
+        whereArgs: <Object?>[due.first.id],
+      )).first;
       expect(reviewedCard['is_new'], 0);
       expect(
         reviewedCard['next_review_at_unix']! as int,
         greaterThan(DateTime.now().millisecondsSinceEpoch ~/ 1000),
       );
 
-      final Map<String, Object?> deckAfterReview =
-          (await db.query('decks', where: 'id = ?', whereArgs: <Object?>[result.deckId])).first;
+      final Map<String, Object?> deckAfterReview = (await db.query(
+        'decks',
+        where: 'id = ?',
+        whereArgs: <Object?>[result.deckId],
+      )).first;
       expect(deckAfterReview['cards_reviewed_today'], 1);
     });
   });
@@ -249,8 +272,9 @@ Future<Database> _openSeededDatabase() async {
     options: OpenDatabaseOptions(singleInstance: false),
   );
 
-  final String schema = await rootBundle
-      .loadString('migrations/V001_initial_schema.sql');
+  final String schema = await rootBundle.loadString(
+    'migrations/V001_initial_schema.sql',
+  );
   await db.execute(schema);
   await db.execute('PRAGMA foreign_keys = ON');
 

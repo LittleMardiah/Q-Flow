@@ -20,7 +20,11 @@ class SettingsRepositoryImpl {
   const SettingsRepositoryImpl(this._db);
 
   static const List<String> _validLanguageCodes = <String>['id', 'en', 'ar'];
-  static const List<String> _validThemeModes = <String>['light', 'dark', 'auto'];
+  static const List<String> _validThemeModes = <String>[
+    'light',
+    'dark',
+    'auto',
+  ];
   static const Set<int> _validBitrates = <int>{32, 64, 96, 128};
 
   /// Ambil seluruh preferensi sebagai [SettingsModel].
@@ -45,7 +49,10 @@ class SettingsRepositoryImpl {
 
     final List<Map<String, Object?>> userRows = await _db.query(
       'users',
-      columns: const <String>['recording_bitrate_kbps', 'waveform_display_enabled'],
+      columns: const <String>[
+        'recording_bitrate_kbps',
+        'waveform_display_enabled',
+      ],
       where: 'id = ?',
       whereArgs: <Object?>[userId],
       limit: 1,
@@ -69,11 +76,8 @@ class SettingsRepositoryImpl {
   /// PERSISTENSI: tulis ke kolom settings atau users sesuai pemetaan
   /// (lihat komentar [SettingsModel]); fsrsMaxStability tidak dipersist
   /// (tidak ada kolom di V001) -> hanya validasi + return.
-  Future<void> updateSetting(
-    String userId,
-    String key,
-    dynamic value,
-  ) async {
+  Future<void> updateSetting(String userId, String key, dynamic value) async {
+    await _ensureDisplayColumns();
     final String trimmedKey = key.trim();
     final dynamic validated = _validateAndCoerce(trimmedKey, value);
 
@@ -109,6 +113,18 @@ class SettingsRepositoryImpl {
         table = 'users';
         column = 'waveform_display_enabled';
         break;
+      case 'showTranslation':
+        table = 'settings';
+        column = 'show_translation';
+        break;
+      case 'arabicFontSize':
+        table = 'settings';
+        column = 'arabic_font_size';
+        break;
+      case 'translationFontSize':
+        table = 'settings';
+        column = 'translation_font_size';
+        break;
       default:
         throw SettingsValidationError('Unknown settings key: $key');
     }
@@ -138,6 +154,7 @@ class SettingsRepositoryImpl {
 
   /// Reset seluruh settings ke nilai default (settings + users + voices).
   Future<void> resetSettings(String userId) async {
+    await _ensureDisplayColumns();
     final DateTime now = DateTime.now();
     final String nowIso = now.toIso8601String();
     final int nowUnix = now.millisecondsSinceEpoch ~/ 1000;
@@ -149,6 +166,9 @@ class SettingsRepositoryImpl {
         'theme_mode': SettingsModel.defaultThemeMode,
         'fsrs_target_retention': SettingsModel.defaultFsrsTargetRetention,
         'autoplay_qari_audio': SettingsModel.defaultAudioAutoplay ? 1 : 0,
+        'show_translation': SettingsModel.defaultShowTranslation ? 1 : 0,
+        'arabic_font_size': SettingsModel.defaultArabicFontSize,
+        'translation_font_size': SettingsModel.defaultTranslationFontSize,
         'updated_at': nowIso,
         'updated_at_unix': nowUnix,
       },
@@ -218,6 +238,36 @@ class SettingsRepositoryImpl {
     }
   }
 
+  /// DB uji/lama bisa belum memiliki kolom tampilan Study. Tambahkan secara
+  /// idempotent sebelum menulis, tanpa mengubah skema tabel lain.
+  Future<void> _ensureDisplayColumns() async {
+    const Map<String, String> columns = <String, String>{
+      'show_translation': 'INTEGER NOT NULL DEFAULT 1',
+      'arabic_font_size': 'REAL NOT NULL DEFAULT 28',
+      'translation_font_size': 'REAL NOT NULL DEFAULT 14',
+    };
+    for (final MapEntry<String, String> entry in columns.entries) {
+      final List<Map<String, Object?>> found = await _db.rawQuery(
+        "SELECT name FROM pragma_table_info('settings') WHERE name = ?",
+        <Object?>[entry.key],
+      );
+      if (found.isEmpty) {
+        try {
+          await _db.execute(
+            'ALTER TABLE settings ADD COLUMN ${entry.key} ${entry.value}',
+          );
+        } on DatabaseException catch (e) {
+          // Dua pemanggil bisa berlomba pada DB tanpa kolom baru. Jika
+          // kolom sudah dibuat pemanggil lain, lanjutkan; error lain tetap
+          // dilempar agar tidak menutupi kerusakan skema.
+          if (!e.toString().contains('duplicate column name')) {
+            rethrow;
+          }
+        }
+      }
+    }
+  }
+
   dynamic _validateAndCoerce(String key, dynamic value) {
     switch (key) {
       case 'languageCode':
@@ -264,6 +314,24 @@ class SettingsRepositoryImpl {
         return v;
       case 'audioWaveformDisplay':
         return (value as bool) ? 1 : 0;
+      case 'showTranslation':
+        return (value as bool) ? 1 : 0;
+      case 'arabicFontSize':
+        final double size = (value as num).toDouble();
+        if (size < 22 || size > 38) {
+          throw SettingsValidationError(
+            'Invalid Arabic font size: $size. Must be within 22..38.',
+          );
+        }
+        return size;
+      case 'translationFontSize':
+        final double size = (value as num).toDouble();
+        if (size < 12 || size > 20) {
+          throw SettingsValidationError(
+            'Invalid translation font size: $size. Must be within 12..20.',
+          );
+        }
+        return size;
       default:
         throw SettingsValidationError('Unknown settings key: $key');
     }

@@ -38,7 +38,9 @@ class DeviceInfoService {
   static String _detectAndroidTier(AndroidDeviceInfo info) {
     final String model = info.model.toLowerCase();
     final String manufacturer = info.manufacturer.toLowerCase();
-    final List<String> abis = info.supportedAbis.map((a) => a.toLowerCase()).toList();
+    final List<String> abis = info.supportedAbis
+        .map((a) => a.toLowerCase())
+        .toList();
 
     final String combined = '$manufacturer $model'.toLowerCase();
 
@@ -98,24 +100,27 @@ class DeviceInfoService {
       return tierT2;
     }
 
-    final bool isHelio = abis.isNotEmpty ? abis.contains('armeabi-v7a') : combined.contains('helio');
+    final bool isHelio = abis.isNotEmpty
+        ? abis.contains('armeabi-v7a')
+        : combined.contains('helio');
 
-    if (isHelio || _matchesAny(combined, <String>[
-      'helio',
-      'snapdragon 4',
-      '425',
-      '435',
-      '450',
-      '460',
-      '480',
-      '632',
-      '665',
-      '662',
-      'unisoc',
-      'sc98',
-      'exynos 7',
-      'exynos 8',
-    ])) {
+    if (isHelio ||
+        _matchesAny(combined, <String>[
+          'helio',
+          'snapdragon 4',
+          '425',
+          '435',
+          '450',
+          '460',
+          '480',
+          '632',
+          '665',
+          '662',
+          'unisoc',
+          'sc98',
+          'exynos 7',
+          'exynos 8',
+        ])) {
       return tierT3;
     }
 
@@ -125,7 +130,12 @@ class DeviceInfoService {
   static String _detectIosTier(IosDeviceInfo info) {
     final String machine = info.utsname.machine.toLowerCase();
 
-    if (_matchesAny(machine, <String>['iphone14,', 'iphone15,', 'iphone16,', 'iphone17,'])) {
+    if (_matchesAny(machine, <String>[
+      'iphone14,',
+      'iphone15,',
+      'iphone16,',
+      'iphone17,',
+    ])) {
       return tierT1;
     }
 

@@ -3268,3 +3268,1360 @@ TD-QF-023 (FSRS heuristik)
 -----------------------------------------------------------------------------
 AKHIR LOGBOOK PENGUATAN PASCA-AUDIT
 ==============================================================================
+
+==============================================================================
+PENYELARASAN T3 VALIDATION PLAN & UI/UX SNAPSHOT
+(2026-11-20, lanjutan; tanpa perubahan kode inti)
+==============================================================================
+
+1. CEK DOKUMEN T3 vs KONDISI KODE
+----------------------------------------------------------------------------
+Temuan yang diperbaiki di docs/T3_VALIDATION_PLAN.md:
+        - Package salah: dokumen lama memakai `com.example.q_flow`; kode
+          Android memakai `com.qflow.q_flow` (android/app/build.gradle.kts:8,
+          19) dan DB `q_flow.db` (database_init.dart:11).
+        - Build lama menyuruh `cmd.exe`; lingkungan sekarang tidak punya
+          Flutter Windows (TD-QF-007). Panduan diganti perintah WSL.
+        - Query "due cards ... not frozen" tidak sama dengan query aktual.
+          ReviewService memfilter deck_id, next_review_at_unix <= now,
+          frozen_until_unix NULL/lewat, is_suspended=0, is_buried=0,
+          is_deleted=0 (review_service.dart:13-25); benchmark host memakai
+          is_new=0 tanpa filter deck. Panduan kini memakai filter aktual.
+        - Belum ada langkah verifikasi WAL/foreign_keys/busy_timeout,
+          storage rekaman, dan batas jelas audio qari. Ditambahkan, dengan
+          catatan jujur: WAL bisa dibaca dari file DB; foreign_keys dan
+          busy_timeout per-koneksi sehingga hanya terverifikasi otomatis di
+          test, bukan dari file.
+        - Path rekaman dikoreksi: getApplicationDocumentsDirectory() di
+          Android = `/data/user/0/com.qflow.q_flow/app_flutter`, jadi file
+          ada di `app_flutter/audio/` dan qari di `app_flutter/qari_audio/`
+          (recording_widget.dart:65-66; audio_storage.dart:13-17).
+        - Ditambahkan batas pengukuran query: release tidak mengekspos
+          timing SQL; benchmark host bukan device. Metode = DevTools slice
+          (profile) atau upper-bound total <40ms; selain itu INKONKLUSIF,
+          bukan PASS.
+        - Audio qari dinyatakan N/A pada instalasi bersih karena
+          assets/audio kosong (TD-QF-025); recording lokal tetap diuji.
+
+2. INVENTARIS UI/UX
+----------------------------------------------------------------------------
+        - 16 file: lib/main.dart + 15 file di lib/presentation/
+          (9 pages, 5 widgets, main_scaffold). Total 4.899 baris kode.
+        - docs/UI_UX_SNAPSHOT.txt dibuat: 5.068 baris, 154.899 byte.
+        - Isi: daftar isi path+baris, peta navigasi (Splash -> Welcome ->
+          Language -> Tutorial -> MainScaffold; Home -> Review; Settings ->
+          Import/Export), titik placeholder TD-QF-020/021/024/027 serta
+          TD-QF-009/025, lalu 16 file verbatim dengan header pemisah.
+
+3. VERIFIKASI SNAPSHOT (byte-for-byte)
+----------------------------------------------------------------------------
+        - Script pembanding mengekstrak setiap bagian di antara marker
+          `===== FILE:` dan `===== END FILE:` lalu membandingkan dengan file
+          sumber: 16/16 OK, tidak ada perbedaan byte.
+        - Marker: 16 file headers + 16 end markers; total baris kode 4.899
+          sama dengan penjumlahan 16 file.
+        - Catatan hitung: `wc -l` sebelumnya 4.891 karena 8 file tidak
+          diakhiri newline; snapshot menghitung baris terakhir tersebut.
+
+4. VERIFIKASI AKTUAL
+----------------------------------------------------------------------------
+        - flutter analyze (salinan /tmp/qflow_verify):
+          "No issues found! (ran in 3.7s)" exit 0.
+        - flutter test (direktori asli):
+          "00:23 +306: All tests passed!" exit 0.
+        - Tidak ada perubahan kode inti aplikasi pada sesi ini.
+        - Tidak ada uji perangkat fisik T3; TD-QF-005 tetap OPEN.
+        - Tidak dilakukan git commit/push.
+
+-----------------------------------------------------------------------------
+AKHIR LOGBOOK PENYELARASAN T3 & UI/UX SNAPSHOT
+==============================================================================
+
+==============================================================================
+PENERAPAN DESAIN PROTOTYPE & SMOOTH TRANSITION
+(2026-11-20; perubahan UI/UX, tanpa perubahan logika data)
+==============================================================================
+
+1. CEK & ROOT CAUSE
+----------------------------------------------------------------------------
+Dibanding docs/QFlow_prototype.html, UI lama memakai seed deepPurple,
+IndexedStack tanpa transisi, MaterialPageRoute default 300 ms, reveal
+jawaban instan, dan dua AppBar bertumpuk di tab Stats/Settings. Warna
+hijau prototype tidak pernah masuk ke theme aplikasi.
+
+2. PERUBAHAN YANG DITERAPKAN
+----------------------------------------------------------------------------
+        - lib/presentation/theme/qflow_theme.dart (baru, 257 baris):
+          palet Verdant Sanctuary light/dark (forest #165B3E, sage surface
+          #F1F7F3, emerald, amber), ColorScheme, card radius 20, tombol
+          radius 15, AppBar, BottomNavigationBar, dialog, input, tab, dan
+          snackbar. Tidak menambah dependency/font eksternal.
+        - lib/presentation/navigation/qflow_route.dart (baru, 44 baris):
+          QFlowPageRoute fade + slide 2.5%, durasi masuk 200 ms dan kembali
+          180 ms. Dipakai di Splash, Welcome, Language, Tutorial, Home ->
+          Review, dan Settings -> Import/Export.
+        - MainScaffold: transisi tab fade + slide 10 px selama 200 ms.
+          Tab lama dan baru tetap di tree (state tidak hilang), tetapi
+          memakai Offstage + TickerMode + IgnorePointer; hanya tab aktif
+          yang menerima input/animasi. Judul AppBar ikut fade 180 ms.
+        - ReviewScreen: reveal jawaban dan blok skor memakai AnimatedSwitcher
+          200 ms (fade + slide 3.5%); kartu depan diberi panel hijau,
+          label CURRENT CARD/RTL, dan skor 0-5 dalam satu baris (48-50 dp).
+        - HomeScreen: deck hub dengan header jumlah deck/total due, chip
+          kategori (dari kolom decks.category), badge due, empty state, dan
+          banner frozen bernuansa amber. Teks test "2 cards", "2 due",
+          "All caught up" dipertahankan.
+        - Splash/Welcome: kartu logo rounded, chip offline/lightweight,
+          panel quick start. Stats/Settings tidak lagi punya AppBar ganda;
+          tab Stats tetap memakai TabBar di body.
+        - Copy yang menyesatkan diperbaiki: Welcome tidak lagi menyebut
+          "FSRS scheduling"; Tutorial menyebut penjadwalan heuristik
+          (TD-QF-023). Placeholder Study kini berlabel eksplisit TD-QF-021.
+
+3. YANG TIDAK DIUBAH
+----------------------------------------------------------------------------
+        - Tidak ada perubahan database, repository, ReviewService,
+          FSRSCalculator, state management, atau kontrak data.
+        - TD-QF-009/020/021/024/025/027 tetap placeholder/OPEN; tidak ada
+          klaim fitur selesai.
+        - Tidak ada uji perangkat fisik T3 (TD-QF-005 tetap OPEN).
+
+4. VERIFIKASI AKTUAL
+----------------------------------------------------------------------------
+        - flutter analyze (salinan /tmp/qflow_verify):
+          "No issues found! (ran in 5.1s)" exit 0.
+        - flutter test (direktori asli):
+          "00:49 +306: All tests passed!" exit 0; 0 baris skip.
+        - Tidak ada test yang dihapus, di-skip, atau dilemahkan.
+        - Run penuh pertama menemukan 2 kegagalan: (a) test lama masih
+          mencari teks "Statistics" setelah AppBar dalam dihapus -> judul
+          tab dikembalikan ke "Statistics"; (b) Splash sekali gagal
+          menemukan MainScaffold, lalu lulus 3x berurutan pada file yang
+          sama dan pada 2 run penuh berikutnya (tidak reproduksi).
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 18 file (main + 17 file
+          presentasi termasuk theme/navigation), 5.708 baris kode,
+          5.889 baris total, 184.455 byte; verifikasi byte-for-byte
+          18/18 PASS.
+
+5. STATUS GIT
+----------------------------------------------------------------------------
+        - Tidak dilakukan git commit/push (dilakukan Developer via
+          PowerShell).
+
+-----------------------------------------------------------------------------
+AKHIR LOGBOOK DESAIN PROTOTYPE & SMOOTH TRANSITION
+==============================================================================
+
+==============================================================================
+LOGBOOK — PENYEMPURNAAN ALUR STUDY, DISPLAY, BACKUP, HOME & STATS
+Tanggal: 2026-11-20
+==============================================================================
+
+1. RUANG LINGKUP
+----------------------------------------------------------------------------
+        Melanjutkan Q-Flow berdasarkan referensi qflow_behance_v2 dan
+        menyelesaikan alur end-to-end sebelum pengisian korpus penuh:
+        empat kategori Study, Settings tampilan, Backup & Restore, ringkasan
+        Home, serta Stats dengan evaluasi 1/2/3. Tidak ada klaim korpus 30
+        juz, audio lengkap, atau FSRS penuh.
+
+2. YANG DIPERBARUI
+----------------------------------------------------------------------------
+        - Korpus sampel lokal: lib/domain/entities/qflow_content.dart dan
+          lib/data/corpus/qflow_corpus.dart. Cakupan jujur: Juz 1
+          (Al-Fatihah, Al-Baqarah 1-5), Juz 30 (Al-Ikhlas), 20 kosakata,
+          4 bahan Tajwid. Filter Quran kini mendukung Juz, Surah, rentang
+          ayat inklusif, dan urutan acak.
+        - Persistensi Study: lib/data/repositories/study_repository_impl.dart
+          dengan tabel aditif study_sessions dan study_decks. Skor Quran/
+          Vocabulary 1-3 dipisahkan dari skor review FSRS 0-5. Weak item
+          memakai evaluasi terakhir dan urutan deterministik.
+        - Quran: quran_study_flow.dart. Setup nama deck, Juz, Surah,
+          rentang ayat Dari/Sampai, urut/acak; sesi dengan teks Arab
+          max-height + scroll internal, toggle warna Tajwid, audio Qari per
+          ayat, dan tiga tombol evaluasi. Deck murojaah dari pencarian dapat
+          langsung dibuka.
+        - Vocabulary: vocabulary_study_flow.dart. Filter topik, live search
+          per huruf, paginasi 4 kartu, arti + contoh kalimat, latih kata
+          dengan skor perlu diulang / sudah lancar.
+        - Tajwid: tajwid_study_flow.dart. Pemilih Juz + Surah, Jalur A pilih
+          ayat, Jalur B pilih hukum lalu ayat terkait, mode belajar/mode tes,
+          ringkasan kaidah, audio Qari, dan rekam uji lokal.
+        - General: general_search_flow.dart. Pencarian kata Indonesia/Arab,
+          highlight bold pada terjemahan, lokasi Juz/Surah/Ayat, paginasi,
+          buka ayat, audio, serta aksi jadikan deck murojaah dengan tombol
+          "Buka Deck" yang langsung berpindah ke alur Quran.
+        - Home: home_screen.dart. Hero ringkasan (deck aktif, due, sesi,
+          hari aktif), deck murojaah, riwayat sesi, refresh notifier, dan FAB
+          Create New Deck yang benar-benar menulis deck kosong. TD-QF-020
+          ditutup.
+        - Stats: stats_screen.dart. Tab Study berisi retensi, sebaran tiga
+          skor, frekuensi sesi 7 hari, dan item perlu diulang. recentSessions
+          tidak lagi dipotong 14 agar frekuensi 7 hari akurat.
+        - Settings: settings_screen.dart. Theme, tampil/sembunyi terjemahan,
+          slider ukuran font Arab/terjemahan, Backup & Restore, About nyata,
+          dan reload settings setelah restore.
+        - Backup: backup_repository_impl.dart + backup_restore_screen.dart.
+          Format app/format/version, validasi sebelum perubahan, restore
+          dalam satu transaksi, file picker untuk membaca, dan dialog simpan
+          file untuk ekspor. File invalid/gagal tidak mengubah data lama.
+        - MainScaffold: StudyScreen nyata, settings/progress/restore notifier,
+          dan flow request dari Home.
+        - Skema: kolom show_translation, arabic_font_size, dan
+          translation_font_size ditambahkan melalui DatabaseInit/migrasi
+          aditif. Dependency file_picker ^11.0.3 ditambahkan.
+
+3. PERBAIKAN AUDIT
+----------------------------------------------------------------------------
+        - Rentang ayat Quran sebelumnya belum ada; sekarang Dari/Sampai
+          inklusif dan diuji pada level korpus.
+        - Tajwid sebelumnya belum memilih Juz/Surah dan Jalur B tidak
+          menawarkan ayat terkait; sekarang keduanya tersedia.
+        - Bottom sheet pencarian dan latihan dibungkus scroll agar aman di
+          layar kecil.
+        - Audio/recorder diberi key per ayat agar state tidak tertukar saat
+          ayat berubah; playback rekaman dapat diputar ulang setelah selesai.
+        - Restore memicu reload Home, Study, dan Settings, sehingga data
+          yang dipulihkan langsung terlihat.
+        - About Q-Flow tidak lagi "Coming soon"; menampilkan versi, sifat
+          offline-first, dan batas korpus sampel.
+
+4. VERIFIKASI AKTUAL
+----------------------------------------------------------------------------
+        - flutter analyze pada salinan identik /tmp/qflow_verify9:
+          "No issues found!" exit 0.
+        - flutter test penuh pada direktori proyek asli:
+          "00:58 +321: All tests passed!" exit 0.
+        - Targeted test yang dijalankan selama perbaikan:
+          study_repository_test, backup_repository_test,
+          study_screen_test, settings_screen_test, home_screen_test.
+        - Tidak ada test yang di-skip atau dihapus. Dua test lama
+          disesuaikan karena perilakunya memang berubah: About Q-Flow
+          (dari Coming soon menjadi informasi nyata) dan FAB (dari SnackBar
+          placeholder menjadi form create-deck nyata).
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi dari sumber terbaru:
+          26 file presentasi, 9.726 baris kode, 9.964 baris snapshot,
+          317.300 byte.
+
+5. BATASAN YANG TETAP TERBUKA
+----------------------------------------------------------------------------
+        - TD-QF-005: belum ada uji perangkat fisik T3.
+        - TD-QF-023: penjadwalan review masih heuristik, bukan FSRS-4.5.
+        - TD-QF-024: Import Deck lama masih paste JSON; backup penuh sudah
+          memakai file picker.
+        - TD-QF-025: assets/audio kosong; tombol audio jujur saat file tidak
+          tersedia. Rekaman AAC lokal berfungsi tanpa database.
+        - TD-QF-027: teks UI belum di-i18n.
+        - TD-QF-028: korpus masih sampel, belum 30 juz.
+        - TD-QF-009: waveform masih data kosong.
+        - FSRS Settings modal tetap read-only V1.1 sesuai desain.
+
+6. STATUS GIT
+----------------------------------------------------------------------------
+        - Tidak dilakukan commit/push. Perubahan diserahkan ke Developer.
+
+==============================================================================
+AKHIR LOGBOOK PENYEMPURNAAN ALUR STUDY
+==============================================================================
+
+==============================================================================
+LOGBOOK — INTEGRASI KORPUS QURAN 30 JUZ (TD-QF-028)
+Tanggal: 2026-11-21
+==============================================================================
+
+1. RUANG LINGKUP
+----------------------------------------------------------------------------
+        Menyelesaikan TD-QF-028: mengganti ketergantungan Quran dan General
+        pada korpus sampel dengan korpus lokal lengkap 114 surah / 6.236
+        ayat / 30 juz. Alur Study lain (Vocabulary, Tajwid), Home, Stats,
+        Settings, Review, Backup & Restore tidak diubah kontraknya.
+        Tidak ada klaim markup tajwid 30 juz atau audio Qari lengkap.
+
+2. SUMBER & ASET
+----------------------------------------------------------------------------
+        - assets/quran/quran_id.json: 2.738.921 byte, format
+          "qflow-quran" versi 1.
+        - Isi: 114 surah, 6.236 ayat, 30 juz, teks Arab berharakat, dan
+          terjemahan bahasa Indonesia.
+        - Sumber: Quran Kemenag melalui dataset
+          Yayasan-Digital-Islami-Indonesia/quran-api-go (data/quran.db, MIT).
+        - assets/quran/README.md mendokumentasikan sumber, lisensi, skema,
+          aturan validasi, dan prosedur penggantian aset.
+        - pubspec.yaml mendaftarkan aset agar tersedia lewat rootBundle.
+
+3. SKEMA & SEEDING IDEMPOTEN
+----------------------------------------------------------------------------
+        - lib/data/repositories/quran_corpus_repository.dart membuat tabel
+          aditif di database aplikasi:
+            * quran_surahs(number, name, name_arabic, ayah_count,
+              revelation_type)
+            * quran_ayahs(id, surah_number, ayah, juz, arabic, translation,
+              tajwid_markup)
+            * quran_corpus_meta(key, value)
+          plus indeks (juz, surah_number, ayah) dan (surah_number, ayah).
+        - Validasi sebelum transaksi: format/versi, tepat 114 surah dan
+          berurutan, jumlah ayat per surah sesuai tabel baku, total 6.236,
+          semua ayat bernomor berurutan, juz 1..30, jumlah ayat per juz
+          sesuai pemetaan baku, serta teks Arab/terjemahan tidak kosong.
+        - Seeding hanya berjalan bila metadata format/versi/total ayat dan
+          jumlah baris surah/ayat belum cocok. Semua perubahan dilakukan
+          dalam satu transaksi; insert ayat dibagi batch 500 agar tekanan
+          memori rendah. Aset invalid tidak menghapus korpus lama.
+        - Membuka ulang aplikasi atau restore backup tidak menggandakan baris
+          karena metadata + COUNT(*) diverifikasi lebih dulu.
+        - Bila database/aset tidak tersedia, repository kembali ke
+          QFlowCorpus sampel dan UI menampilkan status/banner yang jujur.
+          Korpus sampel tidak dipakai diam-diam saat korpus penuh tersedia.
+
+4. QUERY & ALUR UI
+----------------------------------------------------------------------------
+        - QuranCorpusRepository menyediakan juzOptions(), surahsForJuz(),
+          versesFor(juz, surah, fromAyah, toAyah, limit, offset),
+          verseById(), searchPage(), dan totalVerses().
+        - Quran: quran_study_flow.dart memuat Juz 1..30 dan surah dari
+          database, mendukung rentang ayat inklusif serta urutan acak.
+          Deck murojaah dibuka lewat verseById() sehingga ayat dari surah
+          mana pun dapat dilanjutkan. Teks Arab panjang tetap memakai kotak
+          ber-scroll internal; toggle terjemahan dan ukuran font tetap
+          dihormati.
+        - General: general_search_flow.dart memakai SQL LIKE ter-escape pada
+          teks Arab/terjemahan, COUNT(*) untuk total, dan LIMIT/OFFSET dengan
+          page size 6. Input memakai debounce 250 ms dan token pencarian agar
+          hasil lama tidak menimpa hasil baru. Highlight bold mempertahankan
+          perilaku sebelumnya.
+        - General → "Buka Ayat" memakai objek ayat korpus penuh;
+          "Jadikan Deck Murojaah" menyimpan id ayat (mis. 2:255) melalui
+          StudyRepository, lalu dapat dibuka di alur Quran.
+        - Study hub menampilkan label "114 surah · 6.236 ayat" untuk Deck
+          Quran. Vocabulary (20 kata) dan Tajwid (4 kaidah) tetap sampel;
+          pada saat integrasi korpus, markup tajwid penuh masih kosong
+          (TD-QF-029; lihat log anotasi bertahap 2026-11-21).
+
+5. TEST YANG DITAMBAHKAN
+----------------------------------------------------------------------------
+        - test/domain/usecases/quran_corpus_repository_test.dart (4 test):
+          memuat 114/6.236/30, jumlah ayat per juz, filter juz+surah+rentang,
+          LIMIT/OFFSET, pencarian "Allah" (2.190 hasil, 365 halaman @6) dan
+          "Pengasih" (65 hasil), idempotensi seeding, validasi aset rusak,
+          serta deck murojaah dari ayat 2:255.
+        - test/widget/general_search_corpus_test.dart (2 widget test):
+          pencarian korpus penuh, navigasi halaman, total hasil, span bold
+          pada kata yang cocok, buka ayat 1:1, dan pembuatan deck murojaah
+          dengan verse_id yang benar.
+        - Test lama tidak dihapus/di-skip/dilemahkan.
+
+6. VERIFIKASI AKTUAL
+----------------------------------------------------------------------------
+        - flutter analyze (direktori proyek):
+          "No issues found! (ran in 200.0s)" exit 0.
+        - flutter test (direktori proyek):
+          "00:26 +327: All tests passed!" exit 0; 0 test skip.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi:
+          26 file presentasi, 10.039 baris kode, 327.016 byte,
+          10.307 baris snapshot; 26/26 file terverifikasi verbatim.
+        - Uji perangkat fisik T3 belum dilakukan (TD-QF-005 tetap OPEN).
+
+7. MENGGANTI / MENGISI ASET KORPUS
+----------------------------------------------------------------------------
+        1. Letakkan aset baru di assets/quran/quran_id.json dengan struktur
+           yang sama seperti assets/quran/README.md.
+        2. Pastikan 114 surah, 6.236 ayat, 30 juz, serta jumlah ayat per
+           surah/juz sesuai pemetaan baku.
+        3. Bila isi berubah, naikkan "version" di aset DAN
+           QuranCorpusRepository.formatVersion agar database lama di-seed
+           ulang; jangan menghapus tabel secara manual.
+        4. Jalankan flutter test test/domain/usecases/quran_corpus_repository_test.dart,
+           flutter test, dan flutter analyze.
+        5. Perbarui LOGBOOK/TECHNICAL DEBT serta catat sumber/lisensi aset.
+
+8. BATASAN
+----------------------------------------------------------------------------
+        - TD-QF-029: pada saat integrasi korpus, tajwid_markup masih kosong
+          dan warna Tajwid hanya tersedia pada bahan sampel. Status terbaru:
+          PARTIAL 24/6.236 ayat (lihat log anotasi bertahap 2026-11-21).
+        - TD-QF-025: aset audio Qari belum disertakan; tombol audio tetap
+          jujur saat file tidak tersedia.
+        - Seed pertama membaca aset 2,7 MB dan menulis 6.236 baris; UI
+          menampilkan status "Menyiapkan korpus 114 surah…" selama proses.
+        - Pencarian memakai LIKE sederhana (bukan FTS5); cukup untuk 6.236
+          baris dan menjaga ukuran APK/database tetap kecil.
+        - Tidak dilakukan commit/push. Perubahan diserahkan ke Developer.
+
+==============================================================================
+AKHIR LOGBOOK INTEGRASI KORPUS QURAN 30 JUZ
+==============================================================================
+
+==============================================================================
+LOGBOOK — ANOTASI TAJWID BERTAHAP (TD-QF-029)
+Tanggal: 2026-11-21
+==============================================================================
+
+1. RUANG LINGKUP
+----------------------------------------------------------------------------
+        Melanjutkan TD-QF-029 di atas korpus Quran penuh TD-QF-028.
+        Cakupan rilis ini: 24 ayat unik dari 6 surah (Al-Fatihah,
+        Al-Baqarah 1-5, Al-Kausar, Al-Ikhlas, Al-Falaq, An-Nas) pada
+        Juz 1 dan 30, dengan 6 hukum: Mad Thabi'i, Mad Lazim, Ikhfa,
+        Ghunnah, Idgham Bilaghunnah, dan Qalqalah.
+        Ini tetap bertahap: 6.212 ayat lain belum dianotasi dan tampil bersih.
+
+2. STRUKTUR & KEAMANAN MARKUP
+----------------------------------------------------------------------------
+        - lib/data/corpus/tajwid_catalog.dart menyimpan markup per id
+          kanonik `surah:ayah`, metadata hukum, ringkasan, dan catatan.
+        - Markup tetap memakai format lama `[hukum]potongan[/hukum]` agar
+          QuranArabicText tidak perlu diubah besar.
+        - QuranVerse.isValidTajwidMarkup() memastikan seluruh teks di dalam
+          markup merekonstruksi arabic persis, memiliki minimal satu potongan
+          berhukum, dan tidak menyisakan tag rusak.
+        - Bila markup tidak cocok/bergeser, QuranVerse.plainArabic tetap
+          mengembalikan teks arabic asli dan tajwidSegments menjadi satu
+          segmen tanpa warna. Tidak ada crash dan tidak ada klaim warna palsu.
+        - QuranCorpusRepository memberi overlay katalog pada verseById /
+          versesFor / searchPage. Jadi toggle Tajwid di Deck Quran, General
+          Buka Ayat, dan Deck Tajwid memakai anotasi yang sama.
+        - Kolom quran_ayahs.tajwid_markup tetap kosong; overlay runtime
+          dipilih agar tidak perlu migrasi/seed ulang database korpus.
+
+3. ALUR TAJWID
+----------------------------------------------------------------------------
+        - TajwidStudyFlow sekarang memuat repository korpus penuh dan hanya
+          menawarkan Juz/Surah yang benar-benar memiliki anotasi tervalidasi.
+        - Jalur A: dropdown ayat menampilkan referensi + hukum utama.
+        - Jalur B: dropdown hukum menyaring ayat terkait; pilihan diuji
+          dengan memilih "Mad Lazim" lalu memastikan hanya Al-Fatihah : 7.
+        - Mode Tes menyembunyikan seluruh warna (satu segmen teks bersih);
+          penjelasan hukum juga diganti sampai mode tes dimatikan.
+        - Warna diterapkan langsung pada potongan huruf/harakat, tanpa kotak
+          latar. TajwidPalette menyesuaikan warna untuk tema terang dan gelap.
+        - Fallback tanpa database memakai 4 bahan sampel lama; data sampel
+          baqarah-3 diperbaiki agar sukun tidak menggeser teks, dan markup
+          kosong ikhlas-2 dihapus agar tidak dianggap anotasi.
+
+4. TEST
+----------------------------------------------------------------------------
+        - test/domain/usecases/tajwid_markup_test.dart (4 test):
+          validasi seluruh markup sampel, fallback markup salah/bergeser,
+          penolakan tag tidak dikenal/tidak tertutup, dan cakupan katalog.
+        - test/domain/usecases/quran_corpus_repository_test.dart (+1 test):
+          24 anotasi katalog tervalidasi terhadap teks database, hanya Juz
+          1/30, dan ayat tanpa anotasi (2:255) tetap bersih.
+        - test/widget/tajwid_corpus_test.dart (+1 widget test):
+          Jalur A/B, filter hukum Mad Lazim, tampilan berwarna, dan Mode Tes
+          yang benar-benar menyembunyikan warna.
+        - Test lama tidak dihapus/di-skip/dilemahkan.
+
+5. VERIFIKASI AKTUAL
+----------------------------------------------------------------------------
+        - flutter test penuh: "00:27 +333: All tests passed!" exit 0.
+        - flutter analyze: "No issues found! (ran in 181.3s)" exit 0.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi:
+          26 file presentasi, 10.184 baris kode, 331.847 byte,
+          10.454 baris snapshot; 26/26 file terverifikasi verbatim.
+        - Uji perangkat fisik T3 belum dilakukan (TD-QF-005 tetap OPEN).
+
+6. BATASAN & LANGKAH LANJUT
+----------------------------------------------------------------------------
+        - TD-QF-029 tetap PARTIAL: 24/6.236 ayat. Setiap batch berikutnya
+          harus menambah id kanonik + markup yang lolos validasi, bukan
+          menebak offset karakter.
+        - Satu ayat dapat memiliki beberapa potongan berwarna, tetapi Jalur B
+          saat ini memakai satu hukum utama per ayat. Metadata multi-hukum
+          per potongan disiapkan bila dataset lengkap tersedia.
+        - Audio Qari tetap TD-QF-025; Vocabulary tetap 20 kata sampel.
+        - Tidak dilakukan commit/push.
+
+==============================================================================
+AKHIR LOGBOOK ANOTASI TAJWID BERTAHAP
+==============================================================================
+
+==============================================================================
+LOGBOOK — TAJWID MULTI-HUKUM & BATCH JUZ 30 (TD-QF-029)
+Tanggal: 2026-11-21
+==============================================================================
+
+1. RUANG LINGKUP
+----------------------------------------------------------------------------
+        Melanjutkan TD-QF-029 dari 24 ayat menjadi 38 ayat unik dari 10
+        surah: Al-Fatihah, Al-Baqarah 1-5, Al-Ashr, Al-Fiil, Al-Quraisy,
+        Al-Ma'un, Al-Kausar, Al-Ikhlas, Al-Falaq, dan An-Nas.
+        Batch baru: 14 ayat dari Al-Ashr 2, Al-Fiil 1-5, Al-Quraisy 1 & 4,
+        serta Al-Ma'un 1-5 & 7. Sisa 6.198 ayat belum dianotasi.
+
+2. MULTI-HUKUM PER AYAT
+----------------------------------------------------------------------------
+        - lawsForVerse(verseId) menurunkan seluruh hukum dari tag markup yang
+          sudah lolos rekonstruksi teks, bukan hanya satu hukum utama.
+        - Contoh: 2:3 memiliki Ikhfa + Ghunnah + Qalqalah; 103:2 memiliki
+          Ghunnah + Ikhfa; 106:4 memiliki Ikhfa + Ghunnah; 112:4 memiliki
+          Idgham Bilaghunnah + Qalqalah.
+        - Jalur B menyaring ayat dengan `lawsForVerse().contains(law)`.
+          Ayat yang hukum utamanya berbeda tetap muncul pada filter hukum
+          sekunder yang benar-benar ada di markup.
+        - Badge, ringkasan, dan catatan mengikuti hukum yang dipilih. Untuk
+          hukum sekunder, catatan memakai ringkasan hukum tersebut agar tidak
+          menjelaskan hukum utama secara keliru.
+        - Status Mad Lazim dipertahankan; tag `mad` tidak menurunkannya
+          menjadi Mad Thabi'i.
+
+3. BATCH ANOTASI BARU
+----------------------------------------------------------------------------
+        - Setiap markup memakai id kanonik surah:ayah dan dibangun dari
+          potongan teks Arab aktif, bukan offset karakter yang ditebak.
+        - Validasi runtime tetap: QuranVerse.isValidTajwidMarkup() harus
+          merekonstruksi teks persis; markup invalid/bergeser jatuh ke teks
+          bersih tanpa warna.
+        - Ayat tanpa anotasi (mis. 2:255) tetap tampil bersih.
+        - Total katalog: 38 ayat unik, 10 surah, 6 hukum (Mad Thabi'i,
+          Mad Lazim, Ikhfa, Ghunnah, Idgham Bilaghunnah, Qalqalah).
+
+4. TEST
+----------------------------------------------------------------------------
+        - Unit: katalog 38 ayat unik, 6 hukum, lawsForVerse multi-hukum,
+          fallback markup rusak, dan validasi seluruh markup terhadap teks
+          database.
+        - Widget: Jalur B memilih Ghunnah lalu memunculkan Al-Baqarah : 3
+          walau hukum utamanya Ikhfa; badge/ringkasan berubah ke Ghunnah.
+        - Widget lama: Jalur A/B, filter Mad Lazim, Mode Tes menyembunyikan
+          warna, dan alur Study tetap lulus.
+        - Tidak ada test yang dihapus, di-skip, atau dilemahkan.
+
+5. VERIFIKASI AKTUAL
+----------------------------------------------------------------------------
+        - flutter test penuh: "00:55 +335: All tests passed!" exit 0.
+        - flutter analyze: "No issues found! (ran in 347.9s)" exit 0.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi:
+          26 file presentasi, 10.222 baris kode, 333.099 byte,
+          10.494 baris snapshot; 26/26 file terverifikasi verbatim.
+        - Uji perangkat fisik T3 belum dilakukan (TD-QF-005 tetap OPEN).
+
+6. PROGRES MENUJU RILIS
+----------------------------------------------------------------------------
+        - Alur utama (Quran, Tajwid, Vocabulary, General, Home, Stats,
+          Settings, Backup & Restore) tetap terhubung dan lulus test.
+        - Fondasi anotasi kini tervalidasi, multi-hukum, dan aman terhadap
+          markup bergeser. Namun cakupan konten tajwid belum 99%: baru
+          38/6.236 ayat (0,61%) yang dianotasi.
+        - Gate rilis yang masih terbuka:
+            * TD-QF-029: perluas batch anotasi dan lengkapi metadata per
+              potongan; target akhir bukan sekadar 38 ayat.
+            * TD-QF-025: sediakan aset audio Qari nyata dan uji playback.
+            * TD-QF-005: uji perangkat fisik T3 (performa, memori, audio).
+        - Tidak dilakukan commit/push.
+
+==============================================================================
+AKHIR LOGBOOK TAJWID MULTI-HUKUM & BATCH JUZ 30
+==============================================================================
+
+==============================================================================
+PHASE 5 — INFRASTRUKTUR PLAYBACK AUDIO QARI (TD-QF-025) (2026-11-21)
+==============================================================================
+STATUS: SELESAI UNTUK KODE/INFRASTRUKTUR; ASET NYATA 0, TD-QF-025 PARTIAL.
+
+1. TARGET
+----------------------------------------------------------------------------
+        - Menyediakan pemetaan audio Qari per ayat `surah:ayah`, terhubung ke
+          aset lokal dan cache dokumen aplikasi.
+        - Playback aman saat pindah ayat/keluar layar, tanpa suara bertumpuk
+          atau state playing yang tertinggal.
+        - Status jujur bila berkas tidak tersedia/gagal dimuat, tanpa crash.
+        - Tidak memutar audio palsu sebagai murottal.
+
+2. PERUBAHAN
+----------------------------------------------------------------------------
+        - lib/domain/entities/qflow_content.dart: QuranVerse mendapat
+          surahNumber opsional dan getter audioKey; id korpus penuh `2:3`
+          dan data sampel (`surahNumber` 1/2/112) memetakan ke kunci yang
+          sama. QuranCorpusRepository mengisi surahNumber dari database.
+        - lib/data/audio/qari_audio_catalog.dart: manifest berversi
+          `assets/audio/qari/manifest.json`; kunci `surah:ayah`; path relatif
+          divalidasi terhadap traversal/absolut; manifest rusak -> null.
+        - lib/data/audio/qari_local_audio_store.dart: cek cache
+          `qari_audio/<qariId>/<surah>_<ayah>.<ext>` (termasuk format lama
+          berbasis nama surah), salin aset via AudioStorage, tolak format
+          tidak didukung dan path tidak aman.
+        - lib/data/audio/qari_audio_player.dart: adapter just_audio yang
+          tidak menunggu Future play() sampai audio selesai; menyediakan
+          stream completed/errors.
+        - lib/data/audio/qari_audio_service.dart: satu player aktif per
+          layar, token pembatalan, pause/resume, replay setelah completed,
+          status loading/playing/paused/completed/missing/error, stop/dispose
+          saat ganti ayat atau keluar. Player lama dibuang sebelum player baru
+          diputar.
+        - QuranStudyFlow dan TajwidStudyFlow memiliki satu QariAudioService
+          bersama; tombol audio memakai service itu. Pergantian ayat, juz,
+          surah, hukum, mode Jalur A/B, indeks ayat, dan penyelesaian skor
+          menghentikan audio lama. General/Buka Ayat tetap memakai service
+          mandiri yang dibuang saat bottom sheet ditutup.
+        - QuranAudioButton menampilkan label jujur: Dengar Qari, Memuat,
+          Hentikan, Lanjutkan, Putar Ulang, Audio Belum Ada, Coba Lagi, dan
+          SnackBar pesan dari service.
+        - StudyRecorder tidak lagi menunggu selesainya playback rekaman
+          untuk menyalakan state playing.
+        - assets/audio/qari/manifest.json berisi 5 Qari dengan `files` kosong;
+          README menjelaskan pendaftaran subfolder di pubspec, format, cache,
+          lisensi, dan fixture test. pubspec mendaftarkan folder manifest.
+        - test/fixtures/audio/silence_0.2s.wav adalah WAV senyap test-only,
+          bukan murottal dan tidak dipetakan ke ayat.
+
+3. TEST BARU
+----------------------------------------------------------------------------
+        - test/domain/usecases/qari_audio_service_test.dart (13 test):
+          kunci audio sampel/full-corpus, manifest bundled kosong, pemetaan
+          aset, penolakan traversal/absolut/manifest invalid, fixture WAV,
+          putar/pause/resume/stop, missing tanpa membuat player, ganti ayat
+          membuang player lama, cache aset, completion/replay, error cleanup,
+          dispose.
+        - test/widget/quran_audio_button_test.dart (2 test): tombol
+          play/pause/resume/replay dan status “Audio Belum Ada” + SnackBar
+          jujur.
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+
+4. VERIFIKASI AKTUAL
+----------------------------------------------------------------------------
+        - flutter analyze: "No issues found! (ran in 212.3s)" exit 0.
+        - flutter test penuh: "00:31 +350: All tests passed!" exit 0
+          (335 test lama + 15 test audio baru).
+        - Targeted audio + Study/Tajwid/General: 22 test lulus.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          10.300 baris kode, 10.526 baris snapshot, 335.697 byte;
+          26/26 file terverifikasi verbatim.
+        - Tidak dilakukan commit/push.
+
+5. BATASAN
+----------------------------------------------------------------------------
+        - assets/audio/qari/manifest.json sengaja kosong: belum ada rekaman
+          Qari berlisensi di repo. Pada instalasi bersih tombol menampilkan
+          “Audio Belum Ada”; tidak ada klaim playback nyata.
+        - Playback native just_audio belum diuji di perangkat fisik T3
+          (TD-QF-005). Test memakai player fake sehingga logika lifecycle,
+          cache, dan UI teruji tanpa plugin audio host.
+        - TD-QF-025 tetap PARTIAL sampai berkas berlisensi diisi dan
+          playback diuji di perangkat. Gate rilis lain: TD-QF-029
+          (6.198 ayat belum dianotasi) dan TD-QF-005.
+
+6. PROGRES MENUJU RILIS
+----------------------------------------------------------------------------
+        - Semua alur utama tetap lulus: Quran, Vocabulary, Tajwid
+          multi-hukum & Mode Tes, General, Home, Stats, Settings, Backup &
+          Restore atomik.
+        - Sisi kode audio Qari selesai dan aman terhadap aset hilang; yang
+          tersisa adalah penyediaan konten audio berlisensi, perluasan
+          anotasi tajwid, dan validasi perangkat fisik.
+
+==============================================================================
+AKHIR LOGBOOK INFRASTRUKTUR PLAYBACK AUDIO QARI
+==============================================================================
+
+==============================================================================
+AUDIT FASE DASAR & REGRESI END-TO-END — 2026-11-21
+==============================================================================
+Status: selesai di sisi kode + otomatis. Uji perangkat fisik T3 BELUM
+dijalankan. Tidak ada commit/push.
+
+1. LINGKUP AUDIT
+----------------------------------------------------------------------------
+        - Quran: Juz/Surah/rentang ayat, urut-acak, skor 1-2-3, deck
+          murojaah, audio per ayat, dan perpindahan sesi.
+        - Vocabulary: topik, live filter per ketikan, paginasi, contoh
+          kalimat, skor.
+        - Tajwid: Jalur A/B, multi-hukum, Mode Belajar/Tes, audio, dan
+          perpindahan ayat/hukum/mode.
+        - General: pencarian Indonesia/Arab, highlight, paginasi, Buka Ayat,
+          audio, dan Jadikan Deck Murojaah.
+        - Home, Stats, Settings (tema, terjemahan, font), Backup & Restore.
+        - Hasil: seluruh alur otomatis lulus. Tidak ditemukan crash pada
+          suite; beberapa race/edge case diperbaiki seperti di bagian 2.
+
+2. BUG / RISIKO YANG DIPERBAIKI
+----------------------------------------------------------------------------
+        - Audio: stop saat masih loading bisa meninggalkan state “Memuat”
+          atau player yatim. Kini stop langsung idle, start baru dibatalkan
+          token, dan cleanup player diserialisasi lewat satu future.
+        - Audio: completion pause/resume yang terlambat bisa menghidupkan
+          kembali state setelah stop. Kini pause/resume memeriksa token +
+          identitas player; hasil basi diabaikan.
+        - Audio: error stream tidak selalu melepas player. Kini error
+          membersihkan player dan tombol menjadi “Coba Lagi”.
+        - Quran: tap skor beruntun dapat mencatat progres ganda. Ditambah
+          guard `_scoring` yang direset saat sesi/deck berganti.
+        - Tajwid: masuk Mode Tes saat audio playing meninggalkan suara.
+          Kini toggle mode menghentikan audio; warna, ringkasan, catatan,
+          dan legend disembunyikan total.
+        - Home/Stats: data lama tetap tampil setelah Review/Study/restore.
+          Home memuat ulang setelah Review; Stats memakai refresh listenable
+          + KeyedSubtree yang dipicu revisi Study.
+        - Backup: file dengan tabel opsional bertipe salah, ID duplikat,
+          relasi user rusak, atau teks kartu kosong bisa lolos ke transaksi.
+          Semua kasus kini ditolak sebelum menghapus data lama.
+        - Tajwid: item Jalur B tidak berurutan. Kini diurutkan nomor
+          surah/ayah.
+        - Validasi aset audio belum ada. Ditambah
+          `tool/validate_qari_audio.dart` (format manifest, kunci korpus,
+          path aman, ekstensi, lisensi/source, duplikasi, keberadaan file;
+          `--require-audio` exit 1 bila kosong).
+
+3. CAKUPAN TAJWID & AUDIO
+----------------------------------------------------------------------------
+        - Tajwid diperluas 38 -> 58 ayat unik / 16 surah / 6 hukum.
+          Tambahan 20 ayat: Al-Baqarah 6-10 dan Juz 30 (101, 102, 103, 104,
+          106, 107, 109, 110, 111, 113, 114).
+        - Setiap markup direkonstruksi ke teks Arab aktif; markup yang tidak
+          cocok diabaikan, tidak pernah merusak teks asli.
+        - Sisa 6.178 ayat belum dianotasi (TD-QF-029 tetap PARTIAL).
+        - Audio Qari: manifest valid untuk 5 Qari tetapi `files` masih kosong.
+          Tidak ada audio palsu; UI menampilkan “Audio Belum Ada”. TD-QF-025
+          tetap PARTIAL sampai ada rekaman berlisensi + uji native.
+
+4. TEST BARU / YANG DIPERKUAT
+----------------------------------------------------------------------------
+        - 17 test unit audio (termasuk stop saat loading, pause/resume basi,
+          cleanup, completion/replay, error/retry, ganti ayat).
+        - 7 test Backup & Restore (termasuk tipe salah, ID duplikat, relasi
+          user rusak, teks kartu kosong, JSON rusak).
+        - 6 test markup Tajwid, termasuk validasi seluruh 58 markup ke korpus
+          aktif dan pengurutan item.
+        - Widget: warna tanpa kotak latar (terang/gelap), toggle mode,
+          paginasi Vocabulary, edge query General, refresh Stats, callback
+          Home setelah Review.
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+        - Catatan: test korpus yang masih mengunci 38 ayat diperbarui ke 58
+          (cakupan bertambah, assertion validasi tetap).
+
+5. VERIFIKASI AKTUAL
+----------------------------------------------------------------------------
+        - flutter analyze: No issues found! exit 0.
+        - flutter test penuh: 363/363 pass, exit 0.
+          (Baseline 350 + 13 test baru.)
+        - dart run tool/validate_qari_audio.dart: exit 0, “0 berkas audio
+          terdaftar”; --require-audio: exit 1 sesuai desain.
+        - docs/UI_UX_SNAPSHOT.txt: 26 file, 10.391 baris kode, 10.618 baris
+          snapshot, 338.923 byte; 26/26 file terverifikasi verbatim.
+        - Tidak ada commit/push.
+
+6. CHECKLIST UJI PERANGKAT FISIK T3 (TD-QF-005) — BELUM DIJALANKAN
+----------------------------------------------------------------------------
+        1. Siapkan Redmi 9 / setara (Helio G80, 3GB, eMMC), adb, build release
+           dari WSL; catat commit + versi Flutter.
+        2. Baseline host: analyze, 363 test, benchmark, validator audio.
+        3. Install release; cold start 3x (target <3 s); onboarding tanpa
+           crash/ANR; cek log tier + integrity_check.
+        4. FPS >=30 dan p95 frame <=33,4 ms pada scroll Home, Stats + chart,
+           review 20 kartu, dialog Import/Export.
+        5. Query due p95 <40 ms dan Stats p95 <100 ms. Bila upper-bound total
+           >=40 ms, status INKONKLUSIF — jangan klaim PASS.
+        6. Memory peak <220 MB PSS: cold start, 100 review, import >=1000
+           kartu, buka/tutup Stats + Settings 10x, rekam 60 detik + playback.
+        7. PRAGMA dari DB debug: journal_mode=wal, integrity_check=ok;
+           foreign_keys/busy_timeout = bukti test host, bukan device.
+        8. Audio: izin mikrofon, rekam 30 detik (file >0, durasi wajar, baris
+           audio_files), playback lokal. Untuk Qari: matriks play/pause/
+           resume/replay/stop, ganti ayat/surah/juz/hukum/Jalur/mode, skor
+           cepat, dan keluar layar tanpa suara/state nyangkut.
+        9. Backup & Restore: roundtrip valid; file rusak/versi salah/relasi
+           rusak/duplikat ditolak tanpa menghapus data lama.
+       10. Import/Export JSON + CSV: teks/harakat/qari utuh, tanpa duplikasi.
+       11. Sanity jadwal 20 kartu (bukan klaim FSRS-4.5) + soak 30 menit;
+           0 crash/ANR dan 0 error SQLite berulang. Simpan logcat/gfxinfo/DB
+           di docs/t3_evidence/ dan update TD hanya setelah ada bukti.
+
+7. STATUS TD & LANGKAH AMAN BERIKUTNYA
+----------------------------------------------------------------------------
+        - TD-QF-025: PARTIAL. Kode/lifecycle/validator selesai; 0 audio
+          berlisensi dan playback native belum diuji.
+        - TD-QF-029: PARTIAL. 58/6.236 ayat (0,93%), 16 surah, 6 hukum.
+        - TD-QF-005: OPEN — GATE RELEASE. Semua uji otomatis lulus, tetapi
+          belum ada artefak T3.
+        - Langkah aman: (a) jalankan checklist T3 dan simpan bukti;
+          (b) isi audio Qari berlisensi + license/source lalu validasi;
+          (c) tambah anotasi Tajwid per batch dengan validasi korpus;
+          (d) setelah ketiganya stabil, baru pertimbangkan scale-up 6.236
+          ayat. Jangan menutup TD dari hasil host saja.
+==============================================================================
+AKHIR AUDIT FASE DASAR — 2026-11-21
+==============================================================================
+
+==============================================================================
+BATCH TAJWID + PENGUATAN AUDIO QARI — 2026-11-21
+==============================================================================
+LINGKUP  : Perluasan batch anotasi tajwid (TD-QF-029) dan penguatan
+           kesiapan/test audio Qari (TD-QF-025) tanpa uji perangkat T3.
+           Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+
+1. BATCH ANOTASI TAJWID (TD-QF-029)
+------------------------------------------------------------------------------
+        - 19 ayat baru di lib/data/corpus/tajwid_catalog.dart:
+          Az-Zalzalah 99:1-8 (8), Al-'Adiyat 100:1-4 & 100:6-11 (10),
+          dan Al-'Ashr 103:1 (1).
+        - Total katalog: 113 ayat unik / 18 surah / 6 hukum
+          (1,81% dari 6.236 ayat). Sisa 6.123 ayat tetap tampil bersih.
+        - 100:5 dan 108:2 sengaja TIDAK dianotasi karena tidak mengandung
+          hukum yang didukung katalog (bukan dipaksakan); keduanya diuji
+          eksplisit agar tetap bersih tanpa klaim warna.
+        - Setiap markup memakai id kanonik surah:ayah dan diverifikasi
+          merekonstruksi teks Arab aktif persis (strip-tag == arabic pada
+          assets/quran/quran_id.json). Verifikasi skrip: 113/113 cocok,
+          0 markup bergeser.
+        - Multi-hukum diturunkan dari tag, bukan hanya hukum utama:
+          mis. 99:6 = Ghunnah + Idgham Bilaghunnah + Mad Thabi'i;
+          100:1 = Qalqalah + Mad Thabi'i; 100:11 = Ghunnah + Idgham.
+        - Perilaku UI tidak berubah: warna menempel pada huruf/harakat tanpa
+          kotak latar, toggle Deck Quran tetap berlaku, dan Mode Tes Tajwid
+          menyembunyikan warna + penjelasan + legend. Markup invalid tetap
+          diabaikan oleh QuranVerse.isValidTajwidMarkup.
+
+2. PENGUATAN AUDIO QARI (TD-QF-025)
+------------------------------------------------------------------------------
+        - Kode produksi tidak diubah; penguatan difokuskan pada test celah
+          yang belum tercakup.
+        - QariAudioCatalog: entri qari bukan map, `files` bukan map, path
+          kosong/spasi/non-string, dan JSON rusak diabaikan tanpa throw —
+          sementara entri valid di manifest yang sama tetap terbaca.
+        - QariAudioService: path cache kosong ('') dianggap `missing` dan
+          tidak membuat player; kegagalan storage (findExisting melempar)
+          menjadi status `error` tanpa player dan tanpa audio palsu.
+        - Alur race yang sudah ada tetap lulus: stop saat loading, pause/
+          resume basi, serialisasi cleanup, error/retry, completion/replay,
+          ganti ayat, dan dispose.
+        - Validator tool/validate_qari_audio.dart: exit 0 dengan 0 berkas;
+          `--require-audio` exit 1 sesuai desain (manifest masih kosong).
+        - assets/audio/qari/README.md tetap menjadi panduan license/source;
+          tidak ada audio placeholder yang diputar.
+
+3. TEST BARU (TANPA MENGUBAH ASSERTION LAMA)
+------------------------------------------------------------------------------
+        - test/domain/usecases/tajwid_markup_test.dart:
+          + test batch "Az-Zalzalah and Al-'Adiyat batch is complete and
+            multi-law" (19 id, orde hukum multi-hukum, pengecualian 100:5
+            dan 108:2).
+          + angka katalog dikunci ulang 94 -> 113 item dan 16 -> 18 surah
+            (cakupan bertambah; assertion validasi tetap).
+        - test/domain/usecases/quran_corpus_repository_test.dart:
+          + 113 item; daftar surah containsAll ditambah 99 dan 100.
+        - test/domain/usecases/qari_audio_service_test.dart:
+          + 2 test katalog (entri manifest rusak; JSON rusak).
+          + 2 test service (path cache kosong -> missing; storage gagal ->
+            error tanpa player).
+
+4. VERIFIKASI AKTUAL
+------------------------------------------------------------------------------
+        - flutter analyze: No issues found! exit 0 (382,0 detik).
+        - flutter test penuh: 372/372 pass, exit 0 (1m06s).
+          Tidak ada test dihapus/di-skip/dilemahkan.
+        - flutter test test/domain/usecases/qari_audio_service_test.dart:
+          22/22 pass.
+        - dart run tool/validate_qari_audio.dart: exit 0,
+          "0 berkas audio terdaftar, 0 berkas ditemukan".
+        - dart run tool/validate_qari_audio.dart --require-audio: exit 1
+          sesuai desain (0 berkas).
+        - docs/TECHNICAL DEBT.txt dan docs/UI_UX_SNAPSHOT.txt diperbarui
+          ke 113 ayat / 18 surah / 6 hukum (6.123 ayat tersisa).
+        - Tidak ada commit/push.
+
+5. STATUS & LANGKAH SOFTWARE BERIKUTNYA
+------------------------------------------------------------------------------
+        - TD-QF-025: PARTIAL. Lifecycle/validator/test kokoh; aset audio
+          berlisensi dan playback native T3 masih terbuka.
+        - TD-QF-029: PARTIAL. 113/6.236 ayat (1,81%), 18 surah, 6 hukum.
+        - TD-QF-005: OPEN — GATE RELEASE, belum ada artefak T3.
+        - Langkah aman berikutnya (software):
+          (a) batch tajwid berikutnya dengan verifikasi korpus yang sama,
+              prioritaskan surah pendek Juz 30 yang belum tercakup;
+          (b) isi audio Qari berlisensi + license/source lalu jalankan
+              validator (termasuk --require-audio) dan test widget audio;
+          (c) audit regresi end-to-end setelah setiap batch;
+          (d) uji T3 dijadwalkan setelah software matang, bukan digantikan
+              oleh hasil host.
+==============================================================================
+AKHIR BATCH TAJWID + AUDIO — 2026-11-21
+==============================================================================
+
+==============================================================================
+BATCH TAJWID JUZ 30 KEDUA (ASY-SYARH, AT-TIN, AL-QADR) — 2026-11-21
+==============================================================================
+1. LINGKUP & HASIL
+------------------------------------------------------------------------------
+        - 21 ayat baru di lib/data/corpus/tajwid_catalog.dart:
+          Asy-Syarh 94:1-8 (8), At-Tin 95:1-8 (8), Al-Qadr 97:1-5 (5).
+        - Total katalog: 134 ayat unik / 21 surah / 6 hukum
+          (2,15% dari 6.236 ayat). Sisa 6.102 ayat tetap tampil bersih.
+        - 108:1 dan 108:3 ternyata sudah dianotasi pada batch sebelumnya;
+          entri baru untuk keduanya dicegah agar tidak menjadi duplikat key
+          pada map konstan. 108:2 tetap tanpa anotasi karena hanya memuat
+          hukum yang belum didukung katalog (tidak dipaksakan).
+
+2. VALIDASI MARKUP (STRIP-TAG == ARABIC)
+------------------------------------------------------------------------------
+        - Markup dibangun langsung dari teks korpus: tag ditentukan lewat
+          kerangka huruf, lalu slice Arab asli yang diwarnai. Hasilnya
+          diverifikasi ulang dengan parser Dart-style + JSON korpus:
+          134/134 markup cocok, 0 pergeseran (strip-tag == arabic).
+        - Multi-hukum akurat dari tag tervalidasi, mis.:
+          94:7 = Ikhfa + Mad Thabi'i + Qalqalah;
+          95:4 = Qalqalah + Mad Thabi'i + Ikhfa;
+          95:5 = Ghunnah + Qalqalah + Mad Thabi'i;
+          97:1 = Ikhfa + Ghunnah + Mad Thabi'i;
+          97:4 = Ghunnah + Mad Thabi'i + Ikhfa.
+        - Perilaku UI tidak berubah: warna menempel pada huruf/harakat tanpa
+          kotak latar, toggle Deck Quran berfungsi, Mode Tes Tajwid tetap
+          menyembunyikan warna, ringkasan, catatan, dan legend. Markup
+          invalid/bergeser tetap diabaikan tanpa mengubah teks asli.
+
+3. TEST
+------------------------------------------------------------------------------
+        - test/domain/usecases/tajwid_markup_test.dart:
+          + test batch "Asy-Syarh, At-Tin, and Al-Qadr batch is complete
+            and multi-law" (21 id + orde hukum multi-hukum).
+          + pengecualian eksplisit 108:2 tetap bersih, 108:1/108:3 ada.
+          + angka katalog dikunci ulang 113 -> 134 item, 18 -> 21 surah.
+        - test/domain/usecases/quran_corpus_repository_test.dart:
+          + 134 item; containsAll surah ditambah 94, 95, dan 97.
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+
+4. VERIFIKASI AKTUAL
+------------------------------------------------------------------------------
+        - flutter analyze: hasil pada blok BASELINE vs SESUDAH di
+          docs/TECHNICAL DEBT.txt (dijalankan ulang setelah batch).
+        - flutter test penuh: 373/373 pass, exit 0 (1m03s).
+        - dart run tool/validate_qari_audio.dart: exit 0,
+          0 berkas audio terdaftar (tidak berubah pada batch ini).
+        - docs/TECHNICAL DEBT.txt dan docs/UI_UX_SNAPSHOT.txt diperbarui
+          ke 134 ayat / 21 surah / 6 hukum (6.102 ayat tersisa).
+        - Tidak ada commit/push.
+
+5. STATUS & LANGKAH BERIKUTNYA
+------------------------------------------------------------------------------
+        - TD-QF-029: PARTIAL. 134/6.236 ayat (2,15%), 21 surah, 6 hukum.
+        - TD-QF-025: PARTIAL (tidak berubah pada batch ini).
+        - TD-QF-005: OPEN — GATE RELEASE, menunggu artefak T3.
+        - Langkah aman: lanjut batch surah pendek Juz 30 yang belum tercakup
+          (mis. Ad-Duhaa, Al-'Alaq, Al-Bayyinah) dengan skrip verifikasi yang
+          sama; isi audio Qari berlisensi + license/source; audit regresi
+          end-to-end setelah setiap batch; uji T3 setelah software matang.
+==============================================================================
+AKHIR BATCH TAJWID JUZ 30 KEDUA — 2026-11-21
+==============================================================================
+
+==============================================================================
+GENERATOR KANDIDAT TAJWID + BATCH 150 AYAT — 2026-11-21
+==============================================================================
+1. TOOL BARU
+------------------------------------------------------------------------------
+        - tool/generate_tajwid_candidates.dart
+          Membaca assets/quran/quran_id.json, melewati id yang sudah ada di
+          TajwidCatalog.annotatedVerseIds, lalu menghasilkan kandidat markup
+          untuk 6 hukum. Opsi: --batch-size (default 150), --all, --juz,
+          --surah, --output. Laporan: ayat dipindai, sudah dianotasi,
+          tanpa pola aman, gagal rekonstruksi, kandidat, dipilih, rincian
+          per hukum dan per surah. Keluaran JSON: build/tajwid_candidates.json.
+        - lib/data/corpus/tajwid_rule_engine.dart
+          Mesin aturan konservatif, pure Dart, dapat diuji:
+
+          * Ghunnah: nun/mim bertasydid.
+          * Ikhfa: nun sukun (termasuk nun tanpa harakat pada teks Utsmani,
+            mis. مِن ضَرِيع) atau tanwin + 15 huruf ikhfa.
+          * Idgham Bilaghunnah: nun sukun/tanwin + lam/ra.
+          * Qalqalah: ق ط ب ج د bersukun.
+          * Mad Thabi'i: alef setelah fatha, waw setelah damma, ya setelah
+            kasra, dan alef superscript; ditolak bila di akhir ayat, bertemu
+            hamza, atau diikuti huruf bersukun/syaddah.
+          * Mad Lazim: maddah pada alef yang diikuti huruf bertasydid, atau
+            ayat muqatta'at (tanpa spasi, <= 6 huruf dari huruf muqatta'at).
+          * Pola ambigu (mad badal, mad silah, idgham bighunnah, qalqalah
+            kubra tanpa sukun, waw/ya bermaddah non-lazim) DILEWATI.
+
+2. GERBANG KEAMANAN
+------------------------------------------------------------------------------
+        - Setiap kandidat diverifikasi dua lapis: engine memastikan
+          stripTags(markup) == arabic dan minimal satu tag, lalu CLI
+          memverifikasi ulang dengan QuranVerse.isValidTajwidMarkup.
+        - Span selalu di batas klaster huruf+harakat; span yang tumpang
+          tindih diselesaikan dengan prioritas hukum (Mad Lazim > Ghunnah >
+          Idgham > Ikhfa > Qalqalah > Mad Thabi'i), bukan ditumpuk.
+        - Ayat yang sudah dianotasi otomatis dilewati; tidak ada key ganda.
+        - Hasil batch: 150 ayat (78:1-82:3), 6 hukum, 0 gagal rekonstruksi.
+          Verifikasi ulang katalog: 284/284 markup cocok, 0 pergeseran.
+        - Katalog total menjadi 284 ayat / 26 surah (4,55% dari 6.236);
+          sisa 5.952 ayat tetap tampil bersih.
+
+3. TEST BARU
+------------------------------------------------------------------------------
+        - test/domain/usecases/tajwid_generator_test.dart (9 test):
+          aturan per hukum, penolakan pola ambigu, penolakan markup bergeser,
+          sweep seluruh 6.236 ayat (rekonstruksi persis, tag seimbang,
+          semua 6 hukum muncul), dan id katalog kanonik untuk skip aman.
+        - Test katalog diperbarui ke 284 item / 26 surah; containsAll surah
+          menambah 78, 79, 80, 81, 82. Tidak ada test lama yang dihapus,
+          di-skip, atau dilemahkan.
+
+4. DOKUMENTASI
+------------------------------------------------------------------------------
+        - docs/TECHNICAL DEBT.txt: TD-QF-029 -> 284 ayat / 26 surah /
+          5.952 sisa / 4,55%; mekanisme generator dan batas konservatifnya.
+        - docs/UI_UX_SNAPSHOT.txt: 284 ayat / 26 surah; 5.952 ayat bersih.
+        - Header lib/data/corpus/tajwid_catalog.dart diperbarui.
+        - Tidak ada commit/push.
+
+5. VERIFIKASI AKHIR (SETELAH REFACTOR KONSTANTA)
+------------------------------------------------------------------------------
+        - flutter analyze: No issues found! (exit 0, 342,8 detik).
+        - flutter test penuh: 382/382 pass, exit 0 (1m01s).
+        - dart run tool/validate_qari_audio.dart: exit 0, 0 berkas audio
+          (kondisi infrastruktur; TD-QF-025 tetap PARTIAL).
+        - Generator dijalankan ulang: 284 ayat sudah dianotasi dilewati,
+          batch berikutnya dimulai 82:4 (idempoten, tanpa duplikasi).
+        - Verifikasi ulang katalog: 284/284 markup cocok, 0 pergeseran.
+==============================================================================
+AKHIR GENERATOR + BATCH 150 — 2026-11-21
+==============================================================================
+
+==============================================================================
+BATCH GENERATOR 1.000 AYAT (82:4-5:84) — 2026-11-21
+==============================================================================
+1. EKSEKUSI
+------------------------------------------------------------------------------
+        - Generator dijalankan dari baseline 284 ayat:
+          dart run tool/generate_tajwid_candidates.dart --batch-size=1000 \
+            --output=build/tajwid_batch_1000.json
+          Hasil: 6.236 dipindai, 284 dilewati, 71 tanpa pola aman,
+          5.881 kandidat, 1.000 dipilih (82:4-5:84), 0 gagal rekonstruksi.
+        - Batch mencakup 19 surah dan Juz 1-7 serta 30. Sebaran utama:
+          Al-Baqarah 11-286 (276), Ali 'Imran 1-200 (200),
+          An-Nisa 1-176 (176), Al-Ma'idah 1-84 (84), Juz 30 82:4-100:5 (266).
+        - Sebaran per hukum (ayat, bukan jumlah tag): Ghunnah 677,
+          Idgham Bilaghunnah 76, Ikhfa 478, Mad Lazim 19, Mad Thabi'i 967,
+          Qalqalah 427.
+        - Data disimpan di lib/data/corpus/tajwid_generated_batch.dart
+          (markup + hukum utama) dan digabung oleh TajwidCatalog. Katalog
+          kurasi 284 ayat tidak diubah. Total 1.284 ayat / 42 surah.
+          Cakupan 20,59% dari 6.236 ayat; sisa 4.952 ayat.
+        - Verifikasi ulang: 1.284/1.284 markup merekonstruksi teks Arab persis
+          (0 pergeseran), 1.000 ID batch unik, 0 tumpang tindih dengan
+          katalog lama, 0 ID duplikat. Ayat tanpa pola aman (mis. 108:2)
+          tetap bersih; 100:5 kini valid beranotasi qalqalah sad bersukun.
+
+2. PERBAIKAN AKURASI MESIN ATURAN
+------------------------------------------------------------------------------
+        - Ditemukan mad thabi'i palsu pada mad akhir kata sebelum alif wasl,
+          mis. "وَإِذَا ٱلۡقُبُورُ" (dibaca wa-idhal-qubur). 358 tag seperti ini
+          di batch awal; kini ditolak.
+        - Mad akhir kata sebelum hamza awal kata (mad munfasil) juga ditolak,
+          mis. "أَنَا أُحۡيِۦ".
+        - Test generator bertambah menjadi 10 test (termasuk kontrol bahwa
+          "هَٰذَا خَيۡرٞ" tetap mendapat mad).
+        - Konsekuensi: kandidat tervalidasi 5.888 -> 5.881, batch tetap
+          1.000 ayat dengan rentang yang sama.
+
+3. PERFORMA MUAT KATALOG
+------------------------------------------------------------------------------
+        - TajwidStudyFlow semula memanggil verseById 1.284 kali; widget test
+          pumpAndSettle timeout. Ditambahkan QuranCorpusRepository.versesByIds
+          (query IN, chunk 400) dan flow memakai satu pemuatan massal.
+        - test/widget/tajwid_corpus_test.dart kembali lulus tanpa mengubah
+          ekspektasi UI (Jalur A/B, filter hukum, Mode Tes).
+        - Repository unit test diperbarui: juz {1..7,30}, 42 surah,
+          containsAll surah baru; verse bersih memakai 6:1 karena 2:255
+          kini beranotasi.
+
+4. TEST & VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter test penuh: 384/384 pass, exit 0 (1m06s).
+        - flutter analyze: No issues found!, exit 0 (363,7 detik).
+        - dart run tool/validate_qari_audio.dart: exit 0 (0 berkas audio;
+          TD-QF-025 tetap PARTIAL).
+        - Generator dijalankan ulang dari katalog 1.284: batch berikutnya
+          mulai 5:85, tersisa 4.881 kandidat tervalidasi.
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan;
+          assertion katalog diperketat (batch 1.000 diverifikasi eksplisit).
+
+5. SAMPLING MANUAL BATCH 1.000
+------------------------------------------------------------------------------
+        - 82:4  Mad Thabi'i : وَإِذَا ٱلۡقُبُ[mad]و[/mad]رُ بُعۡثِرَتۡ
+                 (tidak ada mad pada "إذا" sebelum alif wasl).
+        - 82:5  Ghunnah     : ... نَفۡسٞ [ghunnah]مَّ[/ghunnah][mad]ا[/mad] ...
+        - 82:6  Ikhfa       : ... ٱلۡإِ[ikhfa]نسَٰ[/ikhfa]نُ ...
+        - 82:13 Qalqalah    : إِنَّ ٱلۡأَ[qalqalah]بۡ[/qalqalah]رَارَ ...
+        - 83:15 Idgham      : ... عَ[idgham]ن رَّ[/idgham]بِّهِمۡ ...
+        - 83:32 Mad Lazim   : ... لَضَ[mad]آ[/mad]لُّونَ
+        - 2:255 multi-hukum : Ghunnah + Ikhfa + Mad Thabi'i, termasuk
+                 مَ[ikhfa]ن ذَ[/ikhfa]ا dan عِ[ikhfa]ندَ[/ikhfa]هُ.
+        - 100:5 Qalqalah    : فَوَسَ[qalqalah]طۡ[/qalqalah]نَ ...
+        - Tidak ada mad thabi'i yang tersisa pada posisi akhir kata sebelum
+          alif wasl/hamza pada 1.000 ayat ini (0 temuan).
+==============================================================================
+AKHIR BATCH 1.000 — 2026-11-21
+==============================================================================
+
+==============================================================================
+ATURAN IDGHAM BIGHUNNAH + IQLAB & BATCH 1.000 KEDUA (5:85-14:3)
+==============================================================================
+1. PERLUASAN MESIN ATURAN
+------------------------------------------------------------------------------
+        - lib/data/corpus/tajwid_rule_engine.dart menambah dua hukum:
+          * Idgham Bighunnah: nun sukun/tanwin bertemu ya/nun/mim/waw
+            LINTAS KATA, dilebur dengan dengung. Satu kata (دُنْيَا,
+            صِنْوَان) sengaja dilewati karena dibaca izhar mutlak.
+          * Iqlab: nun sukun/tanwin bertemu ba, dibaca menjadi mim
+            berdengung. Berlaku lintas kata dan dalam satu kata
+            (أَنبِئْهُم).
+        - Tag baru: [idgham_bighunnah] dan [iqlab]. Parser QuranVerse,
+          stripTags/isValidMarkup, dan TajwidCatalog._deriveLaws menerima
+          nama tag ber-underscore. Enum TajwidRule menambah
+          idghamBighunnah dan iqlab; palet warna serta legenda Tajwid ikut
+          diperluas (teal dan hijau) tanpa mengubah Mode Tes.
+        - Prioritas overlap: Mad Lazim > Iqlab > Idgham Bighunnah >
+          Ghunnah > Idgham Bilaghunnah > Ikhfa > Qalqalah > Mad Thabi'i.
+          Span tetap di batas klaster huruf+harakat dan tidak ditumpuk.
+        - Penjaga mad lintas kata (sebelum alif wasl dan hamza) tetap aktif.
+        - Generator mendapat opsi --start=surah:ayah agar batch berurutan
+          dari titik yang diminta, bukan kembali memprioritaskan Juz 30.
+
+2. BATCH 1.000 KEDUA
+------------------------------------------------------------------------------
+        - Perintah:
+          dart run tool/generate_tajwid_candidates.dart --start=5:85 \
+            --batch-size=1000 --output=build/tajwid_batch_3.json
+          6.236 dipindai, 2.284 dilewati, 67 tanpa pola aman,
+          4.885 kandidat, 1.000 dipilih (5:85-14:3), 0 gagal rekonstruksi.
+        - Sebaran per hukum (ayat): Ghunnah 742, Idgham Bighunnah 186,
+          Idgham Bilaghunnah 80, Ikhfa 513, Iqlab 57, Mad Lazim 15,
+          Mad Thabi'i 999, Qalqalah 472.
+        - Surah: Al-Ma'idah 85-120 (36), Al-An'am (165), Al-A'raf (206),
+          Al-Anfal (75), At-Taubah (129), Yunus (109), Hud (123),
+          Yusuf (111), Ar-Ra'd (43), Ibrahim 1-3 (3). Juz 7-13.
+        - Data di lib/data/corpus/tajwid_generated_batch_3.dart
+          (markup + hukum utama). Katalog total 2.284 ayat / 51 surah,
+          Juz 1-13 dan 30; cakupan 36,63%; sisa 3.952 ayat.
+        - Verifikasi: 2.284/2.284 markup merekonstruksi teks persis
+          (0 pergeseran), 1.000 ID batch unik, 0 tumpang tindih/duplikat,
+          0 mad thabi'i sebelum alif wasl/hamza pada batch baru.
+
+3. SAMPLING MANUAL
+------------------------------------------------------------------------------
+        - 5:85  Ghunnah/Ikhfa/Qalqalah/Mad:
+                ... جَ[ghunnah]نَّ[/ghunnah][mad]ـٰ[/mad]تٖ ... مِ[ikhfa]ن تَ[/ikhfa]حۡتِهَا
+        - 5:89  Idgham Bighunnah:
+                ... وَلَٰكِ[idgham_bighunnah]ن يُ[/idgham_bighunnah]ؤَاخِذُكُم ...
+        - 5:103 Iqlab:
+                ... مِ[iqlab]نۢ بَ[/iqlab]حِيرَةٖ ...
+        - 7:107 Idgham Bighunnah (tanwin + mim):
+                ... ثُعۡبَ[mad]ا[/mad][idgham_bighunnah]نٞ مُّ[/idgham_bighunnah]بِينٞ
+        - 11:100 Iqlab dalam satu kata:
+                ... أَ[iqlab]نۢبَ[/iqlab]آءِ ٱلۡقُرَىٰ ...
+        - 6:38  Mad Lazim:
+                ... مِ[ikhfa]ن دَ[/ikhfa][mad]آ[/mad]بَّةٖ ...
+        - 14:3  ayat terakhir batch (tetap tervalidasi).
+
+4. TEST & DOKUMENTASI
+------------------------------------------------------------------------------
+        - Test generator bertambah: idgham bighunnah lintas kata (dan
+          penolakan satu kata), iqlab nun/tanwin + ba; sweep 6.236 ayat
+          kini mencakup 8 hukum dan tag ber-underscore.
+        - Test katalog baru: batch kedua 1.000 ID unik, 5:85..14:3,
+          tag idgham_bighunnah/iqlab, serta lawsForVerse turunannya.
+        - Ekspektasi katalog naik ke 2.284 item / 51 surah / 8 hukum;
+          repository memeriksa juz {1..13,30}; ayat bersih memakai 15:1.
+          Tidak ada test yang dihapus, di-skip, atau dilemahkan.
+        - docs/TECHNICAL DEBT.txt dan docs/UI_UX_SNAPSHOT.txt diperbarui.
+        - Tidak ada commit/push.
+
+5. VERIFIKASI AKHIR
+------------------------------------------------------------------------------
+        - flutter test penuh: 387/387 pass, exit 0 (1m43s).
+        - flutter analyze: No issues found!, exit 0 (446,8 detik).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          117 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0 (0 berkas audio;
+          TD-QF-025 tetap PARTIAL).
+        - Generator dari katalog 2.284: batch berikutnya mulai 14:4,
+          tersisa 3.885 kandidat; 67 ayat tanpa pola aman. Batas otomatis
+          saat ini 6.169 ayat (98,93%), sehingga 99% perlu aturan tambahan
+          atau anotasi manual.
+==============================================================================
+AKHIR BATCH 1.000 KEDUA — 2026-11-21
+==============================================================================
+
+==============================================================================
+MAD BADAL + MAD MUNFASIL & BATCH 1.000 KETIGA (14:4-23:85)
+==============================================================================
+1. PERLUASAN MESIN ATURAN
+------------------------------------------------------------------------------
+        - lib/data/corpus/tajwid_rule_engine.dart menambah dua hukum mad:
+          * Mad Badal: hamza berharakat diikuti alef/waw/ya dalam kata yang
+            sama, dengan harakat hamza yang wajib cocok (fatha untuk alef,
+            damma untuk waw, kasra untuk ya).
+          * Mad Munfasil: huruf mad bermaddah di akhir kata bertemu hamza
+            awal kata berikutnya.
+        - Tag baru: [mad_badal] dan [mad_munfasil]. Enum TajwidRule,
+          parser QuranVerse, strip/validasi markup, katalog, palet warna,
+          dan legenda Tajwid diperluas. Mad Thabi'i tidak lagi menyerap
+          kedua pola ini.
+        - Prioritas overlap: Mad Lazim > Mad Munfasil > Mad Badal > Iqlab >
+          Idgham Bighunnah > Ghunnah > Idgham Bilaghunnah > Ikhfa >
+          Qalqalah > Mad Thabi'i. Span tetap di batas klaster.
+        - Guard anti-false-positive:
+          * أَوْ (hamza fatha + waw) dan أَيُّ (hamza fatha + ya) ditolak
+            karena harakat hamza tidak cocok.
+          * Badal hanya dalam satu kata; mad di kata sebelumnya tidak
+            dianggap badal.
+          * Munfasil hanya lintas kata menuju hamza dan hanya bila ada
+            maddah eksplisit; جَآءَ (hamza satu kata) ditolak.
+          * Huruf mad bertanwin/berharakat pendek ditolak; alif wasl tetap
+            tidak dipanjangkan.
+        - Generator melaporkan 10 hukum dan tetap memakai validasi dua
+          lapis (stripTags == arabic).
+
+2. BATCH 1.000 KETIGA
+------------------------------------------------------------------------------
+        - Perintah:
+          dart run tool/generate_tajwid_candidates.dart --start=14:4 \
+            --batch-size=1000 --output=build/tajwid_batch_4.json
+          6.236 dipindai, 2.284 dilewati, 60 tanpa pola aman,
+          3.892 kandidat, 1.000 dipilih (14:4-23:85), 0 gagal rekonstruksi.
+        - Sebaran per hukum (ayat): Ghunnah 633, Idgham Bighunnah 140,
+          Idgham Bilaghunnah 54, Ikhfa 412, Iqlab 31, Mad Badal 202,
+          Mad Lazim 8, Mad Munfasil 210, Mad Thabi'i 984, Qalqalah 437.
+        - Surah: Ibrahim 4-52 (49), Al-Hijr (99), An-Nahl (128),
+          Al-Isra' (111), Al-Kahf (109), Maryam (98), Ta-Ha (131),
+          Al-Anbiya' (112), Al-Hajj (78), Al-Mu'minun 1-85 (85). Juz 13-18.
+        - Data di lib/data/corpus/tajwid_generated_batch_4.dart
+          (markup + hukum utama). Katalog total 3.284 ayat / 60 surah,
+          Juz 1-18 dan 30; cakupan 52,66%; sisa 2.952 ayat.
+        - Verifikasi: 3.284/3.284 markup katalog merekonstruksi teks persis,
+          1.000 ID batch unik, 0 tumpang tindih/duplikat, 0 markup bergeser,
+          0 badal dengan harakat hamza yang tidak cocok, 7.922 tag batch.
+
+3. SAMPLING MANUAL
+------------------------------------------------------------------------------
+        - 14:4  Mad Munfasil + Idgham + Mad Thabi'i:
+                وَمَ[mad_munfasil]آ[/mad_munfasil] أَرۡسَلۡنَ[mad]ا[/mad]
+                مِ[idgham]ن رَّ[/idgham]سُ[mad]و[/mad]لٍ
+        - 20:26 Mad Munfasil:
+                وَيَسِّرۡ لِ[mad_munfasil]يٓ[/mad_munfasil] أَمۡرِي
+        - 20:83 Mad Munfasil + Ikhfa:
+                وَمَ[mad_munfasil]آ[/mad_munfasil] أَعۡجَلَكَ
+                عَ[ikhfa]ن قَ[/ikhfa]وۡمِكَ
+        - 23:10 Mad Badal:
+                أُ[mad_badal]وْ[/mad_badal]لَـٰٓئِكَ هُمُ ٱلۡوَٰرِثُ[mad]و[/mad]نَ
+        - 19:95 Mad Badal:
+                وَكُلُّهُمۡ ءَ[mad_badal]ا[/mad_badal]تِ[mad]ي[/mad]هِ
+                يَوۡمَ ٱلۡقِيَٰمَةِ فَرۡدًا
+        - 15:91 Mad Badal pada ٱلۡقُرۡءَان:
+                ٱلۡقُرۡءَ[mad_badal]ا[/mad_badal]نَ
+        - 20:32 Mad Munfasil:
+                وَأَشۡرِكۡهُ فِ[mad_munfasil]يٓ[/mad_munfasil] أَمۡرِي
+        - Guard: أَوْ / أَيُّ / جَآءَ tidak mendapat tag baru.
+
+4. TEST & INTEGRASI
+------------------------------------------------------------------------------
+        - Unit test baru: badal (3 bentuk), penolakan أَوْ/أَيُّ dan hamza
+          lintas kata; munfasil (alef/ya), penolakan جَآءَ dan kata berikut
+          bukan hamza. Semua markup diuji stripTags.
+        - Corpus sweep: 6.236 ayat, 6.166 bertag (2.274 katalog lama berpola
+          + 3.892 kandidat), 70 tanpa pola (60 belum aman + 10 manual).
+        - Test katalog: 3.284 item / 60 surah / 10 hukum; batch ketiga
+          1.000 ID unik, 14:4..23:85, tag badal/munfasil; repository
+          memeriksa Juz 1-18 + 30 dan sampel bersih 18:85.
+        - Jalur A/B, multi-hukum, Mode Tes, General, Home/Stats, Settings,
+          backup/restore, dan lifecycle audio tetap lulus di suite penuh.
+        - Tidak ada test dihapus, di-skip, atau dilemahkan.
+
+5. VERIFIKASI AKHIR
+------------------------------------------------------------------------------
+        - flutter test penuh: 390/390 pass, exit 0 (1m36s).
+        - flutter analyze: No issues found!, exit 0 (448,2 detik).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          118 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0 (0 berkas audio;
+          TD-QF-025 tetap PARTIAL).
+        - Generator dari katalog 3.284: batch berikutnya mulai 23:86,
+          tersisa 2.892 kandidat; 60 ayat tanpa pola aman. Batas otomatis
+          kini 6.176 ayat (99,04%); ambang 99% = 6.174 ayat.
+        - Setelah batch ini perlu 2.890 ayat lagi menuju 99%; kandidat
+          otomatis yang tersisa 2.892, jadi dua batch berikutnya
+          (1.000 + 1.892) cukup melewati ambang.
+==============================================================================
+AKHIR BATCH 1.000 KETIGA — 2026-11-21
+==============================================================================
+
+==============================================================================
+BATCH 1.000 KEEMPAT (23:86-36:53) — TANPA ATURAN BARU
+==============================================================================
+1. EKSEKUSI
+------------------------------------------------------------------------------
+        - Perintah:
+          dart run tool/generate_tajwid_candidates.dart --start=23:86 \
+            --batch-size=1000 --output=build/tajwid_batch_5.json
+          6.236 dipindai, 3.284 dilewati, 60 tanpa pola aman,
+          1.892 kandidat, 1.000 dipilih (23:86-36:53), 0 gagal rekonstruksi.
+        - Data di lib/data/corpus/tajwid_generated_batch_5.dart
+          (markup + hukum utama). Katalog total 4.284 ayat / 73 surah,
+          Juz 1-23 dan 30; cakupan 68,70%; sisa 1.952 ayat.
+        - Verifikasi: 4.284/4.284 markup katalog merekonstruksi teks persis,
+          1.000 ID batch unik, 0 tumpang tindih/duplikat, 0 markup bergeser,
+          8.496 tag batch. Tidak ada ayat tanpa pola aman yang dipaksakan.
+
+2. SEBARAN BATCH
+------------------------------------------------------------------------------
+        - Per hukum (ayat): Ghunnah 610, Idgham Bighunnah 148,
+          Idgham Bilaghunnah 46, Ikhfa 401, Iqlab 37, Mad Badal 213,
+          Mad Lazim 23, Mad Munfasil 244, Mad Thabi'i 992, Qalqalah 371.
+        - Surah: Al-Mu'minun 86-118 (33), An-Nur (64), Al-Furqan (77),
+          Asy-Syu'ara' (227), An-Naml (93), Al-Qasas (88), Al-'Ankabut (69),
+          Ar-Rum (60), Luqman (34), As-Sajdah (30), Al-Ahzab (73),
+          Saba' (54), Fatir (45), Yasin 1-53 (53). Juz 18-23.
+        - Hukum utama mencakup seluruh 10 hukum; tidak ada nilai primary
+          yang hilang atau tidak dikenal.
+
+3. SAMPLING MANUAL
+------------------------------------------------------------------------------
+        - 23:86 Idgham Bilaghunnah + Qalqalah:
+                قُلۡ مَ[idgham]ن رَّ[/idgham]بُّ ... ٱلسَّ[qalqalah]بۡ[/qalqalah]عِ
+        - 23:98 Idgham Bighunnah:
+                ... رَبِّ أَ[idgham_bighunnah]ن يَ[/idgham_bighunnah]حۡضُرُونَ
+        - 24:49 Idgham Bighunnah + Bilaghunnah:
+                وَإِ[idgham_bighunnah]ن يَ[/idgham_bighunnah]كُ[idgham]ن لَّ[/idgham]هُمُ
+        - 25:56 Mad Munfasil:
+                وَمَ[mad_munfasil]آ[/mad_munfasil] أَرۡسَلۡنَٰكَ
+        - 26:137 Mad Munfasil:
+                إِنۡ هَٰذَ[mad_munfasil]آ[/mad_munfasil] إِلَّا خُلُقُ ٱلۡأَوَّلِينَ
+        - 28:66 Iqlab:
+                ... ٱلۡأَ[iqlab]نۢبَ[/iqlab]آءُ يَوۡمَئِذٖ ...
+        - 32:2 Ikhfa + Mad Thabi'i:
+                تَ[ikhfa]نزِ[/ikhfa][mad]ي[/mad]لُ ٱلۡكِتَٰبِ
+        - 36:2 Mad Badal:
+                وَٱلۡقُرۡءَ[mad_badal]ا[/mad_badal]نِ ٱلۡحَكِيمِ
+        - 36:3 Ghunnah:
+                إِ[ghunnah]نَّ[/ghunnah]كَ لَمِنَ ٱلۡمُرۡسَلِينَ
+        - 36:1 Mad Lazim:
+                ي[mad]سٓ[/mad]
+        - 26:1 Mad Lazim:
+                ط[mad]سٓ[/mad][mad]مٓ[/mad]
+
+4. TEST & INTEGRASI
+------------------------------------------------------------------------------
+        - Test katalog: 4.284 item / 73 surah / 10 hukum; batch keempat
+          1.000 ID unik, 23:86..36:53, sampel Mad Badal/Mad Munfasil/Iqlab/
+          Idgham Bighunnah. Repository memeriksa Juz 1-23 + 30 dan surah
+          baru 24-36; sampel bersih tetap 18:85.
+        - Corpus sweep tetap 6.236 ayat / 6.166 bertag; aturan tidak berubah.
+        - Jalur A/B, multi-hukum, Mode Tes, General, Home/Stats, Settings,
+          backup/restore, dan lifecycle audio tetap lulus suite penuh.
+        - Tidak ada test dihapus, di-skip, atau dilemahkan.
+
+5. VERIFIKASI AKHIR
+------------------------------------------------------------------------------
+        - flutter test penuh: 391/391 pass, exit 0 (1m46s).
+        - flutter analyze: No issues found!, exit 0 (358,2 detik).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          119 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0 (0 berkas audio;
+          TD-QF-025 tetap PARTIAL).
+        - Generator dari katalog 4.284: batch berikutnya mulai 36:54,
+          tersisa 1.892 kandidat; 60 ayat tanpa pola aman. Batas otomatis
+          tetap 6.176 ayat (99,04%); ambang 99% = 6.174 ayat.
+        - Setelah batch ini perlu 1.890 ayat lagi menuju 99%; kandidat
+          tersisa 1.892, jadi satu batch terakhir cukup melewati ambang.
+==============================================================================
+AKHIR BATCH 1.000 KEEMPAT — 2026-11-21
+==============================================================================

@@ -5,6 +5,7 @@ import 'data/datasources/local/database_init.dart';
 import 'data/repositories/settings_repository_impl.dart';
 import 'domain/entities/settings_model.dart';
 import 'presentation/pages/splash_screen.dart';
+import 'presentation/theme/qflow_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -66,17 +67,11 @@ class _QFlowAppState extends State<QFlowApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Q-Flow',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.deepPurple,
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-      ),
+      debugShowCheckedModeBanner: false,
+      theme: QFlowTheme.light,
+      darkTheme: QFlowTheme.dark,
+      themeAnimationDuration: const Duration(milliseconds: 200),
+      themeAnimationCurve: Curves.easeOutCubic,
       themeMode: _themeMode,
       home: SplashScreen(
         db: widget.db,

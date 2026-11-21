@@ -80,16 +80,10 @@ void main() {
 
   testWidgets('shows "N due" chip when cards are overdue', (tester) async {
     final Database db = await openTestDbAsync(tester);
-    final int overdue =
-        DateTime.now().millisecondsSinceEpoch ~/ 1000 - 86400;
+    final int overdue = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 86400;
 
     await realAsync(tester, () async {
-      await insertDeck(
-        db,
-        id: 'deck-due',
-        name: 'Due Deck',
-        totalCards: 2,
-      );
+      await insertDeck(db, id: 'deck-due', name: 'Due Deck', totalCards: 2);
       await insertCard(
         db,
         id: 'due-001',
@@ -117,35 +111,26 @@ void main() {
     await realAsync(tester, db.close);
   });
 
-  testWidgets('FAB shows "Create New Deck" snackbar', (tester) async {
+  testWidgets('FAB opens the real create-deck form', (tester) async {
     final Database db = await openTestDbAsync(tester);
-
-    await realAsync(tester, () async {
-      await insertDeck(
-        db,
-        id: 'deck-fab',
-        name: 'Fab Deck',
-        totalCards: 1,
-      );
-    });
 
     await pumpRealAsync(tester, MaterialApp(home: HomeScreen(db: db)));
 
     await tester.tap(find.text('Create New Deck'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
-    expect(
-      find.text('Create New Deck coming soon (Phase 4)'),
-      findsOneWidget,
-    );
+    expect(find.widgetWithText(AlertDialog, 'Create New Deck'), findsOneWidget);
+    expect(find.text('Deck name'), findsOneWidget);
+    expect(find.text('Category'), findsOneWidget);
+    expect(find.text('Create'), findsOneWidget);
 
     await realAsync(tester, db.close);
   });
 
   testWidgets('tapping a deck navigates to ReviewScreen', (tester) async {
     final Database db = await openTestDbAsync(tester);
-    final int overdue =
-        DateTime.now().millisecondsSinceEpoch ~/ 1000 - 86400;
+    final int overdue = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 86400;
 
     await realAsync(tester, () async {
       await insertDeck(
@@ -164,7 +149,13 @@ void main() {
       );
     });
 
-    await pumpRealAsync(tester, MaterialApp(home: HomeScreen(db: db)));
+    int reviewCompleted = 0;
+    await pumpRealAsync(
+      tester,
+      MaterialApp(
+        home: HomeScreen(db: db, onReviewCompleted: () => reviewCompleted++),
+      ),
+    );
 
     await tester.tap(find.text('Navigate Deck'));
     await tester.pump();
@@ -177,6 +168,17 @@ void main() {
     expect(find.byType(ReviewScreen), findsOneWidget);
     expect(find.text('Review — Navigate Deck'), findsOneWidget);
     expect(find.text('الوضوح'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pump();
+    await realAsync(
+      tester,
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(reviewCompleted, 1);
+    expect(find.text('Navigate Deck'), findsOneWidget);
 
     await realAsync(tester, db.close);
   });

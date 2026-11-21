@@ -42,10 +42,13 @@ class ReviewRepositoryImpl {
   final Database? _db;
 
   ReviewRepositoryImpl({Map<String, String>? expectedAnswers, this._db})
-      : _expectedAnswers = expectedAnswers ?? <String, String>{};
+    : _expectedAnswers = expectedAnswers ?? <String, String>{};
 
-  MatchResult validateAnswer(String cardId, String userAnswer,
-      {String? expectedAnswer}) {
+  MatchResult validateAnswer(
+    String cardId,
+    String userAnswer, {
+    String? expectedAnswer,
+  }) {
     final resolvedExpected = expectedAnswer ?? _expectedAnswers[cardId];
     if (resolvedExpected == null) {
       throw ArgumentError(
@@ -97,13 +100,19 @@ class ReviewRepositoryImpl {
       final int nowUnix = now.millisecondsSinceEpoch ~/ 1000;
       final String nowIso = now.toIso8601String();
 
-      final FSRSUpdateResult fsrsResult = _computeFSUPdate(card, now, userScore);
+      final FSRSUpdateResult fsrsResult = _computeFSUPdate(
+        card,
+        now,
+        userScore,
+      );
 
       final int backlogCount = await _countOverdueCards(db, deckId, nowUnix);
       int? frozenUntilUnix;
       if (backlogCount > 50) {
-        frozenUntilUnix =
-            AmortisationService.calculateFrozenUntil(backlogCount, now);
+        frozenUntilUnix = AmortisationService.calculateFrozenUntil(
+          backlogCount,
+          now,
+        );
       }
 
       final String reviewId = const Uuid().v4();
@@ -152,9 +161,8 @@ class ReviewRepositoryImpl {
             'last_review_at_unix': nowUnix,
             'is_new': 0,
             'frozen_until': frozenUntilUnix != null
-                ? DateTime.fromMillisecondsSinceEpoch(
-                    frozenUntilUnix * 1000,
-                  ).toIso8601String()
+                ? DateTime.fromMillisecondsSinceEpoch(frozenUntilUnix * 1000)
+                      .toIso8601String()
                 : null,
             'frozen_until_unix': frozenUntilUnix,
             'frozen_reason': frozenUntilUnix != null

@@ -1,16 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/repositories/settings_repository_impl.dart';
 import '../../domain/entities/settings_model.dart';
+import '../navigation/qflow_route.dart';
 import '../widgets/settings_tile.dart';
+import 'backup_restore_screen.dart';
 import 'import_export_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   final Database? db;
   final ValueChanged<SettingsModel>? onSettingsChanged;
+  final VoidCallback? onDataRestored;
 
-  const SettingsScreen({super.key, this.db, this.onSettingsChanged});
+  const SettingsScreen({
+    super.key,
+    this.db,
+    this.onSettingsChanged,
+    this.onDataRestored,
+  });
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -18,6 +27,8 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late Future<SettingsModel> _future;
+  double? _arabicPreview;
+  double? _translationPreview;
 
   @override
   void initState() {
@@ -65,14 +76,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     final SettingsRepositoryImpl repo = SettingsRepositoryImpl(db);
     try {
-      await repo.updateSetting(SettingsRepositoryImpl.defaultUserId, key, value);
+      await repo.updateSetting(
+        SettingsRepositoryImpl.defaultUserId,
+        key,
+        value,
+      );
     } on Exception catch (e) {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to save $key: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Failed to save $key: $e')));
       return;
     }
 
@@ -80,11 +94,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     widget.onSettingsChanged?.call(updated);
   }
 
-  SettingsModel _updateLocal(
-    String key,
-    dynamic value,
-    SettingsModel before,
-  ) {
+  SettingsModel _updateLocal(String key, dynamic value, SettingsModel before) {
     SettingsModel next;
     switch (key) {
       case 'languageCode':
@@ -107,6 +117,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         break;
       case 'audioWaveformDisplay':
         next = before.copyWith(audioWaveformDisplay: value as bool);
+        break;
+      case 'showTranslation':
+        next = before.copyWith(showTranslation: value as bool);
+        break;
+      case 'arabicFontSize':
+        next = before.copyWith(arabicFontSize: (value as num).toDouble());
+        break;
+      case 'translationFontSize':
+        next = before.copyWith(translationFontSize: (value as num).toDouble());
         break;
       default:
         next = before;
@@ -177,9 +196,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _showLanguageModal(SettingsModel settings) async {
     final String? selected = await showDialog<String>(
       context: context,
-      builder: (BuildContext dialogContext) => _LanguageModalDialog(
-        current: settings.languageCode,
-      ),
+      builder: (BuildContext dialogContext) =>
+          _LanguageModalDialog(current: settings.languageCode),
     );
     if (selected != null && selected != settings.languageCode) {
       await _applySetting(
@@ -194,23 +212,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _showThemeModal(SettingsModel settings) async {
     final String? selected = await showDialog<String>(
       context: context,
-      builder: (BuildContext dialogContext) => _ThemeModalDialog(
-        current: settings.themeMode,
-      ),
+      builder: (BuildContext dialogContext) =>
+          _ThemeModalDialog(current: settings.themeMode),
     );
     if (selected != null && selected != settings.themeMode) {
-      await _applySetting(
-        key: 'themeMode',
-        value: selected,
-        before: settings,
-      );
+      await _applySetting(key: 'themeMode', value: selected, before: settings);
     }
   }
 
   // ─── Modal-J: Audio Settings ─────────────────────────────────────────────
   Future<void> _showAudioSettingsModal(SettingsModel settings) async {
-    final _AudioSettingsResult? result =
-        await showDialog<_AudioSettingsResult>(
+    final _AudioSettingsResult? result = await showDialog<_AudioSettingsResult>(
       context: context,
       builder: (BuildContext dialogContext) => _AudioSettingsModalDialog(
         audioAutoplay: settings.audioAutoplay,
@@ -228,22 +240,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _showFsrsModal(SettingsModel settings) async {
     await showDialog<void>(
       context: context,
-      builder: (BuildContext dialogContext) => _FsrsModalDialog(
-        settings: settings,
-      ),
+      builder: (BuildContext dialogContext) =>
+          _FsrsModalDialog(settings: settings),
     );
   }
 
-  Future<void> _showComingSoon(String feature) async {
+  Future<void> _showAbout() async {
     await showDialog<void>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
-        title: Text(feature),
-        content: const Text('Coming soon...'),
+        title: const Text('About Q-Flow'),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text('Q-Flow 1.0.0 · offline-first'),
+            SizedBox(height: 10),
+            Text(
+              'Ruang belajar Al-Qur’an tanpa login. Progres, deck, dan '
+              'preferensi tersimpan di perangkat dan dapat dipindahkan '
+              'lewat Backup & Restore.',
+              style: TextStyle(height: 1.5),
+            ),
+            SizedBox(height: 10),
+            Text(
+              'Tahap ini memakai korpus sampel Juz 1 & Juz 30. Struktur '
+              'sudah siap menerima korpus penuh.',
+              style: TextStyle(fontSize: 12, height: 1.45),
+            ),
+          ],
+        ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('OK'),
+            child: const Text('Tutup'),
           ),
         ],
       ),
@@ -252,10 +282,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _openImportExport() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ImportExportScreen(db: widget.db),
+      QFlowPageRoute<void>(builder: (_) => ImportExportScreen(db: widget.db)),
+    );
+  }
+
+  Future<void> _openBackupRestore() async {
+    await Navigator.of(context).push(
+      QFlowPageRoute<void>(
+        builder: (_) => BackupRestoreScreen(
+          db: widget.db,
+          onRestored: widget.onDataRestored,
+        ),
       ),
     );
+    if (!mounted) {
+      return;
+    }
+    final SettingsModel loaded = await _loadSettings();
+    if (!mounted) {
+      return;
+    }
+    setState(() => _future = Future<SettingsModel>.value(loaded));
+    widget.onSettingsChanged?.call(loaded);
   }
 
   static String _tierLabel(String tier) {
@@ -293,9 +341,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Settings'),
-      ),
       body: FutureBuilder<SettingsModel>(
         future: _future,
         builder: (BuildContext context, AsyncSnapshot<SettingsModel> snapshot) {
@@ -304,6 +349,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           }
           final SettingsModel settings = snapshot.data ?? const SettingsModel();
           return ListView(
+            padding: const EdgeInsets.only(bottom: 96),
+            scrollCacheExtent: const ScrollCacheExtent.pixels(0),
             children: <Widget>[
               const _SectionHeader('APPEARANCE'),
               SettingsTile(
@@ -330,6 +377,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: () => _showFsrsModal(settings),
               ),
               const Divider(),
+              const Divider(),
               const _SectionHeader('AUDIO SETTINGS'),
               SettingsTile(
                 icon: Icons.settings_input_antenna,
@@ -338,20 +386,139 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _showAudioSettingsModal(settings),
               ),
+              const _SectionHeader('STUDY DISPLAY'),
+              Card(
+                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          const Icon(Icons.translate, size: 20),
+                          const SizedBox(width: 10),
+                          const Expanded(child: Text('Show Translation')),
+                          SegmentedButton<bool>(
+                            segments: const <ButtonSegment<bool>>[
+                              ButtonSegment<bool>(
+                                value: true,
+                                label: Text('Tampil'),
+                              ),
+                              ButtonSegment<bool>(
+                                value: false,
+                                label: Text('Sembunyi'),
+                              ),
+                            ],
+                            selected: <bool>{settings.showTranslation},
+                            showSelectedIcon: false,
+                            onSelectionChanged: (Set<bool> value) {
+                              _applySetting(
+                                key: 'showTranslation',
+                                value: value.first,
+                                before: settings,
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Matikan untuk fokus membaca teks Arab saja.',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        const Expanded(child: Text('Arabic font size')),
+                        Text(
+                          '${(_arabicPreview ?? settings.arabicFontSize).round()} px',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Slider(
+                      value: _arabicPreview ?? settings.arabicFontSize,
+                      min: 22,
+                      max: 38,
+                      divisions: 16,
+                      label:
+                          '${(_arabicPreview ?? settings.arabicFontSize).round()} px',
+                      onChanged: (double value) {
+                        setState(() => _arabicPreview = value);
+                      },
+                      onChangeEnd: (double value) {
+                        _applySetting(
+                          key: 'arabicFontSize',
+                          value: value,
+                          before: settings,
+                        );
+                        setState(() => _arabicPreview = null);
+                      },
+                    ),
+                    Row(
+                      children: <Widget>[
+                        const Expanded(child: Text('Translation font size')),
+                        Text(
+                          '${(_translationPreview ?? settings.translationFontSize).round()} px',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Slider(
+                      value:
+                          _translationPreview ?? settings.translationFontSize,
+                      min: 12,
+                      max: 20,
+                      divisions: 8,
+                      label:
+                          '${(_translationPreview ?? settings.translationFontSize).round()} px',
+                      onChanged: (double value) {
+                        setState(() => _translationPreview = value);
+                      },
+                      onChangeEnd: (double value) {
+                        _applySetting(
+                          key: 'translationFontSize',
+                          value: value,
+                          before: settings,
+                        );
+                        setState(() => _translationPreview = null);
+                      },
+                    ),
+                  ],
+                ),
+              ),
               const Divider(),
               const _SectionHeader('DEVICE INFO'),
               FutureBuilder<String>(
                 future: _loadDeviceTier(),
                 builder:
                     (BuildContext context, AsyncSnapshot<String> snapshot) {
-                  final String tier = snapshot.data ?? '...';
-                  return SettingsTile(
-                    icon: Icons.devices,
-                    title: 'Device Tier',
-                    subtitle: _tierLabel(tier),
-                    trailing: const Icon(Icons.lock_outline),
-                  );
-                },
+                      final String tier = snapshot.data ?? '...';
+                      return SettingsTile(
+                        icon: Icons.devices,
+                        title: 'Device Tier',
+                        subtitle: _tierLabel(tier),
+                        trailing: const Icon(Icons.lock_outline),
+                      );
+                    },
               ),
               const Divider(),
               const _SectionHeader('ACTIONS'),
@@ -371,7 +538,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 icon: Icons.info_outline,
                 title: 'About Q-Flow',
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => _showComingSoon('About Q-Flow'),
+                onTap: _showAbout,
+              ),
+              SettingsTile(
+                icon: Icons.backup_outlined,
+                title: 'Backup & Restore',
+                subtitle: 'Progres, deck, dan riwayat dalam satu JSON',
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _openBackupRestore,
               ),
             ],
           );
@@ -407,18 +581,31 @@ class _LanguageModalDialog extends StatefulWidget {
 class _LanguageModalDialogState extends State<_LanguageModalDialog> {
   static const List<({String code, String label, String sample})> _options =
       <({String code, String label, String sample})>[
-    (code: 'id', label: 'Bahasa Indonesia', sample: 'Selamat datang di Q-Flow. Mari hafal Al-Quran.'),
-    (code: 'en', label: 'English', sample: 'Welcome to Q-Flow. Let us memorize the Quran.'),
-    (code: 'ar', label: 'العربية', sample: 'مرحباً بك في كيو-فلو. لِنبدأ حفظ القرآن'),
-  ];
+        (
+          code: 'id',
+          label: 'Bahasa Indonesia',
+          sample: 'Selamat datang di Q-Flow. Mari hafal Al-Quran.',
+        ),
+        (
+          code: 'en',
+          label: 'English',
+          sample: 'Welcome to Q-Flow. Let us memorize the Quran.',
+        ),
+        (
+          code: 'ar',
+          label: 'العربية',
+          sample: 'مرحباً بك في كيو-فلو. لِنبدأ حفظ القرآن',
+        ),
+      ];
 
   late String _draft = widget.current;
 
   @override
   Widget build(BuildContext context) {
     final bool changed = _draft != widget.current;
-    final String sample =
-        _options.firstWhere((option) => option.code == _draft).sample;
+    final String sample = _options
+        .firstWhere((option) => option.code == _draft)
+        .sample;
 
     return AlertDialog(
       title: const Text('Language'),
@@ -470,9 +657,7 @@ class _LanguageModalDialogState extends State<_LanguageModalDialog> {
           child: const Text('Cancel'),
         ),
         TextButton(
-          onPressed: changed
-              ? () => Navigator.of(context).pop(_draft)
-              : null,
+          onPressed: changed ? () => Navigator.of(context).pop(_draft) : null,
           child: const Text('Save'),
         ),
       ],
@@ -493,10 +678,10 @@ class _ThemeModalDialog extends StatefulWidget {
 class _ThemeModalDialogState extends State<_ThemeModalDialog> {
   static const List<({String value, String label})> _options =
       <({String value, String label})>[
-    (value: 'light', label: 'Light'),
-    (value: 'dark', label: 'Dark'),
-    (value: 'auto', label: 'Auto (system)'),
-  ];
+        (value: 'light', label: 'Light'),
+        (value: 'dark', label: 'Dark'),
+        (value: 'auto', label: 'Auto (system)'),
+      ];
 
   late String _draft = widget.current;
 
@@ -757,9 +942,7 @@ class _AudioSettingsModalDialogState extends State<_AudioSettingsModalDialog> {
                   Text(
                     '${_SettingsScreenState._estimatedSizeLabel(_bitrate)} '
                     'at $_bitrate kbps',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
+                    style: Theme.of(context).textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 4),
@@ -781,12 +964,12 @@ class _AudioSettingsModalDialogState extends State<_AudioSettingsModalDialog> {
         TextButton(
           onPressed: _changed
               ? () => Navigator.of(context).pop(
-                    _AudioSettingsResult(
-                      audioAutoplay: _autoplay,
-                      audioRecordingBitrate: _bitrate,
-                      audioWaveformDisplay: _waveform,
-                    ),
-                  )
+                  _AudioSettingsResult(
+                    audioAutoplay: _autoplay,
+                    audioRecordingBitrate: _bitrate,
+                    audioWaveformDisplay: _waveform,
+                  ),
+                )
               : null,
           child: const Text('Save'),
         ),
@@ -835,10 +1018,7 @@ class _FsrsModalDialog extends StatelessWidget {
                     Icon(Icons.lock_outline, size: 18, color: mutedColor),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        label,
-                        style: TextStyle(color: mutedColor),
-                      ),
+                      child: Text(label, style: TextStyle(color: mutedColor)),
                     ),
                     Text(value, style: TextStyle(color: mutedColor)),
                   ],
@@ -868,10 +1048,8 @@ class _SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Text(
         text,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              letterSpacing: 1.1,
-              fontWeight: FontWeight.bold,
-            ),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(letterSpacing: 1.1, fontWeight: FontWeight.bold),
       ),
     );
   }
