@@ -8,6 +8,7 @@ import 'package:q_flow/data/corpus/tajwid_generated_batch.dart';
 import 'package:q_flow/data/corpus/tajwid_generated_batch_3.dart';
 import 'package:q_flow/data/corpus/tajwid_generated_batch_4.dart';
 import 'package:q_flow/data/corpus/tajwid_generated_batch_5.dart';
+import 'package:q_flow/data/corpus/tajwid_generated_batch_6.dart';
 import 'package:q_flow/domain/entities/qflow_content.dart';
 
 void main() {
@@ -62,16 +63,16 @@ void main() {
   });
 
   test('catalog is curated, unique, and covers every supported law', () {
-    expect(TajwidCatalog.items.length, 4284);
+    expect(TajwidCatalog.items.length, 6176);
     expect(
       TajwidCatalog.items.map((TajwidItem item) => item.verseId).toSet(),
-      hasLength(4284),
+      hasLength(6176),
     );
     expect(
       TajwidCatalog.items
           .map((TajwidItem item) => int.parse(item.verseId.split(':').first))
           .toSet(),
-      hasLength(73),
+      hasLength(114),
     );
     expect(TajwidCatalog.laws.toSet(), <String>{
       'Mad Thabi’i',
@@ -302,8 +303,8 @@ void main() {
       tajwidGeneratedBatchMarkups.keys.toSet(),
     );
     expect(tajwidGeneratedBatchMarkups.keys.first, '82:4');
-    expect(TajwidCatalog.annotatedVerseIds, hasLength(4284));
-    expect(TajwidCatalog.items, hasLength(4284));
+    expect(TajwidCatalog.annotatedVerseIds, hasLength(6176));
+    expect(TajwidCatalog.items, hasLength(6176));
 
     // Sampel: mad lintas kata sebelum alif wasl tidak dipaksakan.
     expect(
@@ -416,6 +417,64 @@ void main() {
     );
   });
 
+  test(
+    'final generated batch completes automated high-confidence coverage',
+    () {
+      expect(tajwidGeneratedBatch6Markups, hasLength(1892));
+      expect(tajwidGeneratedBatch6PrimaryLaw, hasLength(1892));
+      expect(
+        tajwidGeneratedBatch6Markups.keys.toSet(),
+        hasLength(1892),
+        reason: 'ID surah:ayah tidak boleh duplikat.',
+      );
+      expect(
+        tajwidGeneratedBatch6PrimaryLaw.keys.toSet(),
+        tajwidGeneratedBatch6Markups.keys.toSet(),
+      );
+      expect(
+        tajwidGeneratedBatch6Markups.keys.toSet().intersection(
+          tajwidGeneratedBatch5Markups.keys.toSet(),
+        ),
+        isEmpty,
+        reason: 'Batch terakhir tidak boleh menimpa batch sebelumnya.',
+      );
+      expect(tajwidGeneratedBatch6Markups.keys.first, '36:54');
+      expect(tajwidGeneratedBatch6Markups.keys.last, '87:10');
+      expect(tajwidGeneratedBatch6Markups['38:1'], contains('[mad_badal]'));
+      expect(tajwidGeneratedBatch6Markups['87:4'], contains('[mad_munfasil]'));
+      expect(tajwidGeneratedBatch6Markups['86:7'], contains('[iqlab]'));
+      expect(
+        tajwidGeneratedBatch6Markups['87:10'],
+        contains('[idgham_bighunnah]'),
+      );
+      expect(tajwidGeneratedBatch6Markups['75:27'], contains('[idgham]'));
+      expect(tajwidGeneratedBatch6Markups['74:21'], contains('[ghunnah]'));
+      expect(tajwidGeneratedBatch6Markups['74:2'], contains('[ikhfa]'));
+      expect(tajwidGeneratedBatch6Markups['74:5'], contains('[qalqalah]'));
+      expect(tajwidGeneratedBatch6Markups['40:1'], contains('[mad]'));
+      expect(TajwidCatalog.lawsForVerse('38:1'), contains('Mad Badal'));
+      expect(TajwidCatalog.lawsForVerse('87:4'), contains('Mad Munfasil'));
+      expect(TajwidCatalog.lawsForVerse('86:7'), contains('Iqlab'));
+      expect(TajwidCatalog.lawsForVerse('40:1'), contains('Mad Lazim'));
+      expect(
+        TajwidCatalog.lawsForVerse('36:54'),
+        containsAll(<String>['Ikhfa', 'Qalqalah', 'Mad Thabi’i']),
+      );
+      expect(tajwidGeneratedBatch6PrimaryLaw.values.toSet(), <String>{
+        'Mad Thabi’i',
+        'Mad Lazim',
+        'Mad Badal',
+        'Mad Munfasil',
+        'Ikhfa',
+        'Ghunnah',
+        'Idgham Bilaghunnah',
+        'Idgham Bighunnah',
+        'Iqlab',
+        'Qalqalah',
+      });
+    },
+  );
+
   test('every catalog markup reconstructs the active full-corpus verse', () {
     final Object? decoded = jsonDecode(
       File('assets/quran/quran_id.json').readAsStringSync(),
@@ -432,7 +491,7 @@ void main() {
       }
     }
 
-    expect(TajwidCatalog.items, hasLength(4284));
+    expect(TajwidCatalog.items, hasLength(6176));
     for (final TajwidItem item in TajwidCatalog.items) {
       final String? arabic = arabicByVerse[item.verseId];
       expect(arabic, isNotNull, reason: '${item.verseId} harus ada di korpus.');

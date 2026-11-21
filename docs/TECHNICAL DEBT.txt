@@ -324,26 +324,14 @@ TD-QF-028 | Korpus Study masih sampel terkurasi (Juz 1: Al-Fatihah dan
           Vocabulary masih memakai data sampel; Tajwid kini memakai katalog
           anotasi bertahap pada korpus penuh (lihat TD-QF-029).
 
-TD-QF-029 | Markup tajwid korpus penuh baru mencakup 4.284 ayat unik dari
-          73 surah pada Juz 1-23 dan 30: Al-Fatihah, Al-Baqarah (1-10 dan
-          11-286), Ali 'Imran 1-200, An-Nisa 1-176, Al-Ma'idah 1-120,
-          Al-An'am, Al-A'raf, Al-Anfal, At-Taubah, Yunus, Hud, Yusuf, Ar-Ra'd,
-          Ibrahim, Al-Hijr, An-Nahl, Al-Isra', Al-Kahf, Maryam, Ta-Ha,
-          Al-Anbiya', Al-Hajj, Al-Mu'minun, An-Nur, Al-Furqan, Asy-Syu'ara',
-          An-Naml, Al-Qasas, Al-'Ankabut, Ar-Rum, Luqman, As-Sajdah, Al-Ahzab,
-          Saba', Fatir, Yasin 1-53, An-Naba
-          1-40, An-Nazi'at 1-46, 'Abasa 1-42, At-Takwir 1-29, Al-Infitar 1-3,
-          Al-Mutaffifin, Al-Insyiqaq, Al-Buruj, At-Tariq, Al-A'la,
-          Al-Ghasyiyah, Al-Fajr, Al-Balad, Asy-Syams, Al-Lail, Ad-Duha,
-          Asy-Syarh, At-Tin, Al-'Alaq, Al-Qadr, Al-Bayyinah, Az-Zalzalah,
-          Al-'Adiyat, Al-Qari'ah, At-Takasur, Al-'Ashr, Al-Humazah, Al-Fiil,
-          Al-Quraisy, Al-Ma'un, Al-Kausar, Al-Kafirun, An-Nasr, Al-Lahab,
-          Al-Ikhlas, Al-Falaq, An-Nas. Kolom quran_ayahs.tajwid_markup masih
-          kosong; overlay memakai katalog runtime. Sisa 1.952 ayat belum
-          dianotasi (68,70% cakupan).
+TD-QF-029 | Markup tajwid korpus penuh mencakup 6.176 ayat unik (99,04%)
+          dari 114 surah pada 30 juz. Kolom quran_ayahs.tajwid_markup masih
+          kosong; overlay memakai katalog runtime. Sisa 60 ayat tanpa pola
+          berkonfidensi tinggi tampil bersih tanpa warna.
           Dampak: toggle Tajwid pada ayat di luar katalog tetap menampilkan
-          teks bersih tanpa warna; aplikasi tidak mengklaim anotasi 30 juz.
-          Status : PARTIAL (2026-11-21).
+          teks bersih tanpa warna; aplikasi tidak mengklaim anotasi seluruh
+          6.236 ayat.
+          Status : PARTIAL (2026-11-22).
           Catatan: lib/data/corpus/tajwid_catalog.dart menyimpan markup per id
           kanonik surah:ayah. Setiap markup divalidasi merekonstruksi teks
           Arab aktif persis sebelum dipakai; markup invalid/bergeser otomatis
@@ -355,9 +343,9 @@ TD-QF-029 | Markup tajwid korpus penuh baru mencakup 4.284 ayat unik dari
           1-4/6-11, Al-'Ashr 1), 21 ayat berikutnya (Asy-Syarh 1-8,
           At-Tin 1-8, Al-Qadr 1-5), batch generator 150 ayat (78:1-82:3),
           batch 1.000 ayat (82:4-5:84), batch 1.000 ayat kedua (5:85-14:3),
-          batch 1.000 ayat ketiga (14:4-23:85), lalu batch 1.000 ayat
-          keempat (23:86-36:53) sehingga total 4.284 ayat / 73 surah;
-          setiap markup
+          batch 1.000 ayat ketiga (14:4-23:85), batch 1.000 ayat keempat
+          (23:86-36:53), lalu batch terakhir 1.892 ayat (36:54-87:10)
+          sehingga total 6.176 ayat / 114 surah; setiap markup
           direkonstruksi ke teks Arab aktif dan markup yang tidak cocok
           diabaikan. Ayat tanpa hukum yang didukung katalog (mis. 108:2)
           tetap bersih. Generator di tool/generate_tajwid_candidates.dart
@@ -370,12 +358,13 @@ TD-QF-029 | Markup tajwid korpus penuh baru mencakup 4.284 ayat unik dari
           dilewati, kandidat yang gagal rekonstruksi dibuang, dan opsi
           --start=surah:ayah menjaga batch tetap berurutan. Penjaga lintas
           kata mencegah mad thabi'i pada akhir kata sebelum alif wasl
-          (elided) atau hamza (mad munfasil). Empat batch 1.000 ayat disimpan
+          (elided) atau hamza (mad munfasil). Batch generator disimpan
           terpisah di tajwid_generated_batch.dart,
-          tajwid_generated_batch_3.dart, tajwid_generated_batch_4.dart, dan
-          tajwid_generated_batch_5.dart agar katalog kurasi tetap dapat
-          ditinjau; 0 markup bergeser, 0 ID duplikat. Tajwid memuat 4.284
-          ayat lewat satu query massal (versesByIds, chunk 400).
+          tajwid_generated_batch_3.dart, tajwid_generated_batch_4.dart,
+          tajwid_generated_batch_5.dart, dan tajwid_generated_batch_6.dart
+          agar katalog kurasi tetap dapat ditinjau; 0 markup bergeser,
+          0 ID duplikat, dan 12.098 tag pada batch terakhir. Tajwid memuat
+          6.176 ayat lewat satu query massal (versesByIds, chunk 400).
           Katalog memakai id kanonik surah:ayah sehingga menambah batch tidak
           mengubah teks korpus maupun perilaku toggle/Mode Tes. Mekanisme
           lawsForVerse() (diperkenalkan pada batch 38 ayat) menurunkan SEMUA
@@ -384,13 +373,17 @@ TD-QF-029 | Markup tajwid korpus penuh baru mencakup 4.284 ayat unik dari
           di setiap filter Jalur B. Badge, ringkasan, dan catatan mengikuti
           hukum yang dipilih; warna tetap memakai potongan tervalidasi. Warna
           memakai TajwidPalette yang menyesuaikan tema terang/gelap.
-          Langkah berikutnya: generator menyisakan 1.892 kandidat tervalidasi
-          dan batch berikutnya mulai 36:54. Dengan aturan saat ini batas
-          otomatis tetap 6.176 ayat (99,04%); sisa 60 ayat tanpa pola aman
-          perlu tinjauan manual. Satu batch terakhir (1.892 ayat) akan
-          menghabiskan kandidat dan melewati ambang 99%. Sampling manual per
-          hukum tetap diperlukan. Vocabulary tetap sampel (bukan bagian TD
-          ini).
+          Audit sampling 2026-11-22: 36 ayat Mad Lazim, 64 ayat/67 span
+          Idgham Bilaghunnah, dan sampel multi-hukum (36:60, 39:55, 47:32,
+          55:39, 58:4, 58:22, 65:6) tidak menunjukkan false positive.
+          Seluruh 60 ayat tanpa pola tetap bersih; 29 memuat superscript
+          alef, 13 maddah, 13 akhir ayat, dan 10 tanwin (kategori dapat
+          bertumpuk). Kandidat follow-up adalah 12 ayat dengan superscript
+          alef internal (mis. 20:5, 55:1) yang belum diotomasi; belum
+          diubah karena memerlukan regenerasi dan baseline baru.
+          Langkah berikutnya: tidak ada batch generator otomatis berikutnya;
+          sisa 60 ayat perlu tinjauan manual dan revisi aturan terpisah.
+          Vocabulary tetap sampel (bukan bagian TD ini).
 
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
@@ -466,6 +459,11 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           1.000 ayat baru 23:86-36:53, 0 pergeseran, 0 duplikat;
                           8.496 tag; sisa 1.892 kandidat, batch berikutnya
                           mulai 36:54.
+  - Batch Tajwid final  : flutter analyze = No issues found! (197,2 detik); flutter test = 392/392 pass; 6.176 ayat
+                          / 114 surah / 10 hukum pada 30 juz (99,04%);
+                          1.892 ayat baru 36:54-87:10, 0 pergeseran,
+                          0 duplikat; 12.098 tag; sisa 60 ayat tanpa pola
+                          aman untuk tinjauan manual.
   - Snapshot UI        : 26 file presentasi, 10.391 baris kode,
                           338.923 byte, 10.618 baris snapshot;
                           26/26 file terverifikasi verbatim.

@@ -3,6 +3,7 @@ import 'tajwid_generated_batch.dart';
 import 'tajwid_generated_batch_3.dart';
 import 'tajwid_generated_batch_4.dart';
 import 'tajwid_generated_batch_5.dart';
+import 'tajwid_generated_batch_6.dart';
 
 /// Anotasi tajwid terkurasi untuk sebagian ayat korpus penuh.
 ///
@@ -16,9 +17,10 @@ import 'tajwid_generated_batch_5.dart';
 /// Al-Qadr), batch generator An-Naba sampai Al-Infitar (78:1-82:3), batch
 /// 1.000 ayat (82:4-5:84), batch 1.000 ayat (5:85-14:3) dengan Idgham
 /// Bighunnah/Iqlab, batch 1.000 ayat (14:4-23:85) dengan Mad Badal/Mad
-/// Munfasil, dan batch 1.000 ayat (23:86-36:53). Total 4.284 ayat / 73 surah.
-/// Al-Kausar hanya 108:2 yang belum.
-/// Ini bukan klaim anotasi 6.236 ayat.
+/// Munfasil, batch 1.000 ayat (23:86-36:53), dan batch terakhir 1.892 ayat
+/// (36:54-87:10). Total 6.176 ayat / 114 surah. Sisanya 60 ayat tanpa pola
+/// berkonfidensi tinggi, termasuk Al-Kausar 108:2.
+/// Ini bukan klaim anotasi seluruh 6.236 ayat.
 class TajwidCatalog {
   TajwidCatalog._();
 
@@ -1834,6 +1836,14 @@ class TajwidCatalog {
         'Anotasi otomatis batch 1.000 ayat keempat (${entry.value}). '
         'Tinjau ulang sebelum rilis.',
       ),
+    for (final MapEntry<String, String> entry
+        in tajwidGeneratedBatch6PrimaryLaw.entries)
+      _lesson(
+        entry.key,
+        entry.value,
+        'Anotasi otomatis batch terakhir 1.892 ayat (${entry.value}). '
+        'Tinjau ulang sebelum rilis.',
+      ),
   ];
 
   static const Map<String, String> _lawByTag = <String, String>{
@@ -1854,6 +1864,7 @@ class TajwidCatalog {
     ...tajwidGeneratedBatch3Markups,
     ...tajwidGeneratedBatch4Markups,
     ...tajwidGeneratedBatch5Markups,
+    ...tajwidGeneratedBatch6Markups,
   };
 
   /// Semua hukum yang muncul pada satu ayat, bukan hanya hukum utama.

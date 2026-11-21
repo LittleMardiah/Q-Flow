@@ -76,7 +76,7 @@ void main() {
     final repo = QuranCorpusRepository(db: db);
     await repo.initialize();
 
-    expect(TajwidCatalog.items, hasLength(4284));
+    expect(TajwidCatalog.items, hasLength(6176));
     final Set<int> juzs = <int>{};
     final Set<int> surahNumbers = <int>{};
     for (final TajwidItem item in TajwidCatalog.items) {
@@ -94,105 +94,8 @@ void main() {
       juzs.add(verse.juz);
       surahNumbers.add(int.parse(item.verseId.split(':').first));
     }
-    expect(juzs, <int>{
-      1,
-      2,
-      3,
-      4,
-      5,
-      6,
-      7,
-      8,
-      9,
-      10,
-      11,
-      12,
-      13,
-      14,
-      15,
-      16,
-      17,
-      18,
-      19,
-      20,
-      21,
-      22,
-      23,
-      30,
-    });
-    expect(
-      surahNumbers,
-      containsAll(<int>[
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        9,
-        10,
-        11,
-        12,
-        13,
-        14,
-        15,
-        16,
-        17,
-        18,
-        19,
-        20,
-        21,
-        22,
-        23,
-        24,
-        25,
-        26,
-        27,
-        28,
-        29,
-        30,
-        31,
-        32,
-        33,
-        34,
-        35,
-        36,
-        78,
-        79,
-        80,
-        81,
-        82,
-        83,
-        84,
-        85,
-        86,
-        87,
-        88,
-        89,
-        90,
-        91,
-        92,
-        93,
-        94,
-        95,
-        96,
-        97,
-        98,
-        99,
-        100,
-        101,
-        102,
-        103,
-        104,
-        105,
-        106,
-        107,
-        109,
-        110,
-        111,
-      ]),
-    );
+    expect(juzs, Set<int>.from(List<int>.generate(30, (i) => i + 1)));
+    expect(surahNumbers, Set<int>.from(List<int>.generate(114, (i) => i + 1)));
     expect(TajwidCatalog.markupFor('1:1', 'teks yang salah'), isEmpty);
 
     final plainVerse = await repo.verseById('18:85');

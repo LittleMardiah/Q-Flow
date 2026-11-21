@@ -4625,3 +4625,160 @@ BATCH 1.000 KEEMPAT (23:86-36:53) — TANPA ATURAN BARU
 ==============================================================================
 AKHIR BATCH 1.000 KEEMPAT — 2026-11-21
 ==============================================================================
+
+==============================================================================
+BATCH TERAKHIR OTOMATIS (36:54-87:10) — 1.892 AYAT
+==============================================================================
+1. EKSEKUSI
+------------------------------------------------------------------------------
+        - Perintah:
+          dart run tool/generate_tajwid_candidates.dart --start=36:54 \
+            --batch-size=1900 --output=build/tajwid_batch_6.json
+          6.236 dipindai, 4.284 dilewati (sudah dianotasi), 60 tanpa pola
+          aman, 0 gagal rekonstruksi, 1.892 kandidat, 1.892 dipilih.
+        - Data di lib/data/corpus/tajwid_generated_batch_6.dart
+          (markup + hukum utama). Rentang 36:54-87:10, 45 surah, 12.098 tag.
+          Surah 37-77 masuk untuk pertama kali; surah 36, 81, 86, dan 87
+          hanya sisa ayat yang belum dianotasi.
+        - Verifikasi dua lapis: 1.892/1.892 markup merekonstruksi teks Arab
+          aktif persis, 0 markup bergeser, 0 ID duplikat, dan 0 tumpang tindih
+          dengan batch sebelumnya. Tidak ada ayat tanpa pola aman yang
+          dipaksakan.
+
+2. CAKUPAN FINAL
+------------------------------------------------------------------------------
+        - Katalog: 6.176 ayat / 114 surah / 30 juz / 10 hukum.
+          6.176 / 6.236 = 99,04%; sisa 60 ayat tanpa pola berkonfidensi
+          tinggi. Seluruh kandidat otomatis sudah habis, jadi tidak ada
+          batch generator berikutnya. Batas otomatis 6.176 (99,04%) tercapai.
+        - Sebaran hukum (kemunculan tag pada batch): Mad Thabi'i 1.825,
+          Ghunnah 1.023, Qalqalah 615, Ikhfa 588, Mad Badal 311,
+          Mad Munfasil 308, Idgham Bighunnah 225, Idgham Bilaghunnah 64,
+          Iqlab 57, Mad Lazim 36.
+        - Hukum utama (satu per ayat): Ghunnah 568, Mad Thabi'i 352,
+          Mad Munfasil 304, Mad Badal 220, Idgham Bighunnah 139,
+          Ikhfa 125, Qalqalah 112, Mad Lazim 36, Iqlab 30,
+          Idgham Bilaghunnah 6.
+
+3. SAMPLING MANUAL
+------------------------------------------------------------------------------
+        - 36:54 Ikhfa + Qalqalah + Mad Thabi'i:
+                فَٱلۡيَوۡمَ لَ[mad]ا[/mad] تُظۡلَمُ نَفۡسٞ ... تُ[qalqalah]جۡ[/qalqalah]زَوۡنَ
+                ... كُ[ikhfa]نتُ[/ikhfa]مۡ تَعۡمَلُ[mad]و[/mad]نَ
+        - 38:1 Mad Badal:
+                صٓۚ وَٱلۡقُرۡءَ[mad_badal]ا[/mad_badal]نِ ذِي ٱلذِّكۡرِ
+        - 87:4 Mad Munfasil:
+                وَٱلَّذِ[mad_munfasil]يٓ[/mad_munfasil] أَخۡرَجَ ٱلۡمَرۡعَىٰ
+        - 86:7 Iqlab:
+                يَخۡرُجُ مِ[iqlab]نۢ بَ[/iqlab]يۡنِ ٱلصُّلۡبِ وَٱلتَّرَآئِبِ
+        - 87:10 Idgham Bighunnah:
+                سَيَذَّكَّرُ مَ[idgham_bighunnah]ن يَ[/idgham_bighunnah]خۡشَىٰ
+        - 75:27 Idgham Bilaghunnah + Mad Thabi'i:
+                وَقِ[mad]ي[/mad]لَ مَ[idgham]نۡۜ رَ[/idgham][mad]ا[/mad]قٖ
+        - 74:21 Ghunnah:
+                ثُ[ghunnah]مَّ[/ghunnah] نَظَرَ
+        - 74:2 Ikhfa:
+                قُمۡ فَأَ[ikhfa]نذِ[/ikhfa]رۡ
+        - 74:5 Qalqalah:
+                وَٱلرُّ[qalqalah]جۡ[/qalqalah]زَ فَٱهۡجُرۡ
+        - 40:1 Mad Lazim:
+                ح[mad]مٓ[/mad]
+
+4. TEST & INTEGRASI
+------------------------------------------------------------------------------
+        - Test baru memeriksa 1.892 ID unik, kecocokan markup/hukum utama,
+          rentang 36:54..87:10, tidak ada irisan dengan batch keempat, seluruh
+          10 hukum, sampling di atas, dan multi-hukum 36:54.
+        - Ekspektasi katalog diperbarui ke 6.176 item / 114 surah; repository
+          memeriksa 30 juz dan 114 surah. Tidak ada test dihapus, di-skip,
+          atau dilemahkan.
+        - Jalur Quran, Vocabulary, Tajwid Jalur A/B & multi-hukum, Mode Tes
+          (warna/ringkasan/catatan/legend tersembunyi), General search ->
+          Buka Ayat/Deck Murojaah, Home, Stats, Settings, Backup & Restore
+          atomik, serta lifecycle QariAudioService tetap lulus suite penuh.
+
+5. VERIFIKASI AKHIR
+------------------------------------------------------------------------------
+        - flutter test penuh: 392/392 pass, exit 0 (1m14s).
+        - flutter analyze: No issues found!, exit 0 (197,2 detik).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          120 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0 (0 berkas audio;
+          TD-QF-025 tetap PARTIAL).
+        - Generator dari katalog 6.176 melaporkan 0 kandidat tersisa dan
+          60 ayat tanpa pola aman. Tidak ada batch otomatis lanjutan;
+          sisa tersebut memerlukan tinjauan manual.
+==============================================================================
+AKHIR BATCH TERAKHIR OTOMATIS — 2026-11-22
+==============================================================================
+
+==============================================================================
+AUDIT KUALITAS ANOTASI BATCH TERAKHIR — 2026-11-22
+==============================================================================
+1. CAKUPAN SAMPEL
+------------------------------------------------------------------------------
+        - Batch terakhir: 1.892 ayat, 36 ayat berhukum utama Mad Lazim,
+          64 ayat dengan Idgham Bilaghunnah (67 span), dan ayat multi-hukum
+          hingga 8 hukum (mis. 53:23).
+        - Sampel multi-hukum yang ditinjau: 36:60, 39:55, 47:32, 55:39,
+          58:4, 58:22, dan 65:6. Semua tag berada dalam klaster huruf+harakat,
+          tidak ada span yang tumpang tindih, dan stripTags tetap sama persis
+          dengan teks korpus.
+
+2. HASIL AUDIT MAD LAZIM
+------------------------------------------------------------------------------
+        - 36/36 ayat Mad Lazim diperiksa. Setiap span berasal dari maddah
+          sebelum syaddah dalam kata yang sama (mis. 37:69 ضَآلِّينَ,
+          55:15 ٱلۡجَآنَّ, 69:1 ٱلۡحَآقَّةُ) atau ayat muqatta'at (حم/عسق).
+        - Tidak ditemukan Mad Lazim yang dipaksakan pada mad akhir ayat,
+          mad 'aridh, atau mad silah.
+
+3. HASIL AUDIT IDGHAM BILAGHUNNAH
+------------------------------------------------------------------------------
+        - 64 ayat / 67 span diperiksa. Semua bersumber dari nun sukun/tanwin
+          dan bertemu lam atau ra, termasuk lintas kata (38:72 مِ[idgham]ن رُّ[/idgham],
+          44:21 وَإِ[idgham]ن لَّ[/idgham], 75:27 مَ[idgham]نۡۜ رَ[/idgham]).
+        - Tidak ditemukan span pada nun bertasydid, nun berharakat, atau
+          target selain lam/ra.
+
+4. 60 AYAT TANPA POLA AMAN
+------------------------------------------------------------------------------
+        - 60/60 ayat tidak memiliki markup dan tidak masuk katalog; tidak
+          ada markup yang salah direkonstruksi atau false positive karena
+          memang tidak ada tag yang dipasang.
+        - Karakteristik dominan (kategori dapat bertumpuk): 29 ayat memuat
+          superscript alef, 13 memuat maddah, 13 berakhir pada mad 'aridh/
+          huruf akhir, dan 10 memuat tanwin. Contoh yang tetap bersih:
+          18:85 (akhir mad 'aridh), 20:5 (superscript + mad akhir),
+          80:18 (izhar halqi, bukan ikhfa), 108:2 (tidak ada pola didukung).
+        - Kandidat pola aman tambahan: 12 ayat dengan superscript alef
+          internal yang memiliki fatha pada huruf yang sama (antara lain
+          20:5, 51:3, 51:4, 55:1, 55:60, 77:2, 77:4, 77:5, 77:26, 78:29,
+          78:32, 79:5). Ini false negative konservatif, bukan false positive.
+          Belum diterapkan karena mengubah baseline 6.176 dan memerlukan
+          regenerasi serta test tersendiri; 60 ayat tetap dibiarkan bersih
+          pada tahap ini.
+        - Ikhfa Syafawi (mim sukun + ba, mis. 88:22) juga tidak termasuk
+          10 hukum yang didukung, sehingga tidak ditambahkan.
+
+5. KEPUTUSAN
+------------------------------------------------------------------------------
+        - Tidak ada perubahan data anotasi pada audit ini.
+        - Baseline tetap 6.176 / 6.236 (99,04%), 114 surah, 30 juz, 10 hukum,
+          60 ayat bersih, dan 0 kandidat otomatis.
+        - Rekomendasi follow-up: revisi terpisah untuk superscript alef
+          internal; jangan menambahkan pola baru tanpa test regresi dan
+          peninjauan hukum.
+6. VERIFIKASI ULANG
+------------------------------------------------------------------------------
+        - flutter test penuh: 392/392 pass, exit 0 (1m14s).
+        - flutter analyze: No issues found!, exit 0 (197,2 detik).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          120 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0 (0 berkas audio;
+          TD-QF-025 tetap PARTIAL).
+        - git diff --check: exit 0.
+
+==============================================================================
+AKHIR AUDIT KUALITAS — 2026-11-22
+==============================================================================

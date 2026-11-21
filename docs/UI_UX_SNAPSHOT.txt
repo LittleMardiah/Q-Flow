@@ -3,8 +3,8 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-21, audit FASE DASAR: korpus 114 surah / 6.236 ayat /
-           30 juz, anotasi tajwid tervalidasi 4.284 ayat / 73 surah / 10 hukum,
+Snapshot : 2026-11-22, audit FASE DASAR: korpus 114 surah / 6.236 ayat /
+           30 juz, anotasi tajwid tervalidasi 6.176 ayat / 114 surah / 10 hukum,
            playback audio Qari dengan lifecycle aman (manifest masih kosong,
            tanpa audio palsu), refresh Home/Stats, serta Backup & Restore
            dengan validasi relasi/duplikasi sebelum transaksi.
@@ -71,7 +71,7 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    ├─ filter topik + live search per huruf
   │     │    ├─ paginasi 4 kartu, arti + contoh kalimat
   │     │    └─ latih kata → skor 1/3 → study_sessions
-  │     ├─ Tajwid (4.284 ayat / 73 surah / 10 hukum; bertahap)
+  │     ├─ Tajwid (6.176 ayat / 114 surah / 10 hukum; 60 ayat tanpa pola)
   │     │    ├─ pilih Juz yang memiliki anotasi + Surah teranotasi
   │     │    ├─ Jalur A pilih ayat / Jalur B pilih hukum lalu saring ayat
   │     │    ├─ ayat multi-hukum muncul di setiap hukum yang dimilikinya
@@ -97,14 +97,15 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
 ------------------------------------------------------------------------------
 - Korpus Quran sudah penuh 114 surah / 6.236 ayat / 30 juz. Vocabulary
   (20 kata) masih sampel terkurasi.
-- TD-QF-029 PARTIAL: 4.284 ayat unik / 73 surah / 10 hukum memiliki anotasi
+- TD-QF-029 PARTIAL: 6.176 ayat unik / 114 surah / 10 hukum memiliki anotasi
   tervalidasi (batch manual Az-Zalzalah sampai An-Nas, batch generator
   An-Naba 1-40 sampai Al-Infitar 1-3, batch 82:4-5:84, batch 5:85-14:3,
-  batch 14:4-23:85, serta batch 23:86-36:53 yang mencakup An-Nur sampai
-  Yasin 1-53), termasuk indeks multi-hukum dan Idgham Bighunnah, Iqlab,
-  Mad Badal, serta Mad Munfasil. 1.952 ayat lain tampil bersih tanpa warna;
-  tidak ada klaim tajwid lengkap 30 juz. Memuat katalog memakai satu query
-  massal sehingga layar Tajwid tetap responsif.
+  batch 14:4-23:85, batch 23:86-36:53, serta batch terakhir 36:54-87:10),
+  termasuk indeks multi-hukum dan seluruh 10 hukum yang didukung. 60 ayat
+  tanpa pola aman tampil bersih tanpa warna; tidak ada klaim tajwid penuh
+  6.236 ayat. Audit 2026-11-22 tidak menemukan false positive pada sampel
+  Mad Lazim, Idgham Bilaghunnah, dan ayat multi-hukum. Memuat katalog
+  memakai satu query massal sehingga layar Tajwid tetap responsif.
 - TD-QF-025 PARTIAL: service playback, manifest `surah:ayah`, cache lokal,
   lifecycle/race, validasi aset, dan status jujur sudah teruji. Namun
   manifest audio sengaja kosong—belum ada rekaman Qari berlisensi. UI
