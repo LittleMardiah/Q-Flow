@@ -187,7 +187,7 @@ void main() {
         for (final VocabularyItem item in QFlowCorpus.vocabulary) item.id: item,
       };
       expect(byId, hasLength(200));
-      for (int number = 161; number <= 200; number++) {
+      for (int number = 1; number <= 200; number++) {
         final VocabularyItem? item = byId['vocab-$number'];
         expect(item, isNotNull, reason: 'vocab-$number hilang');
         expect(item!.hasRoot, isTrue, reason: 'vocab-$number tanpa akar');
@@ -196,9 +196,27 @@ void main() {
           inInclusiveRange(3, 4),
           reason: 'akar ${item.root} harus tiga atau empat huruf',
         );
+        expect(
+          VocabularyItem.normalizeArabic(item.root),
+          item.root.trim(),
+          reason: 'akar ${item.root} harus tanpa harakat agar pencarian stabil',
+        );
         expect(item.word.trim(), isNotEmpty);
         expect(item.exampleArabic.trim(), isNotEmpty);
       }
+      // Akar yang sama harus dapat ditemukan dari entri batch mana pun, bukan
+      // hanya dari entri yang kebetulan menyimpan akar itu.
+      final List<String> sharedRootWords = _filter('ك ت ب')
+          .map((VocabularyItem item) => item.word)
+          .toList(growable: false);
+      expect(
+        sharedRootWords,
+        containsAll(<String>['Menulis', 'Buku', 'Meja', 'Perpustakaan']),
+      );
+      expect(
+        _filter('ع ل م').map((VocabularyItem item) => item.word),
+        contains('Belajar'),
+      );
       expect(
         byId['vocab-193']!.word,
         'Keponakan laki-laki',

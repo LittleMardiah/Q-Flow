@@ -47,15 +47,50 @@ extension QuranMemoryStatusLabel on QuranMemoryStatus {
   }
 }
 
-/// Penyimpanan status hafalan ayat di SQLite lokal.
+/// Penanda hafalan terakhir yang disimpan, dipakai untuk tombol "Lanjutkan".
+class QuranMemoryMark {
+  final String verseId;
+  final QuranMemoryStatus status;
+  final DateTime updatedAt;
+
+  const QuranMemoryMark({
+    required this.verseId,
+    required this.status,
+    required this.updatedAt,
+  });
+}
+
+/// Ringkasan seluruh data hafalan lokal (bukan hanya satu surah).
+class QuranMemorySummary {
+  final int memorized;
+  final int needsReview;
+  final int notes;
+
+  const QuranMemorySummary({
+    this.memorized = 0,
+    this.needsReview = 0,
+    this.notes = 0,
+  });
+
+  int get marked => memorized + needsReview;
+
+  bool get isEmpty => marked == 0 && notes == 0;
+}
+
+/// Penyimpanan status hafalan dan catatan singkat ayat di SQLite lokal.
 ///
-/// Tabel dibuat secara aditif saat pertama dipakai (`CREATE TABLE IF NOT
+/// Kedua tabel dibuat secara aditif saat pertama dipakai (`CREATE TABLE IF NOT
 /// EXISTS`), sehingga DB pengguna lama maupun DB uji in-memory tetap dapat
 /// memakai fitur ini tanpa migrasi versi skema. Tabel sengaja tidak memakai
 /// foreign key ke `quran_ayahs` agar data uji/sampel (yang memakai id seperti
 /// `fatihah-1`) tetap dapat menyimpan status.
 class QuranMemorizationStore {
   static const String tableName = 'quran_memorization';
+  static const String notesTableName = 'quran_verse_notes';
+
+  /// Batas panjang catatan yang disarankan untuk UI; backup menerima lebih
+  /// panjang selama masih wajar (lihat validasi backup).
+  static const int maxNoteLength = 200;
 
   final Database? _db;
 
@@ -72,6 +107,13 @@ class QuranMemorizationStore {
       CREATE TABLE IF NOT EXISTS $tableName (
         verse_id TEXT PRIMARY KEY,
         status INTEGER NOT NULL,
+        updated_at_unix INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $notesTableName (
+        verse_id TEXT PRIMARY KEY,
+        note TEXT NOT NULL,
         updated_at_unix INTEGER NOT NULL
       )
     ''');
@@ -93,12 +135,7 @@ class QuranMemorizationStore {
     final Map<String, QuranMemoryStatus> result = <String, QuranMemoryStatus>{};
     // Pecah agar batas variabel SQLite (999) tidak terlampaui pada surah
     // panjang atau rentang juz.
-    const int chunkSize = 400;
-    for (int start = 0; start < ids.length; start += chunkSize) {
-      final List<String> chunk = ids.sublist(
-        start,
-        start + chunkSize > ids.length ? ids.length : start + chunkSize,
-      );
+    for (final List<String> chunk in _chunks(ids)) {
       final String placeholders = List<String>.filled(
         chunk.length,
         '?',
@@ -139,7 +176,7 @@ class QuranMemorizationStore {
     await db.insert(tableName, <String, Object?>{
       'verse_id': verseId,
       'status': status.code,
-      'updated_at_unix': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      'updated_at_unix': _nowUnix(),
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
@@ -152,4 +189,137 @@ class QuranMemorizationStore {
         )
         .length;
   }
+
+  /// Catatan singkat per ayat. Ayat tanpa catatan tidak masuk ke map.
+  Future<Map<String, String>> notesFor(Iterable<String> verseIds) async {
+    final Database? db = _db;
+    if (db == null) {
+      return <String, String>{};
+    }
+    final List<String> ids = verseIds.toSet().toList(growable: false);
+    if (ids.isEmpty) {
+      return <String, String>{};
+    }
+    await ensureSchema();
+    final Map<String, String> result = <String, String>{};
+    for (final List<String> chunk in _chunks(ids)) {
+      final String placeholders = List<String>.filled(
+        chunk.length,
+        '?',
+      ).join(',');
+      final List<Map<String, Object?>> rows = await db.query(
+        notesTableName,
+        columns: const <String>['verse_id', 'note'],
+        where: 'verse_id IN ($placeholders)',
+        whereArgs: chunk,
+      );
+      for (final Map<String, Object?> row in rows) {
+        final String id = row['verse_id'] as String? ?? '';
+        final String note = (row['note'] as String? ?? '').trim();
+        if (id.isNotEmpty && note.isNotEmpty) {
+          result[id] = note;
+        }
+      }
+    }
+    return result;
+  }
+
+  /// Menyimpan catatan; teks kosong menghapus catatan ayat tersebut.
+  Future<void> setNote(String verseId, String note) async {
+    final Database? db = _db;
+    if (db == null) {
+      return;
+    }
+    await ensureSchema();
+    final String trimmed = note.trim();
+    if (trimmed.isEmpty) {
+      await db.delete(
+        notesTableName,
+        where: 'verse_id = ?',
+        whereArgs: <Object?>[verseId],
+      );
+      return;
+    }
+    await db.insert(notesTableName, <String, Object?>{
+      'verse_id': verseId,
+      'note': trimmed,
+      'updated_at_unix': _nowUnix(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// Penanda terbaru untuk melanjutkan sesi. Null bila belum ada penanda.
+  Future<QuranMemoryMark?> latestMark() async {
+    final Database? db = _db;
+    if (db == null) {
+      return null;
+    }
+    await ensureSchema();
+    final List<Map<String, Object?>> rows = await db.query(
+      tableName,
+      columns: const <String>['verse_id', 'status', 'updated_at_unix'],
+      orderBy: 'updated_at_unix DESC, rowid DESC',
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      return null;
+    }
+    final Map<String, Object?> row = rows.first;
+    final String id = row['verse_id'] as String? ?? '';
+    final int code = (row['status'] as num?)?.toInt() ?? 0;
+    final int unix = (row['updated_at_unix'] as num?)?.toInt() ?? 0;
+    final QuranMemoryStatus status = QuranMemoryStatusLabel.fromCode(code);
+    if (id.isEmpty || status == QuranMemoryStatus.none) {
+      return null;
+    }
+    return QuranMemoryMark(
+      verseId: id,
+      status: status,
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(unix * 1000),
+    );
+  }
+
+  /// Ringkasan seluruh penanda dan catatan pada perangkat ini.
+  Future<QuranMemorySummary> summary() async {
+    final Database? db = _db;
+    if (db == null) {
+      return const QuranMemorySummary();
+    }
+    await ensureSchema();
+    int memorized = 0;
+    int needsReview = 0;
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+      'SELECT status, COUNT(*) AS total FROM $tableName GROUP BY status',
+    );
+    for (final Map<String, Object?> row in rows) {
+      final int code = (row['status'] as num?)?.toInt() ?? 0;
+      final int total = (row['total'] as num?)?.toInt() ?? 0;
+      if (code == QuranMemoryStatus.memorized.code) {
+        memorized = total;
+      } else if (code == QuranMemoryStatus.needsReview.code) {
+        needsReview = total;
+      }
+    }
+    final int notes =
+        Sqflite.firstIntValue(
+          await db.rawQuery('SELECT COUNT(*) FROM $notesTableName'),
+        ) ??
+        0;
+    return QuranMemorySummary(
+      memorized: memorized,
+      needsReview: needsReview,
+      notes: notes,
+    );
+  }
+
+  static Iterable<List<String>> _chunks(List<String> ids) sync* {
+    const int chunkSize = 400;
+    for (int start = 0; start < ids.length; start += chunkSize) {
+      yield ids.sublist(
+        start,
+        start + chunkSize > ids.length ? ids.length : start + chunkSize,
+      );
+    }
+  }
+
+  static int _nowUnix() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 }

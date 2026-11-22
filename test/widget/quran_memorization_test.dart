@@ -46,7 +46,7 @@ void main() {
           ),
         ),
       ),
-      dwell: const Duration(milliseconds: 900),
+      dwell: const Duration(milliseconds: 1200),
     );
   }
 
@@ -54,7 +54,7 @@ void main() {
     await tester.ensureVisible(find.text('Mulai Sesi Hafalan'));
     await settleAsync(tester);
     await tester.tap(find.text('Mulai Sesi Hafalan'));
-    await settleAsync(tester);
+    await settleAsync(tester, dwell: const Duration(milliseconds: 1200));
   }
 
   testWidgets('memorize mode hides the ayah and reveals on tap', (
@@ -112,6 +112,8 @@ void main() {
     expect(find.text('Ayat 1 / 1'), findsOneWidget);
     expect(find.text('Status: Perlu diulang'), findsOneWidget);
 
+    await tester.drag(find.byType(ListView), const Offset(0, -700));
+    await settleAsync(tester);
     await tester.tap(find.text('Sangat Ingat'));
     await settleAsync(tester);
 
@@ -124,5 +126,111 @@ void main() {
       () => store.statusesFor(<String>[verseId]),
     );
     expect(saved, <String, Object>{verseId: QuranMemoryStatus.memorized});
+  });
+
+  testWidgets('overview shows progress and continues the last verse', (
+    WidgetTester tester,
+  ) async {
+    final List<QuranVerse> verses = (await tester.runAsync(
+      () =>
+          corpus.versesFor(juz: 1, surah: 'Al-Fatihah', fromAyah: 1, toAyah: 1),
+    ))!;
+    final String verseId = verses.first.id;
+    await tester.runAsync(() async {
+      await store.setStatus(verseId, QuranMemoryStatus.memorized);
+      await store.setNote(verseId, 'ingat mad pada akhir ayat');
+    });
+
+    await pumpQuran(tester);
+    expect(
+      find.byKey(const ValueKey<String>('quran-memory-overview')),
+      findsOneWidget,
+    );
+    expect(find.text('1 hafal · 0 perlu diulang · 1 catatan.'), findsOneWidget);
+    expect(find.textContaining('Terakhir: Al-Fatihah : 1'), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey<String>('quran-continue')),
+    );
+    await settleAsync(tester);
+    await tester.tap(find.byKey(const ValueKey<String>('quran-continue')));
+    await settleAsync(tester);
+
+    expect(find.text('Ayat 1 / 1'), findsOneWidget);
+    final TextField field = tester.widget<TextField>(
+      find.byKey(ValueKey<String>('quran-note-field-$verseId')),
+    );
+    expect(field.controller!.text, 'ingat mad pada akhir ayat');
+  });
+
+  testWidgets('a short per-verse note can be saved locally', (
+    WidgetTester tester,
+  ) async {
+    final List<QuranVerse> verses = (await tester.runAsync(
+      () =>
+          corpus.versesFor(juz: 1, surah: 'Al-Fatihah', fromAyah: 1, toAyah: 1),
+    ))!;
+    final String verseId = verses.first.id;
+
+    await pumpQuran(tester);
+    await startSession(tester);
+
+    final Finder field = find.byKey(
+      ValueKey<String>('quran-note-field-$verseId'),
+    );
+    await tester.ensureVisible(field);
+    await settleAsync(tester);
+    await tester.enterText(field, 'perlu latihan mad');
+
+    final Finder save = find.byKey(
+      ValueKey<String>('quran-note-save-$verseId'),
+    );
+    await tester.ensureVisible(save);
+    await settleAsync(tester);
+    await tester.tap(save);
+    await settleAsync(tester);
+
+    expect(find.text('Tersimpan'), findsOneWidget);
+    final Map<String, String>? notes = await tester.runAsync(
+      () => store.notesFor(<String>[verseId]),
+    );
+    expect(notes, <String, String>{verseId: 'perlu latihan mad'});
+  });
+
+  testWidgets('completion can replay only the verses needing review', (
+    WidgetTester tester,
+  ) async {
+    final List<QuranVerse> verses = (await tester.runAsync(
+      () =>
+          corpus.versesFor(juz: 1, surah: 'Al-Fatihah', fromAyah: 2, toAyah: 2),
+    ))!;
+    await tester.runAsync(
+      () => store.setStatus(verses.first.id, QuranMemoryStatus.needsReview),
+    );
+
+    await pumpQuran(tester);
+    await tester.ensureVisible(find.text('Hanya ayat perlu diulang'));
+    await settleAsync(tester);
+    await tester.tap(find.text('Hanya ayat perlu diulang'));
+    await settleAsync(tester);
+    await startSession(tester);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -700));
+    await settleAsync(tester);
+    await tester.tap(find.text('Masih Tidak Ingat'));
+    await settleAsync(tester);
+    expect(find.text('Sesi selesai'), findsOneWidget);
+
+    final Finder repeat = find.byKey(
+      const ValueKey<String>('quran-repeat-review'),
+    );
+    await tester.ensureVisible(repeat);
+    await settleAsync(tester);
+    await tester.tap(repeat);
+    await settleAsync(tester);
+
+    expect(find.text('Ayat 1 / 1'), findsOneWidget);
+    expect(find.text('Al-Fatihah : 2'), findsOneWidget);
+    expect(find.text('Status: Perlu diulang'), findsOneWidget);
   });
 }

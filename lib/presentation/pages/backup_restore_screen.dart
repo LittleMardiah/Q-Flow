@@ -113,10 +113,10 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
         builder: (BuildContext context) => AlertDialog(
           title: const Text('Restore backup?'),
           content: const Text(
-            'Seluruh deck, kartu, riwayat review, statistik, preferensi, dan '
-            'progres Study saat ini akan diganti dengan isi backup. Proses '
-            'berjalan dalam satu transaksi; file tidak valid tidak akan '
-            'mengubah data lama.',
+            'Seluruh deck, kartu, riwayat review, statistik, preferensi, '
+            'progres Study, penanda hafalan, dan catatan ayat saat ini akan '
+            'diganti dengan isi backup. Proses berjalan dalam satu transaksi; '
+            'file tidak valid tidak akan mengubah data lama.',
           ),
           actions: <Widget>[
             TextButton(
@@ -194,8 +194,8 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                 const SizedBox(height: 8),
                 Text(
                   'Backup berisi deck, kartu, jadwal, riwayat review, '
-                  'statistik, preferensi tampilan, dan progres Study dalam '
-                  'satu file JSON.',
+                  'statistik, preferensi tampilan, progres Study, penanda '
+                  'hafalan, dan catatan ayat dalam satu file JSON.',
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.5,
@@ -307,7 +307,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                     Text(
                       '${_restored!.decks} deck · ${_restored!.cards} kartu · '
                       '${_restored!.reviews} review · '
-                      '${_restored!.studySessions} sesi Study.',
+                      '${_restored!.studySessions} sesi Study · '
+                      '${_restored!.memoryMarks} penanda hafalan · '
+                      '${_restored!.verseNotes} catatan ayat.',
                       style: TextStyle(
                         fontSize: 12,
                         color: scheme.onPrimaryContainer,

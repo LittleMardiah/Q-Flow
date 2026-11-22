@@ -117,6 +117,8 @@ void main() {
       -250,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('Keluarga'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Keluarga'));
     await tester.pumpAndSettle();
     expect(find.text('Ayah'), findsOneWidget);

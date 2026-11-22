@@ -76,11 +76,62 @@ void main() {
     expect(await store.countNeedingReview(ids), total);
   });
 
-  test('unavailable store is a safe no-op', () async {
-    const QuranMemorizationStore offline = QuranMemorizationStore(null);
-    expect(offline.isAvailable, isFalse);
-    await offline.setStatus('1:1', QuranMemoryStatus.memorized);
-    expect(await offline.statusesFor(<String>['1:1']), isEmpty);
-    expect(await offline.countNeedingReview(<String>['1:1']), 0);
+  test('notes roundtrip, trim, and empty text deletes them', () async {
+    await store.setNote('2:1', '  perlu latihan mad  ');
+    await store.setNote('2:2', 'ulang wasal');
+    expect(
+      await store.notesFor(<String>['2:1', '2:2', '2:3']),
+      <String, String>{'2:1': 'perlu latihan mad', '2:2': 'ulang wasal'},
+    );
+
+    await store.setNote('2:1', '   ');
+    expect(await store.notesFor(<String>['2:1', '2:2']), <String, String>{
+      '2:2': 'ulang wasal',
+    });
   });
+
+  test(
+    'summary counts marks and notes, latest mark points to last update',
+    () async {
+      expect((await store.summary()).isEmpty, isTrue);
+      await store.setStatus('1:1', QuranMemoryStatus.memorized);
+      await store.setStatus('1:2', QuranMemoryStatus.needsReview);
+      await store.setStatus('1:3', QuranMemoryStatus.needsReview);
+      await store.setNote('1:2', 'catatan');
+
+      final QuranMemorySummary summary = await store.summary();
+      expect(summary.memorized, 1);
+      expect(summary.needsReview, 2);
+      expect(summary.marked, 3);
+      expect(summary.notes, 1);
+      expect(summary.isEmpty, isFalse);
+
+      final QuranMemoryMark? latest = await store.latestMark();
+      expect(latest, isNotNull);
+      expect(latest!.verseId, '1:3');
+      expect(latest.status, QuranMemoryStatus.needsReview);
+    },
+  );
+
+  test(
+    'notes table is additive and unavailable store is a safe no-op',
+    () async {
+      await store.notesFor(<String>['1:1']);
+      final List<Map<String, Object?>> tables = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+        <Object?>[QuranMemorizationStore.notesTableName],
+      );
+      expect(tables, hasLength(1));
+
+      const QuranMemorizationStore offline = QuranMemorizationStore(null);
+      expect(offline.isAvailable, isFalse);
+      await offline.setStatus('1:1', QuranMemoryStatus.memorized);
+      await offline.setNote('1:1', 'x');
+      expect(await offline.statusesFor(<String>['1:1']), isEmpty);
+      expect(await offline.notesFor(<String>['1:1']), isEmpty);
+      expect(await offline.countNeedingReview(<String>['1:1']), 0);
+      expect(await offline.latestMark(), isNull);
+      expect((await offline.summary()).isEmpty, isTrue);
+    },
+  );
 }

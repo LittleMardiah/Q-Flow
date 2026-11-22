@@ -5371,3 +5371,111 @@ anotasi dan korpus tidak diubah.
 ==============================================================================
 AKHIR PENGUATAN TIGA DECK INTI — 2026-11-22
 ==============================================================================
+
+==============================================================================
+PENUTUPAN TD-QF-030 / TD-QF-031 + UX MUROJAAH — 2026-11-22
+==============================================================================
+
+RINGKASAN
+------------------------------------------------------------------------------
+        Tahap ini menutup celah data hafalan (TD-QF-030) dan akar kata
+        (TD-QF-031) tanpa mengubah skema V001, lalu menambah sentuhan UX agar
+        murojaah terasa hidup: ringkasan progres, titik lanjut, catatan singkat
+        per ayat, akses cepat ke ayat lemah, dan pengulangan terarah di akhir
+        sesi. Korpus, 12 hukum Tajwid, 200 Vocabulary, General Search, Home,
+        Stats, Settings, serta lifecycle QariAudioService tidak diubah
+        perilakunya.
+
+1. CATATAN PER AYAT + BACKUP HAFALAN (TD-QF-030)
+------------------------------------------------------------------------------
+        - QuranMemorizationStore diperluas dengan tabel aditif kedua
+          quran_verse_notes(verse_id PK, note, updated_at_unix), dibuat dengan
+          CREATE TABLE IF NOT EXISTS bersama quran_memorization. Tidak ada
+          ALTER TABLE dan tidak ada kenaikan versi skema.
+        - API baru: notesFor (batch, chunk 400 id), setNote (trim; teks kosong
+          menghapus), latestMark (titik lanjut), summary (hafal/perlu
+          diulang/catatan), QuranMemoryMark, QuranMemorySummary, serta label
+          status. Store null tetap aman sebagai no-op.
+        - BackupRepositoryImpl (format 2) menambahkan quran_memorization dan
+          quran_verse_notes ke optionalLists. Export selalu menyertakan kedua
+          array (kosong bila belum ada). Restore memvalidasi verse_id unik,
+          status 0..2, updated_at_unix numerik, dan catatan 1..2000 karakter
+          sebelum transaksi; penghapusan + insert berjalan atomik bersama tabel
+          lain. Backup lama tanpa kunci tersebut tidak menghapus data lokal.
+        - BackupRestoreResult mendapat memoryMarks dan verseNotes (default 0
+          agar pemanggil lama tetap kompatibel). Kartu hasil restore dan teks
+          dialog/informasi Backup menampilkan jumlah penanda + catatan.
+        - Catatan dibatasi 200 karakter di UI, disimpan lokal, dan dibawa
+          Backup & Restore. Import/Export kartu tidak berubah.
+
+2. UX MUROJAAH YANG LEBIH HIDUP
+------------------------------------------------------------------------------
+        - Kartu "Progres hafalan" pada setup Quran: jumlah hafal, perlu
+          diulang, dan catatan di perangkat; chip "Terakhir: <ayat> · <status>";
+          tombol "Lanjutkan" membuka ayat terakhir (satu ayat, status + catatan
+          dimuat); tombol "Ulangi N ayat pada surah ini" langsung menyalakan
+          filter perlu diulang lalu memulai sesi tanpa mencari switch.
+        - Editor catatan per ayat di sesi (TextField 2 baris, penghitung
+          200 karakter, Simpan/Hapus, indikator "Tersimpan", snackbar hasil).
+          Catatan dimuat per sesi dan dibersihkan dari controller saat pindah
+          ayat agar tidak bocor antar-ayat.
+        - Layar selesai: tombol "Ulangi N ayat perlu diulang" memutar ulang
+          hanya ayat bertanda needsReview, mempertahankan status, dan kembali
+          ke ayat pertama.
+        - Sesi kini selalu mulai dari scroll paling atas (ScrollController
+          khusus sesi). Sebelumnya posisi scroll setup yang panjang terbawa,
+          sehingga ayat pertama dan kontrol Mode Hafalan tidak terlihat.
+
+3. AKAR KATA LENGKAP (TD-QF-031)
+------------------------------------------------------------------------------
+        - 160 entri vocab-1..160 di-backfill root 3–4 huruf tanpa harakat
+          (frasa fungsional memakai akar kata kepala, mis. ه ذ ا / ك م م /
+          أ ي ن), sehingga 200/200 entri memiliki akar.
+        - Pencarian Arab tanpa harakat tetap mencocokkan kata, contoh, dan
+          akar; initialQuery serta paginasi 4 kartu tidak berubah.
+
+4. TEST BARU (8) DAN PEMBARUAN
+------------------------------------------------------------------------------
+        - quran_memorization_store_test.dart (+2): catatan roundtrip/trim/
+          hapus, ringkasan + latestMark; test store null diperluas untuk
+          catatan/ringkasan (tanpa mengurangi test lama).
+        - backup_repository_test.dart (+3): roundtrip penanda & catatan,
+          backup lama tidak menghapus data lokal, status tidak valid ditolak
+          sebelum transaksi.
+        - quran_memorization_test.dart (+3): kartu progres + Lanjutkan
+          memuat catatan, simpan catatan lokal, ulangi hanya ayat lemah dari
+          layar selesai. Dua test lama disesuaikan dengan scroll sesi yang
+          kini selalu di atas (drag ke tombol skor); asersi tidak dilonggarkan.
+        - vocabulary_catalog_test.dart: loop akar diperluas ke 1..200,
+          ditambah pemeriksaan tanpa harakat dan pencarian akar lintas batch.
+
+5. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze: No issues found!, exit 0 (210,7 detik).
+        - flutter test penuh: 453/453 pass, exit 0 (1m17s); tidak ada test
+          yang dihapus/di-skip. Empat test layout lama disesuaikan dengan
+          scroll sesi yang kini di atas (drag/ensureVisible), asersi tetap.
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          134 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan (TD-QF-025 tetap PARTIAL).
+        - Snapshot UI: 26 file, 11.433 baris kode, 11.768 baris snapshot,
+          380.282 byte; 26/26 file diverifikasi verbatim. Header + peta
+          navigasi diperbarui untuk kartu progres, Lanjutkan, catatan, dan
+          ulangi ayat lemah.
+
+6. TITIK CERMAT
+------------------------------------------------------------------------------
+        - Data hafalan/catatan tetap lokal; belum disinkronkan dan tidak
+          termasuk Import/Export kartu. Backup lama (tanpa kunci hafalan)
+          sengaja mempertahankan data lokal, bukan mengosongkannya.
+        - Ringkasan progres bersifat perangkat, bukan per-deck Quran; filter
+          "perlu diulang" tetap bekerja pada surah/rentang aktif.
+        - Pemetaan akar adalah tinjauan manual, bukan derivasi morfologi; UI
+          belum punya filter akar atau daftar kata turunan.
+        - TD-QF-025 (aset audio Qari) dan TD-QF-005 (uji perangkat fisik)
+          tetap ditunda; seluruh angka performa masih host.
+
+==============================================================================
+AKHIR PENUTUPAN TD-QF-030 / TD-QF-031 + UX MUROJAAH — 2026-11-22
+==============================================================================

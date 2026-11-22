@@ -425,29 +425,35 @@ TD-QF-029 | Markup tajwid korpus penuh mencakup 6.198 ayat unik (99,39%)
           diderivasi ulang dari lawsForVerse sehingga selalu konsisten
           dengan markup, bukan daftar manual yang bisa basi.
 
-TD-QF-030 | Penanda hafalan per ayat (quran_memorization) bersifat lokal dan
-          dibuat secara aditif saat pertama dipakai, tanpa kolom di skema
-          V001 dan tanpa migrasi versi. Tabel tidak memakai foreign key ke
-          quran_ayahs agar korpus sampel/uji tetap dapat menyimpan status.
-          Dampak: Backup & Restore serta Import/Export belum menyertakan
-          tabel ini; data hilang bila app di-uninstall atau DB dihapus.
-          Status : PARTIAL (2026-11-22).
+TD-QF-030 | Penanda hafalan per ayat (quran_memorization) dan catatan singkat
+          per ayat (quran_verse_notes) bersifat lokal serta dibuat aditif saat
+          pertama dipakai, tanpa kolom di skema V001 dan tanpa migrasi versi.
+          Keduanya tidak memakai foreign key ke quran_ayahs agar korpus
+          sampel/uji tetap dapat menyimpan status. Backup & Restore format 2
+          menyertakan kedua tabel sebagai optional list; file validasi
+          menolak status di luar 0..2 atau catatan kosong/terlalu panjang.
+          Backup lama yang belum memuat kunci tersebut tidak menghapus data
+          lokal (bagian itu dipertahankan), sedangkan backup yang memuatnya
+          mengganti isi secara atomik.
+          Status : CLOSED untuk penanda + catatan lokal (2026-11-22); sisa
+          PARTIAL untuk sinkronisasi/filter lintas surah.
           Catatan: hanya dua status (Hafal / Perlu diulang) yang diturunkan
-          dari evaluasi 1/2/3; belum ada catatan teks bebas per ayat, filter
-          lintas surah, pengingat murojaah, atau sinkronisasi. Mode Hafalan
-          hanya menyembunyikan teks Arab pada sesi berjalan (tidak persist).
-          Jangan mengklaim fitur “catatan hafalan” sebelum ada tabel/field
-          dan alur backup yang sesuai.
+          dari evaluasi 1/2/3. Import/Export kartu belum memuat data hafalan
+          (hanya Backup & Restore). Belum ada filter lintas surah, pengingat
+          murojaah, atau sinkronisasi; Mode Hafalan tetap hanya menyembunyikan
+          teks Arab pada sesi berjalan. Catatan dibatasi 200 karakter di UI
+          dan 2000 karakter saat validasi backup. Ringkasan progres dan titik
+          lanjut bersifat perangkat, bukan per-deck Quran.
 
-TD-QF-031 | Akar kata (VocabularyItem.root) baru terisi untuk 40 entri batch
-          keempat (vocab-161..200); 160 entri lama masih kosong sehingga
-          label “Akar” hanya tampil bila tersedia. Pencarian Arab juga ikut
-          mencocokkan akar tanpa harakat, tetapi UI belum punya filter akar
-          atau daftar kata turunan.
-          Status : PARTIAL (2026-11-22).
-          Catatan: backfill akar untuk 160 entri lama perlu tinjauan
-          morfologi (bukan sekadar memotong huruf), dan belum ada audio
-          pelafalan/FSRS per kata.
+TD-QF-031 | Akar kata (VocabularyItem.root) kini terisi untuk seluruh 200
+          entri (vocab-1..200), masing-masing 3–4 huruf tanpa harakat. Pencarian
+          Arab tanpa harakat ikut mencocokkan akar, dan test menuntut semua
+          entri memiliki akar serta pencarian akar lintas batch.
+          Status : CLOSED (2026-11-22).
+          Catatan: pemetaan akar adalah hasil tinjauan manual per entri (frasa
+          fungsional memakai akar kata kepala), bukan derivasi morfologis
+          otomatis. UI belum punya filter akar khusus atau daftar kata
+          turunan, dan belum ada audio pelafalan/FSRS per kata.
 
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)

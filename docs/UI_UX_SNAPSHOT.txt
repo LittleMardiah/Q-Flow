@@ -5,10 +5,11 @@ Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
 Snapshot : 2026-11-22, penguatan tiga deck: korpus 114 surah / 6.236 ayat /
            30 juz, anotasi tervalidasi 6.198 ayat / 114 surah / 12 hukum
-           (38 ayat bersih), 200 kosakata pada 10 topik (160 di antaranya
-           sudah punya akar kata), Mode Hafalan + status hafalan per ayat
-           yang tersimpan lokal, filter “Hanya ayat perlu diulang”, panel
-           contoh lain per hukum Tajwid, serta audio Qari yang berhenti saat
+           (38 ayat bersih), 200 kosakata pada 10 topik (seluruhnya sudah
+           punya akar kata), Mode Hafalan + status hafalan per ayat, catatan
+           singkat per ayat, ringkasan progres + titik lanjut, filter
+           “Hanya ayat perlu diulang”, panel contoh lain per hukum
+           Tajwid, serta audio Qari yang berhenti saat
            tab nonaktif. Snapshot sumber verbatim, bukan screenshot visual.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
            tanpa ringkasan dan tanpa perubahan kode. File hanya dipisahkan
@@ -16,35 +17,35 @@ Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
 
 DAFTAR ISI (path + jumlah baris)
 ------------------------------------------------------------------------------
- 1. lib/main.dart                                              82 baris
- 2. lib/presentation/navigation/qflow_route.dart               44 baris
- 3. lib/presentation/pages/backup_restore_screen.dart          325 baris
- 4. lib/presentation/pages/home_screen.dart                    799 baris
- 5. lib/presentation/pages/import_export_screen.dart           502 baris
- 6. lib/presentation/pages/language_selection_screen.dart      114 baris
- 7. lib/presentation/pages/review_screen.dart                  900 baris
+ 1. lib/main.dart                                                82 baris
+ 2. lib/presentation/navigation/qflow_route.dart                 44 baris
+ 3. lib/presentation/pages/backup_restore_screen.dart           327 baris
+ 4. lib/presentation/pages/home_screen.dart                     799 baris
+ 5. lib/presentation/pages/import_export_screen.dart            502 baris
+ 6. lib/presentation/pages/language_selection_screen.dart       114 baris
+ 7. lib/presentation/pages/review_screen.dart                   900 baris
  8. lib/presentation/pages/settings_screen.dart                1056 baris
- 9. lib/presentation/pages/splash_screen.dart                  168 baris
+ 9. lib/presentation/pages/splash_screen.dart                   168 baris
 10. lib/presentation/pages/stats_screen.dart                   1248 baris
-11. lib/presentation/pages/study/general_search_flow.dart      682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart         1060 baris
-13. lib/presentation/pages/study/study_screen.dart             569 baris
-14. lib/presentation/pages/study/tajwid_study_flow.dart        869 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart    403 baris
-16. lib/presentation/pages/tutorial_screen.dart                255 baris
-17. lib/presentation/pages/welcome_screen.dart                 166 baris
-18. lib/presentation/theme/qflow_theme.dart                    257 baris
-19. lib/presentation/widgets/main_scaffold.dart                266 baris
-20. lib/presentation/widgets/qari_playback_widget.dart         247 baris
-21. lib/presentation/widgets/qari_selector_widget.dart         121 baris
-22. lib/presentation/widgets/quran_study_widgets.dart          463 baris
-23. lib/presentation/widgets/recording_widget.dart             265 baris
-24. lib/presentation/widgets/settings_tile.dart                41 baris
-25. lib/presentation/widgets/study_flow_header.dart            54 baris
-26. lib/presentation/widgets/waveform_visualizer_widget.dart   109 baris
+11. lib/presentation/pages/study/general_search_flow.dart       682 baris
+12. lib/presentation/pages/study/quran_study_flow.dart         1426 baris
+13. lib/presentation/pages/study/study_screen.dart              569 baris
+14. lib/presentation/pages/study/tajwid_study_flow.dart         869 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart     403 baris
+16. lib/presentation/pages/tutorial_screen.dart                 255 baris
+17. lib/presentation/pages/welcome_screen.dart                  166 baris
+18. lib/presentation/theme/qflow_theme.dart                     257 baris
+19. lib/presentation/widgets/main_scaffold.dart                 266 baris
+20. lib/presentation/widgets/qari_playback_widget.dart          247 baris
+21. lib/presentation/widgets/qari_selector_widget.dart          121 baris
+22. lib/presentation/widgets/quran_study_widgets.dart           463 baris
+23. lib/presentation/widgets/recording_widget.dart              265 baris
+24. lib/presentation/widgets/settings_tile.dart                  41 baris
+25. lib/presentation/widgets/study_flow_header.dart              54 baris
+26. lib/presentation/widgets/waveform_visualizer_widget.dart    109 baris
 ------------------------------------------------------------------------------
 
-TOTAL: 26 file, 11065 baris kode; 11371 baris snapshot, 366809 byte.
+TOTAL: 26 file, 11433 baris kode; 11768 baris snapshot, 380282 byte.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -65,6 +66,9 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     ├─ Deck Quran · 114 surah / 6.236 ayat / 30 juz
   │     │    ├─ setup: nama deck, Juz 1–30, Surah dari database, rentang ayat
   │     │    ├─ setup: Mode Hafalan (sembunyikan Arab) + filter ayat perlu diulang
+  │     │    ├─ ringkasan progres: hafal/perlu diulang/catatan + titik lanjut
+  │     │    ├─ “Lanjutkan” membuka ayat terakhir; “Ulangi N ayat” murojaah
+  │     │    ├─ catatan singkat per ayat (maks 200 karakter, lokal, ikut backup)
   │     │    ├─ deck murojaah dari General (id ayat penuh, mis. 2:255)
   │     │    ├─ sesi: teks Arab max-height + scroll internal
   │     │    ├─ toggle terjemahan, ukuran font, toggle warna Tajwid
@@ -73,7 +77,8 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    │  di tabel lokal quran_memorization, bukan hanya di memori
   │     │    ├─ audio Qari per ayat: Dengar Qari / Hentikan / Lanjutkan /
   │     │    │  Putar Ulang / Audio Belum Ada; stop saat ayat berganti
-  │     │    └─ evaluasi 1/2/3 → study_sessions + status hafalan lokal
+  │     │    └─ evaluasi 1/2/3 → study_sessions + status hafalan lokal;
+  │     │       selesai: “Ulangi N ayat perlu diulang” memutar ayat lemah saja
   │     ├─ Vocabulary (200 kata / 10 topik; initialQuery dari General)
   │     │    ├─ filter topik + live search per huruf (Arab tanpa harakat)
   │     │    ├─ paginasi 4 kartu, arti + contoh kalimat + akar kata
@@ -176,7 +181,6 @@ CATATAN PEMBACAAN
 
 ==============================================================================
 
-==============================================================================
 ===== FILE: lib/main.dart (82 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -264,6 +268,7 @@ class _QFlowAppState extends State<QFlowApp> {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/navigation/qflow_route.dart (44 baris) =====
 import 'package:flutter/material.dart';
 
@@ -313,7 +318,8 @@ class QFlowPageRoute<T> extends PageRouteBuilder<T> {
 ==============================================================================
 
 ==============================================================================
-===== FILE: lib/presentation/pages/backup_restore_screen.dart (325 baris) =====
+
+===== FILE: lib/presentation/pages/backup_restore_screen.dart (327 baris) =====
 import 'dart:convert';
 import 'dart:io';
 
@@ -429,10 +435,10 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
         builder: (BuildContext context) => AlertDialog(
           title: const Text('Restore backup?'),
           content: const Text(
-            'Seluruh deck, kartu, riwayat review, statistik, preferensi, dan '
-            'progres Study saat ini akan diganti dengan isi backup. Proses '
-            'berjalan dalam satu transaksi; file tidak valid tidak akan '
-            'mengubah data lama.',
+            'Seluruh deck, kartu, riwayat review, statistik, preferensi, '
+            'progres Study, penanda hafalan, dan catatan ayat saat ini akan '
+            'diganti dengan isi backup. Proses berjalan dalam satu transaksi; '
+            'file tidak valid tidak akan mengubah data lama.',
           ),
           actions: <Widget>[
             TextButton(
@@ -510,8 +516,8 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                 const SizedBox(height: 8),
                 Text(
                   'Backup berisi deck, kartu, jadwal, riwayat review, '
-                  'statistik, preferensi tampilan, dan progres Study dalam '
-                  'satu file JSON.',
+                  'statistik, preferensi tampilan, progres Study, penanda '
+                  'hafalan, dan catatan ayat dalam satu file JSON.',
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.5,
@@ -623,7 +629,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                     Text(
                       '${_restored!.decks} deck · ${_restored!.cards} kartu · '
                       '${_restored!.reviews} review · '
-                      '${_restored!.studySessions} sesi Study.',
+                      '${_restored!.studySessions} sesi Study · '
+                      '${_restored!.memoryMarks} penanda hafalan · '
+                      '${_restored!.verseNotes} catatan ayat.',
                       style: TextStyle(
                         fontSize: 12,
                         color: scheme.onPrimaryContainer,
@@ -643,6 +651,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/pages/home_screen.dart (799 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -1447,6 +1456,7 @@ class _CategoryTag extends StatelessWidget {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/pages/import_export_screen.dart (502 baris) =====
 import 'dart:io';
 
@@ -1954,6 +1964,7 @@ class _DeckOption {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/pages/language_selection_screen.dart (114 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -2073,6 +2084,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/pages/review_screen.dart (900 baris) =====
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
@@ -2978,6 +2990,7 @@ class _FrozenReviewBanner extends StatelessWidget {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/pages/settings_screen.dart (1056 baris) =====
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -4039,6 +4052,7 @@ class _SectionHeader extends StatelessWidget {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/pages/splash_screen.dart (168 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -4212,6 +4226,7 @@ class _SplashScreenState extends State<SplashScreen> {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/pages/stats_screen.dart (1248 baris) =====
 import 'dart:math' as math;
 
@@ -5465,6 +5480,7 @@ class _StreakMetricCard extends StatelessWidget {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/pages/study/general_search_flow.dart (682 baris) =====
 import 'dart:async';
 
@@ -6152,7 +6168,8 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
 ==============================================================================
 
 ==============================================================================
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (1060 baris) =====
+
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (1426 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6218,6 +6235,13 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   Map<String, QuranMemoryStatus> _marks = <String, QuranMemoryStatus>{};
   Map<String, QuranMemoryStatus> _selectionMarks =
       <String, QuranMemoryStatus>{};
+  Map<String, String> _notes = <String, String>{};
+  QuranMemorySummary _memorySummary = const QuranMemorySummary();
+  QuranMemoryMark? _latestMark;
+  QuranVerse? _latestVerse;
+  final TextEditingController _noteController = TextEditingController();
+  final ScrollController _sessionScroll = ScrollController();
+  bool _noteSaving = false;
   bool _initializing = true;
   bool _loadingSelection = false;
   bool _starting = false;
@@ -6240,6 +6264,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     _ownsAudio = widget.audioService == null;
     _qariAudio = widget.audioService ?? QariAudioService();
     _initializeCorpus();
+    _refreshMemoryOverview();
   }
 
   @override
@@ -6332,6 +6357,33 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     setState(() => _selectionMarks = marks);
   }
 
+  /// Memuat ringkasan seluruh perangkat + penanda terbaru untuk tombol
+  /// "Lanjutkan". Aman dipanggil sebelum korpus selesai dimuat.
+  Future<void> _refreshMemoryOverview() async {
+    if (!_memorization.isAvailable) {
+      return;
+    }
+    try {
+      final QuranMemorySummary summary = await _memorization.summary();
+      final QuranMemoryMark? latest = await _memorization.latestMark();
+      QuranVerse? latestVerse;
+      if (latest != null) {
+        latestVerse = await _corpus.verseById(latest.verseId);
+      }
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _memorySummary = summary;
+        _latestMark = latest;
+        _latestVerse = latestVerse;
+      });
+    } catch (_) {
+      // Ringkasan bersifat pelengkap; kegagalan baca tidak boleh memblokir
+      // setup atau sesi. Status tetap dicoba saat sesi dimulai.
+    }
+  }
+
   Future<void> _loadSurah(String surah) async {
     final int token = ++_loadToken;
     setState(() {
@@ -6367,6 +6419,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   @override
   void dispose() {
     _deckName.dispose();
+    _noteController.dispose();
+    _sessionScroll.dispose();
     if (_ownsAudio) {
       _qariAudio.dispose();
     }
@@ -6411,6 +6465,14 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       }
       final Map<String, QuranMemoryStatus> marks = await _memorization
           .statusesFor(verses.map((QuranVerse verse) => verse.id));
+      Map<String, String> notes = <String, String>{};
+      try {
+        notes = await _memorization.notesFor(
+          verses.map((QuranVerse verse) => verse.id),
+        );
+      } catch (_) {
+        // Catatan bersifat pelengkap; sesi tetap berjalan tanpa catatan lama.
+      }
       if (!mounted) {
         return;
       }
@@ -6443,6 +6505,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       setState(() {
         _verses = sessionVerses;
         _marks = marks;
+        _notes = notes;
         _index = 0;
         _peekArabic = false;
         _scores.clear();
@@ -6450,6 +6513,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _scoring = false;
         _started = true;
       });
+      _syncNoteController(sessionVerses.first);
+      _resetSessionScroll();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -6477,6 +6542,12 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _deckName.text = deck.name;
       final Map<String, QuranMemoryStatus> marks = await _memorization
           .statusesFor(<String>[verse.id]);
+      Map<String, String> notes = <String, String>{};
+      try {
+        notes = await _memorization.notesFor(<String>[verse.id]);
+      } catch (_) {
+        // Abaikan; deck tetap terbuka.
+      }
       await _qariAudio.stop();
       if (!mounted) {
         return;
@@ -6484,6 +6555,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       setState(() {
         _verses = <QuranVerse>[verse];
         _marks = marks;
+        _notes = notes;
         _index = 0;
         _peekArabic = false;
         _scores.clear();
@@ -6491,6 +6563,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _scoring = false;
         _started = true;
       });
+      _syncNoteController(verse);
+      _resetSessionScroll();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -6548,11 +6622,128 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
           _finished = true;
         } else {
           _index++;
+          _syncNoteController(_verses[_index]);
         }
       });
+      unawaited(_refreshMemoryOverview());
     } finally {
       if (mounted) {
         setState(() => _scoring = false);
+      }
+    }
+  }
+
+  void _syncNoteController(QuranVerse verse) {
+    _noteController.text = _notes[verse.id] ?? '';
+  }
+
+  /// Sesi selalu dimulai dari ayat pertama. Setup bisa jadi panjang (mis.
+  /// surah 286 ayat), sehingga tanpa ini posisi scroll ikut terbawa dan ayat
+  /// pertama (beserta kontrol Mode Hafalan) tidak terlihat.
+  void _resetSessionScroll() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _sessionScroll.hasClients) {
+        _sessionScroll.jumpTo(0);
+      }
+    });
+  }
+
+  /// Membuka ayat dari penanda terakhir tanpa harus memilih juz/surah lagi.
+  Future<void> _continueLast() async {
+    final QuranVerse? verse = _latestVerse;
+    final QuranMemoryMark? mark = _latestMark;
+    if (verse == null || mark == null) {
+      return;
+    }
+    Map<String, String> notes = <String, String>{};
+    try {
+      notes = await _memorization.notesFor(<String>[verse.id]);
+    } catch (_) {
+      // Lanjut tetap berjalan tanpa catatan lama.
+    }
+    await _qariAudio.stop();
+    if (!mounted) {
+      return;
+    }
+    _deckName.text = verse.reference;
+    setState(() {
+      _verses = <QuranVerse>[verse];
+      _marks = <String, QuranMemoryStatus>{verse.id: mark.status};
+      _notes = notes;
+      _index = 0;
+      _peekArabic = false;
+      _scores.clear();
+      _finished = false;
+      _scoring = false;
+      _started = true;
+    });
+    _syncNoteController(verse);
+    _resetSessionScroll();
+  }
+
+  /// Langsung memulai sesi berisi ayat yang bertanda perlu diulang pada surah
+  /// yang sedang dipilih, tanpa perlu menyalakan switch terlebih dahulu.
+  Future<void> _startReviewQuick() async {
+    setState(() => _reviewOnly = true);
+    await _start();
+  }
+
+  /// Mengulang kumpulan ayat tertentu (mis. hanya yang perlu diulang) tanpa
+  /// memuat ulang korpus atau menanyakan rentang lagi.
+  void _restartWith(List<QuranVerse> verses) {
+    if (verses.isEmpty) {
+      return;
+    }
+    setState(() {
+      _verses = verses;
+      _index = 0;
+      _peekArabic = false;
+      _scores.clear();
+      _finished = false;
+      _scoring = false;
+      _started = true;
+    });
+    _syncNoteController(verses.first);
+    _resetSessionScroll();
+  }
+
+  Future<void> _saveNote(QuranVerse verse) async {
+    if (_noteSaving || !_memorization.isAvailable) {
+      return;
+    }
+    setState(() => _noteSaving = true);
+    try {
+      final String text = _noteController.text.trim();
+      await _memorization.setNote(verse.id, text);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        if (text.isEmpty) {
+          _notes.remove(verse.id);
+        } else {
+          _notes[verse.id] = text;
+        }
+      });
+      unawaited(_refreshMemoryOverview());
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            text.isEmpty
+                ? 'Catatan ayat dihapus dari perangkat.'
+                : 'Catatan tersimpan di perangkat.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Catatan tidak tersimpan: $e')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _noteSaving = false);
       }
     }
   }
@@ -6615,6 +6806,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
               ),
             ),
           ),
+        ],
+        if (_memorization.isAvailable) ...<Widget>[
+          const SizedBox(height: 14),
+          _buildMemoryOverview(scheme, reviewCount),
         ],
         const SizedBox(height: 14),
         Card(
@@ -6889,6 +7084,172 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     );
   }
 
+  Widget _buildMemoryOverview(ColorScheme scheme, int reviewCount) {
+    final QuranMemorySummary summary = _memorySummary;
+    final QuranMemoryMark? latest = _latestMark;
+    return Card(
+      key: const ValueKey<String>('quran-memory-overview'),
+      color: scheme.primaryContainer.withValues(alpha: 0.35),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(Icons.auto_stories_outlined, color: scheme.primary),
+                const SizedBox(width: 8),
+                Text(
+                  'Progres hafalan',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              summary.isEmpty
+                  ? 'Belum ada penanda. Evaluasi sesi akan menyimpan status '
+                        'dan catatan di perangkat ini.'
+                  : '${summary.memorized} hafal · '
+                        '${summary.needsReview} perlu diulang · '
+                        '${summary.notes} catatan.',
+              key: const ValueKey<String>('quran-memory-overview-text'),
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.45,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            if (latest != null) ...<Widget>[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    avatar: Icon(
+                      latest.status == QuranMemoryStatus.memorized
+                          ? Icons.verified_outlined
+                          : Icons.replay_circle_filled_outlined,
+                      size: 16,
+                      color: scheme.primary,
+                    ),
+                    label: Text(
+                      'Terakhir: ${_latestVerse?.reference ?? latest.verseId} · '
+                      '${latest.status.label}',
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    key: const ValueKey<String>('quran-continue'),
+                    onPressed: _latestVerse == null ? null : _continueLast,
+                    icon: const Icon(Icons.play_circle_outline, size: 18),
+                    label: const Text('Lanjutkan'),
+                  ),
+                ],
+              ),
+            ],
+            if (reviewCount > 0) ...<Widget>[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const ValueKey<String>('quran-start-review'),
+                onPressed: _starting || _loadingSelection
+                    ? null
+                    : _startReviewQuick,
+                icon: const Icon(Icons.replay, size: 18),
+                label: Text('Ulangi $reviewCount ayat pada surah ini'),
+              ),
+            ],
+            const SizedBox(height: 6),
+            Text(
+              'Penanda & catatan tersimpan lokal dan ikut serta dalam Backup.',
+              style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNoteCard(QuranVerse verse, ColorScheme scheme) {
+    final bool hasSavedNote = _notes[verse.id] != null;
+    return Card(
+      key: ValueKey<String>('quran-note-card-${verse.id}'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(Icons.edit_note, size: 20, color: scheme.primary),
+                const SizedBox(width: 6),
+                Text(
+                  'Catatan ayat',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const Spacer(),
+                if (hasSavedNote)
+                  Text(
+                    'Tersimpan',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.primary,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              key: ValueKey<String>('quran-note-field-${verse.id}'),
+              controller: _noteController,
+              maxLength: QuranMemorizationStore.maxNoteLength,
+              maxLines: 2,
+              style: const TextStyle(fontSize: 12.5, height: 1.45),
+              decoration: const InputDecoration(
+                hintText: 'Mis. perlu latihan mad saat wasal…',
+                isDense: true,
+                counterStyle: TextStyle(fontSize: 10),
+              ),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: <Widget>[
+                if (hasSavedNote)
+                  TextButton(
+                    key: ValueKey<String>('quran-note-delete-${verse.id}'),
+                    onPressed: _noteSaving
+                        ? null
+                        : () {
+                            _noteController.clear();
+                            _saveNote(verse);
+                          },
+                    child: const Text('Hapus'),
+                  ),
+                const SizedBox(width: 4),
+                FilledButton.tonalIcon(
+                  key: ValueKey<String>('quran-note-save-${verse.id}'),
+                  onPressed: _noteSaving ? null : () => _saveNote(verse),
+                  icon: _noteSaving
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.save_outlined, size: 16),
+                  label: const Text('Simpan'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildSession() {
     if (_finished) {
       return _buildCompletion();
@@ -6896,6 +7257,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     final QuranVerse verse = _verses[_index];
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return ListView(
+      controller: _sessionScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         StudyFlowHeader(
@@ -7042,6 +7404,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
             ),
           ),
         ),
+        if (_memorization.isAvailable) ...<Widget>[
+          const SizedBox(height: 12),
+          _buildNoteCard(verse, scheme),
+        ],
         const SizedBox(height: 18),
         Text(
           'Evaluasi Hafalan · 3 Tingkat',
@@ -7150,6 +7516,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                   icon: const Icon(Icons.replay),
                   label: const Text('Ulangi Sesi'),
                 ),
+                if (reviewMarks > 0) ...<Widget>[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const ValueKey<String>('quran-repeat-review'),
+                    onPressed: () => _restartWith(
+                      _verses
+                          .where(
+                            (QuranVerse verse) =>
+                                _marks[verse.id] ==
+                                QuranMemoryStatus.needsReview,
+                          )
+                          .toList(growable: false),
+                    ),
+                    icon: const Icon(Icons.replay_circle_filled_outlined),
+                    label: Text('Ulangi $reviewMarks ayat perlu diulang'),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: () {
@@ -7217,6 +7600,7 @@ class _ScoreButton extends StatelessWidget {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/pages/study/study_screen.dart (569 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -7791,6 +8175,7 @@ class _StudyCategoryCard extends StatelessWidget {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (869 baris) =====
 import 'dart:async';
 
@@ -8665,6 +9050,7 @@ class _TajwidLegend extends StatelessWidget {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (403 baris) =====
 import 'package:flutter/material.dart';
 
@@ -9073,6 +9459,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/pages/tutorial_screen.dart (255 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -9333,6 +9720,7 @@ class _SlideView extends StatelessWidget {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/pages/welcome_screen.dart (166 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -9504,6 +9892,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/theme/qflow_theme.dart (257 baris) =====
 import 'package:flutter/material.dart';
 
@@ -9766,6 +10155,7 @@ abstract final class QFlowTheme {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/widgets/main_scaffold.dart (266 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -10037,6 +10427,7 @@ class _TabTransitionStack extends StatelessWidget {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/widgets/qari_playback_widget.dart (247 baris) =====
 import 'dart:async';
 
@@ -10289,6 +10680,7 @@ class _QariPlaybackWidgetState extends State<QariPlaybackWidget> {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/widgets/qari_selector_widget.dart (121 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -10415,6 +10807,7 @@ class _QariEntry {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/widgets/quran_study_widgets.dart (463 baris) =====
 import 'dart:async';
 import 'dart:io';
@@ -10883,6 +11276,7 @@ class _StudyRecorderState extends State<StudyRecorder> {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/widgets/recording_widget.dart (265 baris) =====
 import 'dart:async';
 import 'dart:io';
@@ -11153,6 +11547,7 @@ class _RecordingWidgetState extends State<RecordingWidget> {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/widgets/settings_tile.dart (41 baris) =====
 import 'package:flutter/material.dart';
 
@@ -11199,6 +11594,7 @@ class SettingsTile extends StatelessWidget {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/widgets/study_flow_header.dart (54 baris) =====
 import 'package:flutter/material.dart';
 
@@ -11258,6 +11654,7 @@ class StudyFlowHeader extends StatelessWidget {
 ==============================================================================
 
 ==============================================================================
+
 ===== FILE: lib/presentation/widgets/waveform_visualizer_widget.dart (109 baris) =====
 import 'dart:math' as math;
 

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:q_flow/data/repositories/backup_repository_impl.dart';
+import 'package:q_flow/data/repositories/quran_memorization_store.dart';
 import 'package:q_flow/data/repositories/study_repository_impl.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -194,6 +195,80 @@ void main() {
         throwsA(isA<BackupValidationException>()),
       );
       expect(await db.query('cards'), hasLength(1));
+    },
+  );
+
+  test(
+    'memorization marks and verse notes survive export and restore',
+    () async {
+      final QuranMemorizationStore store = QuranMemorizationStore(db);
+      await store.setStatus('1:1', QuranMemoryStatus.memorized);
+      await store.setStatus('1:2', QuranMemoryStatus.needsReview);
+      await store.setNote('1:1', 'perlu latihan mad');
+
+      final String json = await backup.exportBackupJson();
+      final Map<String, dynamic> data =
+          (jsonDecode(json) as Map<String, dynamic>)['data']
+              as Map<String, dynamic>;
+      expect(data['quran_memorization'], hasLength(2));
+      expect(data['quran_verse_notes'], hasLength(1));
+
+      await store.setStatus('1:1', QuranMemoryStatus.needsReview);
+      await store.setNote('1:1', 'catatan berubah');
+
+      final BackupRestoreResult result = await backup.restoreFromJson(json);
+      expect(result.memoryMarks, 2);
+      expect(result.verseNotes, 1);
+      expect(await store.statusesFor(<String>['1:1', '1:2']), <String, Object>{
+        '1:1': QuranMemoryStatus.memorized,
+        '1:2': QuranMemoryStatus.needsReview,
+      });
+      expect(await store.notesFor(<String>['1:1']), <String, String>{
+        '1:1': 'perlu latihan mad',
+      });
+    },
+  );
+
+  test('older backup without hafalan keys keeps local memorization', () async {
+    final QuranMemorizationStore store = QuranMemorizationStore(db);
+    await store.setStatus('1:1', QuranMemoryStatus.memorized);
+    await store.setNote('1:1', 'jangan hilang');
+    final String json = await backup.exportBackupJson();
+    final Map<String, dynamic> payload =
+        jsonDecode(json) as Map<String, dynamic>;
+    final Map<String, dynamic> data = payload['data'] as Map<String, dynamic>;
+    data.remove('quran_memorization');
+    data.remove('quran_verse_notes');
+
+    await backup.restoreFromJson(jsonEncode(payload));
+
+    expect(await store.statusesFor(<String>['1:1']), <String, Object>{
+      '1:1': QuranMemoryStatus.memorized,
+    });
+    expect(await store.notesFor(<String>['1:1']), <String, String>{
+      '1:1': 'jangan hilang',
+    });
+  });
+
+  test(
+    'invalid memorization status is rejected before changing data',
+    () async {
+      final QuranMemorizationStore store = QuranMemorizationStore(db);
+      await store.setStatus('1:1', QuranMemoryStatus.memorized);
+      final String json = await backup.exportBackupJson();
+      final Map<String, dynamic> payload =
+          jsonDecode(json) as Map<String, dynamic>;
+      final Map<String, dynamic> data = payload['data'] as Map<String, dynamic>;
+      final List<dynamic> marks = data['quran_memorization'] as List<dynamic>;
+      (marks.single as Map<String, dynamic>)['status'] = 9;
+
+      await expectLater(
+        backup.restoreFromJson(jsonEncode(payload)),
+        throwsA(isA<BackupValidationException>()),
+      );
+      expect(await store.statusesFor(<String>['1:1']), <String, Object>{
+        '1:1': QuranMemoryStatus.memorized,
+      });
     },
   );
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
 
+import 'quran_memorization_store.dart';
 import 'study_repository_impl.dart';
 
 class BackupRestoreResult {
@@ -10,6 +11,8 @@ class BackupRestoreResult {
   final int reviews;
   final int studySessions;
   final int studyDecks;
+  final int memoryMarks;
+  final int verseNotes;
   final DateTime restoredAt;
 
   const BackupRestoreResult({
@@ -19,6 +22,8 @@ class BackupRestoreResult {
     required this.studySessions,
     required this.studyDecks,
     required this.restoredAt,
+    this.memoryMarks = 0,
+    this.verseNotes = 0,
   });
 }
 
@@ -54,6 +59,8 @@ class BackupRepositoryImpl {
     'waveforms',
     'study_sessions',
     'study_decks',
+    'quran_memorization',
+    'quran_verse_notes',
   ];
 
   final Database _db;
@@ -64,6 +71,9 @@ class BackupRepositoryImpl {
     // Tabel progres Study bersifat aditif; pastikan ada sebelum membaca agar
     // backup tetap berhasil pada database yang baru dibuka/uji.
     await StudyRepositoryImpl(_db).ensureSchema();
+    // Tabel hafalan/catatan juga aditif; pastikan ada agar backup pertama
+    // pada DB baru tetap memuat array kosong, bukan gagal.
+    await QuranMemorizationStore(_db).ensureSchema();
     final Map<String, Object?> data = <String, Object?>{};
     for (final String table in <String>[...requiredLists, ...optionalLists]) {
       data[table] = await _db.query(table);
@@ -81,8 +91,16 @@ class BackupRepositoryImpl {
 
   Future<BackupRestoreResult> restoreFromJson(String jsonString) async {
     await StudyRepositoryImpl(_db).ensureSchema();
+    await QuranMemorizationStore(_db).ensureSchema();
     final Map<String, dynamic> payload = _decodeAndValidate(jsonString);
     final Map<String, dynamic> data = payload['data'] as Map<String, dynamic>;
+
+    // Backup lama (format 2 sebelum fitur hafalan) tidak memuat kunci ini.
+    // Dalam kasus itu data lokal tidak dihapus; hanya backup yang benar-benar
+    // membawa bagian tersebut yang mengganti isinya, sehingga restore file
+    // lama tidak diam-diam menghapus penanda/catatan pengguna.
+    final bool replaceMemory = data.containsKey('quran_memorization');
+    final bool replaceNotes = data.containsKey('quran_verse_notes');
 
     final List<Map<String, dynamic>> users = _rows(data, 'users');
     final List<Map<String, dynamic>> settings = _rows(data, 'settings');
@@ -94,8 +112,17 @@ class BackupRepositoryImpl {
     final List<Map<String, dynamic>> waveforms = _rows(data, 'waveforms');
     final List<Map<String, dynamic>> sessions = _rows(data, 'study_sessions');
     final List<Map<String, dynamic>> studyDecks = _rows(data, 'study_decks');
+    final List<Map<String, dynamic>> memoryMarks = _rows(
+      data,
+      'quran_memorization',
+    );
+    final List<Map<String, dynamic>> verseNotes = _rows(
+      data,
+      'quran_verse_notes',
+    );
 
     _validateRows(users, settings, decks, cards, reviews, sessions, studyDecks);
+    _validateMemoryRows(memoryMarks, verseNotes);
 
     final DateTime now = DateTime.now();
     await _db.transaction((Transaction txn) async {
@@ -110,6 +137,8 @@ class BackupRepositoryImpl {
         'decks',
         'settings',
         'users',
+        if (replaceMemory) 'quran_memorization',
+        if (replaceNotes) 'quran_verse_notes',
       ]) {
         await txn.delete(table);
       }
@@ -124,6 +153,12 @@ class BackupRepositoryImpl {
       await _insertAll(txn, 'waveforms', waveforms);
       await _insertAll(txn, 'study_sessions', sessions);
       await _insertAll(txn, 'study_decks', studyDecks);
+      if (replaceMemory) {
+        await _insertAll(txn, 'quran_memorization', memoryMarks);
+      }
+      if (replaceNotes) {
+        await _insertAll(txn, 'quran_verse_notes', verseNotes);
+      }
     });
 
     return BackupRestoreResult(
@@ -132,6 +167,8 @@ class BackupRepositoryImpl {
       reviews: reviews.length,
       studySessions: sessions.length,
       studyDecks: studyDecks.length,
+      memoryMarks: memoryMarks.length,
+      verseNotes: verseNotes.length,
       restoredAt: now,
     );
   }
@@ -314,6 +351,43 @@ class BackupRepositoryImpl {
       if (!userIds.contains(row['user_id'])) {
         throw const BackupValidationException(
           'Deck murojaah merujuk user yang tidak ada di backup.',
+        );
+      }
+    }
+  }
+
+  void _validateMemoryRows(
+    List<Map<String, dynamic>> marks,
+    List<Map<String, dynamic>> notes,
+  ) {
+    _requireUniqueIds(marks, 'verse_id', 'quran_memorization');
+    for (final Map<String, dynamic> row in marks) {
+      _requireString(row, 'verse_id', 'quran_memorization');
+      final int? status = (row['status'] as num?)?.toInt();
+      if (status == null || status < 0 || status > 2) {
+        throw const BackupValidationException(
+          'Status hafalan harus bernilai 0..2.',
+        );
+      }
+      if ((row['updated_at_unix'] as num?) == null) {
+        throw const BackupValidationException(
+          'Waktu penanda hafalan tidak valid.',
+        );
+      }
+    }
+
+    _requireUniqueIds(notes, 'verse_id', 'quran_verse_notes');
+    for (final Map<String, dynamic> row in notes) {
+      _requireString(row, 'verse_id', 'quran_verse_notes');
+      final Object? note = row['note'];
+      if (note is! String || note.trim().isEmpty || note.trim().length > 2000) {
+        throw const BackupValidationException(
+          'Catatan ayat harus berupa teks 1..2000 karakter.',
+        );
+      }
+      if ((row['updated_at_unix'] as num?) == null) {
+        throw const BackupValidationException(
+          'Waktu catatan ayat tidak valid.',
         );
       }
     }

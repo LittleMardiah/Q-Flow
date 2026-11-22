@@ -71,7 +71,10 @@ void main() {
     expect(find.text('Al-Fatihah : 1'), findsOneWidget);
     expect(find.text('Warna Tajwid: ON'), findsOneWidget);
 
-    // Skor 3 harus tersimpan dan langsung memajukan sesi.
+    // Skor 3 harus tersimpan dan langsung memajukan sesi. Sesi mulai dari
+    // atas, jadi skor perlu digulir ke bawah lebih dulu.
+    await tester.drag(find.byType(ListView).last, const Offset(0, -700));
+    await _wait(tester, 350);
     await tester.tap(find.text('Sangat Ingat'));
     await _wait(tester, 700);
     expect(find.text('Al-Fatihah : 2'), findsOneWidget);
@@ -92,6 +95,8 @@ void main() {
     expect(memoryRows, 1);
 
     // Mode Hafalan menyembunyikan ayat dan bisa diintip lewat ketukan.
+    await tester.drag(find.byType(ListView).last, const Offset(0, 1200));
+    await _wait(tester, 350);
     await tester.tap(find.text('Mode Hafalan: OFF'));
     await _wait(tester, 250);
     expect(find.text('Mode Hafalan: ON'), findsOneWidget);
@@ -165,7 +170,7 @@ void main() {
     // Aksi snackbar harus berpindah ke setup Deck Quran dan memuat deck baru.
     expect(find.text('Setup & Sesi Hafalan'), findsOneWidget);
     await _wait(tester, 700);
-    await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -1200));
     await _wait(tester, 350);
     expect(find.text('DECK MUROJAAH DARI PENCARIAN'), findsOneWidget);
 
@@ -400,7 +405,7 @@ void main() {
     await _waitFor(tester, find.text('Mulai Sesi Hafalan'));
     expect(find.text('Setup & Sesi Hafalan'), findsOneWidget);
     await _wait(tester, 700);
-    await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -1200));
     await _wait(tester, 350);
     expect(find.text('DECK MUROJAAH DARI PENCARIAN'), findsOneWidget);
 
