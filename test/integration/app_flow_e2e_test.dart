@@ -1,0 +1,419 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:q_flow/data/repositories/quran_corpus_repository.dart';
+import 'package:q_flow/data/repositories/study_repository_impl.dart';
+import 'package:q_flow/domain/entities/settings_model.dart';
+import 'package:q_flow/presentation/pages/study/study_screen.dart';
+import 'package:q_flow/presentation/theme/qflow_theme.dart';
+import 'package:q_flow/presentation/widgets/main_scaffold.dart';
+import 'package:sqflite/sqflite.dart';
+
+import '../widget/db_test_utils.dart';
+
+/// E2E UI lintas tab: MainScaffold + SQLite ffi nyata.
+///
+/// Fokus test ini adalah integrasi antar-halaman yang tidak dicakup test unit:
+/// progres Study harus terlihat di Home dan Stats, deck hasil General Search
+/// harus benar-benar terbuka di Deck Quran, dan preferensi tampilan harus
+/// langsung dipakai oleh sesi hafalan.
+void main() {
+  Future<Database> pumpApp(WidgetTester tester) async {
+    final Database db = await openTestDbAsync(tester);
+    await realAsync(tester, () => QuranCorpusRepository(db: db).initialize());
+    await pumpRealAsync(
+      tester,
+      MaterialApp(
+        theme: QFlowTheme.light,
+        home: MainScaffold(db: db),
+      ),
+      dwell: const Duration(milliseconds: 900),
+    );
+    await _wait(tester, 500);
+    return db;
+  }
+
+  Finder navItem(String label) {
+    return find.descendant(
+      of: find.byType(BottomNavigationBar),
+      matching: find.text(label),
+    );
+  }
+
+  Future<void> openStudy(WidgetTester tester) async {
+    await switchTabAsync(tester, navItem('Study'));
+    await _wait(tester, 500);
+  }
+
+  Future<void> openQuranFlow(WidgetTester tester) async {
+    await tester.tap(find.text('Deck Quran'));
+    await _waitFor(tester, find.text('Mulai Sesi Hafalan'));
+    expect(find.text('Setup & Sesi Hafalan'), findsOneWidget);
+  }
+
+  Future<void> startQuranSession(WidgetTester tester) async {
+    await tester.ensureVisible(find.text('Mulai Sesi Hafalan'));
+    await _wait(tester, 250);
+    await tester.tap(find.text('Mulai Sesi Hafalan'));
+    await _waitFor(tester, find.text('Al-Fatihah : 1'));
+  }
+
+  testWidgets('Quran study updates Home, Stats, and recent history', (
+    WidgetTester tester,
+  ) async {
+    final Database db = await pumpApp(tester);
+
+    await openStudy(tester);
+    expect(find.text('Mau latihan apa sekarang?'), findsOneWidget);
+
+    await openQuranFlow(tester);
+
+    await startQuranSession(tester);
+    expect(find.text('Al-Fatihah : 1'), findsOneWidget);
+    expect(find.text('Warna Tajwid: ON'), findsOneWidget);
+
+    // Skor 3 harus tersimpan dan langsung memajukan sesi.
+    await tester.tap(find.text('Sangat Ingat'));
+    await _wait(tester, 700);
+    expect(find.text('Al-Fatihah : 2'), findsOneWidget);
+
+    final int sessions = await realAsync(tester, () async {
+      return Sqflite.firstIntValue(
+        await db.rawQuery('SELECT COUNT(*) FROM study_sessions'),
+      )!;
+    });
+    expect(sessions, 1);
+
+    // Kembali ke hub, lalu cek Home dan Stats memakai data yang sama.
+    await tester.ensureVisible(find.byTooltip('Kembali'));
+    await _wait(tester, 250);
+    await tester.tap(find.byTooltip('Kembali'));
+    await _wait(tester, 700);
+    expect(find.text('Mau latihan apa sekarang?'), findsOneWidget);
+
+    await switchTabAsync(tester, navItem('Home'));
+    await _wait(tester, 700);
+    await tester.scrollUntilVisible(find.text('RIWAYAT TERAKHIR'), 220);
+    expect(find.text('Al-Fatihah : 1'), findsOneWidget);
+    expect(find.textContaining('1 sesi'), findsWidgets);
+
+    await switchTabAsync(tester, navItem('Stats'));
+    await _wait(tester, 700);
+    await tester.tap(find.widgetWithText(Tab, 'Study'));
+    await _wait(tester, 1000);
+    await _waitFor(tester, find.text('Retensi Sesi Study'));
+
+    expect(find.text('Retensi Sesi Study'), findsOneWidget);
+    expect(find.textContaining('1 sesi · 1 hari aktif'), findsOneWidget);
+    expect(find.text('3 · Sangat Ingat'), findsOneWidget);
+    expect(find.text('1 · 100%'), findsOneWidget);
+
+    await realAsync(tester, db.close);
+  });
+
+  testWidgets('General Search deck can be opened from its snackbar action', (
+    WidgetTester tester,
+  ) async {
+    final Database db = await pumpApp(tester);
+
+    await openStudy(tester);
+    await tester.scrollUntilVisible(find.text('General · Pencarian'), 220);
+    await tester.ensureVisible(find.text('General · Pencarian'));
+    await _wait(tester, 250);
+    await tester.tap(find.text('General · Pencarian'));
+    await _waitFor(tester, find.text('GENERAL · PENCARIAN'));
+    await _waitFor(tester, find.text('Buka Ayat →'));
+    expect(find.text('Buka Ayat →'), findsWidgets);
+    await tester.ensureVisible(find.text('Buka Ayat →').first);
+    await _wait(tester, 250);
+
+    await tester.tap(find.text('Buka Ayat →').first);
+    await _wait(tester, 500);
+    expect(find.text('Baca & jadikan murojaah'), findsOneWidget);
+
+    await tester.tap(find.text('Jadikan Bahan Latihan Quran'));
+    await _wait(tester, 900);
+    expect(find.textContaining('ditambahkan ke Deck Quran'), findsOneWidget);
+
+    // Teks aksi SnackBar berada di overlay ScaffoldMessenger; panggil callback
+    // aksinya langsung agar test tidak bergantung pada hit-test snackbar.
+    final SnackBarAction openDeck = tester.widget<SnackBarAction>(
+      find.byType(SnackBarAction),
+    );
+    openDeck.onPressed();
+    await _waitFor(tester, find.text('Setup & Sesi Hafalan'));
+
+    // Aksi snackbar harus berpindah ke setup Deck Quran dan memuat deck baru.
+    expect(find.text('Setup & Sesi Hafalan'), findsOneWidget);
+    await _wait(tester, 700);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+    await _wait(tester, 350);
+    expect(find.text('DECK MUROJAAH DARI PENCARIAN'), findsOneWidget);
+
+    final String deckName = await realAsync(tester, () async {
+      final List<Map<String, Object?>> rows = await db.query(
+        'study_decks',
+        columns: const <String>['name'],
+        limit: 1,
+      );
+      return rows.single['name'] as String;
+    });
+    expect(find.text(deckName), findsOneWidget);
+
+    await tester.ensureVisible(find.text(deckName));
+    await tester.tap(find.text(deckName));
+    await _wait(tester, 800);
+    expect(find.text('Ayat 1 / 1'), findsOneWidget);
+
+    final int deckCount = await realAsync(tester, () async {
+      return Sqflite.firstIntValue(
+        await db.rawQuery('SELECT COUNT(*) FROM study_decks'),
+      )!;
+    });
+    expect(deckCount, 1);
+
+    await realAsync(tester, db.close);
+  });
+
+  testWidgets('Hide translation setting is used by the Quran session', (
+    WidgetTester tester,
+  ) async {
+    final Database db = await pumpApp(tester);
+
+    await switchTabAsync(tester, navItem('Settings'));
+    await _wait(tester, 700);
+    await tester.scrollUntilVisible(
+      find.text('Sembunyi'),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('Sembunyi'));
+    await _wait(tester, 250);
+    expect(find.text('Tampil'), findsOneWidget);
+
+    await tester.tap(find.text('Sembunyi'));
+    await _wait(tester, 600);
+
+    final int hidden = await realAsync(tester, () async {
+      final List<Map<String, Object?>> rows = await db.query(
+        'settings',
+        columns: const <String>['show_translation'],
+        where: 'user_id = ?',
+        whereArgs: const <Object?>['default-user'],
+      );
+      return (rows.single['show_translation'] as num).toInt();
+    });
+    expect(hidden, 0);
+
+    await openStudy(tester);
+    await openQuranFlow(tester);
+    await startQuranSession(tester);
+
+    expect(find.text('Al-Fatihah : 1'), findsOneWidget);
+    expect(
+      find.text('Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.'),
+      findsNothing,
+    );
+
+    await realAsync(tester, db.close);
+  });
+
+  testWidgets('Settings theme and Arabic font persist from the UI', (
+    WidgetTester tester,
+  ) async {
+    final Database db = await openTestDbAsync(tester);
+    SettingsModel? changed;
+    await pumpRealAsync(
+      tester,
+      MaterialApp(
+        theme: QFlowTheme.light,
+        home: MainScaffold(
+          db: db,
+          onSettingsChanged: (SettingsModel settings) => changed = settings,
+        ),
+      ),
+      dwell: const Duration(milliseconds: 900),
+    );
+    await _wait(tester, 500);
+
+    await switchTabAsync(tester, navItem('Settings'));
+    await _wait(tester, 700);
+
+    await tester.tap(find.text('Theme'));
+    await _wait(tester, 350);
+    await tester.tap(find.text('Dark'));
+    await _wait(tester, 200);
+    await tester.tap(find.text('Save'));
+    await _wait(tester, 700);
+
+    expect(changed?.themeMode, 'dark');
+    final String theme = await realAsync(tester, () async {
+      final List<Map<String, Object?>> rows = await db.query(
+        'settings',
+        columns: const <String>['theme_mode'],
+        where: 'user_id = ?',
+        whereArgs: const <Object?>['default-user'],
+      );
+      return rows.single['theme_mode'] as String;
+    });
+    expect(theme, 'dark');
+    await _wait(tester, 500);
+
+    for (int i = 0; i < 5; i++) {
+      if (find.text('Arabic font size').evaluate().isNotEmpty) {
+        break;
+      }
+      await tester.drag(find.byType(ListView).last, const Offset(0, -240));
+      await _wait(tester, 200);
+    }
+    expect(find.text('Arabic font size'), findsOneWidget);
+    await tester.ensureVisible(find.byType(Slider).first);
+    await tester.drag(find.byType(Slider).first, const Offset(120, 0));
+    await _wait(tester, 700);
+
+    final double arabicSize = await realAsync(tester, () async {
+      final List<Map<String, Object?>> rows = await db.query(
+        'settings',
+        columns: const <String>['arabic_font_size'],
+        where: 'user_id = ?',
+        whereArgs: const <Object?>['default-user'],
+      );
+      return (rows.single['arabic_font_size'] as num).toDouble();
+    });
+    expect(arabicSize, greaterThan(28));
+    expect(changed?.arabicFontSize, arabicSize);
+
+    await realAsync(tester, db.close);
+  });
+
+  testWidgets('Home review flow scores a card and refreshes the deck summary', (
+    WidgetTester tester,
+  ) async {
+    final Database db = await openTestDbAsync(tester);
+    final int overdue = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 86400;
+    await realAsync(tester, () async {
+      await insertDeck(
+        db,
+        id: 'home-deck',
+        name: 'Deck Review Home',
+        totalCards: 1,
+        dueCards: 1,
+      );
+      await insertCard(
+        db,
+        id: 'home-card',
+        deckId: 'home-deck',
+        frontText: 'الرحمن',
+        backText: 'Yang Maha Pengasih',
+        nextReviewUnix: overdue,
+      );
+    });
+    await pumpRealAsync(
+      tester,
+      MaterialApp(
+        theme: QFlowTheme.light,
+        home: MainScaffold(db: db),
+      ),
+      dwell: const Duration(milliseconds: 900),
+    );
+    await _wait(tester, 600);
+
+    expect(find.text('Deck Review Home'), findsOneWidget);
+    await tester.tap(find.text('Deck Review Home'));
+    await _waitFor(tester, find.text('Reveal Answer'));
+    expect(find.text('الرحمن'), findsOneWidget);
+
+    await tester.tap(find.text('Reveal Answer'));
+    await _wait(tester, 350);
+    expect(find.text('Yang Maha Pengasih'), findsOneWidget);
+
+    await tester.tap(find.text('3'));
+    await _waitFor(tester, find.text('No cards are due right now. Great job!'));
+
+    await tester.tap(find.byTooltip('Back'));
+    await _wait(tester, 900);
+    expect(find.text('Deck Review Home'), findsOneWidget);
+    expect(find.text('0 total due'), findsOneWidget);
+
+    final int reviews = await realAsync(tester, () async {
+      return Sqflite.firstIntValue(
+        await db.rawQuery('SELECT COUNT(*) FROM reviews'),
+      )!;
+    });
+    expect(reviews, 1);
+
+    await realAsync(tester, db.close);
+  });
+
+  testWidgets('Study hub flow request opens Quran when arriving from Home', (
+    WidgetTester tester,
+  ) async {
+    final Database db = await openTestDbAsync(tester);
+    await realAsync(tester, () => QuranCorpusRepository(db: db).initialize());
+    await realAsync(tester, () async {
+      await StudyRepositoryImpl(db).ensureSchema();
+      await db.insert('study_decks', <String, Object?>{
+        'id': 'study-deck-e2e',
+        'user_id': 'default-user',
+        'name': 'Murojaah Al-Fatihah : 1',
+        'verse_id': '1:1',
+        'created_at': DateTime.now().toIso8601String(),
+        'created_at_unix': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      });
+    });
+    await pumpRealAsync(
+      tester,
+      MaterialApp(
+        theme: QFlowTheme.light,
+        home: MainScaffold(db: db),
+      ),
+      dwell: const Duration(milliseconds: 900),
+    );
+    await _wait(tester, 600);
+
+    expect(find.textContaining('deck murojaah dari pencarian'), findsOneWidget);
+    await tester.tap(find.textContaining('deck murojaah dari pencarian'));
+    await _wait(tester, 1400);
+
+    // Callback onOpenStudy harus langsung membuka Deck Quran (bukan hub).
+    expect(find.byType(StudyScreen), findsOneWidget);
+    await _waitFor(tester, find.text('Mulai Sesi Hafalan'));
+    expect(find.text('Setup & Sesi Hafalan'), findsOneWidget);
+    await _wait(tester, 700);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+    await _wait(tester, 350);
+    expect(find.text('DECK MUROJAAH DARI PENCARIAN'), findsOneWidget);
+
+    await realAsync(tester, db.close);
+  });
+}
+
+Future<void> _wait(WidgetTester tester, [int milliseconds = 400]) async {
+  await tester.pump();
+  await tester.runAsync(
+    () => Future<void>.delayed(Duration(milliseconds: milliseconds)),
+  );
+  await tester.pump(const Duration(milliseconds: 350));
+}
+
+/// Polling real-async untuk load korpus/DB yang durasinya bervariasi.
+Future<void> _waitFor(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 15),
+}) async {
+  final DateTime deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await tester.pump();
+    if (finder.evaluate().isNotEmpty) {
+      return;
+    }
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 250)),
+    );
+    await tester.pump();
+    if (finder.evaluate().isNotEmpty) {
+      return;
+    }
+  }
+  throw TestFailure('Timed out waiting for $finder');
+}

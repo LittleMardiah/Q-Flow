@@ -18,12 +18,16 @@ class TajwidStudyFlow extends StatefulWidget {
   final QuranCorpusRepository? corpus;
   final VoidCallback onBack;
 
+  /// Service yang dapat diinjeksi test. Bila null, flow memiliki service sendiri.
+  final QariAudioService? audioService;
+
   const TajwidStudyFlow({
     super.key,
     required this.db,
     required this.settings,
     this.corpus,
     required this.onBack,
+    this.audioService,
   });
 
   @override
@@ -32,7 +36,9 @@ class TajwidStudyFlow extends StatefulWidget {
 
 class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   late final QuranCorpusRepository _corpus;
-  final QariAudioService _qariAudio = QariAudioService();
+  late final QariAudioService _qariAudio;
+  late final bool _ownsAudio;
+  bool _tickerActive = true;
   final Map<String, QuranVerse> _versesById = <String, QuranVerse>{};
   List<TajwidItem> _allItems = <TajwidItem>[];
   List<int> _juzOptions = <int>[1];
@@ -51,7 +57,19 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   void initState() {
     super.initState();
     _corpus = widget.corpus ?? QuranCorpusRepository(db: widget.db);
+    _ownsAudio = widget.audioService == null;
+    _qariAudio = widget.audioService ?? QariAudioService();
     _initializeCorpus();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final bool active = TickerMode.valuesOf(context).enabled;
+    if (_tickerActive && !active) {
+      _stopAudio();
+    }
+    _tickerActive = active;
   }
 
   Future<void> _initializeCorpus() async {
@@ -220,7 +238,9 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
 
   @override
   void dispose() {
-    _qariAudio.dispose();
+    if (_ownsAudio) {
+      _qariAudio.dispose();
+    }
     super.dispose();
   }
 

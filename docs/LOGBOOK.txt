@@ -4782,3 +4782,97 @@ AUDIT KUALITAS ANOTASI BATCH TERAKHIR — 2026-11-22
 ==============================================================================
 AKHIR AUDIT KUALITAS — 2026-11-22
 ==============================================================================
+
+==============================================================================
+AUDIT E2E SOFTWARE — 2026-11-22
+==============================================================================
+1. TUJUAN DAN LINGKUP
+------------------------------------------------------------------------------
+        - Memastikan alur utama terhubung dari UI ke data dan kembali ke UI
+          sebelum uji perangkat T3 (TD-QF-005 tetap ditunda).
+        - Fokus pada integrasi lintas tab/halaman yang belum dicakup test unit:
+          Home -> Study -> Deck Quran -> skor -> Home/Stats, Home -> Review ->
+          Home, General Search -> Buka Ayat -> Deck Murojaah -> Deck Quran,
+          Settings -> sesi Quran, serta lifecycle audio Qari lintas konteks.
+        - Tidak mengubah data korpus/anotasi. Baseline tetap 114 surah /
+          6.236 ayat / 30 juz dan 6.176 ayat beranotasi (99,04%).
+
+2. HASIL AUDIT PER ASPEK
+------------------------------------------------------------------------------
+        - Quran: pemilihan Juz/Surah/rentang, urut/acak, skor 1/2/3, dan
+          penyimpanan study_sessions berfungsi. Progres yang sama muncul di
+          Home (hero + RIWAYAT TERAKHIR) dan tab Stats > Study.
+        - Review: deck due dari Home dapat dibuka, Reveal, skor 0-5, lalu
+          kembali ke Home; ringkasan due dan tabel reviews ikut diperbarui.
+        - Vocabulary/Tajwid: filter/paginasi, contoh kalimat, Jalur A/B,
+          multi-hukum, dan Mode Tes tetap sesuai test sebelumnya. Mode Tes
+          menyembunyikan warna/ringkasan/catatan/legend dan menghentikan audio.
+        - General Search: pencarian korpus penuh, paginasi, Buka Ayat, dan
+          Jadikan Bahan Latihan Quran berfungsi. Aksi Buka Deck pada SnackBar
+          membuka setup Deck Quran dengan deck baru sudah termuat.
+        - Audio Qari: play/pause/resume/replay/stop, missing/error, dan race
+          cleanup sudah teruji di level service/tombol. Audit menemukan audio
+          TIDAK berhenti saat pengguna berpindah dari tab Study ke tab lain,
+          karena tab tetap hidup di Offstage. Ini diperbaiki (lihat poin 3).
+        - Settings: tema, ukuran font Arab, dan tampil/sembunyi terjemahan
+          tersimpan ke DB dan langsung dipakai sesi Quran. Callback settings
+          diteruskan ke root aplikasi untuk perubahan tema.
+        - Backup & Restore: validasi/transaksi atomik, penolakan file rusak,
+          versi salah, relasi kartu/deck rusak, dan duplikasi sudah diuji di
+          level repository. Jalur dialog file picker tetap memerlukan uji
+          perangkat (platform channel tidak tersedia di host).
+
+3. CELAH YANG DITEMUKAN DAN DIPERBAIKI
+------------------------------------------------------------------------------
+        - Celah: QariAudioService hanya dihentikan saat dispose, ganti
+          ayat/juz/surah/mode, atau skor. MainScaffold mempertahankan state tab
+          Study (Offstage + TickerMode), sehingga audio dapat terus berbunyi
+          setelah pengguna pindah ke Home/Stats/Settings.
+        - Perbaikan: QuranStudyFlow dan TajwidStudyFlow membaca
+          TickerMode.valuesOf(context).enabled di didChangeDependencies dan
+          memanggil stop saat tab menjadi nonaktif. Kedua flow kini menerima
+          service audio opsional untuk test; service hanya di-dispose bila
+          dimiliki flow (mencegah double dispose pada service injeksi).
+        - Regression lock: 3 widget test lifecycle (tab nonaktif, skor Quran,
+          Mode Tes Tajwid) memverifikasi player.stop dipanggil tepat sekali
+          dan state service kembali idle.
+
+4. TEST BARU
+------------------------------------------------------------------------------
+        - test/integration/app_flow_e2e_test.dart (6 test):
+          * Quran -> Home/Stats/recent history.
+          * General Search -> SnackBar Buka Deck -> Deck Quran -> sesi 1 ayat.
+          * Settings showTranslation=false dipakai sesi Quran.
+          * Settings theme=dark + Arabic font size tersimpan dari UI.
+          * Home -> Review -> skor -> Home due count/reviews.
+          * Kartu deck murojaah di Home membuka Deck Quran (flow request).
+        - test/widget/study_audio_lifecycle_test.dart (3 test):
+          * TickerMode(false) menghentikan audio Qari.
+          * Skor ayat menghentikan audio.
+          * Mode Tes Tajwid menghentikan audio.
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+
+5. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter test penuh: 401/401 pass, exit 0 (sekitar 57 detik).
+        - flutter analyze: No issues found!, exit 0 (173,3 detik).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          122 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar (TD-QF-025 tetap PARTIAL).
+        - Snapshot UI diperbarui untuk quran_study_flow.dart dan
+          tajwid_study_flow.dart; total 26 file / 10.463 baris kode.
+
+6. BATASAN / TINDAK LANJUT
+------------------------------------------------------------------------------
+        - Belum ada bukti perangkat fisik T3; FPS, memori, query p95, dan
+          playback audio native tetap wajib diuji pada TD-QF-005.
+        - Manifest Qari masih kosong sehingga tombol menampilkan
+          "Audio Belum Ada"; tidak ada klaim audio native lulus.
+        - Dialog Backup & Restore memakai file_picker (platform channel) dan
+          belum dapat diuji end-to-end di host; repository-nya sudah diuji.
+        - Vocabulary masih 20 kata sampel; bukan bagian audit ini.
+
+==============================================================================
+AKHIR AUDIT E2E SOFTWARE — 2026-11-22
+==============================================================================

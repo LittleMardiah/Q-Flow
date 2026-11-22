@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -18,6 +20,9 @@ class QuranStudyFlow extends StatefulWidget {
   final VoidCallback onBack;
   final VoidCallback onProgressChanged;
 
+  /// Service yang dapat diinjeksi test. Bila null, flow memiliki service sendiri.
+  final QariAudioService? audioService;
+
   const QuranStudyFlow({
     super.key,
     required this.db,
@@ -27,6 +32,7 @@ class QuranStudyFlow extends StatefulWidget {
     required this.studyDecks,
     required this.onBack,
     required this.onProgressChanged,
+    this.audioService,
   });
 
   @override
@@ -38,7 +44,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     text: 'Murojaah Al-Fatihah & Juz 1',
   );
   late final QuranCorpusRepository _corpus;
-  final QariAudioService _qariAudio = QariAudioService();
+  late final QariAudioService _qariAudio;
+  late final bool _ownsAudio;
+  bool _tickerActive = true;
   int _juz = 1;
   String? _surah;
   int _fromAyah = 1;
@@ -65,7 +73,19 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   void initState() {
     super.initState();
     _corpus = widget.corpus ?? QuranCorpusRepository(db: widget.db);
+    _ownsAudio = widget.audioService == null;
+    _qariAudio = widget.audioService ?? QariAudioService();
     _initializeCorpus();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final bool active = TickerMode.valuesOf(context).enabled;
+    if (_tickerActive && !active) {
+      unawaited(_qariAudio.stop());
+    }
+    _tickerActive = active;
   }
 
   Future<void> _initializeCorpus() async {
@@ -169,7 +189,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   @override
   void dispose() {
     _deckName.dispose();
-    _qariAudio.dispose();
+    if (_ownsAudio) {
+      _qariAudio.dispose();
+    }
     super.dispose();
   }
 

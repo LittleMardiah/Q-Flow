@@ -3,11 +3,11 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-22, audit FASE DASAR: korpus 114 surah / 6.236 ayat /
+Snapshot : 2026-11-22, audit E2E software: korpus 114 surah / 6.236 ayat /
            30 juz, anotasi tajwid tervalidasi 6.176 ayat / 114 surah / 10 hukum,
-           playback audio Qari dengan lifecycle aman (manifest masih kosong,
-           tanpa audio palsu), refresh Home/Stats, serta Backup & Restore
-           dengan validasi relasi/duplikasi sebelum transaksi.
+           playback audio Qari berhenti saat tab Study nonaktif atau mode
+           berganti (manifest masih kosong, tanpa audio palsu), sinkronisasi
+           Home/Stats/Review, serta Backup & Restore atomik.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
            tanpa ringkasan dan tanpa perubahan kode. File hanya dipisahkan
            oleh header penanda.
@@ -25,9 +25,9 @@ DAFTAR ISI (path + jumlah baris)
  9. lib/presentation/pages/splash_screen.dart                    168 baris
 10. lib/presentation/pages/stats_screen.dart                    1248 baris
 11. lib/presentation/pages/study/general_search_flow.dart        483 baris
-12. lib/presentation/pages/study/quran_study_flow.dart           856 baris
+12. lib/presentation/pages/study/quran_study_flow.dart           878 baris
 13. lib/presentation/pages/study/study_screen.dart               538 baris
-14. lib/presentation/pages/study/tajwid_study_flow.dart          674 baris
+14. lib/presentation/pages/study/tajwid_study_flow.dart          716 baris
 15. lib/presentation/pages/study/vocabulary_study_flow.dart      370 baris
 16. lib/presentation/pages/tutorial_screen.dart                  255 baris
 17. lib/presentation/pages/welcome_screen.dart                   166 baris
@@ -35,13 +35,13 @@ DAFTAR ISI (path + jumlah baris)
 19. lib/presentation/widgets/main_scaffold.dart                  266 baris
 20. lib/presentation/widgets/qari_playback_widget.dart           247 baris
 21. lib/presentation/widgets/qari_selector_widget.dart           121 baris
-22. lib/presentation/widgets/quran_study_widgets.dart            451 baris
+22. lib/presentation/widgets/quran_study_widgets.dart            459 baris
 23. lib/presentation/widgets/recording_widget.dart               265 baris
 24. lib/presentation/widgets/settings_tile.dart                   41 baris
 25. lib/presentation/widgets/study_flow_header.dart               54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart     109 baris
 ------------------------------------------------------------------------------
-TOTAL: 26 file, 10391 baris kode; 10618 baris snapshot, 338923 byte.
+TOTAL: 26 file, 10463 baris kode; 10690 baris snapshot, 341428 byte.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -117,6 +117,10 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
 - TD-QF-009: waveform masih data kosong.
 - Modal FSRS Settings tetap read-only V1.1 (didokumentasikan, bukan tombol
   yang mengaku menyimpan).
+- Audit E2E 2026-11-22: audio Qari kini berhenti ketika TickerMode tab
+  Study dimatikan (pindah tab), saat skor Quran, dan saat Mode Tes Tajwid.
+  Test lintas layar mengunci Home→Review→Home, pencarian→Deck Quran,
+  Settings→sesi Quran, serta sinkronisasi Home/Stats.
 
 CATATAN PEMBACAAN
 ------------------------------------------------------------------------------
@@ -5893,8 +5897,9 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
 ==============================================================================
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (856 baris) =====
-==============================================================================
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (878 baris) =====
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -5915,6 +5920,9 @@ class QuranStudyFlow extends StatefulWidget {
   final VoidCallback onBack;
   final VoidCallback onProgressChanged;
 
+  /// Service yang dapat diinjeksi test. Bila null, flow memiliki service sendiri.
+  final QariAudioService? audioService;
+
   const QuranStudyFlow({
     super.key,
     required this.db,
@@ -5924,6 +5932,7 @@ class QuranStudyFlow extends StatefulWidget {
     required this.studyDecks,
     required this.onBack,
     required this.onProgressChanged,
+    this.audioService,
   });
 
   @override
@@ -5935,7 +5944,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     text: 'Murojaah Al-Fatihah & Juz 1',
   );
   late final QuranCorpusRepository _corpus;
-  final QariAudioService _qariAudio = QariAudioService();
+  late final QariAudioService _qariAudio;
+  late final bool _ownsAudio;
+  bool _tickerActive = true;
   int _juz = 1;
   String? _surah;
   int _fromAyah = 1;
@@ -5962,7 +5973,19 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   void initState() {
     super.initState();
     _corpus = widget.corpus ?? QuranCorpusRepository(db: widget.db);
+    _ownsAudio = widget.audioService == null;
+    _qariAudio = widget.audioService ?? QariAudioService();
     _initializeCorpus();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final bool active = TickerMode.valuesOf(context).enabled;
+    if (_tickerActive && !active) {
+      unawaited(_qariAudio.stop());
+    }
+    _tickerActive = active;
   }
 
   Future<void> _initializeCorpus() async {
@@ -6066,7 +6089,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   @override
   void dispose() {
     _deckName.dispose();
-    _qariAudio.dispose();
+    if (_ownsAudio) {
+      _qariAudio.dispose();
+    }
     super.dispose();
   }
 
@@ -7295,8 +7320,7 @@ class _StudyCategoryCard extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/study_screen.dart =====
 ==============================================================================
-===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (674 baris) =====
-==============================================================================
+===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (716 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7317,12 +7341,16 @@ class TajwidStudyFlow extends StatefulWidget {
   final QuranCorpusRepository? corpus;
   final VoidCallback onBack;
 
+  /// Service yang dapat diinjeksi test. Bila null, flow memiliki service sendiri.
+  final QariAudioService? audioService;
+
   const TajwidStudyFlow({
     super.key,
     required this.db,
     required this.settings,
     this.corpus,
     required this.onBack,
+    this.audioService,
   });
 
   @override
@@ -7331,7 +7359,9 @@ class TajwidStudyFlow extends StatefulWidget {
 
 class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   late final QuranCorpusRepository _corpus;
-  final QariAudioService _qariAudio = QariAudioService();
+  late final QariAudioService _qariAudio;
+  late final bool _ownsAudio;
+  bool _tickerActive = true;
   final Map<String, QuranVerse> _versesById = <String, QuranVerse>{};
   List<TajwidItem> _allItems = <TajwidItem>[];
   List<int> _juzOptions = <int>[1];
@@ -7350,7 +7380,19 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   void initState() {
     super.initState();
     _corpus = widget.corpus ?? QuranCorpusRepository(db: widget.db);
+    _ownsAudio = widget.audioService == null;
+    _qariAudio = widget.audioService ?? QariAudioService();
     _initializeCorpus();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final bool active = TickerMode.valuesOf(context).enabled;
+    if (_tickerActive && !active) {
+      _stopAudio();
+    }
+    _tickerActive = active;
   }
 
   Future<void> _initializeCorpus() async {
@@ -7358,9 +7400,15 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     final List<TajwidItem> source = _corpus.hasFullCorpus
         ? TajwidCatalog.items
         : QFlowCorpus.tajwidItems;
+    final List<QuranVerse> loaded = await _corpus.versesByIds(
+      source.map((TajwidItem item) => item.verseId),
+    );
+    final Map<String, QuranVerse> versesById = <String, QuranVerse>{
+      for (final QuranVerse verse in loaded) verse.id: verse,
+    };
     final List<TajwidItem> items = <TajwidItem>[];
     for (final TajwidItem item in source) {
-      final QuranVerse? verse = await _corpus.verseById(item.verseId);
+      final QuranVerse? verse = versesById[item.verseId];
       if (verse == null) {
         continue;
       }
@@ -7513,7 +7561,9 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
 
   @override
   void dispose() {
-    _qariAudio.dispose();
+    if (_ownsAudio) {
+      _qariAudio.dispose();
+    }
     super.dispose();
   }
 
@@ -7925,6 +7975,14 @@ class _TajwidLegend extends StatelessWidget {
         TajwidPalette.colorFor(scheme, TajwidRule.mad),
       ),
       MapEntry<String, Color>(
+        'Mad Badal',
+        TajwidPalette.colorFor(scheme, TajwidRule.madBadal),
+      ),
+      MapEntry<String, Color>(
+        'Mad Munfasil',
+        TajwidPalette.colorFor(scheme, TajwidRule.madMunfasil),
+      ),
+      MapEntry<String, Color>(
         'Ghunnah',
         TajwidPalette.colorFor(scheme, TajwidRule.ghunnah),
       ),
@@ -7939,6 +7997,14 @@ class _TajwidLegend extends StatelessWidget {
       MapEntry<String, Color>(
         'Idgham',
         TajwidPalette.colorFor(scheme, TajwidRule.idgham),
+      ),
+      MapEntry<String, Color>(
+        'Idgham Bighunnah',
+        TajwidPalette.colorFor(scheme, TajwidRule.idghamBighunnah),
+      ),
+      MapEntry<String, Color>(
+        'Iqlab',
+        TajwidPalette.colorFor(scheme, TajwidRule.iqlab),
       ),
     ];
     return Wrap(

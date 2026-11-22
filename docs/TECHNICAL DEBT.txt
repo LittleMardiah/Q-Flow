@@ -2,7 +2,7 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-21 (Infrastruktur playback audio Qari)
+Update  : 2026-11-22 (Audit E2E software)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -92,6 +92,10 @@ TD-QF-005 | Benchmark (test/performance/benchmark_suite.dart) berjalan di
           perangkat. Checklist eksekusi ada di docs/T3_VALIDATION_PLAN.md dan
           ringkasannya di bagian akhir file ini. Status tetap OPEN — GATE
           RELEASE.
+          Audit E2E 2026-11-22: 9 test lintas layar baru + suite penuh
+          401/401 pass. Home/Study/Review/Stats, General Search ke Deck
+          Quran, Settings ke sesi, dan stop audio saat tab nonaktif sudah
+          terkunci. Bukti ini tetap software/host, bukan perangkat T3.
 
 
 TD-QF-006 | PRAGMA journal_mode = WAL di dalam V001_initial_schema.sql tidak
@@ -285,8 +289,11 @@ TD-QF-025 | Repo belum menyertakan berkas murottal Qari berlisensi. Jalur
           `tool/validate_qari_audio.dart` memeriksa format manifest, kunci
           terhadap korpus, path aman, ekstensi, lisensi/source, duplikasi,
           dan keberadaan file; `--require-audio` exit 1 bila kosong. Seluruh
-          363 test lulus. Sisa pekerjaan konten: isi berkas Qari berlisensi +
-          uji playback native di perangkat fisik (TD-QF-005).
+          363 test lulus. Audit E2E 2026-11-22 menambah verifikasi bahwa
+          playback berhenti saat tab Study nonaktif (TickerMode), saat skor
+          Quran, dan saat Mode Tes Tajwid; suite penuh menjadi 401/401 pass.
+          Sisa pekerjaan konten: isi berkas Qari berlisensi + uji playback
+          native di perangkat fisik (TD-QF-005).
 
 TD-QF-026 | TextMatcher hanya membuang harakat; belum menormalkan varian
           Unicode Arab (alef dengan/tanpa hamza, ya/alef maqsura, ta
