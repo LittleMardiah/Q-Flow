@@ -4,16 +4,16 @@ import 'package:q_flow/domain/entities/qflow_content.dart';
 
 void main() {
   group('Vocabulary catalog expansion', () {
-    test('contains 160 unique entries across ten real categories', () {
+    test('contains 200 unique entries across ten real categories', () {
       final List<VocabularyItem> items = QFlowCorpus.vocabulary;
-      expect(items, hasLength(160));
+      expect(items, hasLength(200));
       expect(
         items.map((VocabularyItem item) => item.id).toSet(),
-        hasLength(160),
+        hasLength(200),
       );
       expect(
         items.map((VocabularyItem item) => item.word).toSet(),
-        hasLength(160),
+        hasLength(200),
         reason: 'Tidak boleh ada kata duplikat antar batch',
       );
       expect(QFlowCorpus.vocabularyCategories, <String>[
@@ -35,16 +35,16 @@ void main() {
         counts[item.category] = (counts[item.category] ?? 0) + 1;
       }
       expect(counts, <String, int>{
-        'Kegiatan': 13,
-        'Percakapan': 13,
-        'Keluarga': 13,
-        'Benda': 13,
-        'Ibadah': 18,
-        'Waktu': 18,
-        'Tempat': 18,
-        'Sifat & Emosi': 18,
-        'Aktivitas': 18,
-        'Alam': 18,
+        'Kegiatan': 17,
+        'Percakapan': 17,
+        'Keluarga': 17,
+        'Benda': 17,
+        'Ibadah': 22,
+        'Waktu': 22,
+        'Tempat': 22,
+        'Sifat & Emosi': 22,
+        'Aktivitas': 22,
+        'Alam': 22,
       });
       expect(
         counts.keys.toSet(),
@@ -122,7 +122,7 @@ void main() {
       expect(_filter('tidak-ada-kata-ini'), isEmpty);
     });
 
-    test('all categories remain reachable after the third batch', () {
+    test('all categories remain reachable after the fourth batch', () {
       for (final String category in <String>[
         'Ibadah',
         'Waktu',
@@ -134,7 +134,7 @@ void main() {
         final List<VocabularyItem> items = QFlowCorpus.vocabulary
             .where((VocabularyItem item) => item.category == category)
             .toList();
-        expect(items, hasLength(18), reason: category);
+        expect(items, hasLength(22), reason: category);
       }
       expect(
         QFlowCorpus.vocabulary
@@ -179,6 +179,37 @@ void main() {
             .where((VocabularyItem item) => item.category == 'Ibadah')
             .map((VocabularyItem item) => item.word),
         containsAll(<String>['Sujud', 'Tarawih', 'Witir', 'Kurban']),
+      );
+    });
+
+    test('fourth batch adds roots and Indonesian/Arabic helpers', () {
+      final Map<String, VocabularyItem> byId = <String, VocabularyItem>{
+        for (final VocabularyItem item in QFlowCorpus.vocabulary) item.id: item,
+      };
+      expect(byId, hasLength(200));
+      for (int number = 161; number <= 200; number++) {
+        final VocabularyItem? item = byId['vocab-$number'];
+        expect(item, isNotNull, reason: 'vocab-$number hilang');
+        expect(item!.hasRoot, isTrue, reason: 'vocab-$number tanpa akar');
+        expect(
+          item.root.trim().split(' ').length,
+          inInclusiveRange(3, 4),
+          reason: 'akar ${item.root} harus tiga atau empat huruf',
+        );
+        expect(item.word.trim(), isNotEmpty);
+        expect(item.exampleArabic.trim(), isNotEmpty);
+      }
+      expect(
+        byId['vocab-193']!.word,
+        'Keponakan laki-laki',
+        reason: 'relasi keluarga baru harus akurat',
+      );
+      expect(byId['vocab-200']!.root, 'ل ع ق');
+
+      final List<VocabularyItem> byRoot = _filter('ح د ق');
+      expect(
+        byRoot.map((VocabularyItem item) => item.word),
+        contains('Kebun binatang'),
       );
     });
   });

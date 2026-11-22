@@ -45,6 +45,23 @@ void main() {
       }
     });
 
+    test('every law exposes up to three verified example verses', () {
+      for (final String law in TajwidCatalog.laws) {
+        final List<String> examples = TajwidCatalog.examplesFor(law);
+        expect(examples, isNotEmpty, reason: law);
+        expect(examples.length, lessThanOrEqualTo(3), reason: law);
+        expect(examples.toSet(), hasLength(examples.length), reason: law);
+        for (final String verseId in examples) {
+          expect(
+            TajwidCatalog.lawsForVerse(verseId),
+            contains(law),
+            reason: '$verseId tidak benar-benar memuat $law',
+          );
+        }
+      }
+      expect(TajwidCatalog.examplesFor('Hukum Tidak Ada'), isEmpty);
+    });
+
     test('unknown laws resolve to null instead of throwing', () {
       expect(TajwidCatalog.summaryFor('Hukum Tidak Ada'), isNull);
       expect(TajwidCatalog.readingTipFor('Hukum Tidak Ada'), isNull);

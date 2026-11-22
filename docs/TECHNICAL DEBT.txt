@@ -328,7 +328,7 @@ TD-QF-028 | Korpus Study masih sampel terkurasi (Juz 1: Al-Fatihah dan
           debounce 250 ms untuk pencarian "Allah"/"Pengasih". Deck murojaah
           menyimpan id ayat (mis. 2:255) dan dibuka kembali lewat repository.
           Fallback korpus sampel tetap tersedia bila aset/database gagal.
-          Vocabulary memakai 160 entri kurasi pada 10 kategori (bukan korpus
+          Vocabulary memakai 200 entri kurasi pada 10 kategori (bukan korpus
           leksikal besar); Tajwid memakai katalog anotasi bertahap pada
           korpus penuh (lihat TD-QF-029).
 
@@ -419,8 +419,35 @@ TD-QF-029 | Markup tajwid korpus penuh mencakup 6.198 ayat unik (99,39%)
           bersih; sebagian memuat superscript alef akhir, maddah, akhir
           ayat, atau tanwin yang sengaja ditolak. Langkah berikutnya: sisa
           38 ayat perlu tinjauan manual dan revisi aturan terpisah.
-          Vocabulary 160 entri juga masih kurasi, bukan korpus leksikal
-          (bukan bagian TD-QF-029).
+          Vocabulary 200 entri juga masih kurasi, bukan korpus leksikal
+          (bukan bagian TD-QF-029). Panel “Contoh lain” memakai maksimal
+          tiga ayat per hukum dari TajwidCatalog.examplesFor; daftar ini
+          diderivasi ulang dari lawsForVerse sehingga selalu konsisten
+          dengan markup, bukan daftar manual yang bisa basi.
+
+TD-QF-030 | Penanda hafalan per ayat (quran_memorization) bersifat lokal dan
+          dibuat secara aditif saat pertama dipakai, tanpa kolom di skema
+          V001 dan tanpa migrasi versi. Tabel tidak memakai foreign key ke
+          quran_ayahs agar korpus sampel/uji tetap dapat menyimpan status.
+          Dampak: Backup & Restore serta Import/Export belum menyertakan
+          tabel ini; data hilang bila app di-uninstall atau DB dihapus.
+          Status : PARTIAL (2026-11-22).
+          Catatan: hanya dua status (Hafal / Perlu diulang) yang diturunkan
+          dari evaluasi 1/2/3; belum ada catatan teks bebas per ayat, filter
+          lintas surah, pengingat murojaah, atau sinkronisasi. Mode Hafalan
+          hanya menyembunyikan teks Arab pada sesi berjalan (tidak persist).
+          Jangan mengklaim fitur “catatan hafalan” sebelum ada tabel/field
+          dan alur backup yang sesuai.
+
+TD-QF-031 | Akar kata (VocabularyItem.root) baru terisi untuk 40 entri batch
+          keempat (vocab-161..200); 160 entri lama masih kosong sehingga
+          label “Akar” hanya tampil bila tersedia. Pencarian Arab juga ikut
+          mencocokkan akar tanpa harakat, tetapi UI belum punya filter akar
+          atau daftar kata turunan.
+          Status : PARTIAL (2026-11-22).
+          Catatan: backfill akar untuk 160 entri lama perlu tinjauan
+          morfologi (bukan sekadar memotong huruf), dan belum ada audio
+          pelafalan/FSRS per kata.
 
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
@@ -523,8 +550,15 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           contoh ayat per hukum di General; panduan “Cara
                           baca” 12/12 hukum, disembunyikan di Mode Tes;
                           validator audio exit 0 (0 berkas).
-  - Snapshot UI        : 26 file presentasi, 10.782 baris kode,
-                          11.064 baris snapshot, 354.383 byte;
+  - Penguatan 3 deck   : flutter analyze = No issues found! (282,4 detik);
+                          flutter test = 445/445 pass (1m54s); Quran:
+                          Mode Hafalan + status hafalan lokal + filter ayat
+                          perlu diulang; Tajwid: panel contoh lain 12/12
+                          hukum (maks 3 ayat, terverifikasi); Vocabulary:
+                          200 entri / 10 kategori (17/22), 40 akar baru;
+                          validator audio exit 0 (0 berkas).
+  - Snapshot UI        : 26 file presentasi, 11.065 baris kode,
+                          11.371 baris snapshot, 366.809 byte;
                           26/26 file terverifikasi verbatim.
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.

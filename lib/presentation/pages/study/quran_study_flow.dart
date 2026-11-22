@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../../data/audio/qari_audio_service.dart';
 import '../../../data/repositories/quran_corpus_repository.dart';
+import '../../../data/repositories/quran_memorization_store.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
@@ -45,6 +46,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   );
   late final QuranCorpusRepository _corpus;
   late final QariAudioService _qariAudio;
+  late final QuranMemorizationStore _memorization;
   late final bool _ownsAudio;
   bool _tickerActive = true;
   int _juz = 1;
@@ -55,6 +57,12 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   bool _started = false;
   bool _finished = false;
   bool _showTajwid = true;
+  bool _hideArabic = false;
+  bool _peekArabic = false;
+  bool _reviewOnly = false;
+  Map<String, QuranMemoryStatus> _marks = <String, QuranMemoryStatus>{};
+  Map<String, QuranMemoryStatus> _selectionMarks =
+      <String, QuranMemoryStatus>{};
   bool _initializing = true;
   bool _loadingSelection = false;
   bool _starting = false;
@@ -73,6 +81,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   void initState() {
     super.initState();
     _corpus = widget.corpus ?? QuranCorpusRepository(db: widget.db);
+    _memorization = QuranMemorizationStore(widget.db);
     _ownsAudio = widget.audioService == null;
     _qariAudio = widget.audioService ?? QariAudioService();
     _initializeCorpus();
@@ -145,6 +154,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _toAyah = verses.isEmpty ? 1 : verses.last.ayah;
         _loadingSelection = false;
       });
+      await _refreshSelectionMarks(verses);
     } catch (e) {
       if (mounted && token == _loadToken) {
         setState(() {
@@ -153,6 +163,18 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         });
       }
     }
+  }
+
+  Future<void> _refreshSelectionMarks(List<QuranVerse> verses) async {
+    if (!_memorization.isAvailable) {
+      return;
+    }
+    final Map<String, QuranMemoryStatus> marks = await _memorization
+        .statusesFor(verses.map((QuranVerse verse) => verse.id));
+    if (!mounted) {
+      return;
+    }
+    setState(() => _selectionMarks = marks);
   }
 
   Future<void> _loadSurah(String surah) async {
@@ -176,6 +198,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _toAyah = verses.isEmpty ? 1 : verses.last.ayah;
         _loadingSelection = false;
       });
+      await _refreshSelectionMarks(verses);
     } catch (e) {
       if (mounted && token == _loadToken) {
         setState(() {
@@ -231,16 +254,42 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         );
         return;
       }
+      final Map<String, QuranMemoryStatus> marks = await _memorization
+          .statusesFor(verses.map((QuranVerse verse) => verse.id));
+      if (!mounted) {
+        return;
+      }
+      List<QuranVerse> sessionVerses = verses;
+      if (_reviewOnly) {
+        sessionVerses = verses
+            .where(
+              (QuranVerse verse) =>
+                  marks[verse.id] == QuranMemoryStatus.needsReview,
+            )
+            .toList();
+        if (sessionVerses.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Belum ada ayat bertanda perlu diulang pada rentang ini.',
+              ),
+            ),
+          );
+          return;
+        }
+      }
       if (_randomOrder) {
-        verses.shuffle();
+        sessionVerses.shuffle();
       }
       await _qariAudio.stop();
       if (!mounted) {
         return;
       }
       setState(() {
-        _verses = verses;
+        _verses = sessionVerses;
+        _marks = marks;
         _index = 0;
+        _peekArabic = false;
         _scores.clear();
         _finished = false;
         _scoring = false;
@@ -271,13 +320,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         return;
       }
       _deckName.text = deck.name;
+      final Map<String, QuranMemoryStatus> marks = await _memorization
+          .statusesFor(<String>[verse.id]);
       await _qariAudio.stop();
       if (!mounted) {
         return;
       }
       setState(() {
         _verses = <QuranVerse>[verse];
+        _marks = marks;
         _index = 0;
+        _peekArabic = false;
         _scores.clear();
         _finished = false;
         _scoring = false;
@@ -319,9 +372,22 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
           context,
         ).showSnackBar(SnackBar(content: Text('Gagal menyimpan progres: $e')));
       }
+      final QuranMemoryStatus memoryStatus = score == 3
+          ? QuranMemoryStatus.memorized
+          : QuranMemoryStatus.needsReview;
+      try {
+        await _memorization.setStatus(verse.id, memoryStatus);
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Status hafalan tidak tersimpan: $e')),
+          );
+        }
+      }
       if (!mounted) {
         return;
       }
+      _marks[verse.id] = memoryStatus;
       setState(() {
         if (_index >= _verses.length - 1) {
           _finished = true;
@@ -343,6 +409,11 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
 
   Widget _buildSetup() {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final int reviewCount = _selectionMarks.values
+        .where(
+          (QuranMemoryStatus status) => status == QuranMemoryStatus.needsReview,
+        )
+        .length;
     if (_initializing) {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -560,7 +631,41 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     setState(() => _randomOrder = value.first);
                   },
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 12),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _hideArabic,
+                  onChanged: (bool value) =>
+                      setState(() => _hideArabic = value),
+                  title: const Text('Mode Hafalan'),
+                  subtitle: const Text(
+                    'Sembunyikan teks Arab saat sesi dimulai. Ketuk panel ayat '
+                    'untuk mengintip jawabannya.',
+                  ),
+                  secondary: Icon(
+                    Icons.visibility_off_outlined,
+                    color: scheme.primary,
+                  ),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _reviewOnly,
+                  onChanged: (bool value) =>
+                      setState(() => _reviewOnly = value),
+                  title: const Text('Hanya ayat perlu diulang'),
+                  subtitle: Text(
+                    reviewCount == 0
+                        ? 'Belum ada ayat bertanda perlu diulang pada surah '
+                              'ini. Tandai lewat evaluasi sesi.'
+                        : '$reviewCount ayat pada surah ini bertanda perlu '
+                              'diulang.',
+                  ),
+                  secondary: Icon(
+                    Icons.replay_circle_filled_outlined,
+                    color: scheme.primary,
+                  ),
+                ),
+                const SizedBox(height: 8),
                 FilledButton.icon(
                   onPressed:
                       _starting || _loadingSelection || _surahVerses.isEmpty
@@ -674,7 +779,32 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 2),
+        Wrap(
+          spacing: 10,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            TextButton.icon(
+              onPressed: () => setState(() {
+                _hideArabic = !_hideArabic;
+                _peekArabic = false;
+              }),
+              icon: Icon(
+                _hideArabic ? Icons.visibility_off : Icons.visibility,
+                size: 18,
+              ),
+              label: Text('Mode Hafalan: ${_hideArabic ? 'ON' : 'OFF'}'),
+            ),
+            if (_marks[verse.id] != null)
+              Chip(
+                key: ValueKey<String>('quran-memory-${verse.id}'),
+                visualDensity: VisualDensity.compact,
+                label: Text('Status: ${_marks[verse.id]!.label}'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
         Card(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
@@ -708,12 +838,39 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     color: scheme.primary.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(18),
                   ),
-                  child: QuranArabicText(
-                    verse: verse,
-                    showTajwid: _showTajwid,
-                    fontSize: widget.settings.arabicFontSize,
-                    maxHeight: 240,
-                  ),
+                  child: _hideArabic && !_peekArabic
+                      ? InkWell(
+                          key: ValueKey<String>('quran-hidden-${verse.id}'),
+                          onTap: () => setState(() => _peekArabic = true),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 28),
+                            child: Column(
+                              children: <Widget>[
+                                Icon(
+                                  Icons.visibility_off_outlined,
+                                  color: scheme.primary,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Ayat disembunyikan · ketuk untuk mengintip',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : QuranArabicText(
+                          verse: verse,
+                          showTajwid: _showTajwid,
+                          fontSize: widget.settings.arabicFontSize,
+                          maxHeight: 240,
+                        ),
                 ),
                 if (widget.settings.showTranslation) ...<Widget>[
                   const SizedBox(height: 12),
@@ -780,6 +937,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   Widget _buildCompletion() {
     final int weak = _scores.where((int score) => score == 1).length;
     final int strong = _scores.where((int score) => score == 3).length;
+    final int memorizedMarks = _verses
+        .where(
+          (QuranVerse verse) => _marks[verse.id] == QuranMemoryStatus.memorized,
+        )
+        .length;
+    final int reviewMarks = _verses
+        .where(
+          (QuranVerse verse) =>
+              _marks[verse.id] == QuranMemoryStatus.needsReview,
+        )
+        .length;
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Center(
       child: SingleChildScrollView(
@@ -807,6 +975,20 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                   textAlign: TextAlign.center,
                   style: TextStyle(color: scheme.onSurfaceVariant, height: 1.5),
                 ),
+                if (_memorization.isAvailable) ...<Widget>[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Tersimpan di perangkat: $memorizedMarks bertanda hafal · '
+                    '$reviewMarks perlu diulang.',
+                    key: const ValueKey<String>('quran-memory-summary'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 18),
                 FilledButton.icon(
                   onPressed: _start,

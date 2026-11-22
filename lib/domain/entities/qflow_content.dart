@@ -162,6 +162,10 @@ class VocabularyItem {
   final String exampleArabic;
   final String exampleTranslation;
 
+  /// Akar kata (mis. "ك ت ب" untuk كِتَابٌ). Opsional: entri kurasi lama
+  /// belum memiliki akar, sehingga UI hanya menampilkannya bila tersedia.
+  final String root;
+
   const VocabularyItem({
     required this.id,
     required this.word,
@@ -169,7 +173,10 @@ class VocabularyItem {
     required this.category,
     required this.exampleArabic,
     required this.exampleTranslation,
+    this.root = '',
   });
+
+  bool get hasRoot => root.trim().isNotEmpty;
 
   /// Membuang harakat, tanwin, sukun, dan tatweel agar pencarian Arab tetap
   /// cocok saat pengguna mengetik tanpa tanda baca.
@@ -191,7 +198,8 @@ class VocabularyItem {
       return false;
     }
     return normalizeArabic(arabic).contains(arabicNeedle) ||
-        normalizeArabic(exampleArabic).contains(arabicNeedle);
+        normalizeArabic(exampleArabic).contains(arabicNeedle) ||
+        (hasRoot && normalizeArabic(root).contains(arabicNeedle));
   }
 }
 

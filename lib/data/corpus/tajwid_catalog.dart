@@ -1966,6 +1966,40 @@ class TajwidCatalog {
 
   static String? exampleVerseFor(String law) => _exampleVerseByLaw[law];
 
+  /// Sampai tiga ayat contoh terverifikasi per hukum, dipakai panel
+  /// "Contoh lain" di Deck Tajwid agar pembelajar dapat membandingkan
+  /// penerapan satu hukum pada ayat berbeda.
+  static final Map<String, List<String>> _exampleVersesByLaw =
+      _buildExampleVersesByLaw();
+
+  static Map<String, List<String>> _buildExampleVersesByLaw() {
+    const int maxExamples = 3;
+    final Map<String, List<String>> result = <String, List<String>>{};
+    for (final TajwidItem item in items) {
+      final Set<String> laws = <String>{
+        item.law,
+        ...lawsForVerse(item.verseId),
+      };
+      for (final String law in laws) {
+        final List<String> examples = result.putIfAbsent(law, () => <String>[]);
+        if (examples.length < maxExamples && !examples.contains(item.verseId)) {
+          examples.add(item.verseId);
+        }
+      }
+    }
+    return Map<String, List<String>>.unmodifiable(
+      result.map(
+        (String law, List<String> examples) => MapEntry<String, List<String>>(
+          law,
+          List<String>.unmodifiable(examples),
+        ),
+      ),
+    );
+  }
+
+  static List<String> examplesFor(String law) =>
+      _exampleVersesByLaw[law] ?? const <String>[];
+
   static String? summaryFor(String law) => _summaries[law];
 
   /// Panduan praktis satu kalimat untuk melatih hukum tertentu.

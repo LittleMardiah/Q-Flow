@@ -335,6 +335,80 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     setState(() => _testMode = value);
   }
 
+  /// Berpindah ke ayat contoh lain untuk hukum yang sedang dipelajari.
+  void _openExample(String verseId, String law) {
+    final QuranVerse? target = _versesById[verseId];
+    if (target == null) {
+      return;
+    }
+    _stopAudio();
+    setState(() {
+      _applyJuzValues(target.juz);
+      _surah = target.surah;
+      _byLaw = true;
+      _selectedLaw = law;
+      final int index = _lawItems.indexWhere(
+        (TajwidItem candidate) => candidate.verseId == verseId,
+      );
+      _selectedIndex = index < 0 ? 0 : index;
+    });
+  }
+
+  Widget? _buildExampleLinks(TajwidItem item, QuranVerse verse) {
+    final String? law = _activeLaw;
+    if (law == null) {
+      return null;
+    }
+    final List<String> examples = TajwidCatalog.examplesFor(law)
+        .where((String id) => id != verse.id && _versesById.containsKey(id))
+        .take(3)
+        .toList();
+    if (examples.isEmpty) {
+      return null;
+    }
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'Contoh lain · $law',
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Bandingkan penerapan hukum yang sama pada ayat berbeda.',
+            style: TextStyle(
+              fontSize: 11,
+              height: 1.4,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: <Widget>[
+              for (final String id in examples)
+                ActionChip(
+                  key: ValueKey<String>('tajwid-example-$id'),
+                  avatar: const Icon(Icons.menu_book, size: 16),
+                  label: Text(_versesById[id]?.reference ?? id),
+                  onPressed: () => _openExample(id, law),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
@@ -342,6 +416,9 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     final List<TajwidItem> scope = _scope;
     final TajwidItem? item = _item;
     final QuranVerse? verse = _verse;
+    final Widget? exampleLinks = !_testMode && item != null && verse != null
+        ? _buildExampleLinks(item, verse)
+        : null;
 
     if (_initializing) {
       return ListView(
@@ -638,6 +715,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
               ),
             ],
           ),
+          ?exampleLinks,
         ],
         const SizedBox(height: 16),
         Text(

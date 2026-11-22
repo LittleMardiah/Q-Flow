@@ -83,7 +83,27 @@ void main() {
     });
     expect(sessions, 1);
 
+    // Status hafalan tersimpan lokal dan dapat dipakai fitur murojaah.
+    final int memoryRows = await realAsync(tester, () async {
+      return Sqflite.firstIntValue(
+        await db.rawQuery('SELECT COUNT(*) FROM quran_memorization'),
+      )!;
+    });
+    expect(memoryRows, 1);
+
+    // Mode Hafalan menyembunyikan ayat dan bisa diintip lewat ketukan.
+    await tester.tap(find.text('Mode Hafalan: OFF'));
+    await _wait(tester, 250);
+    expect(find.text('Mode Hafalan: ON'), findsOneWidget);
+    expect(find.textContaining('Ayat disembunyikan'), findsOneWidget);
+    await tester.tap(find.textContaining('Ayat disembunyikan'));
+    await _wait(tester, 250);
+    expect(find.textContaining('Ayat disembunyikan'), findsNothing);
+    expect(find.text('Al-Fatihah : 2'), findsOneWidget);
+
     // Kembali ke hub, lalu cek Home dan Stats memakai data yang sama.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 1200));
+    await _wait(tester, 250);
     await tester.ensureVisible(find.byTooltip('Kembali'));
     await _wait(tester, 250);
     await tester.tap(find.byTooltip('Kembali'));
@@ -160,6 +180,7 @@ void main() {
     expect(find.text(deckName), findsOneWidget);
 
     await tester.ensureVisible(find.text(deckName));
+    await _wait(tester, 250);
     await tester.tap(find.text(deckName));
     await _wait(tester, 800);
     expect(find.text('Ayat 1 / 1'), findsOneWidget);

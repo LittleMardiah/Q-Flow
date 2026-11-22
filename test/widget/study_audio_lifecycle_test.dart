@@ -101,6 +101,7 @@ void main() {
     );
     await _waitFor(tester, find.text('Mulai Sesi Hafalan'));
     await tester.ensureVisible(find.text('Mulai Sesi Hafalan'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Mulai Sesi Hafalan'));
     await _waitFor(tester, find.text('Al-Fatihah : 1'));
 

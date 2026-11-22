@@ -5254,3 +5254,120 @@ Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
 ==============================================================================
 AKHIR PENGUATAN KONTEN & ALUR STUDY #2 — 2026-11-22
 ==============================================================================
+
+==============================================================================
+PENGUATAN TIGA DECK INTI — 2026-11-22
+==============================================================================
+Ruang lingkup: memperdalam Deck Quran (hafalan/murojaah), Deck Tajwid (contoh
+penerapan), dan Deck Vocabulary (konten + akar kata), plus test untuk setiap
+perubahan. Tidak ada test lama yang dihapus, di-skip, atau dilemahkan; mesin
+anotasi dan korpus tidak diubah.
+
+1. DECK QURAN — MODE HAFALAN & STATUS TERSIMPAN
+------------------------------------------------------------------------------
+        - Setup mendapat dua kontrol baru:
+          * "Mode Hafalan": sesi dimulai dengan teks Arab disembunyikan.
+          * "Hanya ayat perlu diulang": menyaring rentang ke ayat yang
+            terakhir dievaluasi perlu diulang, dengan jumlah ayat pada
+            surah aktif ditampilkan sebelum mulai.
+        - Saat sesi berjalan tersedia toggle "Mode Hafalan: ON/OFF"; panel
+          ayat yang tersembunyi bisa diketuk untuk mengintip. Setiap
+          evaluasi mereset intip agar ayat berikutnya kembali tertutup.
+        - Evaluasi 1/2/3 menulis status lokal: skor 3 -> Hafal, skor 1/2 ->
+          Perlu diulang. Status tampil sebagai chip pada kartu ayat dan
+          dirangkum di layar selesai ("Tersimpan di perangkat: N bertanda
+          hafal · M perlu diulang").
+        - Penyimpanan memakai tabel aditif quran_memorization di SQLite
+          (verse_id, status, updated_at_unix) yang dibuat dengan CREATE TABLE
+          IF NOT EXISTS saat pertama dipakai, tanpa menaikkan versi skema.
+          Query status dipecah per 400 id agar batas variabel SQLite aman.
+        - Jika db null (mis. widget test tanpa DB), fitur tetap berjalan
+          tanpa persistensi; tidak ada klaim data tersimpan.
+        - Deck murojaah hasil pencarian juga memuat status ayat tersebut.
+
+2. DECK TAJWID — CONTOH PENERAPAN PER HUKUM
+------------------------------------------------------------------------------
+        - TajwidCatalog.examplesFor(law) mengembalikan maksimal tiga ayat
+          contoh per hukum; daftar diturunkan dari lawsForVerse sehingga
+          setiap id pasti memuat hukum tersebut (tidak ada daftar manual
+          yang bisa basi). 12/12 hukum memiliki minimal satu contoh;
+          Ikhfa Syafawi hanya satu karena cakupan markup-nya memang satu.
+        - Panel "Contoh lain · <hukum>" muncul di bawah kartu ayat (bukan
+          pada Mode Tes) dengan chip referensi; mengetuk chip berpindah
+          Juz/Surah/ayat dan mempertahankan hukum aktif serta warna.
+        - Mode Tes tetap menyembunyikan warna, ringkasan, catatan, legenda,
+          panduan "Cara baca", dan panel contoh, serta menghentikan audio.
+        - Tidak ada perubahan pada katalog 6.198 ayat, aturan, atau validasi
+          stripTags; rekonstruksi teks Arab tetap 100% (0 pergeseran).
+
+3. DECK VOCABULARY — 200 ENTRI + AKAR KATA
+------------------------------------------------------------------------------
+        - Empat entri baru per kategori (vocab-161..vocab-200): Niat, Ruku,
+          Tasbih, Istighfar, Detik, Sebelum, Sesudah, Masa depan, Pelabuhan,
+          Hotel, Lapangan, Kebun binatang, Percaya diri, Ikhlas, Dermawan,
+          Penasaran, Menyanyi, Menari, Bersepeda, Memotret, Danau, Gua,
+          Salju, Angin, Menonton, Bermain bola, Belanja, Mendaki, Semoga
+          berhasil, Tidak apa-apa, Silakan, Sama-sama, Keponakan laki-laki,
+          Keponakan perempuan, Menantu laki-laki, Orang tua, Lemari, Gelas,
+          Piring, Sendok.
+        - Sebaran final 17 entri (Kegiatan/Percakapan/Keluarga/Benda) dan 22
+          entri (enam kategori lain); 200 id dan 200 kata unik, tiap entri
+          tetap punya kata Arab berharakat, contoh kalimat, dan terjemahan
+          minimal tiga kata.
+        - VocabularyItem.root (opsional) diisi untuk 40 entri baru. Akar
+          ikut dicocokkan pada pencarian Arab tanpa harakat. UI menampilkan
+          "Akar: ..." pada kartu daftar dan "Akar kata: ..." pada lembar
+          latihan hanya bila tersedia; 160 entri lama belum di-backfill
+          (dicatat TD-QF-031).
+        - Paginasi tetap 4 kartu: 200 entri = 50 halaman, kategori 17 entri
+          = 5 halaman. initialQuery dari General tetap dibawa.
+
+4. TEST BARU (10) DAN PEMBARUAN
+------------------------------------------------------------------------------
+        - quran_memorization_store_test.dart (+5): skema aditif, roundtrip
+          status, update/hapus, lookup 950 id (chunk), dan store null yang
+          aman.
+        - quran_memorization_test.dart (+2): Mode Hafalan menyembunyikan dan
+          mengintip ayat; filter perlu diulang memutar ulang satu ayat,
+          menyimpan skor, dan merangkum status.
+        - tajwid_law_content_test.dart (+1): 12/12 hukum punya <=3 contoh
+          unik dan setiap id benar-benar memuat hukumnya.
+        - tajwid_deep_link_test.dart (+1): chip contoh berpindah ayat dan
+          panel hilang saat Mode Tes.
+        - vocabulary_catalog_test.dart (+1): 40 entri baru punya akar 3-4
+          huruf; total 200; pencarian akar; ekspektasi kategori 17/22.
+        - app_flow_e2e_test.dart: alur Quran kini juga memverifikasi baris
+          quran_memorization, toggle Mode Hafalan, dan intip ayat.
+        - study_screen_test.dart, study_audio_lifecycle_test.dart, dan
+          app_flow_e2e_test.dart disesuaikan layout (ensureVisible/pump)
+          karena setup Quran bertambah dua baris; asersi tidak dilonggarkan.
+        - flutter test penuh: 445/445 pass, exit 0 (1m54s).
+
+5. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze: No issues found!, exit 0 (282,4 detik).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          134 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan (TD-QF-025 PARTIAL).
+        - Snapshot UI: 26 file, 11.065 baris kode, 11.363 baris snapshot,
+          366.301 byte; 26/26 file diverifikasi verbatim.
+
+6. TITIK CERMAT
+------------------------------------------------------------------------------
+        - Status hafalan lokal belum ikut Backup & Restore/Import-Export dan
+          belum disinkronkan; belum ada catatan teks bebas per ayat
+          (TD-QF-030). Jangan menyebutnya "catatan hafalan".
+        - Filter "perlu diulang" bekerja pada surah/rentang aktif, bukan
+          seluruh korpus; mode hafalan tidak dipersist antar-kunjungan.
+        - 40 akar baru adalah hasil tinjauan manual; 160 entri lama belum
+          punya akar. Pencarian akar mencocokkan teks akar, bukan derivasi
+          morfologis.
+        - Panel contoh Tajwid maksimal tiga ayat dan mengikuti urutan
+          katalog; tidak menggantikan latihan seluruh 6.198 ayat.
+        - TD-QF-005 (perangkat fisik) tetap OPEN; seluruh angka performa
+          masih host dan belum mewakili perangkat kelas menengah bawah.
+
+==============================================================================
+AKHIR PENGUATAN TIGA DECK INTI — 2026-11-22
+==============================================================================

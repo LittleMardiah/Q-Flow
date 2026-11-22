@@ -92,6 +92,18 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                     color: scheme.primary,
                   ),
                 ),
+                if (item.hasRoot) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Akar kata: ${item.root}',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 Container(
                   padding: const EdgeInsets.all(14),
@@ -315,6 +327,17 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                           height: 1.55,
                         ),
                       ),
+                      if (item.hasRoot) ...<Widget>[
+                        const SizedBox(height: 2),
+                        Text(
+                          'Akar: ${item.root}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                       if (widget.settings.showTranslation) ...<Widget>[
                         const SizedBox(height: 4),
                         Text(
