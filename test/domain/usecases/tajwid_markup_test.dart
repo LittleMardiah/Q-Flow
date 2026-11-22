@@ -63,10 +63,10 @@ void main() {
   });
 
   test('catalog is curated, unique, and covers every supported law', () {
-    expect(TajwidCatalog.items.length, 6176);
+    expect(TajwidCatalog.items.length, 6194);
     expect(
       TajwidCatalog.items.map((TajwidItem item) => item.verseId).toSet(),
-      hasLength(6176),
+      hasLength(6194),
     );
     expect(
       TajwidCatalog.items
@@ -80,6 +80,8 @@ void main() {
       'Mad Badal',
       'Mad Munfasil',
       'Ikhfa',
+      'Izhar Halqi',
+      'Ikhfa Syafawi',
       'Ghunnah',
       'Idgham Bilaghunnah',
       'Idgham Bighunnah',
@@ -222,7 +224,7 @@ void main() {
       TajwidCatalog.markupFor('100:5', 'فَوَسَطۡنَ بِهِۦ جَمۡعًا'),
       isNotEmpty,
     );
-    expect(annotated, isNot(contains('108:2')));
+    expect(annotated, contains('108:2'));
   });
 
   test('Asy-Syarh, At-Tin, and Al-Qadr batch is complete and multi-law', () {
@@ -281,12 +283,13 @@ void main() {
       'Ikhfa',
     ]);
 
-    // 108:1 dan 108:3 sudah ada dari batch sebelumnya; 108:2 tetap bersih.
+    // 108:1 dan 108:3 sudah ada dari batch sebelumnya; 108:2 masuk batch
+    // audit dengan izhar halqi (nun sukun bertemu ha).
     expect(TajwidCatalog.lawsForVerse('108:1'), contains('Ghunnah'));
-    expect(TajwidCatalog.lawsForVerse('108:2'), isEmpty);
+    expect(TajwidCatalog.lawsForVerse('108:2'), <String>['Izhar Halqi']);
     expect(
       TajwidCatalog.markupFor('108:2', 'فَصَلِّ لِرَبِّكَ وَٱنۡحَرۡ'),
-      isEmpty,
+      contains('[izhar_halqi]'),
     );
   });
 
@@ -303,8 +306,8 @@ void main() {
       tajwidGeneratedBatchMarkups.keys.toSet(),
     );
     expect(tajwidGeneratedBatchMarkups.keys.first, '82:4');
-    expect(TajwidCatalog.annotatedVerseIds, hasLength(6176));
-    expect(TajwidCatalog.items, hasLength(6176));
+    expect(TajwidCatalog.annotatedVerseIds, hasLength(6194));
+    expect(TajwidCatalog.items, hasLength(6194));
 
     // Sampel: mad lintas kata sebelum alif wasl tidak dipaksakan.
     expect(
@@ -491,7 +494,7 @@ void main() {
       }
     }
 
-    expect(TajwidCatalog.items, hasLength(6176));
+    expect(TajwidCatalog.items, hasLength(6194));
     for (final TajwidItem item in TajwidCatalog.items) {
       final String? arabic = arabicByVerse[item.verseId];
       expect(arabic, isNotNull, reason: '${item.verseId} harus ada di korpus.');

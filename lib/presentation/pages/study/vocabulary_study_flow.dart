@@ -12,12 +12,16 @@ class VocabularyStudyFlow extends StatefulWidget {
   final VoidCallback onBack;
   final VoidCallback onProgressChanged;
 
+  /// Query awal dari General Search agar deck langsung terfilter.
+  final String initialQuery;
+
   const VocabularyStudyFlow({
     super.key,
     required this.settings,
     required this.repository,
     required this.onBack,
     required this.onProgressChanged,
+    this.initialQuery = '',
   });
 
   @override
@@ -27,9 +31,15 @@ class VocabularyStudyFlow extends StatefulWidget {
 class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   static const int _pageSize = 4;
 
-  final TextEditingController _query = TextEditingController();
+  late final TextEditingController _query;
   String _category = 'Semua';
   int _page = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _query = TextEditingController(text: widget.initialQuery);
+  }
 
   @override
   void dispose() {

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../../../data/corpus/qflow_corpus.dart';
+import '../../../data/corpus/tajwid_catalog.dart';
 import '../../../data/repositories/quran_corpus_repository.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
@@ -18,6 +20,9 @@ class GeneralSearchFlow extends StatefulWidget {
   final VoidCallback onBack;
   final VoidCallback onDeckCreated;
   final VoidCallback? onOpenQuran;
+  final ValueChanged<String>? onOpenTajwidVerse;
+  final ValueChanged<String>? onOpenTajwidLaw;
+  final ValueChanged<String>? onOpenVocabulary;
 
   const GeneralSearchFlow({
     super.key,
@@ -28,6 +33,9 @@ class GeneralSearchFlow extends StatefulWidget {
     required this.onBack,
     required this.onDeckCreated,
     this.onOpenQuran,
+    this.onOpenTajwidVerse,
+    this.onOpenTajwidLaw,
+    this.onOpenVocabulary,
   });
 
   @override
@@ -188,6 +196,17 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                   icon: const Icon(Icons.bookmark_add_outlined),
                   label: const Text('Jadikan Bahan Latihan Quran'),
                 ),
+                if (widget.onOpenTajwidVerse != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      widget.onOpenTajwidVerse!(verse.id);
+                    },
+                    icon: const Icon(Icons.palette_outlined),
+                    label: const Text('Latih Tajwid Ayat Ini'),
+                  ),
+                ],
               ],
             ),
           ),
@@ -232,10 +251,132 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
     }
   }
 
+  List<String> _lawMatches(String needle) {
+    if (needle.isEmpty) {
+      return const <String>[];
+    }
+    final String lower = needle.toLowerCase();
+    return TajwidCatalog.laws
+        .where((String law) => law.toLowerCase().contains(lower))
+        .toList()
+      ..sort();
+  }
+
+  List<VocabularyItem> _vocabularyMatches(String needle) {
+    if (needle.isEmpty) {
+      return const <VocabularyItem>[];
+    }
+    return QFlowCorpus.vocabulary
+        .where((VocabularyItem item) => item.matches(needle))
+        .take(3)
+        .toList(growable: false);
+  }
+
+  Widget _relatedDecks(
+    ColorScheme scheme,
+    List<String> laws,
+    List<VocabularyItem> words,
+  ) {
+    if (widget.onOpenTajwidLaw == null &&
+        widget.onOpenVocabulary == null &&
+        laws.isEmpty &&
+        words.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(15),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              'LANJUTKAN KE DECK LAIN',
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.7,
+                color: scheme.primary,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              laws.isEmpty && words.isEmpty
+                  ? 'Buka deck Tajwid atau Vocabulary dengan kata kunci ini.'
+                  : 'Kata kunci ini juga terhubung ke deck Tajwid/Vocabulary.',
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            if (laws.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: <Widget>[
+                  for (final String law in laws.take(4))
+                    ActionChip(
+                      label: Text(law),
+                      onPressed: widget.onOpenTajwidLaw == null
+                          ? null
+                          : () => widget.onOpenTajwidLaw!(law),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: <Widget>[
+                if (widget.onOpenTajwidLaw != null)
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        widget.onOpenTajwidLaw!(laws.isEmpty ? '' : laws.first),
+                    icon: const Icon(Icons.palette_outlined, size: 17),
+                    label: const Text('Buka Deck Tajwid'),
+                  ),
+                if (widget.onOpenVocabulary != null)
+                  OutlinedButton.icon(
+                    onPressed: () => widget.onOpenVocabulary!(_query.text),
+                    icon: const Icon(Icons.translate, size: 17),
+                    label: const Text('Buka Deck Vocabulary'),
+                  ),
+              ],
+            ),
+            if (words.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 6),
+              for (final VocabularyItem word in words)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(word.word),
+                  subtitle: Text(
+                    '${word.category} · ${word.exampleTranslation}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: const Icon(Icons.arrow_forward, size: 16),
+                  onTap: widget.onOpenVocabulary == null
+                      ? null
+                      : () => widget.onOpenVocabulary!(word.word),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final List<QuranVerse> visible = _results;
+    final String needle = _query.text.trim();
+    final List<String> lawMatches = _lawMatches(needle);
+    final List<VocabularyItem> vocabularyMatches = _vocabularyMatches(needle);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -395,6 +536,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                 ),
               ),
             ),
+        _relatedDecks(scheme, lawMatches, vocabularyMatches),
         const SizedBox(height: 6),
         Row(
           children: <Widget>[

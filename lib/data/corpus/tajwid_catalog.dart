@@ -4,6 +4,7 @@ import 'tajwid_generated_batch_3.dart';
 import 'tajwid_generated_batch_4.dart';
 import 'tajwid_generated_batch_5.dart';
 import 'tajwid_generated_batch_6.dart';
+import 'tajwid_generated_batch_7.dart';
 
 /// Anotasi tajwid terkurasi untuk sebagian ayat korpus penuh.
 ///
@@ -18,8 +19,9 @@ import 'tajwid_generated_batch_6.dart';
 /// 1.000 ayat (82:4-5:84), batch 1.000 ayat (5:85-14:3) dengan Idgham
 /// Bighunnah/Iqlab, batch 1.000 ayat (14:4-23:85) dengan Mad Badal/Mad
 /// Munfasil, batch 1.000 ayat (23:86-36:53), dan batch terakhir 1.892 ayat
-/// (36:54-87:10). Total 6.176 ayat / 114 surah. Sisanya 60 ayat tanpa pola
-/// berkonfidensi tinggi, termasuk Al-Kausar 108:2.
+/// (36:54-87:10), dan batch audit 18 ayat (12 mad fatha + alef superscript,
+/// 6 izhar halqi, 1 ikhfa syafawi). Total 6.194 ayat / 114 surah. Sisanya 42
+/// ayat tanpa pola berkonfidensi tinggi.
 /// Ini bukan klaim anotasi seluruh 6.236 ayat.
 class TajwidCatalog {
   TajwidCatalog._();
@@ -31,6 +33,9 @@ class TajwidCatalog {
     'Mad Munfasil':
         'Mad di akhir kata bertemu hamza awal kata berikutnya, dibaca panjang',
     'Ikhfa': 'Nun sukun bertemu huruf ikhfa, dibaca samar berdengung',
+    'Izhar Halqi':
+        'Nun sukun/tanwin bertemu huruf halqi, dibaca jelas tanpa dengung',
+    'Ikhfa Syafawi': 'Mim sukun bertemu ba, dibaca samar berdengung',
     'Ghunnah': 'Nun atau mim bertasydid dibaca berdengung',
     'Idgham Bilaghunnah': 'Nun sukun bertemu lam/ra, dilebur tanpa dengung',
     'Idgham Bighunnah':
@@ -1844,6 +1849,14 @@ class TajwidCatalog {
         'Anotasi otomatis batch terakhir 1.892 ayat (${entry.value}). '
         'Tinjau ulang sebelum rilis.',
       ),
+    for (final MapEntry<String, String> entry
+        in tajwidGeneratedBatch7PrimaryLaw.entries)
+      _lesson(
+        entry.key,
+        entry.value,
+        'Anotasi audit hukum tambahan (${entry.value}). '
+        'Tinjau ulang sebelum rilis.',
+      ),
   ];
 
   static const Map<String, String> _lawByTag = <String, String>{
@@ -1852,6 +1865,8 @@ class TajwidCatalog {
     'mad_munfasil': 'Mad Munfasil',
     'ghunnah': 'Ghunnah',
     'ikhfa': 'Ikhfa',
+    'izhar_halqi': 'Izhar Halqi',
+    'ikhfa_syafawi': 'Ikhfa Syafawi',
     'qalqalah': 'Qalqalah',
     'idgham': 'Idgham Bilaghunnah',
     'idgham_bighunnah': 'Idgham Bighunnah',
@@ -1865,6 +1880,7 @@ class TajwidCatalog {
     ...tajwidGeneratedBatch4Markups,
     ...tajwidGeneratedBatch5Markups,
     ...tajwidGeneratedBatch6Markups,
+    ...tajwidGeneratedBatch7Markups,
   };
 
   /// Semua hukum yang muncul pada satu ayat, bukan hanya hukum utama.
@@ -1876,7 +1892,7 @@ class TajwidCatalog {
     final List<String> result = <String>[item.law];
     final String markup = _allMarkups[item.verseId] ?? '';
     final RegExp tags = RegExp(
-      r'\[(mad_badal|mad_munfasil|mad|ghunnah|ikhfa|qalqalah|idgham|idgham_bighunnah|iqlab)\]',
+      r'\[(mad_badal|mad_munfasil|mad|ghunnah|ikhfa|izhar_halqi|ikhfa_syafawi|qalqalah|idgham|idgham_bighunnah|iqlab)\]',
     );
     for (final RegExpMatch match in tags.allMatches(markup)) {
       final String? law = _lawByTag[match.group(1)];

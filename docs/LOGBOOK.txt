@@ -4876,3 +4876,163 @@ AUDIT E2E SOFTWARE — 2026-11-22
 ==============================================================================
 AKHIR AUDIT E2E SOFTWARE — 2026-11-22
 ==============================================================================
+
+==============================================================================
+PENGUATAN TAJWID, VOCABULARY, GENERAL SEARCH & AUDIT — 2026-11-22
+==============================================================================
+1. LINGKUP DAN BASELINE
+------------------------------------------------------------------------------
+        - Posisi awal: origin/main b44a204, korpus 114 surah / 6.236 ayat /
+          30 juz, katalog tajwid 6.176 ayat (99,04%) pada 10 hukum, 60 ayat
+          bersih, 401 test lulus. TD-QF-005 (uji perangkat fisik) tetap
+          ditunda; seluruh angka performa di bawah adalah angka host.
+        - Perubahan hanya pada kode, test, dan dokumen. Tidak ada commit/push,
+          tidak ada perubahan teks korpus/terjemahan, dan tidak ada audio
+          berlisensi yang ditambahkan.
+        - Hasil akhir: 6.194 ayat beranotasi (99,33%), 42 ayat bersih,
+          12 hukum, 80 kosakata pada 10 kategori, 422 test lulus.
+
+2. TAJWID: DUA HUKUM BARU, MAD SUPERSCRIPT, DAN BATCH 7
+------------------------------------------------------------------------------
+        - Enum TajwidRule dan parser markup diperluas dengan izharHalqi
+          (tag izhar_halqi) dan ikhfaSyafawi (tag ikhfa_syafawi). Ringkasan,
+          palet terang/gelap, legenda, badge, dan Mode Tes mengikuti hukum
+          baru; warna tetap per potongan huruf, bukan kotak latar.
+        - Izhar Halqi: nun sukun/tanwin bertemu salah satu huruf halqi
+          ء ه ع ح غ خ. Semua bentuk hamza yang muncul di korpus
+          (0621/0623/0624/0625/0626) diperlakukan sebagai hamza. Deteksi
+          berlaku lintas kata dan pada klaster yang sama bila nun sukun/tanwin
+          benar-benar berada sebelum huruf sasaran.
+        - Ikhfa Syafawi: mim sukun atau mim tanpa harakat bertemu ب lintas
+          kata. Mim berharakat dan mim bertasydid tidak dianggap kandidat.
+        - Mad fatha + alef superscript: kandidat 12 ayat yang sebelumnya
+          bersih (20:5, 51:3, 51:4, 55:1, 55:60, 77:2, 77:4, 77:5, 77:26,
+          78:29, 78:32, 79:5) kini dideteksi sebagai mad thabi'i bila fatha
+          dan alef superscript berada pada klaster yang sama. Penjaga tetap
+          menolak mad di akhir ayat, alif wasl, dan hamza (mad munfasil).
+        - Batch 7 berisi 18 ayat unik: 12 ayat dengan mad fatha+superscript,
+          6 ayat Izhar Halqi, dan 1 ayat Ikhfa Syafawi. 78:29 memiliki mad
+          sekaligus izhar sehingga dihitung pada kedua kategori.
+          * Mad (12 span/12 ayat): 20:5, 51:3, 51:4, 55:1, 55:60, 77:2,
+            77:4, 77:5, 77:26, 78:29, 78:32, 79:5.
+          * Izhar Halqi (6): 78:29 (ء), 80:18 (أ), 87:5 (أ), 108:2 (ح),
+            51:9 (ه dan أ), 77:12 (أ).
+          * Ikhfa Syafawi (1): 88:22 (عَلَيۡهِم بِ).
+        - 108:2 yang pada audit sebelumnya dicatat bersih kini sah beranotasi
+          Izhar Halqi (نۡحَ). Ini koreksi cakupan, bukan false positive:
+          rekonstruksi markup identik dengan teks Arab korpus.
+        - Validasi batch 7: 18/18 stripTags == arabic, 0 pergeseran indeks,
+          0 ID duplikat, 0 tag menggantung, dan seluruh tag dapat diparse
+          ulang. Ayat di luar kandidat tidak diubah; batch lama tetap beku.
+        - Katalog final: 6.194 item / 114 surah / 30 juz / 12 hukum.
+          Rincian hukum utama (satu per ayat; total tepat 6.194):
+            Ghunnah 2.464, Mad Thabi'i 929, Mad Munfasil 753, Ikhfa 506,
+            Mad Badal 496, Idgham Bighunnah 458, Qalqalah 313, Iqlab 129,
+            Mad Lazim 105, Idgham Bilaghunnah 34, Izhar Halqi 6,
+            Ikhfa Syafawi 1.
+          Sisa 42 ayat tanpa pola berkonfidensi tinggi (sebelumnya 60).
+          Angka ini adalah hukum utama per item, bukan jumlah span tag;
+          karena itu ayat multi-hukum hanya masuk satu hitungan utama.
+        - Generator tool/generate_tajwid_candidates.dart mengenali dua hukum
+          baru. Pada korpus penuh generator melaporkan 6.186 ayat dengan tag
+          dan 50 ayat bersih; delapan ayat kurasi tidak dapat diturunkan
+          otomatis oleh aturan generator, sehingga angka generator tidak
+          dipakai sebagai pengganti katalog. Test ekspektasi lama diperbarui
+          ke realitas baru (6.176 -> 6.194; 60 -> 42; clean generator
+          60 -> 50), bukan dihapus atau dilemahkan.
+
+3. VOCABULARY: 20 -> 80 ENTRI DAN ENAM TOPIK BARU
+------------------------------------------------------------------------------
+        - Enam kategori baru, masing-masing 10 entri dengan arti Indonesia,
+          kata Arab berharakat, contoh kalimat Arab, dan terjemahan contoh:
+          Ibadah, Waktu, Tempat, Sifat & Emosi, Aktivitas, serta Alam.
+        - Lima kategori lama dipertahankan masing-masing 5 entri: Kegiatan,
+          Percakapan, Keluarga, Benda. Total 80 entri unik; tidak ada
+          placeholder, duplikat id, atau contoh kalimat kosong.
+        - VocabularyStudyFlow menerima initialQuery. General Search dapat
+          membuka deck langsung dengan kata kunci yang sedang dicari; filter
+          topik, pencarian langsung, paginasi 4 kartu, dan latihan skor tetap
+          berjalan seperti sebelumnya.
+
+4. GENERAL SEARCH DAN KETERKAITAN ANTAR-DECK
+------------------------------------------------------------------------------
+        - Pencarian tetap memakai query SQL terfilter + COUNT(*), debounce
+          250 ms, paginasi 6 kartu, serta pencarian Arab/Indonesia pada ayat
+          dan terjemahan. Hasil ayat mempertahankan Buka Ayat, audio Qari,
+          dan warna Tajwid.
+        - Kartu "LANJUTKAN KE DECK LAIN" muncul di bawah hasil. Isinya:
+          maksimal 4 chip hukum Tajwid yang cocok dengan kata kunci, daftar
+          maksimal 3 kata Vocabulary yang cocok, tombol Buka Deck Tajwid,
+          tombol Buka Deck Vocabulary, dan aksi per kata.
+        - Bottom sheet ayat menambah "Latih Tajwid Ayat Ini" selain
+          "Jadikan Bahan Latihan Quran". Aksi ini membuka Deck Tajwid pada
+          ayat tersebut (initialVerseId).
+        - Deep-link di StudyScreen:
+          * General -> Deck Tajwid: initialLaw atau initialVerseId; flow
+            memilih Juz, surah, Jalur B/hukum, dan indeks ayat yang tepat.
+          * General -> Deck Vocabulary: initialQuery; flow langsung
+            menampilkan hasil filter kata tersebut.
+          * General -> Deck Quran tetap melalui refresh deck murojaah dan
+            SnackBar Buka Deck.
+          * Membuka flow dari hub mereset initialLaw/initialVerseId/
+            initialQuery agar state pencarian lama tidak bocor.
+        - Efisiensi: hasil halaman tetap dibatasi 6 kartu, kartu terkait
+          dibatasi 4 hukum + 3 kata, dan tidak ada indeks tambahan yang
+          dibangun ulang per frame. Benchmark host 6.236 ayat:
+          p95 6,28 ms dan max 33,11 ms untuk query pencarian; scale test
+          memverifikasi maksimal 6 kartu per halaman. Angka ini bukan
+          jaminan perangkat T3.
+
+5. TEST BARU DAN VERIFIKASI
+------------------------------------------------------------------------------
+        - Test baru (21):
+          * test/domain/usecases/tajwid_rules_extended_test.dart (8):
+            izhar halqi semua bentuk hamza/huruf halqi, penolakan mim
+            berharakat, ikhfa syafawi lintas kata, mad superscript, dan
+            regresi 108:2/88:22.
+          * test/domain/usecases/vocabulary_catalog_test.dart (4): 80 entri,
+            10 kategori, id unik, contoh kalimat terisi, pencarian kata.
+          * test/widget/general_deck_links_test.dart (4): kartu terkait,
+            chip hukum, buka vocabulary, dan callback ayat.
+          * test/widget/tajwid_deep_link_test.dart (2): initialLaw dan
+            initialVerseId memilih ayat yang benar.
+          * test/widget/general_search_scale_test.dart (1): paginasi hasil
+            besar tetap maksimal 6 kartu.
+          * test/performance/corpus_search_benchmark_test.dart (1): p95 dan
+            max query pada korpus 6.236 ayat.
+          * test/integration/app_flow_e2e_test.dart (+1): General -> Deck
+            Tajwid (Ikhfa Syafawi) -> kembali -> General -> Deck Vocabulary
+            (Masjid).
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+        - flutter test penuh: 422/422 pass, exit 0 (1m08s).
+        - flutter analyze: No issues found!, exit 0 (383,4 detik).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          129 file, 0 berubah (21,79 detik).
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan (TD-QF-025 PARTIAL).
+        - Snapshot UI diregenerasi dari sumber: 26 file presentasi,
+          10.705 baris kode, 10.952 baris snapshot, 350.683 byte;
+          26/26 file diverifikasi verbatim.
+
+6. TITIK CERMAT / TINDAK LANJUT
+------------------------------------------------------------------------------
+        - 42 ayat masih bersih. Sebagian memuat tanwin/maddah/akhir ayat
+          yang sengaja ditolak agar tidak ada klaim palsu; penambahan
+          berikutnya memerlukan audit manual dan test regresi khusus.
+        - Izhar Halqi belum memodelkan perbedaan tajwid lebih halus
+          (mis. tingkatan ghunnah ikhfa, qalqalah kubra/sughra). Katalog
+          hanya mengklaim pola yang eksplisit dan tervalidasi.
+        - Vocabulary 80 entri masih kurasi bertema, bukan korpus leksikal
+          besar; belum ada audio pelafalan atau integrasi FSRS per kata.
+        - General Search menghubungkan kata kunci ke ayat, hukum, dan kata
+          Vocabulary. Ia belum menjadi indeks gabungan yang mencari kartu
+          review/deck pengguna sekaligus; perlu desain query lintas tabel
+          bila fitur itu dibutuhkan.
+        - Benchmark dan scale test berjalan di host. FPS, memori, query p95,
+          dan playback audio native tetap wajib diukur pada TD-QF-005.
+        - Snapshot UI adalah bukti sumber verbatim, bukan screenshot visual.
+          Review visual perangkat tetap diperlukan sebelum rilis.
+
+==============================================================================
+AKHIR PENGUATAN TAJWID/VOCABULARY/GENERAL — 2026-11-22
+==============================================================================

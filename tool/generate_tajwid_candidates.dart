@@ -153,6 +153,8 @@ void main(List<String> arguments) {
       'Mad Badal',
       'Mad Munfasil',
       'Ikhfa',
+      'Izhar Halqi',
+      'Ikhfa Syafawi',
       'Ghunnah',
       'Idgham Bilaghunnah',
       'Idgham Bighunnah',

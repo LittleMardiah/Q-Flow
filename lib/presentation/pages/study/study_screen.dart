@@ -35,6 +35,9 @@ class StudyScreen extends StatefulWidget {
 
 class _StudyScreenState extends State<StudyScreen> {
   StudyFlow? _flow;
+  String _vocabularyInitialQuery = '';
+  String? _tajwidInitialLaw;
+  String? _tajwidInitialVerse;
   SettingsModel _settings = const SettingsModel();
   StudyProgressStats? _stats;
   List<StudyDeckEntry> _decks = <StudyDeckEntry>[];
@@ -159,12 +162,33 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   Future<void> _openFlow(StudyFlow flow) async {
+    _vocabularyInitialQuery = '';
+    _tajwidInitialLaw = null;
+    _tajwidInitialVerse = null;
     if (flow == StudyFlow.quran) {
       await _refreshDecks();
     }
     if (mounted) {
       setState(() => _flow = flow);
     }
+  }
+
+  void _openVocabularyFromSearch(String query) {
+    setState(() {
+      _vocabularyInitialQuery = query;
+      _tajwidInitialLaw = null;
+      _tajwidInitialVerse = null;
+      _flow = StudyFlow.vocabulary;
+    });
+  }
+
+  void _openTajwidFromSearch({String? law, String? verseId}) {
+    setState(() {
+      _vocabularyInitialQuery = '';
+      _tajwidInitialLaw = law;
+      _tajwidInitialVerse = verseId;
+      _flow = StudyFlow.tajwid;
+    });
   }
 
   Future<void> _openQuranFromSearch() async {
@@ -220,6 +244,7 @@ class _StudyScreenState extends State<StudyScreen> {
           repository: _repository,
           onBack: back,
           onProgressChanged: _refreshProgress,
+          initialQuery: _vocabularyInitialQuery,
         );
       case StudyFlow.tajwid:
         return TajwidStudyFlow(
@@ -227,6 +252,8 @@ class _StudyScreenState extends State<StudyScreen> {
           db: widget.db,
           settings: _settings,
           onBack: back,
+          initialLaw: _tajwidInitialLaw,
+          initialVerseId: _tajwidInitialVerse,
         );
       case StudyFlow.general:
         return GeneralSearchFlow(
@@ -240,6 +267,10 @@ class _StudyScreenState extends State<StudyScreen> {
             widget.onStudyDataChanged?.call();
           },
           onOpenQuran: _openQuranFromSearch,
+          onOpenTajwidLaw: (String law) => _openTajwidFromSearch(law: law),
+          onOpenTajwidVerse: (String verseId) =>
+              _openTajwidFromSearch(verseId: verseId),
+          onOpenVocabulary: _openVocabularyFromSearch,
         );
     }
   }

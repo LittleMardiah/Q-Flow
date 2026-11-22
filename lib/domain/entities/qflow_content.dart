@@ -12,6 +12,8 @@ enum TajwidRule {
   madMunfasil,
   ghunnah,
   ikhfa,
+  izharHalqi,
+  ikhfaSyafawi,
   qalqalah,
   idgham,
   idghamBighunnah,
@@ -101,7 +103,7 @@ class QuranVerse {
 
   static List<TajwidSegment> _parseMarkup(String markup) {
     final RegExp pattern = RegExp(
-      r'\[(mad_badal|mad_munfasil|mad|ghunnah|ikhfa|qalqalah|idgham|idgham_bighunnah|iqlab)\](.*?)\[/\1\]',
+      r'\[(mad_badal|mad_munfasil|mad|ghunnah|ikhfa|izhar_halqi|ikhfa_syafawi|qalqalah|idgham|idgham_bighunnah|iqlab)\](.*?)\[/\1\]',
     );
     final List<TajwidSegment> segments = <TajwidSegment>[];
     int cursor = 0;
@@ -134,6 +136,10 @@ class QuranVerse {
         return TajwidRule.ghunnah;
       case 'ikhfa':
         return TajwidRule.ikhfa;
+      case 'izhar_halqi':
+        return TajwidRule.izharHalqi;
+      case 'ikhfa_syafawi':
+        return TajwidRule.ikhfaSyafawi;
       case 'qalqalah':
         return TajwidRule.qalqalah;
       case 'idgham':

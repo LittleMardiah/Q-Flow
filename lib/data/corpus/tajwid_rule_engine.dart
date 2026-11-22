@@ -50,6 +50,8 @@ class TajwidRuleEngine {
   static const String madBadal = 'Mad Badal';
   static const String madMunfasil = 'Mad Munfasil';
   static const String ikhfa = 'Ikhfa';
+  static const String izharHalqi = 'Izhar Halqi';
+  static const String ikhfaSyafawi = 'Ikhfa Syafawi';
   static const String ghunnah = 'Ghunnah';
   static const String idgham = 'Idgham Bilaghunnah';
   static const String idghamBighunnah = 'Idgham Bighunnah';
@@ -76,6 +78,19 @@ class TajwidRuleEngine {
     0x0648, // و
   };
   static const Set<int> _iqlabLetters = <int>{0x0628}; // ب
+  // Huruf halqi: ء ه ع ح غ خ. Nun sukun/tanwin dibaca jelas (izhar).
+  static const Set<int> _izharHalqiLetters = <int>{
+    0x0621, // ء
+    0x0623, // أ
+    0x0624, // ؤ
+    0x0625, // إ
+    0x0626, // ئ
+    0x0647, // ه
+    0x0639, // ع
+    0x062D, // ح
+    0x063A, // غ
+    0x062E, // خ
+  };
   static const Set<int> _ikhfaLetters = <int>{
     0x062A, // ت
     0x062B, // ث
@@ -113,12 +128,14 @@ class TajwidRuleEngine {
     madMunfasil: 1,
     madBadal: 2,
     iqlab: 3,
-    idghamBighunnah: 4,
-    ghunnah: 5,
-    idgham: 6,
-    ikhfa: 7,
-    qalqalah: 8,
-    madThabii: 9,
+    ikhfaSyafawi: 4,
+    idghamBighunnah: 5,
+    ghunnah: 6,
+    idgham: 7,
+    izharHalqi: 8,
+    ikhfa: 9,
+    qalqalah: 10,
+    madThabii: 11,
   };
 
   /// Apakah karakter merupakan huruf Arab (bukan harakat/tanda).
@@ -202,9 +219,27 @@ class TajwidRuleEngine {
           raw.add(_Span(start, next.end, 'idgham_bighunnah', idghamBighunnah));
         } else if (_idghamLetters.contains(next.letter)) {
           raw.add(_Span(start, next.end, 'idgham', idgham));
+        } else if (_izharHalqiLetters.contains(next.letter)) {
+          // Izhar halqi: nun sukun/tanwin bertemu salah satu huruf halqi.
+          raw.add(_Span(start, next.end, 'izhar_halqi', izharHalqi));
         } else if (_ikhfaLetters.contains(next.letter)) {
           raw.add(_Span(start, next.end, 'ikhfa', ikhfa));
         }
+      }
+
+      // Ikhfa syafawi: mim sukun bertemu ba. Hanya lintas kata agar mim
+      // tanpa harakat di tengah kata tidak salah dianggap sakinah.
+      final bool bareMeem =
+          current.letter == 0x0645 &&
+          !current.hasAnyVowel &&
+          !current.hasTanwin &&
+          !current.hasShadda;
+      if ((current.hasSukun || bareMeem) &&
+          current.letter == 0x0645 &&
+          next != null &&
+          next.start > current.end &&
+          next.letter == 0x0628) {
+        raw.add(_Span(current.start, next.end, 'ikhfa_syafawi', ikhfaSyafawi));
       }
 
       // Qalqalah sughra: huruf qalqalah bersukun.
@@ -399,6 +434,22 @@ class TajwidRuleEngine {
     final bool superscriptAlef = current.marks.contains(
       String.fromCharCode(_superscriptAlef),
     );
+    // Teks Utsmani menulis mad pendek sebagai fatha + alef superscript pada
+    // huruf yang sama (مَٰ). Fatha berada di klaster ini, bukan di huruf
+    // sebelumnya, sehingga tidak boleh bergantung pada previous.marks.
+    final bool ownFatha = current.marks.contains(String.fromCharCode(_fatha));
+    if (superscriptAlef && ownFatha) {
+      if (next.start == current.end &&
+          (next.hasSukun ||
+              next.hasShadda ||
+              _hamzaLetters.contains(next.letter))) {
+        return false;
+      }
+      if (next.start > current.end && _hamzaLetters.contains(next.letter)) {
+        return false;
+      }
+      return true;
+    }
     int? requiredVowel;
     if (superscriptAlef || current.letter == 0x0627) {
       requiredVowel = _fatha;

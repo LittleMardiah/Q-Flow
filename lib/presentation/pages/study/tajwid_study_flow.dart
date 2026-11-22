@@ -18,6 +18,10 @@ class TajwidStudyFlow extends StatefulWidget {
   final QuranCorpusRepository? corpus;
   final VoidCallback onBack;
 
+  /// Deep-link dari General Search: pilih hukum atau ayat tertentu.
+  final String? initialLaw;
+  final String? initialVerseId;
+
   /// Service yang dapat diinjeksi test. Bila null, flow memiliki service sendiri.
   final QariAudioService? audioService;
 
@@ -27,6 +31,8 @@ class TajwidStudyFlow extends StatefulWidget {
     required this.settings,
     this.corpus,
     required this.onBack,
+    this.initialLaw,
+    this.initialVerseId,
     this.audioService,
   });
 
@@ -134,7 +140,48 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                 'Korpus penuh tidak tersedia; anotasi memakai bahan sampel.');
       _initializing = false;
       _applyJuzValues(juzs.first);
+      _applyInitialSelection();
     });
+  }
+
+  void _applyInitialSelection() {
+    final String? verseId = widget.initialVerseId;
+    if (verseId != null) {
+      final QuranVerse? target = _versesById[verseId];
+      if (target != null) {
+        _applyJuzValues(target.juz);
+        _surah = target.surah;
+        _byLaw = false;
+        final int index = _scope.indexWhere(
+          (TajwidItem item) => item.verseId == verseId,
+        );
+        _selectedIndex = index < 0 ? 0 : index;
+        return;
+      }
+    }
+    final String? law = widget.initialLaw;
+    if (law == null || law.trim().isEmpty) {
+      return;
+    }
+    TajwidItem? match;
+    for (final TajwidItem item in _allItems) {
+      if (_lawsFor(item).contains(law)) {
+        match = item;
+        break;
+      }
+    }
+    if (match == null) {
+      return;
+    }
+    final QuranVerse? verse = _versesById[match.verseId];
+    if (verse == null) {
+      return;
+    }
+    _applyJuzValues(verse.juz);
+    _surah = verse.surah;
+    _byLaw = true;
+    _selectedLaw = law;
+    _selectedIndex = 0;
   }
 
   void _applyJuzValues(int juz) {
@@ -666,6 +713,14 @@ class _TajwidLegend extends StatelessWidget {
       MapEntry<String, Color>(
         'Ikhfa',
         TajwidPalette.colorFor(scheme, TajwidRule.ikhfa),
+      ),
+      MapEntry<String, Color>(
+        'Izhar Halqi',
+        TajwidPalette.colorFor(scheme, TajwidRule.izharHalqi),
+      ),
+      MapEntry<String, Color>(
+        'Ikhfa Syafawi',
+        TajwidPalette.colorFor(scheme, TajwidRule.ikhfaSyafawi),
       ),
       MapEntry<String, Color>(
         'Qalqalah',

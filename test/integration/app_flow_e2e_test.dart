@@ -385,6 +385,53 @@ void main() {
 
     await realAsync(tester, db.close);
   });
+
+  testWidgets('General search opens Tajwid and Vocabulary decks', (
+    WidgetTester tester,
+  ) async {
+    final Database db = await pumpApp(tester);
+
+    await openStudy(tester);
+    await tester.scrollUntilVisible(find.text('General · Pencarian'), 220);
+    await tester.ensureVisible(find.text('General · Pencarian'));
+    await _wait(tester, 250);
+    await tester.tap(find.text('General · Pencarian'));
+    await _waitFor(tester, find.text('GENERAL · PENCARIAN'));
+
+    await tester.enterText(find.byType(TextField), 'Ikhfa Syafawi');
+    await _wait(tester, 800);
+    await _waitFor(tester, find.text('Ikhfa Syafawi'));
+    await tester.ensureVisible(
+      find.widgetWithText(ActionChip, 'Ikhfa Syafawi'),
+    );
+    await tester.tap(find.widgetWithText(ActionChip, 'Ikhfa Syafawi'));
+    await _waitFor(tester, find.text('DECK TAJWID'));
+    expect(find.text('Ikhfa Syafawi'), findsWidgets);
+    await _wait(tester, 600);
+
+    await tester.tap(find.byTooltip('Kembali').last);
+    await _wait(tester, 900);
+    await tester.scrollUntilVisible(find.text('General · Pencarian'), 220);
+    await tester.ensureVisible(find.text('General · Pencarian'));
+    await _wait(tester, 250);
+    await tester.tap(find.text('General · Pencarian'));
+    await _waitFor(tester, find.text('GENERAL · PENCARIAN'));
+
+    await tester.enterText(find.byType(TextField), 'Masjid');
+    await _wait(tester, 800);
+    await tester.scrollUntilVisible(
+      find.text('Buka Deck Vocabulary'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('Buka Deck Vocabulary'));
+    await tester.pump();
+    await tester.tap(find.text('Buka Deck Vocabulary'));
+    await _waitFor(tester, find.text('DECK VOCABULARY'));
+    expect(find.text('Masjid'), findsWidgets);
+
+    await realAsync(tester, db.close);
+  });
 }
 
 Future<void> _wait(WidgetTester tester, [int milliseconds = 400]) async {

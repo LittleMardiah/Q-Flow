@@ -84,6 +84,10 @@ class TajwidPalette {
         return dark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
       case TajwidRule.ikhfa:
         return dark ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1);
+      case TajwidRule.izharHalqi:
+        return dark ? const Color(0xFFFDA4AF) : const Color(0xFF9F1239);
+      case TajwidRule.ikhfaSyafawi:
+        return dark ? const Color(0xFFBEF264) : const Color(0xFF4D7C0F);
       case TajwidRule.qalqalah:
         return dark ? const Color(0xFFFDA4AF) : const Color(0xFFBE123C);
       case TajwidRule.idgham:

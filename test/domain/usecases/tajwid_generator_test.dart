@@ -172,7 +172,13 @@ void main() {
 
     test('does not elongate a word-final mad before alif wasl', () {
       // "wa-idhal-qubur", bukan "wa-idhaa al-qubur": alef elided saat wasl.
-      expect(TajwidRuleEngine.generate('هَٰذَا ٱلَّذِي').isEmpty, isTrue);
+      // Fatha + alef superscript pada هَٰ tetap mad, tetapi alef akhir ذَا
+      // tidak boleh ditandai karena bertemu alif wasl.
+      final TajwidGeneratedVerse wasl = TajwidRuleEngine.generate(
+        'هَٰذَا ٱلَّذِي',
+      );
+      expect(wasl.markup, '[mad]هَٰ[/mad]ذَا ٱلَّذِي');
+      expect(wasl.markup, isNot(contains('ذَ[mad]ا[/mad] ٱل')));
       // Mad sebelum hamza awal kata = munfasil, bukan thabi'i.
       expect(
         TajwidRuleEngine.generate('أَنَا أُحۡيِۦ').laws,
@@ -186,17 +192,24 @@ void main() {
     });
 
     test('skips patterns that are not high confidence', () {
-      // Izhar: nun sukun bertemu ain.
-      expect(TajwidRuleEngine.generate('أَنۡعَمۡتَ').isEmpty, isTrue);
+      // Izhar halqi sekarang didukung secara eksplisit.
+      expect(
+        TajwidRuleEngine.generate('أَنۡعَمۡتَ').laws,
+        contains('Izhar Halqi'),
+      );
       // Mad di akhir ayat adalah mad aridh, bukan thabi i.
       expect(
         TajwidRuleEngine.generate('يَدۡعُو').laws,
         isNot(contains('Mad Thabi’i')),
       );
-      // Tanwin bertemu hamza bukan ikhfa/idgham.
+      // Tanwin bertemu hamza adalah izhar halqi, bukan ikhfa/idgham.
       expect(
         TajwidRuleEngine.generate('عَذَابٌ إِلَىٰ').laws,
         isNot(contains('Ikhfa')),
+      );
+      expect(
+        TajwidRuleEngine.generate('عَذَابٌ إِلَىٰ').laws,
+        contains('Izhar Halqi'),
       );
       // Nun + ya/waw lintas kata adalah idgham bighunnah, bukan
       // bilaghunnah; keduanya tidak boleh tertukar.
@@ -267,10 +280,10 @@ void main() {
       }
 
       expect(scanned, 6236);
-      // 2.274 ayat katalog yang punya pola + 3.892 kandidat generator.
-      // Sepuluh ayat katalog lama dianotasi manual tanpa pola mesin.
-      expect(withTags, 6166);
-      expect(scanned - withTags, 70);
+      // Aturan tambahan (izhar halqi, ikhfa syafawi, fatha + alef
+      // superscript) mengangkat cakupan generator dari 6.166 ke 6.184 ayat.
+      expect(withTags, 6186);
+      expect(scanned - withTags, 50);
       expect(
         seen,
         containsAll(<String>[
@@ -279,6 +292,8 @@ void main() {
           'Mad Badal',
           'Mad Munfasil',
           'Ikhfa',
+          'Izhar Halqi',
+          'Ikhfa Syafawi',
           'Ghunnah',
           'Idgham Bilaghunnah',
           'Idgham Bighunnah',
