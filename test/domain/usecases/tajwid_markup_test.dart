@@ -63,10 +63,10 @@ void main() {
   });
 
   test('catalog is curated, unique, and covers every supported law', () {
-    expect(TajwidCatalog.items.length, 6194);
+    expect(TajwidCatalog.items.length, 6198);
     expect(
       TajwidCatalog.items.map((TajwidItem item) => item.verseId).toSet(),
-      hasLength(6194),
+      hasLength(6198),
     );
     expect(
       TajwidCatalog.items
@@ -214,7 +214,7 @@ void main() {
     expect(TajwidCatalog.lawsForVerse('103:1'), <String>['Qalqalah']);
 
     // 100:5 kini aman dianotasi generator (qalqalah sad bersukun);
-    // 108:2 tetap bersih karena tidak punya pola yang didukung.
+    // 108:2 mendapat izhar halqi pada batch audit.
     final Set<String> annotated = TajwidCatalog.items
         .map((TajwidItem item) => item.verseId)
         .toSet();
@@ -306,8 +306,8 @@ void main() {
       tajwidGeneratedBatchMarkups.keys.toSet(),
     );
     expect(tajwidGeneratedBatchMarkups.keys.first, '82:4');
-    expect(TajwidCatalog.annotatedVerseIds, hasLength(6194));
-    expect(TajwidCatalog.items, hasLength(6194));
+    expect(TajwidCatalog.annotatedVerseIds, hasLength(6198));
+    expect(TajwidCatalog.items, hasLength(6198));
 
     // Sampel: mad lintas kata sebelum alif wasl tidak dipaksakan.
     expect(
@@ -494,7 +494,7 @@ void main() {
       }
     }
 
-    expect(TajwidCatalog.items, hasLength(6194));
+    expect(TajwidCatalog.items, hasLength(6198));
     for (final TajwidItem item in TajwidCatalog.items) {
       final String? arabic = arabicByVerse[item.verseId];
       expect(arabic, isNotNull, reason: '${item.verseId} harus ada di korpus.');

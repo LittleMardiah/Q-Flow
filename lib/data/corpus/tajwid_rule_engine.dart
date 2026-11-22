@@ -66,7 +66,13 @@ class TajwidRuleEngine {
   static const int _superscriptAlef = 0x0670;
   static const int _sukun = 0x0652;
   static const int _sukunUthmani = 0x06E1;
-  static const List<int> _tanwin = <int>[0x064B, 0x064C, 0x064D];
+  static const int _tanwinFathaUthmani = 0x0657;
+  static const List<int> _tanwin = <int>[
+    0x064B,
+    0x064C,
+    0x064D,
+    _tanwinFathaUthmani,
+  ];
 
   static const Set<int> _idghamLetters = <int>{0x0644, 0x0631}; // ل ر
   // Idgham bighunnah hanya berlaku lintas kata; dalam satu kata (دُنْيَا)
@@ -188,6 +194,9 @@ class TajwidRuleEngine {
       final _Cluster current = clusters[i];
       final _Cluster? previous = i > 0 ? clusters[i - 1] : null;
       final _Cluster? next = i + 1 < clusters.length ? clusters[i + 1] : null;
+      final _Cluster? nextNext = i + 2 < clusters.length
+          ? clusters[i + 2]
+          : null;
 
       // Ghunnah: nun/mim bertasydid.
       if ((current.letter == 0x0646 || current.letter == 0x0645) &&
@@ -206,24 +215,40 @@ class TajwidRuleEngine {
           !current.hasTanwin &&
           !current.hasShadda;
       final bool nunSource = bareNun || hasTanwin;
-      if (nunSource && next != null) {
-        final int start = hasTanwin && !current.hasSukun
-            ? current.firstTanwinIndex
-            : current.start;
-        final bool crossWord = next.start > current.end;
-        if (_iqlabLetters.contains(next.letter)) {
-          // Iqlab: nun sukun/tanwin bertemu ba, dengan ghunnah.
-          raw.add(_Span(start, next.end, 'iqlab', iqlab));
-        } else if (crossWord && _idghamBighunnahLetters.contains(next.letter)) {
-          // Lintas kata nun/tanwin bertemu ya/nun/mim/waw: lebur + dengung.
-          raw.add(_Span(start, next.end, 'idgham_bighunnah', idghamBighunnah));
-        } else if (_idghamLetters.contains(next.letter)) {
-          raw.add(_Span(start, next.end, 'idgham', idgham));
-        } else if (_izharHalqiLetters.contains(next.letter)) {
-          // Izhar halqi: nun sukun/tanwin bertemu salah satu huruf halqi.
-          raw.add(_Span(start, next.end, 'izhar_halqi', izharHalqi));
-        } else if (_ikhfaLetters.contains(next.letter)) {
-          raw.add(_Span(start, next.end, 'ikhfa', ikhfa));
+      if (nunSource) {
+        // Teks Utsmani menulis tanwin fatha + alif (مَٰ/مًا). Alif itu
+        // ortografis; huruf yang dibaca setelahnya adalah awal kata
+        // berikutnya. Gunakan kata berikutnya sebagai sasaran hanya bila
+        // alif benar-benar menempel pada tanwin dan kata berikutnya terpisah.
+        final _Cluster? target =
+            _tanwinAlifTarget(
+              current: current,
+              next: next,
+              nextNext: nextNext,
+            ) ??
+            next;
+        if (target != null) {
+          final int start = hasTanwin && !current.hasSukun
+              ? current.firstTanwinIndex
+              : current.start;
+          final bool crossWord = target.start > current.end;
+          if (_iqlabLetters.contains(target.letter)) {
+            // Iqlab: nun sukun/tanwin bertemu ba, dengan ghunnah.
+            raw.add(_Span(start, target.end, 'iqlab', iqlab));
+          } else if (crossWord &&
+              _idghamBighunnahLetters.contains(target.letter)) {
+            // Lintas kata nun/tanwin bertemu ya/nun/mim/waw: lebur + dengung.
+            raw.add(
+              _Span(start, target.end, 'idgham_bighunnah', idghamBighunnah),
+            );
+          } else if (_idghamLetters.contains(target.letter)) {
+            raw.add(_Span(start, target.end, 'idgham', idgham));
+          } else if (_izharHalqiLetters.contains(target.letter)) {
+            // Izhar halqi: nun sukun/tanwin bertemu salah satu huruf halqi.
+            raw.add(_Span(start, target.end, 'izhar_halqi', izharHalqi));
+          } else if (_ikhfaLetters.contains(target.letter)) {
+            raw.add(_Span(start, target.end, 'ikhfa', ikhfa));
+          }
         }
       }
 
@@ -491,6 +516,28 @@ class TajwidRuleEngine {
     return true;
   }
 
+  /// Sasaran setelah tanwin + alif ortografis pada kata yang sama.
+  ///
+  /// Hanya dipakai bila alif berada tepat setelah tanwin dan kata berikutnya
+  /// benar-benar terpisah oleh spasi. Ini mencegah alif wasl atau alif biasa
+  /// di tengah kata diperlakukan sebagai jembatan.
+  static _Cluster? _tanwinAlifTarget({
+    required _Cluster current,
+    required _Cluster? next,
+    required _Cluster? nextNext,
+  }) {
+    if (!current.hasTanwin || next == null || nextNext == null) {
+      return null;
+    }
+    if (next.letter != 0x0627 || next.start != current.end) {
+      return null;
+    }
+    if (nextNext.start <= next.end) {
+      return null;
+    }
+    return nextNext;
+  }
+
   static List<_Span> _resolveOverlaps(List<_Span> raw) {
     raw.sort((_Span a, _Span b) {
       final int byPriority = (_lawPriority[a.law] ?? 99).compareTo(
@@ -584,7 +631,10 @@ class _Cluster {
   int get firstTanwinIndex {
     for (int i = 0; i < marks.length; i++) {
       final int code = marks.codeUnitAt(i);
-      if (code == 0x064B || code == 0x064C || code == 0x064D) {
+      if (code == 0x064B ||
+          code == 0x064C ||
+          code == 0x064D ||
+          code == TajwidRuleEngine._tanwinFathaUthmani) {
         return start + 1 + i;
       }
     }

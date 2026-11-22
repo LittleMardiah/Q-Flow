@@ -178,6 +178,7 @@ class VocabularyItem {
     }
     return word.toLowerCase().contains(needle) ||
         arabic.contains(query.trim()) ||
+        exampleArabic.contains(query.trim()) ||
         exampleTranslation.toLowerCase().contains(needle);
   }
 }

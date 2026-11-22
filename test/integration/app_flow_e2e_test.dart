@@ -432,6 +432,52 @@ void main() {
 
     await realAsync(tester, db.close);
   });
+
+  testWidgets('General summary and Arabic example deep links work', (
+    WidgetTester tester,
+  ) async {
+    final Database db = await pumpApp(tester);
+
+    await openStudy(tester);
+    await tester.scrollUntilVisible(find.text('General · Pencarian'), 220);
+    await tester.ensureVisible(find.text('General · Pencarian'));
+    await _wait(tester, 250);
+    await tester.tap(find.text('General · Pencarian'));
+    await _waitFor(tester, find.text('GENERAL · PENCARIAN'));
+
+    // Kata kunci ringkasan hukum, bukan nama hukum literal.
+    await tester.enterText(find.byType(TextField), 'dengung');
+    await _wait(tester, 800);
+    await tester.ensureVisible(find.widgetWithText(ActionChip, 'Ghunnah'));
+    await tester.tap(find.widgetWithText(ActionChip, 'Ghunnah'));
+    await _waitFor(tester, find.text('DECK TAJWID'));
+    expect(find.text('Ghunnah'), findsWidgets);
+    await _wait(tester, 500);
+
+    await tester.tap(find.byTooltip('Kembali').last);
+    await _wait(tester, 900);
+    await tester.scrollUntilVisible(find.text('General · Pencarian'), 220);
+    await tester.ensureVisible(find.text('General · Pencarian'));
+    await _wait(tester, 250);
+    await tester.tap(find.text('General · Pencarian'));
+    await _waitFor(tester, find.text('GENERAL · PENCARIAN'));
+
+    // Contoh kalimat Arab Vocabulary ikut menjadi kunci pencarian.
+    await tester.enterText(find.byType(TextField), 'أَحْفَظُ');
+    await _wait(tester, 800);
+    await tester.scrollUntilVisible(
+      find.text('Buka Deck Vocabulary'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text('Buka Deck Vocabulary'));
+    await tester.pump();
+    await tester.tap(find.text('Buka Deck Vocabulary'));
+    await _waitFor(tester, find.text('DECK VOCABULARY'));
+    expect(find.text('Menghafal'), findsWidgets);
+
+    await realAsync(tester, db.close);
+  });
 }
 
 Future<void> _wait(WidgetTester tester, [int milliseconds = 400]) async {

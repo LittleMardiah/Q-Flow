@@ -5036,3 +5036,122 @@ PENGUATAN TAJWID, VOCABULARY, GENERAL SEARCH & AUDIT — 2026-11-22
 ==============================================================================
 AKHIR PENGUATAN TAJWID/VOCABULARY/GENERAL — 2026-11-22
 ==============================================================================
+
+==============================================================================
+AUDIT LANJUTAN: JEMBATAN TANWIN-ALIF, VOCABULARY 120 & GENERAL — 2026-11-22
+==============================================================================
+1. LINGKUP DAN BASELINE
+------------------------------------------------------------------------------
+        - Posisi awal: origin/main 22aa664, korpus 114 surah / 6.236 ayat /
+          30 juz, katalog 6.194 ayat (99,33%) pada 12 hukum, 42 ayat bersih,
+          Vocabulary 80 entri / 10 kategori, 422 test lulus.
+        - Fokus tahap: mengevaluasi 42 ayat bersih, memperkuat pemindaian
+          hukum baru, menambah 40 kosakata, memperluas pencocokan General,
+          serta menambah test unit/widget/E2E. TD-QF-005 tetap ditunda.
+        - Hasil akhir: 6.198 ayat beranotasi (99,39%), 38 ayat bersih,
+          120 kosakata, 428 test lulus. Tidak ada commit/push.
+
+2. TAJWID: EMPAT AYAT BARU DARI AUDIT 42 AYAT BERSIH
+------------------------------------------------------------------------------
+        - Seluruh 42 ayat bersih diperiksa ulang. Empat ayat memiliki pola
+          tanwin yang aman tetapi terlewat karena teks Utsmani menulis
+          tanwin + alif ortografis sebelum huruf sasaran:
+          * 77:6  عُذۡرًا أَوۡ        -> Izhar Halqi (tanwin + hamza)
+          * 80:28 وَعِنَبٗا وَقَضۡبٗا -> Idgham Bighunnah (tanwin + waw)
+          * 89:22 صَفّٗا صَفّٗا       -> Ikhfa (tanwin + sad)
+          * 93:8  عَآئِلٗا فَأَغۡنَىٰ -> Ikhfa (tanwin + fa)
+        - Perbaikan engine bersifat sempit: tanwin fatha Uthmani U+0657
+          diakui sebagai tanwin; alif hanya dijadikan jembatan bila menempel
+          pada tanwin, berada di kata yang sama, dan kata berikutnya terpisah
+          spasi. Alif wasl, alif biasa di tengah kata, dan akhir ayat tidak
+          dijadikan jembatan. Tidak ada pelonggaran aturan overlap.
+        - Batch 8 berisi 4 ayat unik. Validasi: 4/4 stripTags == arabic,
+          0 pergeseran, 0 duplikat, dan tidak menimpa batch 1-7.
+        - Katalog final: 6.198 item / 114 surah / 30 juz / 12 hukum;
+          6.198 / 6.236 = 99,39%; sisa 38 ayat bersih.
+          Hukum utama (total tepat 6.198):
+            Ghunnah 2.464, Mad Thabi'i 929, Mad Munfasil 753, Ikhfa 508,
+            Mad Badal 496, Idgham Bighunnah 459, Qalqalah 313, Iqlab 129,
+            Mad Lazim 105, Idgham Bilaghunnah 34, Izhar Halqi 7,
+            Ikhfa Syafawi 1.
+        - Generator korpus penuh kini melaporkan 6.190 ayat bertag / 46 ayat
+          bersih (sebelum 6.186 / 50). Delapan ayat kurasi tetap tidak dapat
+          diturunkan otomatis; katalog tetap sumber final.
+        - Palet, legenda, badge, prioritas overlap, toggle Deck Quran, dan
+          Mode Tes tidak berubah. Mode Tes tetap menyembunyikan warna,
+          ringkasan, catatan, dan legenda serta menghentikan audio.
+
+3. VOCABULARY: 80 -> 120 ENTRI
+------------------------------------------------------------------------------
+        - Batch 3 menambah 40 entri (vocab-81..vocab-120), empat per
+          kategori, sehingga seluruh 10 kategori diperkaya:
+            Kegiatan 9, Percakapan 9, Keluarga 9, Benda 9,
+            Ibadah 14, Waktu 14, Tempat 14, Sifat & Emosi 14,
+            Aktivitas 14, Alam 14.
+        - Contoh penambahan: Menghafal, Mengulang, Bertanya, Menjawab;
+          Selamat datang, Sampai jumpa, Tolong, Baiklah; Kakek, Nenek,
+          Saudara laki-laki/perempuan; Kursi, Jendela, Kunci, Tas; Tilawah,
+          Tahajud, I'tikaf, Jumat; Menit, Jam, Kemarin, Lusa; Rumah sakit,
+          Kantor pos, Halte bus, Toko; Berani, Pemalu, Gembira, Kecewa;
+          Memasak, Mencuci, Membersihkan, Mengunjungi; Sungai, Bunga, Awan,
+          Hutan.
+        - Setiap entri memiliki kata Arab berharakat, arti, contoh kalimat
+          Arab, dan terjemahan minimal tiga kata. Tidak ada id duplikat.
+        - VocabularyStudyFlow tetap menerima initialQuery, paginasi 4 kartu,
+          filter topik, dan latihan skor 1/3. Dengan 120 entri, halaman
+          default menjadi 30 halaman; kategori 9 entri menjadi 3 halaman.
+
+4. GENERAL SEARCH & INTEGRASI ANTAR-DECK
+------------------------------------------------------------------------------
+        - Pencocokan hukum Tajwid diperluas: kata kunci dapat mengenai nama
+          hukum atau ringkasan hukum. Hasil diberi prioritas exact match,
+          lalu nama hukum, lalu ringkasan; chip tetap membuka Deck Tajwid
+          dengan initialLaw.
+        - Pencocokan Vocabulary diperluas ke contoh kalimat Arab
+          (exampleArabic), selain kata Indonesia, kata Arab, dan terjemahan
+          contoh. General -> Vocabulary tetap membawa initialQuery.
+        - Paginasi 6 kartu, debounce 250 ms, Buka Ayat, Deck Murojaah,
+          initialVerseId, dan aksi Latih Tajwid Ayat Ini tetap berjalan.
+        - E2E baru memverifikasi dua jalur: kata kunci ringkasan "dengung"
+          -> chip Ghunnah -> Deck Tajwid, lalu contoh Arab "أَحْفَظُ" ->
+          Deck Vocabulary -> Menghafal.
+
+5. TEST BARU DAN VERIFIKASI
+------------------------------------------------------------------------------
+        - Test baru (6):
+          * tajwid_rules_extended_test.dart (+3): jembatan tanwin-alif,
+            penolakan alif di tengah kata, dan batch 8.
+          * general_deck_links_test.dart (+2): ringkasan hukum dan contoh
+            kalimat Arab Vocabulary.
+          * app_flow_e2e_test.dart (+1): General -> Tajwid (Ghunnah) dan
+            General -> Vocabulary (Menghafal) lewat kata kunci baru.
+        - Test lama diperbarui ke data baru: 6.194 -> 6.198, 42 -> 38,
+          80 -> 120, halaman 20 -> 30, kategori 5 -> 9, generator 6.186/50
+          -> 6.190/46. Tidak ada test yang dihapus, di-skip, atau dilemahkan.
+        - flutter test penuh: 428/428 pass, exit 0 (1m18s).
+        - flutter analyze: No issues found!, exit 0 (421,5 detik).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          130 file, 0 berubah (23,42 detik).
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan (TD-QF-025 PARTIAL).
+        - Snapshot UI: 26 file, 10.721 baris kode, 10.972 baris snapshot,
+          351.644 byte; 26/26 file diverifikasi verbatim.
+
+6. TITIK CERMAT
+------------------------------------------------------------------------------
+        - Jembatan tanwin-alif sengaja tidak melewati alif wasl; kasus seperti
+          tanwin + ٱل belum ditambahkan agar tidak salah memilih huruf sasaran.
+        - 38 ayat bersih masih memuat mad akhir ayat, maddah, tanwin di akhir
+          ayat, atau pola yang membutuhkan tinjauan manual. Jangan menambah
+          batch tanpa validasi stripTags dan review hukum.
+        - Vocabulary 120 entri tetap kurasi bertema; belum ada audio pelafalan
+          atau FSRS per kata.
+        - General Search belum menjadi indeks gabungan kartu/deck pengguna;
+          fokus tahap ini adalah ayat, hukum, dan kosakata.
+        - Benchmark masih host. FPS, memori, query p95, dan audio native wajib
+          diukur pada TD-QF-005.
+        - Snapshot UI adalah sumber verbatim, bukan screenshot visual.
+
+==============================================================================
+AKHIR AUDIT LANJUTAN TAJWID/VOCABULARY/GENERAL — 2026-11-22
+==============================================================================

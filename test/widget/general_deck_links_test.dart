@@ -56,6 +56,53 @@ void main() {
     expect(openedLaw, 'Ikhfa Syafawi');
   });
 
+  testWidgets('Tajwid summary keyword exposes the matching law', (
+    WidgetTester tester,
+  ) async {
+    String? openedLaw;
+    await pumpSearch(
+      tester,
+      onLaw: (String law) => openedLaw = law,
+      onVerse: (_) {},
+      onVocabulary: (_) {},
+    );
+
+    await tester.enterText(find.byType(TextField), 'dengung');
+    await tester.pumpAndSettle();
+
+    expect(find.text('LANJUTKAN KE DECK LAIN'), findsOneWidget);
+    await tester.ensureVisible(find.widgetWithText(ActionChip, 'Ghunnah'));
+    await tester.tap(find.widgetWithText(ActionChip, 'Ghunnah'));
+    await tester.pumpAndSettle();
+
+    expect(openedLaw, 'Ghunnah');
+  });
+
+  testWidgets('Vocabulary example Arabic is searchable from General', (
+    WidgetTester tester,
+  ) async {
+    String? openedQuery;
+    await pumpSearch(
+      tester,
+      onLaw: (_) {},
+      onVerse: (_) {},
+      onVocabulary: (String query) => openedQuery = query,
+    );
+
+    await tester.enterText(find.byType(TextField), 'أَحْفَظُ');
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.widgetWithText(ListTile, 'Menghafal'),
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.widgetWithText(ListTile, 'Menghafal'));
+    await tester.pumpAndSettle();
+
+    expect(openedQuery, 'Menghafal');
+  });
+
   testWidgets('matching Vocabulary entry opens the deck with its word', (
     WidgetTester tester,
   ) async {

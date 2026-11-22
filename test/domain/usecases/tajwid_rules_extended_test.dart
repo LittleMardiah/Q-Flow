@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:q_flow/data/corpus/tajwid_catalog.dart';
 import 'package:q_flow/data/corpus/tajwid_generated_batch_7.dart';
+import 'package:q_flow/data/corpus/tajwid_generated_batch_8.dart';
 import 'package:q_flow/data/corpus/tajwid_rule_engine.dart';
 import 'package:q_flow/domain/entities/qflow_content.dart';
 
@@ -128,8 +129,8 @@ void main() {
       tajwidGeneratedBatch7Markups.keys.toSet(),
       tajwidGeneratedBatch7PrimaryLaw.keys.toSet(),
     );
-    expect(TajwidCatalog.items, hasLength(6194));
-    expect(TajwidCatalog.annotatedVerseIds, hasLength(6194));
+    expect(TajwidCatalog.items, hasLength(6198));
+    expect(TajwidCatalog.annotatedVerseIds, hasLength(6198));
     expect(TajwidCatalog.lawsForVerse('108:2'), <String>['Izhar Halqi']);
     expect(TajwidCatalog.lawsForVerse('88:22'), <String>['Ikhfa Syafawi']);
     expect(TajwidCatalog.lawsForVerse('78:29'), <String>[
@@ -145,5 +146,47 @@ void main() {
       ),
       isTrue,
     );
+  });
+
+  group('Tanwin + alif orthographic bridge', () {
+    test('uses the next word as target after tanwin and silent alif', () {
+      for (final MapEntry<String, String> entry in <String, String>{
+        'عُذۡرًا أَوۡ': 'Izhar Halqi',
+        'عِنَبٗا وَ': 'Idgham Bighunnah',
+        'صَفّٗا صَ': 'Ikhfa',
+        'عَآئِلٗا فَ': 'Ikhfa',
+      }.entries) {
+        final TajwidGeneratedVerse result = TajwidRuleEngine.generate(
+          entry.key,
+        );
+        expect(result.laws, contains(entry.value), reason: entry.key);
+        expect(
+          TajwidRuleEngine.stripTags(result.markup),
+          entry.key,
+          reason: entry.key,
+        );
+      }
+    });
+
+    test('does not bridge when the alif is followed inside the same word', () {
+      final TajwidGeneratedVerse result = TajwidRuleEngine.generate('عَذَابًا');
+      expect(result.markup, isNot(contains('[izhar_halqi]')));
+      expect(result.markup, isNot(contains('[ikhfa]')));
+    });
+  });
+
+  test('batch 8 adds four bridge verses without duplicate ids', () {
+    expect(tajwidGeneratedBatch8Markups, hasLength(4));
+    expect(tajwidGeneratedBatch8PrimaryLaw, hasLength(4));
+    expect(
+      tajwidGeneratedBatch8Markups.keys.toSet(),
+      tajwidGeneratedBatch8PrimaryLaw.keys.toSet(),
+    );
+    expect(TajwidCatalog.items, hasLength(6198));
+    expect(TajwidCatalog.annotatedVerseIds, hasLength(6198));
+    expect(TajwidCatalog.lawsForVerse('77:6'), <String>['Izhar Halqi']);
+    expect(TajwidCatalog.lawsForVerse('80:28'), <String>['Idgham Bighunnah']);
+    expect(TajwidCatalog.lawsForVerse('89:22'), <String>['Ikhfa']);
+    expect(TajwidCatalog.lawsForVerse('93:8'), <String>['Ikhfa']);
   });
 }

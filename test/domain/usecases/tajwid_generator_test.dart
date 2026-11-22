@@ -281,9 +281,10 @@ void main() {
 
       expect(scanned, 6236);
       // Aturan tambahan (izhar halqi, ikhfa syafawi, fatha + alef
-      // superscript) mengangkat cakupan generator dari 6.166 ke 6.184 ayat.
-      expect(withTags, 6186);
-      expect(scanned - withTags, 50);
+      // superscript, dan jembatan tanwin-alif) mengangkat cakupan
+      // generator menjadi 6.190 ayat.
+      expect(withTags, 6190);
+      expect(scanned - withTags, 46);
       expect(
         seen,
         containsAll(<String>[

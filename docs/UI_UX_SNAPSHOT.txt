@@ -3,12 +3,13 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-22, penguatan tajwid/vocabulary/General: korpus
-           114 surah / 6.236 ayat / 30 juz, anotasi tervalidasi 6.194 ayat /
-           114 surah / 12 hukum (42 ayat bersih), 80 kosakata pada 10 topik,
-           pencarian General dengan paginasi + deep-link ke Deck Tajwid dan
-           Vocabulary, serta audio Qari yang berhenti saat tab nonaktif.
-           Snapshot sumber verbatim, bukan screenshot visual.
+Snapshot : 2026-11-22, audit lanjutan tajwid/vocabulary/General: korpus
+           114 surah / 6.236 ayat / 30 juz, anotasi tervalidasi 6.198 ayat /
+           114 surah / 12 hukum (38 ayat bersih), 120 kosakata pada 10 topik,
+           pencarian General yang mencocokkan nama/ringkasan hukum dan contoh
+           kalimat Arab Vocabulary, deep-link antar-deck, serta audio Qari
+           yang berhenti saat tab nonaktif. Snapshot sumber verbatim, bukan
+           screenshot visual.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
            tanpa ringkasan dan tanpa perubahan kode. File hanya dipisahkan
            oleh header penanda.
@@ -25,7 +26,7 @@ DAFTAR ISI (path + jumlah baris)
  8. lib/presentation/pages/settings_screen.dart                 1056 baris
  9. lib/presentation/pages/splash_screen.dart                   168 baris
 10. lib/presentation/pages/stats_screen.dart                    1248 baris
-11. lib/presentation/pages/study/general_search_flow.dart       625 baris
+11. lib/presentation/pages/study/general_search_flow.dart       641 baris
 12. lib/presentation/pages/study/quran_study_flow.dart          878 baris
 13. lib/presentation/pages/study/study_screen.dart              569 baris
 14. lib/presentation/pages/study/tajwid_study_flow.dart         771 baris
@@ -42,7 +43,7 @@ DAFTAR ISI (path + jumlah baris)
 25. lib/presentation/widgets/study_flow_header.dart             54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart    109 baris
 ------------------------------------------------------------------------------
-TOTAL: 26 file, 10705 baris kode; 10952 baris snapshot, 350683 byte.
+TOTAL: 26 file, 10721 baris kode; 10972 baris snapshot, 351644 byte.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -68,11 +69,11 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    ├─ audio Qari per ayat: Dengar Qari / Hentikan / Lanjutkan /
   │     │    │  Putar Ulang / Audio Belum Ada; stop saat ayat berganti
   │     │    └─ evaluasi 1/2/3 → study_sessions
-  │     ├─ Vocabulary (80 kata / 10 topik; initialQuery dari General)
+  │     ├─ Vocabulary (120 kata / 10 topik; initialQuery dari General)
   │     │    ├─ filter topik + live search per huruf
   │     │    ├─ paginasi 4 kartu, arti + contoh kalimat
   │     │    └─ latih kata → skor 1/3 → study_sessions
-  │     ├─ Tajwid (6.194 ayat / 114 surah / 12 hukum; 42 ayat tanpa pola)
+  │     ├─ Tajwid (6.198 ayat / 114 surah / 12 hukum; 38 ayat tanpa pola)
   │     │    ├─ pilih Juz yang memiliki anotasi + Surah teranotasi
   │     │    ├─ Jalur A pilih ayat / Jalur B pilih hukum lalu saring ayat
   │     │    ├─ ayat multi-hukum muncul di setiap hukum yang dimilikinya
@@ -82,6 +83,7 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    └─ audio Qari (satu service dengan Deck Quran) + rekam uji lokal
   │     └─ General · Pencarian korpus penuh
   │          ├─ cari kata Indonesia/Arab, highlight bold, paginasi 6
+  │          ├─ cocokkan nama/ringkasan hukum + contoh kalimat Arab Vocabulary
   │          ├─ buka ayat dari surah/juz mana pun + audio + warna Tajwid
   │          ├─ jadikan deck murojaah → aksi Buka Deck Quran
   │          └─ Lanjutkan ke Deck Lain: chip hukum, kata Vocabulary,
@@ -100,22 +102,24 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
 TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
 ------------------------------------------------------------------------------
 - Korpus Quran sudah penuh 114 surah / 6.236 ayat / 30 juz. Vocabulary
-  kini 80 kata pada 10 topik (Ibadah, Waktu, Tempat, Sifat & Emosi,
+  kini 120 kata pada 10 topik (Ibadah, Waktu, Tempat, Sifat & Emosi,
   Aktivitas, Alam, serta lima topik lama); tetap kurasi, bukan korpus
   leksikal besar.
-- TD-QF-029 PARTIAL: 6.194 ayat unik / 114 surah / 12 hukum memiliki
+- TD-QF-029 PARTIAL: 6.198 ayat unik / 114 surah / 12 hukum memiliki
   anotasi tervalidasi (batch manual Az-Zalzalah sampai An-Nas, batch
   generator An-Naba 1-40 sampai Al-Infitar 1-3, batch 82:4-5:84, batch
   5:85-14:3, batch 14:4-23:85, batch 23:86-36:53, batch terakhir
-  36:54-87:10, serta batch audit 18 ayat), termasuk indeks multi-hukum
-  dan seluruh 12 hukum yang didukung. Batch audit menambah Izhar Halqi
-  dan Ikhfa Syafawi serta 12 mad fatha + alef superscript. 42 ayat tanpa
-  pola aman tampil bersih tanpa warna; tidak ada klaim tajwid penuh 6.236
-  ayat. Audit tidak menemukan false positive pada sampel Mad Lazim,
-  Idgham Bilaghunnah, dan ayat multi-hukum. Deep-link General -> Tajwid
-  memakai initialLaw/initialVerseId; General -> Vocabulary memakai
-  initialQuery. Memuat katalog memakai satu query massal sehingga layar
-  Tajwid tetap responsif.
+  36:54-87:10, batch audit 18 ayat, serta batch jembatan tanwin-alif 4
+  ayat), termasuk indeks multi-hukum dan seluruh 12 hukum yang didukung.
+  Batch audit menambah Izhar Halqi dan Ikhfa Syafawi serta 12 mad fatha +
+  alef superscript; batch jembatan menambah Izhar Halqi, Idgham Bighunnah,
+  dan dua Ikhfa. 38 ayat tanpa pola aman tampil bersih tanpa warna; tidak
+  ada klaim tajwid penuh 6.236 ayat. Audit tidak menemukan false positive
+  pada sampel Mad Lazim, Idgham Bilaghunnah, dan ayat multi-hukum.
+  Deep-link General -> Tajwid memakai initialLaw/initialVerseId;
+  General -> Vocabulary memakai initialQuery. Pencarian General juga
+  mencocokkan ringkasan hukum dan contoh kalimat Arab Vocabulary. Memuat
+  katalog memakai satu query massal sehingga layar Tajwid tetap responsif.
 - TD-QF-025 PARTIAL: service playback, manifest `surah:ayah`, cache lokal,
   lifecycle/race, validasi aset, dan status jujur sudah teruji. Namun
   manifest audio sengaja kosong—belum ada rekaman Qari berlisensi. UI
@@ -5420,7 +5424,7 @@ class _StreakMetricCard extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/stats_screen.dart =====
 ==============================================================================
-===== FILE: lib/presentation/pages/study/general_search_flow.dart (625 baris) =====
+===== FILE: lib/presentation/pages/study/general_search_flow.dart (641 baris) =====
 ==============================================================================
 import 'dart:async';
 
@@ -5680,10 +5684,26 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
       return const <String>[];
     }
     final String lower = needle.toLowerCase();
-    return TajwidCatalog.laws
-        .where((String law) => law.toLowerCase().contains(lower))
-        .toList()
-      ..sort();
+    final List<String> matches = TajwidCatalog.laws.where((String law) {
+      final String summary = TajwidCatalog.summaryFor(law)?.toLowerCase() ?? '';
+      return law.toLowerCase().contains(lower) || summary.contains(lower);
+    }).toList();
+    matches.sort((String a, String b) {
+      final String aLower = a.toLowerCase();
+      final String bLower = b.toLowerCase();
+      final bool aExact = aLower == lower;
+      final bool bExact = bLower == lower;
+      if (aExact != bExact) {
+        return aExact ? -1 : 1;
+      }
+      final bool aName = aLower.contains(lower);
+      final bool bName = bLower.contains(lower);
+      if (aName != bName) {
+        return aName ? -1 : 1;
+      }
+      return a.compareTo(b);
+    });
+    return matches;
   }
 
   List<VocabularyItem> _vocabularyMatches(String needle) {

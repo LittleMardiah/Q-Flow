@@ -256,10 +256,26 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
       return const <String>[];
     }
     final String lower = needle.toLowerCase();
-    return TajwidCatalog.laws
-        .where((String law) => law.toLowerCase().contains(lower))
-        .toList()
-      ..sort();
+    final List<String> matches = TajwidCatalog.laws.where((String law) {
+      final String summary = TajwidCatalog.summaryFor(law)?.toLowerCase() ?? '';
+      return law.toLowerCase().contains(lower) || summary.contains(lower);
+    }).toList();
+    matches.sort((String a, String b) {
+      final String aLower = a.toLowerCase();
+      final String bLower = b.toLowerCase();
+      final bool aExact = aLower == lower;
+      final bool bExact = bLower == lower;
+      if (aExact != bExact) {
+        return aExact ? -1 : 1;
+      }
+      final bool aName = aLower.contains(lower);
+      final bool bName = bLower.contains(lower);
+      if (aName != bName) {
+        return aName ? -1 : 1;
+      }
+      return a.compareTo(b);
+    });
+    return matches;
   }
 
   List<VocabularyItem> _vocabularyMatches(String needle) {

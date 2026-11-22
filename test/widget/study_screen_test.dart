@@ -105,10 +105,10 @@ void main() {
       250,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.textContaining('Hal 1 / 20 · 80 kata'), findsOneWidget);
+    expect(find.textContaining('Hal 1 / 30 · 120 kata'), findsOneWidget);
     await tester.tap(find.text('Berikutnya'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Hal 2 / 20'), findsOneWidget);
+    expect(find.textContaining('Hal 2 / 30'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('Keluarga'),
@@ -123,7 +123,7 @@ void main() {
       250,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.textContaining('Hal 1 / 2 · 5 kata'), findsOneWidget);
+    expect(find.textContaining('Hal 1 / 3 · 9 kata'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('Berikutnya'),
@@ -132,7 +132,7 @@ void main() {
     );
     await tester.tap(find.text('Berikutnya'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Hal 2 / 2'), findsOneWidget);
+    expect(find.textContaining('Hal 2 / 3'), findsOneWidget);
     expect(find.text('Keluarga'), findsWidgets);
   });
 

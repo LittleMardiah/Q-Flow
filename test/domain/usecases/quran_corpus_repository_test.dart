@@ -76,7 +76,7 @@ void main() {
     final repo = QuranCorpusRepository(db: db);
     await repo.initialize();
 
-    expect(TajwidCatalog.items, hasLength(6194));
+    expect(TajwidCatalog.items, hasLength(6198));
     final Set<int> juzs = <int>{};
     final Set<int> surahNumbers = <int>{};
     for (final TajwidItem item in TajwidCatalog.items) {
