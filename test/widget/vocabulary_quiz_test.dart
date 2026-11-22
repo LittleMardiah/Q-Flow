@@ -1,0 +1,155 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:q_flow/data/corpus/qflow_corpus.dart';
+import 'package:q_flow/domain/entities/qflow_content.dart';
+import 'package:q_flow/domain/entities/settings_model.dart';
+import 'package:q_flow/presentation/pages/study/vocabulary_study_flow.dart';
+import 'package:q_flow/presentation/theme/qflow_theme.dart';
+
+void main() {
+  Future<int Function()> pumpFlow(WidgetTester tester) async {
+    int progressCalls = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: QFlowTheme.light,
+        home: Scaffold(
+          body: VocabularyStudyFlow(
+            settings: const SettingsModel(),
+            repository: null,
+            onBack: () {},
+            onProgressChanged: () => progressCalls++,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return () => progressCalls;
+  }
+
+  Future<void> revealAndTap(WidgetTester tester, Finder target) async {
+    if (target.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        target,
+        260,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> startQuiz(WidgetTester tester) async {
+    await revealAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('quiz-start')),
+    );
+    expect(find.byKey(const ValueKey<String>('quiz-prompt')), findsOneWidget);
+  }
+
+  VocabularyItem currentTarget(WidgetTester tester) {
+    final Text prompt = tester.widget<Text>(
+      find.byKey(const ValueKey<String>('quiz-prompt')),
+    );
+    return QFlowCorpus.vocabulary.firstWhere(
+      (VocabularyItem item) => item.arabic == prompt.data,
+    );
+  }
+
+  Future<void> answerCorrect(WidgetTester tester) async {
+    final VocabularyItem item = currentTarget(tester);
+    await revealAndTap(
+      tester,
+      find.byKey(ValueKey<String>('quiz-option-${item.id}')),
+    );
+    expect(find.text('Benar — ${item.word}'), findsOneWidget);
+  }
+
+  Future<void> next(WidgetTester tester) async {
+    await revealAndTap(tester, find.byKey(const ValueKey<String>('quiz-next')));
+  }
+
+  testWidgets('quiz completes eight questions and records progress once', (
+    WidgetTester tester,
+  ) async {
+    final int Function() progressCalls = await pumpFlow(tester);
+    await startQuiz(tester);
+
+    expect(find.textContaining('Soal 1 / 8'), findsOneWidget);
+    for (int i = 1; i <= 8; i++) {
+      expect(find.textContaining('Soal $i / 8'), findsOneWidget);
+      await answerCorrect(tester);
+      await next(tester);
+    }
+
+    expect(find.text('8 dari 8 benar'), findsOneWidget);
+    expect(find.textContaining('0 kata perlu diulang'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('quiz-restart')), findsOneWidget);
+    expect(progressCalls(), 1);
+
+    await revealAndTap(tester, find.byKey(const ValueKey<String>('quiz-exit')));
+
+    expect(find.text('Kosakata Bahasa Arab'), findsOneWidget);
+    expect(find.text('Mulai latihan'), findsOneWidget);
+  });
+
+  testWidgets('wrong answer can be retried without losing score context', (
+    WidgetTester tester,
+  ) async {
+    final int Function() progressCalls = await pumpFlow(tester);
+    await startQuiz(tester);
+
+    final VocabularyItem missed = currentTarget(tester);
+    final Finder options = find.byWidgetPredicate(
+      (Widget widget) =>
+          widget is OutlinedButton &&
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith('quiz-option-'),
+    );
+    final Key correctKey = ValueKey<String>('quiz-option-${missed.id}');
+    final List<Key> keys = tester
+        .widgetList<OutlinedButton>(options)
+        .map((OutlinedButton button) => button.key!)
+        .toList();
+    expect(keys, hasLength(4));
+    final Key wrongKey = keys.firstWhere((Key key) => key != correctKey);
+    await revealAndTap(tester, find.byKey(wrongKey));
+    expect(find.text('Belum tepat — arti: ${missed.word}'), findsOneWidget);
+
+    await next(tester);
+    for (int i = 2; i <= 8; i++) {
+      await answerCorrect(tester);
+      await next(tester);
+    }
+
+    expect(find.text('7 dari 8 benar'), findsOneWidget);
+    expect(find.textContaining('1 kata perlu diulang'), findsOneWidget);
+    await revealAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('quiz-retry-missed')),
+    );
+
+    expect(find.textContaining('Soal 1 / 1'), findsOneWidget);
+    expect(currentTarget(tester).id, missed.id);
+    await answerCorrect(tester);
+    await next(tester);
+
+    expect(find.text('1 dari 1 benar'), findsOneWidget);
+    expect(find.textContaining('0 kata perlu diulang'), findsOneWidget);
+    expect(progressCalls(), 2);
+  });
+
+  testWidgets('quiz obeys the active search filter', (
+    WidgetTester tester,
+  ) async {
+    await pumpFlow(tester);
+    await tester.enterText(find.byType(TextField), 'keluarga');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Hal 1 / 1 · 1 kata'), findsOneWidget);
+
+    await startQuiz(tester);
+    expect(find.textContaining('Soal 1 / 1'), findsOneWidget);
+    expect(currentTarget(tester).word, 'Keluarga');
+  });
+}

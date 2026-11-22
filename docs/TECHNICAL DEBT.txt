@@ -2,14 +2,14 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-22 (Audit lanjutan tajwid/vocabulary/General)
+Update  : 2026-11-22 (Latihan kosakata, validator audio, uji skala)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-11-21)
+RINGKASAN STATUS KANONIK (per 2026-11-22)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -25,11 +25,13 @@ RINGKASAN STATUS KANONIK (per 2026-11-21)
   022 RETIRED (duplikat TD-QF-012, tidak dipakai)
   023 OPEN (FSRS heuristik)
   024 OPEN (import deck via paste)
-  025 PARTIAL (infrastruktur siap, 0 aset audio)
+  025 PARTIAL (validasi diperkuat, 0 aset audio)
   026 OPEN (normalisasi Arab)
   027 OPEN (i18n UI)
   028 RESOLVED (2026-11-21, korpus penuh)
   029 PARTIAL (6.198/6.236 ayat, 12 hukum)
+  030 CLOSED (hafalan + catatan lokal)  031 CLOSED (200 akar kata)
+  032 OPEN (statistik Study dibatasi 500 sesi terakhir)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -261,8 +263,8 @@ TD-QF-025 | Repo belum menyertakan berkas murottal Qari berlisensi. Jalur
           khusus; audio hanya diputar bila berkas benar-benar ada.
           Dampak: pada instalasi bersih tombol menampilkan “Audio Belum Ada”;
           fitur murottal belum dapat dipakai sampai berkas berlisensi diisi.
-          Status : PARTIAL (2026-11-21) — kode/loader/playback selesai;
-          aset audio nyata dan uji perangkat T3 masih terbuka.
+          Status : PARTIAL (2026-11-22) — kode/loader/playback/validasi
+          selesai; aset audio nyata dan uji perangkat T3 masih terbuka.
           Catatan 2026-11-21: lib/data/audio/ menyediakan QariAudioCatalog
           (manifest `surah:ayah`, path traversal ditolak), QariLocalAudioStore
           (cek cache + salin aset ke qari_audio/<qariId>/<surah>_<ayah>.<ext>),
@@ -292,6 +294,20 @@ TD-QF-025 | Repo belum menyertakan berkas murottal Qari berlisensi. Jalur
           363 test lulus. Audit E2E 2026-11-22 menambah verifikasi bahwa
           playback berhenti saat tab Study nonaktif (TickerMode), saat skor
           Quran, dan saat Mode Tes Tajwid; suite penuh menjadi 401/401 pass.
+          Verifikasi 2026-11-22: aturan validator dipindah ke library
+          tool/qari_audio_validator.dart agar dapat diuji tanpa menjalankan
+          proses CLI. Enam test baru memakai salinan sementara WAV senyap
+          berlisensi CC0 (test/fixtures/audio/README.md) dan memastikan:
+          manifest + lisensi/source valid diterima; lisensi/source hilang,
+          kunci di luar korpus, path traversal, ekstensi tak didukung, dan
+          berkas hilang ditolak; path duplikat ditolak; berkas tak terdaftar
+          diberi peringatan; manifest kosong valid sebagai kondisi
+          infrastruktur tetapi gagal dengan --require-audio; korpus nyata
+          114 surah / 6.236 ayat termuat; manifest bawaan tetap valid dengan
+          0 audio. `dart run tool/validate_qari_audio.dart` exit 0. Playback
+          play/pause/resume/replay/stop/error/fallback tetap dicakup test
+          service dan widget lama. Tidak ada klaim audio penuh: 0 rekaman
+          berlisensi masih menjadi blocker konten.
           Sisa pekerjaan konten: isi berkas Qari berlisensi + uji playback
           native di perangkat fisik (TD-QF-005).
 
@@ -455,6 +471,22 @@ TD-QF-031 | Akar kata (VocabularyItem.root) kini terisi untuk seluruh 200
           otomatis. UI belum punya filter akar khusus atau daftar kata
           turunan, dan belum ada audio pelafalan/FSRS per kata.
 
+TD-QF-032 | StudyProgressStats mengambil maksimal 500 sesi terakhir dari
+          study_sessions (LIMIT 500), lalu menghitung total, retensi, hari
+          aktif, dan item lemah dari sampel itu. Latihan kosakata menulis satu
+          baris per jawaban (8 baris per sesi kuis), sehingga batas ini dapat
+          tercapai setelah sekitar 62 kuis penuh pada instalasi yang sama.
+          Dampak: setelah 500 baris, "total sesi" di hub/Statistics berhenti
+          bertambah dan retensi adalah retensi sampel 500 terbaru, bukan
+          sepanjang riwayat. UI hub sudah menyebut "Retensi sampel", tetapi
+          batas 500 belum dijelaskan ke pengguna.
+          Status : OPEN (kapasitas V1; perlu rollup/paginasi saat riwayat besar).
+          Bukti 2026-11-22: benchmark 5.000 baris sintetis (test/performance/
+          study_scale_benchmark_test.dart) melaporkan getStats p95 32,83–49,63
+          ms di host, recent8 p95 5,39 ms, total yang dilaporkan 500. Query tetap
+          cepat/terbatas, tetapi angka all-time memang tidak lengkap. Jangan
+          mengklaim statistik all-time sampai agregasi SQL/rollup ditambahkan.
+
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
 ==============================================================================
@@ -566,6 +598,17 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
   - Snapshot UI        : 26 file presentasi, 11.065 baris kode,
                           11.371 baris snapshot, 366.809 byte;
                           26/26 file terverifikasi verbatim.
+  - Latihan kosakata + : flutter analyze = No issues found! (373,5 detik);
+    audit audio/skala    flutter test = 471/471 pass (2m03s); kuis pilihan
+                          ganda 8 soal/4 opsi + retry kata salah; validator
+                          audio diekstrak ke library + 6 test fixture CC0;
+                          5.000 sesi: getStats p95 32,83–49,63 ms,
+                          recent8 p95 5,39 ms, laporan dibatasi 500
+                          (TD-QF-032 OPEN); render hub 500 sesi tetap 3 item
+                          lemah. Snapshot final: 11.946 baris kode /
+                          12.283 baris snapshot / 396.951 byte, 26/26
+                          verbatim. 0 berkas audio berlisensi (TD-QF-025
+                          PARTIAL); validator exit 0.
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.
   - Perangkat T3      : BELUM diuji (TD-QF-005 tetap OPEN).
@@ -575,7 +618,7 @@ CHECKLIST RINGKAS UJI T3 (TD-QF-005) — BELUM DIJALANKAN
 ==============================================================================
   Prasyarat: build release WSL, perangkat T3 (Redmi 9 / setara), adb terhubung,
   data app direset hanya bila skenario fresh-install diperlukan.
-  1. Baseline: flutter analyze + flutter test (363/363) + benchmark host;
+  1. Baseline: flutter analyze + flutter test (471/471) + benchmark host;
      catat commit/versi Flutter. Angka host bukan angka perangkat.
   2. Install release, ukur cold start 3x (target <3 s), onboarding tanpa
      crash/ANR; cek log tier + PRAGMA integrity_check.

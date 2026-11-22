@@ -42,7 +42,7 @@ void main() {
           ),
         ),
       ),
-      dwell: const Duration(milliseconds: 800),
+      dwell: const Duration(milliseconds: 1800),
     );
 
     expect(find.textContaining('Al-Fatihah : 1'), findsWidgets);
@@ -110,7 +110,7 @@ void main() {
           ),
         ),
       ),
-      dwell: const Duration(milliseconds: 800),
+      dwell: const Duration(milliseconds: 1800),
     );
 
     await tester.tap(find.byType(DropdownButton<String>).first);

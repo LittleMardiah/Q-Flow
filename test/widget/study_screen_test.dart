@@ -91,7 +91,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Keluarga'), findsWidgets);
-    expect(find.textContaining('1 kata'), findsOneWidget);
+    expect(find.textContaining('Hal 1 / 1 · 1 kata'), findsOneWidget);
     expect(find.text('Ayah'), findsNothing);
   });
 

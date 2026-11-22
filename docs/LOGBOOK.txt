@@ -5479,3 +5479,127 @@ RINGKASAN
 ==============================================================================
 AKHIR PENUTUPAN TD-QF-030 / TD-QF-031 + UX MUROJAAH — 2026-11-22
 ==============================================================================
+
+==============================================================================
+LATIHAN KOSAKATA AKTIF + AUDIT AUDIO/SKALA — 2026-11-22
+==============================================================================
+
+RINGKASAN
+------------------------------------------------------------------------------
+        Tahap ini menambah latihan uji ingatan di Deck Vocabulary yang langsung
+        menyimpan hasil ke progres Study, memperkuat validasi alur audio Qari
+        tanpa mengklaim aset yang belum ada, dan mengukur batas query/render
+        pada data besar. Skema V001, korpus 6.236 ayat, 12 hukum Tajwid, Backup
+        v2, serta lifecycle audio tidak diubah. TD-QF-005 tetap ditunda; angka
+        performa di bawah adalah host, bukan perangkat T3.
+
+1. LATIHAN UJI INGATAN KOSAKATA
+------------------------------------------------------------------------------
+        - lib/domain/services/vocabulary_quiz.dart: VocabularyQuizSession
+          membangun maksimal 8 soal dari target yang sedang difilter. Setiap
+          soal berisi 4 opsi unik: arti target + 3 pengecoh dari kategori yang
+          sama, dengan fallback ke seluruh korpus bila kategori kurang. Random
+          dapat diinjeksi agar test deterministik. Sesi menyimpan indeks,
+          jumlah benar, daftar kata salah, menolak jawaban ganda, dan
+          menyediakan restartMissed() yang hanya mengulang kata salah.
+        - UI Vocabulary: kartu “Uji ingatan dengan pilihan ganda” + tombol
+          “Mulai latihan” mengikuti kategori/pencarian aktif. Layar latihan
+          menampilkan progres soal, skor benar, kata Arab prompt, empat opsi,
+          umpan balik benar/salah, akar kata, dan contoh kalimat. Ringkasan
+          menampilkan skor, daftar fokus ulang, tombol ulangi kata salah, dan
+          Selesai. Scroll kembali ke atas setiap ganti soal.
+        - Setiap jawaban menulis satu baris study_sessions (kind=vocabulary,
+          content_key=id kata, skor 3 bila benar / 1 bila salah). Progres
+          di-refresh sekali saat latihan selesai atau keluar, bukan per soal.
+          Tombol Lanjut ditahan selama penyimpanan agar tidak ada skor hilang
+          atau ganda. Kata salah yang diulang dan dijawab benar memperbarui
+          evaluasi terbaru sehingga keluar dari daftar perlu diulang.
+
+2. KESIAPAN AUDIO QARI (TD-QF-025)
+------------------------------------------------------------------------------
+        - Aturan validator dipindah dari CLI ke library
+          tool/qari_audio_validator.dart. CLI validate_qari_audio.dart tetap
+          memakai output/exit code lama dan kini menjadi pembungkus tipis.
+        - Library memvalidasi format/versi manifest, nama/ID Qari, files,
+          lisensi + source wajib saat ada audio, kunci surah:ayah terhadap
+          korpus, path relatif aman, ekstensi yang didukung, duplikasi path,
+          keberadaan berkas, dan berkas tak terdaftar (peringatan).
+          loadQuranAyahCounts() membaca korpus aktif.
+        - Enam test baru memakai salinan sementara WAV senyap fixture
+          test/fixtures/audio/silence_0.2s.wav (lisensi CC0, bukan murottal;
+          didokumentasikan di test/fixtures/audio/README.md). Test mencakup
+          manifest berlisensi valid, lisensi/source hilang, kunci di luar
+          korpus, traversal, ekstensi salah, berkas hilang, path duplikat,
+          berkas tak terdaftar, manifest kosong vs --require-audio, korpus
+          114/6.236, dan manifest bawaan.
+        - Manifest produksi tetap 5 Qari dengan files kosong. Playback
+          play/pause/resume/replay/stop/error/fallback tetap diuji test lama.
+          TD-QF-025 tetap PARTIAL karena belum ada rekaman berlisensi; tidak
+          ada klaim audio penuh.
+
+3. UJI BATAS SKALA (HOST)
+------------------------------------------------------------------------------
+        - test/performance/study_scale_benchmark_test.dart menyisipkan 5.000
+          sesi sintetis (batch) lalu mengukur getStats dan getRecentSessions.
+          Dua run: insert 443–465 ms, getStats p95 32,83–49,63 ms, recent8
+          p95 5,39 ms. getStats sengaja membaca LIMIT 500, sehingga total yang
+          dilaporkan 500 dan item lemah dihitung dari sampel itu.
+        - Pembuatan kuis dari 200 kata: 200 build x 8 soal, p95 1,04–1,06
+          ms, max 6,08 ms. Setiap build tetap 4 opsi unik.
+        - Temuan kapasitas dicatat sebagai TD-QF-032 (OPEN): 500 baris
+          terakhir, bukan all-time. Satu kuis penuh menambah 8 baris, jadi
+          batas dapat tercapai setelah sekitar 62 kuis. UI hub menyebut
+          “Retensi sampel”, tetapi batas 500 belum dijelaskan ke pengguna.
+          Tidak ada klaim statistik all-time.
+
+4. TEST BARU (18) DAN PEMBARUAN
+------------------------------------------------------------------------------
+        - vocabulary_quiz_test.dart (+5): 8 soal/4 opsi unik, determinisme
+          seed, penilaian + missed, restartMissed, validasi pool.
+        - vocabulary_quiz_test.dart widget (+3): 8 soal benar + progress
+          refresh, jawaban salah + retry, kuis mengikuti filter pencarian.
+        - vocabulary_quiz_flow_e2e_test.dart (+1): SQLite nyata, 8 jawaban
+          tersimpan (kind/score), retry menambah baris, hub menampilkan 9 sesi.
+        - study_scale_benchmark_test.dart (+2): 5.000 sesi vs LIMIT 500 dan
+          benchmark build kuis 200 kata.
+        - study_scale_render_test.dart (+1): render hub dengan 500 sesi,
+          daftar perlu diulang tetap dibatasi 3 item, tanpa overflow.
+        - qari_audio_validator_test.dart (+6): validasi fixture & manifest
+          seperti pada bagian 2.
+        - study_screen_test.dart: asersi “1 kata” diganti teks paginasi tepat
+          “Hal 1 / 1 · 1 kata” karena kartu latihan kini juga memuat angka
+          yang sama; tidak ada asersi yang dihapus atau dilonggarkan.
+        - tajwid_corpus_test.dart: jeda async kedua test render dinaikkan
+          800 → 1.800 ms. Di bawah suite paralel, test sempat gagal karena
+          pumpAndSettle menunggu indikator loading sebelum query korpus
+          selesai; test lulus sendiri dan setelah jeda. Asersi tidak berubah.
+
+5. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter test penuh: 471/471 pass, exit 0 (2m03s) pada pohon final;
+          tidak ada test yang dihapus/di-skip.
+        - flutter analyze: No issues found!, exit 0 (373,5 detik).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          142 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan.
+        - Snapshot UI: 26 file, 11.946 baris kode, 12.283 baris snapshot,
+          396.951 byte; 26/26 file diverifikasi verbatim.
+
+6. TITIK CERMAT
+------------------------------------------------------------------------------
+        - Latihan kosakata tidak memakai FSRS/spaced repetition dan tidak
+          menyimpan status per kata di tabel khusus; progres memakai
+          study_sessions yang sama dengan deck lain. Skor 1/3 adalah evaluasi
+          subjektif benar/salah, bukan rating FSRS.
+        - Opsi kuis selalu 4 kata; bila filter hanya menyisakan 1 kata, soal
+          tetap 1 tetapi pengecoh diambil dari korpus. Kuis membutuhkan
+          minimal 4 kata unik di korpus (selalu terpenuhi untuk 200 entri).
+        - Statistik Study dibatasi 500 sesi terakhir (TD-QF-032). Angka 5.000
+          pada benchmark adalah data sintetis host, bukan data pengguna nyata.
+        - TD-QF-025 tetap PARTIAL: 0 audio berlisensi. Uji playback native dan
+          performa perangkat tetap menjadi gate TD-QF-005 yang ditunda.
+
+==============================================================================
+AKHIR LATIHAN KOSAKATA AKTIF + AUDIT AUDIO/SKALA — 2026-11-22
+==============================================================================

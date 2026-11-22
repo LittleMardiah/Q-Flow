@@ -4,6 +4,7 @@ import '../../../data/corpus/qflow_corpus.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
+import '../../../domain/services/vocabulary_quiz.dart';
 import '../../widgets/study_flow_header.dart';
 
 class VocabularyStudyFlow extends StatefulWidget {
@@ -32,8 +33,12 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   static const int _pageSize = 4;
 
   late final TextEditingController _query;
+  final ScrollController _quizScroll = ScrollController();
   String _category = 'Semua';
   int _page = 1;
+  VocabularyQuizSession? _quiz;
+  VocabularyQuizAnswer? _feedback;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -44,7 +49,16 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   @override
   void dispose() {
     _query.dispose();
+    _quizScroll.dispose();
     super.dispose();
+  }
+
+  void _scrollQuizToTop() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_quizScroll.hasClients) {
+        _quizScroll.jumpTo(0);
+      }
+    });
   }
 
   List<VocabularyItem> get _filtered {
@@ -53,6 +67,115 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           _category == 'Semua' || item.category == _category;
       return categoryMatch && item.matches(_query.text);
     }).toList();
+  }
+
+  void _startQuiz(List<VocabularyItem> targets) {
+    if (targets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tidak ada kata pada filter ini untuk dilatih.'),
+        ),
+      );
+      return;
+    }
+    try {
+      setState(() {
+        _quiz = VocabularyQuizSession.build(
+          targets: targets,
+          pool: QFlowCorpus.vocabulary,
+        );
+        _feedback = null;
+        _saving = false;
+      });
+      _scrollQuizToTop();
+    } on ArgumentError {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Latihan membutuhkan minimal empat kata. Pilih kategori lain.',
+          ),
+        ),
+      );
+    }
+  }
+
+  void _exitQuiz() {
+    if (_quiz == null) {
+      widget.onBack();
+      return;
+    }
+    setState(() {
+      _quiz = null;
+      _feedback = null;
+      _saving = false;
+    });
+    widget.onProgressChanged();
+  }
+
+  Future<void> _answerQuestion(int optionIndex) async {
+    final VocabularyQuizSession? session = _quiz;
+    if (session == null || _saving) {
+      return;
+    }
+    final VocabularyQuizAnswer? answer = session.answer(optionIndex);
+    if (answer == null) {
+      return;
+    }
+    setState(() {
+      _feedback = answer;
+      _saving = true;
+    });
+    try {
+      await widget.repository?.recordSession(
+        kind: 'vocabulary',
+        contentKey: answer.question.target.id,
+        title: answer.question.target.word,
+        score: answer.isCorrect ? 3 : 1,
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal menyimpan jawaban: $e')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  void _nextQuestion() {
+    final VocabularyQuizSession? session = _quiz;
+    if (session == null || _saving) {
+      return;
+    }
+    if (!session.hasAnsweredCurrent) {
+      return;
+    }
+    bool finished = false;
+    setState(() {
+      session.next();
+      _feedback = null;
+      finished = session.isFinished;
+    });
+    _scrollQuizToTop();
+    if (finished) {
+      widget.onProgressChanged();
+    }
+  }
+
+  void _restartMissed() {
+    final VocabularyQuizSession? session = _quiz;
+    if (session == null || session.missed.isEmpty) {
+      return;
+    }
+    setState(() {
+      _quiz = session.restartMissed();
+      _feedback = null;
+      _saving = false;
+    });
+    _scrollQuizToTop();
   }
 
   Future<void> _practise(VocabularyItem item) async {
@@ -198,9 +321,285 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     }
   }
 
+  Widget _buildQuiz(BuildContext context, VocabularyQuizSession session) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    if (session.isFinished) {
+      return _buildQuizSummary(context, session);
+    }
+    final VocabularyQuizQuestion question = session.current;
+    final VocabularyQuizAnswer? feedback = _feedback;
+    final bool answered = feedback != null;
+    final double progress =
+        (session.index + (session.hasAnsweredCurrent ? 1 : 0)) / session.total;
+
+    return ListView(
+      controller: _quizScroll,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      children: <Widget>[
+        StudyFlowHeader(
+          eyebrow: 'LATIHAN KOSAKATA',
+          title: 'Uji ingatan arti',
+          onBack: _exitQuiz,
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: <Widget>[
+            Text(
+              'Soal ${session.index + 1} / ${session.total}',
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              'Benar ${session.correctCount}',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: scheme.primary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 7),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(value: progress, minHeight: 6),
+        ),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  'Apa arti kata Arab berikut?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  question.target.arabic,
+                  key: const ValueKey<String>('quiz-prompt'),
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(
+                    fontFamily: 'serif',
+                    fontSize: widget.settings.arabicFontSize + 6,
+                    height: 1.7,
+                    color: scheme.primary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  question.target.category,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        for (int i = 0; i < question.options.length; i++) ...<Widget>[
+          _QuizOptionButton(
+            item: question.options[i],
+            answered: answered,
+            isTarget: question.options[i].id == question.target.id,
+            isSelected: feedback?.selected.id == question.options[i].id,
+            onPressed: answered ? null : () => _answerQuestion(i),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (feedback != null) ...<Widget>[
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: feedback.isCorrect
+                  ? scheme.primaryContainer.withValues(alpha: 0.55)
+                  : scheme.errorContainer.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  feedback.isCorrect
+                      ? 'Benar — ${question.target.word}'
+                      : 'Belum tepat — arti: ${question.target.word}',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (question.target.hasRoot) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Akar kata: ${question.target.root}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 4),
+                Text(
+                  question.target.exampleArabic,
+                  textAlign: TextAlign.right,
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(
+                    fontFamily: 'serif',
+                    fontSize: widget.settings.arabicFontSize - 3,
+                    height: 1.6,
+                  ),
+                ),
+                if (widget.settings.showTranslation) ...<Widget>[
+                  const SizedBox(height: 2),
+                  Text(
+                    question.target.exampleTranslation,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: scheme.onSurfaceVariant,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(
+            key: const ValueKey<String>('quiz-next'),
+            onPressed: _saving ? null : _nextQuestion,
+            child: Text(
+              session.index + 1 >= session.total
+                  ? 'Lihat hasil'
+                  : 'Soal berikutnya',
+            ),
+          ),
+        ] else ...<Widget>[
+          const SizedBox(height: 4),
+          TextButton(onPressed: _exitQuiz, child: const Text('Akhiri latihan')),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildQuizSummary(
+    BuildContext context,
+    VocabularyQuizSession session,
+  ) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final int percent = session.total == 0
+        ? 0
+        : ((session.correctCount / session.total) * 100).round();
+    return ListView(
+      controller: _quizScroll,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      children: <Widget>[
+        StudyFlowHeader(
+          eyebrow: 'LATIHAN KOSAKATA',
+          title: 'Hasil latihan',
+          onBack: _exitQuiz,
+        ),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              children: <Widget>[
+                Icon(
+                  session.missed.isEmpty
+                      ? Icons.verified_rounded
+                      : Icons.refresh_rounded,
+                  size: 42,
+                  color: scheme.primary,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '${session.correctCount} dari ${session.total} benar',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '$percent% · ${session.missed.length} kata perlu diulang',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (session.missed.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 10),
+          Text('Fokus ulang', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 6),
+          for (final VocabularyItem item in session.missed) ...<Widget>[
+            Card(
+              margin: const EdgeInsets.only(bottom: 7),
+              child: ListTile(
+                dense: true,
+                title: Text(
+                  item.word,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  item.hasRoot
+                      ? '${item.arabic} · akar ${item.root}'
+                      : item.arabic,
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.right,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
+          FilledButton.icon(
+            key: const ValueKey<String>('quiz-retry-missed'),
+            onPressed: _restartMissed,
+            icon: const Icon(Icons.replay),
+            label: Text('Ulangi ${session.missed.length} kata ini'),
+          ),
+        ] else ...<Widget>[
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            key: const ValueKey<String>('quiz-restart'),
+            onPressed: () => _startQuiz(_filtered),
+            icon: const Icon(Icons.replay),
+            label: const Text('Ulangi latihan'),
+          ),
+        ],
+        const SizedBox(height: 8),
+        OutlinedButton(
+          key: const ValueKey<String>('quiz-exit'),
+          onPressed: _exitQuiz,
+          child: const Text('Selesai'),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final VocabularyQuizSession? quiz = _quiz;
+    if (quiz != null) {
+      return _buildQuiz(context, quiz);
+    }
     final List<VocabularyItem> filtered = _filtered;
     final int pageCount = filtered.isEmpty
         ? 1
@@ -261,6 +660,52 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           ),
         ),
         const SizedBox(height: 14),
+        Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(15, 14, 15, 13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Icon(Icons.quiz_outlined, size: 19, color: scheme.primary),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Uji ingatan dengan pilihan ganda',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Maksimal ${VocabularyQuizSession.defaultQuestionCount} soal '
+                  'dari ${filtered.length} kata pada filter ini. Hasil langsung '
+                  'masuk ke progres Study.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.4,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 9),
+                FilledButton.icon(
+                  key: const ValueKey<String>('quiz-start'),
+                  onPressed: filtered.isEmpty
+                      ? null
+                      : () => _startQuiz(filtered),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('Mulai latihan'),
+                ),
+              ],
+            ),
+          ),
+        ),
         if (visible.isEmpty)
           Card(
             child: Padding(
@@ -398,6 +843,74 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           ],
         ),
       ],
+    );
+  }
+}
+
+class _QuizOptionButton extends StatelessWidget {
+  final VocabularyItem item;
+  final bool answered;
+  final bool isTarget;
+  final bool isSelected;
+  final VoidCallback? onPressed;
+
+  const _QuizOptionButton({
+    required this.item,
+    required this.answered,
+    required this.isTarget,
+    required this.isSelected,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool showCorrect = answered && isTarget;
+    final bool showWrong = answered && isSelected && !isTarget;
+    final Color background = showCorrect
+        ? scheme.primaryContainer.withValues(alpha: 0.6)
+        : showWrong
+        ? scheme.errorContainer.withValues(alpha: 0.55)
+        : scheme.surface;
+    final Color foreground = scheme.onSurface;
+    final Color border = showCorrect
+        ? scheme.primary
+        : showWrong
+        ? scheme.error
+        : scheme.outlineVariant;
+
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton(
+        key: ValueKey<String>('quiz-option-${item.id}'),
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          alignment: Alignment.centerLeft,
+          backgroundColor: background,
+          disabledBackgroundColor: background,
+          foregroundColor: foreground,
+          disabledForegroundColor: foreground,
+          side: BorderSide(color: border),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        ),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                item.word,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (showCorrect)
+              Icon(Icons.check_circle_rounded, size: 18, color: scheme.primary)
+            else if (showWrong)
+              Icon(Icons.cancel_rounded, size: 18, color: scheme.error),
+          ],
+        ),
+      ),
     );
   }
 }
