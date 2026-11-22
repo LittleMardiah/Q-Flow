@@ -45,6 +45,15 @@ class GeneralSearchFlow extends StatefulWidget {
 class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
   static const int _pageSize = 6;
 
+  /// Kata kunci cepat yang mewakili tiap jenis deck tanpa membebani korpus.
+  static const List<String> _suggestions = <String>[
+    'Allah',
+    'Pengasih',
+    'dengung',
+    'أَحْفَظُ',
+    'sabar',
+  ];
+
   final TextEditingController _query = TextEditingController(text: 'Allah');
   late final QuranCorpusRepository _corpus;
   Timer? _debounce;
@@ -341,6 +350,18 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                     ),
                 ],
               ),
+              if (widget.onOpenTajwidVerse != null &&
+                  TajwidCatalog.exampleVerseFor(laws.first) != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => widget.onOpenTajwidVerse!(
+                      TajwidCatalog.exampleVerseFor(laws.first)!,
+                    ),
+                    icon: const Icon(Icons.menu_book_outlined, size: 16),
+                    label: const Text('Latih contoh ayat hukum ini'),
+                  ),
+                ),
             ],
             const SizedBox(height: 8),
             Wrap(
@@ -437,6 +458,26 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
           const SizedBox(height: 8),
           const LinearProgressIndicator(minHeight: 2),
         ],
+        const SizedBox(height: 10),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: <Widget>[
+              for (final String suggestion in _suggestions)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ActionChip(
+                    label: Text(suggestion),
+                    avatar: const Icon(Icons.bolt_outlined, size: 15),
+                    onPressed: () {
+                      _query.text = suggestion;
+                      _onQueryChanged(suggestion);
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
         const SizedBox(height: 12),
         if (_loading && visible.isEmpty)
           const Card(

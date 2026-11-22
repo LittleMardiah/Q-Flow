@@ -46,6 +46,27 @@ class TajwidCatalog {
     'Qalqalah': 'Huruf qalqalah dibaca memantul',
   };
 
+  static const Map<String, String> _readingTips = <String, String>{
+    'Mad Thabi’i': 'Baca dua harakat rata; jangan dipendekkan atau ditarik lebih dari dua.',
+    'Mad Lazim':
+        'Baca enam harakat penuh dan tahan napas sampai huruf berikutnya.',
+    'Mad Badal':
+        'Hamzah diikuti huruf mad dibaca dua harakat, bukan empat atau enam.',
+    'Mad Munfasil': 'Panjangkan empat harakat karena mad bertemu hamzah di kata berikutnya.',
+    'Ikhfa': 'Samarkan nun lalu dengungkan dua harakat tanpa menekan huruf berikutnya.',
+    'Izhar Halqi':
+        'Baca nun dengan jelas dari makhrajnya, tanpa dengung tambahan.',
+    'Ikhfa Syafawi':
+        'Rapatkan bibir untuk mim, lalu dengungkan samar sebelum huruf ba.',
+    'Ghunnah': 'Tahan dengung dua harakat pada nun atau mim yang bertasydid.',
+    'Idgham Bilaghunnah':
+        'Leburkan nun ke lam atau ra tanpa dengung dan tanpa jeda.',
+    'Idgham Bighunnah':
+        'Leburkan nun ke huruf berikutnya sambil menjaga dengung dua harakat.',
+    'Iqlab': 'Ubah nun menjadi mim samar berdengung ketika bertemu huruf ba.',
+    'Qalqalah': 'Pantulkan huruf qalqalah dengan ringan, tanpa menambah vokal.',
+  };
+
   static const Map<String, String> _markups = <String, String>{
     '1:1': 'بِسۡمِ ٱللَّهِ ٱلرَّحۡ[mad]مَٰ[/mad]نِ ٱلرَّحِ[mad]يمِ[/mad]',
     '1:2': 'ٱلۡحَمۡدُ لِلَّهِ رَبِّ ٱلۡعَٰلَمِ[mad]ينَ[/mad]',
@@ -1928,7 +1949,27 @@ class TajwidCatalog {
     return _lawsByVerse[verseId] ?? const <String>[];
   }
 
+  /// Ayat contoh pertama untuk sebuah hukum, dipakai deep-link lintas deck.
+  static final Map<String, String> _exampleVerseByLaw =
+      _buildExampleVerseByLaw();
+
+  static Map<String, String> _buildExampleVerseByLaw() {
+    final Map<String, String> result = <String, String>{};
+    for (final TajwidItem item in items) {
+      result.putIfAbsent(item.law, () => item.verseId);
+      for (final String law in lawsForVerse(item.verseId)) {
+        result.putIfAbsent(law, () => item.verseId);
+      }
+    }
+    return Map<String, String>.unmodifiable(result);
+  }
+
+  static String? exampleVerseFor(String law) => _exampleVerseByLaw[law];
+
   static String? summaryFor(String law) => _summaries[law];
+
+  /// Panduan praktis satu kalimat untuk melatih hukum tertentu.
+  static String? readingTipFor(String law) => _readingTips[law];
 
   static TajwidItem _lesson(String verseId, String law, String note) {
     return TajwidItem(

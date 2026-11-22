@@ -171,15 +171,27 @@ class VocabularyItem {
     required this.exampleTranslation,
   });
 
+  /// Membuang harakat, tanwin, sukun, dan tatweel agar pencarian Arab tetap
+  /// cocok saat pengguna mengetik tanpa tanda baca.
+  static String normalizeArabic(String value) {
+    return value.replaceAll(RegExp(r'[\u064B-\u065F\u0670\u0640]'), '');
+  }
+
   bool matches(String query) {
     final String needle = query.trim().toLowerCase();
     if (needle.isEmpty) {
       return true;
     }
-    return word.toLowerCase().contains(needle) ||
-        arabic.contains(query.trim()) ||
-        exampleArabic.contains(query.trim()) ||
-        exampleTranslation.toLowerCase().contains(needle);
+    if (word.toLowerCase().contains(needle) ||
+        exampleTranslation.toLowerCase().contains(needle)) {
+      return true;
+    }
+    final String arabicNeedle = normalizeArabic(query.trim());
+    if (arabicNeedle.isEmpty) {
+      return false;
+    }
+    return normalizeArabic(arabic).contains(arabicNeedle) ||
+        normalizeArabic(exampleArabic).contains(arabicNeedle);
   }
 }
 

@@ -583,6 +583,26 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
+                    if (TajwidCatalog.readingTipFor(_activeLaw ?? item.law) !=
+                        null) ...<Widget>[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(11),
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          'Cara baca: '
+                          '${TajwidCatalog.readingTipFor(_activeLaw ?? item.law)}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.5,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
                   ] else ...<Widget>[
                     const SizedBox(height: 12),
                     Text(

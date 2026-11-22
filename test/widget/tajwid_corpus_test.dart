@@ -69,6 +69,14 @@ void main() {
     );
     expect(find.text(summary), findsOneWidget);
 
+    final String tip = TajwidCatalog.readingTipFor('Mad Lazim')!;
+    await tester.scrollUntilVisible(
+      find.text('Cara baca: $tip'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Cara baca: $tip'), findsOneWidget);
+
     await tester.scrollUntilVisible(
       find.text('Mode Tes Tajwid'),
       -200,
@@ -82,6 +90,7 @@ void main() {
     expect(find.text('MODE TES'), findsOneWidget);
     expect(find.textContaining('Warna dan penjelasan hukum'), findsOneWidget);
     expect(find.text(summary), findsNothing);
+    expect(find.textContaining('Cara baca:'), findsNothing);
     expect(_arabicSpanCount(tester), 1);
   });
 

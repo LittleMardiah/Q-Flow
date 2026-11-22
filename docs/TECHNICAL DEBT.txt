@@ -328,7 +328,7 @@ TD-QF-028 | Korpus Study masih sampel terkurasi (Juz 1: Al-Fatihah dan
           debounce 250 ms untuk pencarian "Allah"/"Pengasih". Deck murojaah
           menyimpan id ayat (mis. 2:255) dan dibuka kembali lewat repository.
           Fallback korpus sampel tetap tersedia bila aset/database gagal.
-          Vocabulary memakai 120 entri kurasi pada 10 kategori (bukan korpus
+          Vocabulary memakai 160 entri kurasi pada 10 kategori (bukan korpus
           leksikal besar); Tajwid memakai katalog anotasi bertahap pada
           korpus penuh (lihat TD-QF-029).
 
@@ -348,7 +348,13 @@ TD-QF-029 | Markup tajwid korpus penuh mencakup 6.198 ayat unik (99,39%)
           overlay ini lewat QuranCorpusRepository; Tajwid memuat hanya ayat
           yang lolos validasi, dengan Jalur A, Jalur B, 12 hukum, dan Mode
           Tes. General Search dapat membuka Deck Tajwid pada hukum atau ayat
-          tertentu, atau Deck Vocabulary dengan initialQuery.
+          tertentu, atau Deck Vocabulary dengan initialQuery. Sejak audit
+          2026-11-22 setiap hukum punya ringkasan dan panduan “Cara baca”
+          satu kalimat (TajwidCatalog.readingTipFor) yang tampil di mode
+          belajar dan ikut disembunyikan pada Mode Tes; General juga
+          menautkan contoh ayat terverifikasi per hukum lewat
+          TajwidCatalog.exampleVerseFor (diderivasi dari lawsForVerse,
+          sehingga chip hukum tidak pernah menunjuk ayat tanpa markup).
           Batch 2026-11-21 menambah 20 ayat (Al-Baqarah 6-10 dan Juz 30),
           lalu batch lanjutan menambah 19 ayat (Az-Zalzalah 1-8, Al-'Adiyat
           1-4/6-11, Al-'Ashr 1), 21 ayat berikutnya (Asy-Syarh 1-8,
@@ -413,7 +419,7 @@ TD-QF-029 | Markup tajwid korpus penuh mencakup 6.198 ayat unik (99,39%)
           bersih; sebagian memuat superscript alef akhir, maddah, akhir
           ayat, atau tanwin yang sengaja ditolak. Langkah berikutnya: sisa
           38 ayat perlu tinjauan manual dan revisi aturan terpisah.
-          Vocabulary 120 entri juga masih kurasi, bukan korpus leksikal
+          Vocabulary 160 entri juga masih kurasi, bukan korpus leksikal
           (bukan bagian TD-QF-029).
 
 ==============================================================================
@@ -509,8 +515,16 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           identik; General mencocokkan ringkasan hukum dan
                           contoh Arab Vocabulary; E2E ringkasan/example
                           deep-link lulus. Validator audio exit 0.
-  - Snapshot UI        : 26 file presentasi, 10.721 baris kode,
-                          10.972 baris snapshot, 351.644 byte;
+  - Penguatan konten #2: flutter analyze = No issues found! (160,6 detik);
+                          flutter test = 435/435 pass (1m11s); 6.198 ayat
+                          / 12 hukum tetap; 160 kosakata / 10 kategori
+                          (13/18 per kategori); pencarian Arab tanpa harakat
+                          (مسجد -> Masjid); chip kata kunci cepat dan
+                          contoh ayat per hukum di General; panduan “Cara
+                          baca” 12/12 hukum, disembunyikan di Mode Tes;
+                          validator audio exit 0 (0 berkas).
+  - Snapshot UI        : 26 file presentasi, 10.782 baris kode,
+                          11.064 baris snapshot, 354.383 byte;
                           26/26 file terverifikasi verbatim.
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.
