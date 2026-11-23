@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../../data/repositories/study_repository_impl.dart';
 import '../../domain/entities/settings_model.dart';
 import '../pages/home_screen.dart';
 import '../pages/settings_screen.dart';
@@ -34,9 +35,8 @@ class _MainScaffoldState extends State<MainScaffold>
       ValueNotifier<SettingsModel>(const SettingsModel());
   final ValueNotifier<int> _studyRevision = ValueNotifier<int>(0);
   final ValueNotifier<int> _restoreRevision = ValueNotifier<int>(0);
-  final ValueNotifier<StudyFlow?> _studyFlowRequest = ValueNotifier<StudyFlow?>(
-    null,
-  );
+  final ValueNotifier<StudyRouteRequest?> _studyFlowRequest =
+      ValueNotifier<StudyRouteRequest?>(null);
   int _currentTabIndex = 0;
   int? _previousTabIndex;
   int _slideDirection = 1;
@@ -49,7 +49,13 @@ class _MainScaffoldState extends State<MainScaffold>
         db: widget.db,
         refreshListenable: _studyRevision,
         onOpenStudy: () {
-          _studyFlowRequest.value = StudyFlow.quran;
+          _studyFlowRequest.value = const StudyRouteRequest.quran();
+          _selectTab(1);
+        },
+        onOpenSession: (StudySessionEntry session) {
+          _studyFlowRequest.value = session.kind == 'vocabulary'
+              ? StudyRouteRequest.vocabulary(session.title)
+              : StudyRouteRequest.quran(verseId: session.contentKey);
           _selectTab(1);
         },
         onReviewCompleted: () => _studyRevision.value++,

@@ -689,6 +689,14 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           kode / 12.581 baris / 408.822 byte, 26/26 verbatim.
                           0 audio berlisensi (TD-QF-025 PARTIAL); TD-QF-005
                           tetap ditunda.
+  - Deep-link riwayat  : flutter analyze = No issues found! (359,9 detik);
+     Home → Study         flutter test = 491/491 pass (1m31s); tiga kartu
+                          riwayat Home dapat diketuk; Quran membuka ayat tepat,
+                          Vocabulary membuka kata terfilter; request sekali
+                          pakai, tanpa query baru; 3 test baru (widget + 2 E2E);
+                          snapshot 12.333 kode / 12.627 baris / 410.887 byte,
+                          26/26 verbatim. 0 audio berlisensi (TD-QF-025
+                          PARTIAL); TD-QF-005 tetap ditunda.
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.
   - Perangkat T3      : BELUM diuji (TD-QF-005 tetap OPEN).
@@ -717,6 +725,9 @@ BATAS KAPASITAS SOFTWARE (HOST) — 2026-11-23
   - Hub resume: memakai recentSessions dari getStats yang sama, tanpa query
     tambahan. Hanya sesi terbaru yang dirender; tidak ada pemindaian riwayat
     di widget. Ini bukan benchmark frame baru.
+  - Riwayat Home: tiga kartu memakai recentSessions yang sudah diambil Home.
+    Deep-link memakai StudyRouteRequest sekali pakai; tidak ada query, timer,
+    atau polling baru. Perpindahan tab tetap animasi 200 ms yang sudah ada.
   - Titik berat yang teridentifikasi: biaya statistik linear terhadap riwayat,
     LIKE full scan saat pencarian, grafik history 500 baris, dan cold load
     Tajwid 6.198 ayat. Cache hanya menghilangkan pengulangan dalam satu sesi

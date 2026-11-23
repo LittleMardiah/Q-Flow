@@ -14,10 +14,28 @@ import 'vocabulary_study_flow.dart';
 
 enum StudyFlow { quran, vocabulary, tajwid, general }
 
+/// Permintaan pindah tab Study beserta target opsional. Dipakai Home agar
+/// riwayat terakhir langsung membuka ayat/kata yang sama, bukan hub kosong.
+class StudyRouteRequest {
+  final StudyFlow flow;
+  final String? verseId;
+  final String? query;
+
+  const StudyRouteRequest(this.flow, {this.verseId, this.query});
+
+  const StudyRouteRequest.quran({this.verseId})
+    : flow = StudyFlow.quran,
+      query = null;
+
+  const StudyRouteRequest.vocabulary(this.query)
+    : flow = StudyFlow.vocabulary,
+      verseId = null;
+}
+
 class StudyScreen extends StatefulWidget {
   final Database? db;
   final ValueNotifier<SettingsModel>? settingsListenable;
-  final ValueNotifier<StudyFlow?>? flowRequest;
+  final ValueNotifier<StudyRouteRequest?>? flowRequest;
   final ValueNotifier<int>? restoreListenable;
   final VoidCallback? onStudyDataChanged;
 
@@ -78,12 +96,22 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   void _onFlowRequested() {
-    final StudyFlow? requested = widget.flowRequest?.value;
+    final StudyRouteRequest? requested = widget.flowRequest?.value;
     if (requested == null || !mounted) {
       return;
     }
     widget.flowRequest?.value = null;
-    _openFlow(requested);
+    final String verseId = requested.verseId?.trim() ?? '';
+    final String query = requested.query ?? '';
+    if (requested.flow == StudyFlow.quran && verseId.isNotEmpty) {
+      _openQuranAtVerse(verseId);
+      return;
+    }
+    if (requested.flow == StudyFlow.vocabulary && query.isNotEmpty) {
+      _openVocabularyFromSearch(query);
+      return;
+    }
+    _openFlow(requested.flow);
   }
 
   void _onSettingsChanged() {

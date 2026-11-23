@@ -504,6 +504,81 @@ void main() {
 
     await realAsync(tester, db.close);
   });
+
+  testWidgets('Home recent Quran history deep-links to the exact verse', (
+    WidgetTester tester,
+  ) async {
+    final Database db = await openTestDbAsync(tester);
+    await realAsync(tester, () async {
+      await QuranCorpusRepository(db: db).initialize();
+      final StudyRepositoryImpl repo = StudyRepositoryImpl(db);
+      await repo.ensureSchema();
+      await repo.recordSession(
+        kind: 'quran',
+        contentKey: '1:2',
+        title: 'Al-Fatihah : 2',
+        score: 3,
+        surah: 'Al-Fatihah',
+        ayah: 2,
+        juz: 1,
+      );
+    });
+    await pumpRealAsync(
+      tester,
+      MaterialApp(
+        theme: QFlowTheme.light,
+        home: MainScaffold(db: db),
+      ),
+      dwell: const Duration(milliseconds: 900),
+    );
+    await _wait(tester, 600);
+
+    final Finder recent = find.byKey(const ValueKey<String>('home-recent-1:2'));
+    await tester.scrollUntilVisible(recent, 220);
+    await tester.ensureVisible(recent);
+    await tester.tap(recent);
+    await _waitFor(tester, find.text('Ayat 1 / 1'));
+    expect(find.text('Al-Fatihah : 2'), findsWidgets);
+
+    await realAsync(tester, db.close);
+  });
+
+  testWidgets('Home recent Vocabulary history opens the filtered word', (
+    WidgetTester tester,
+  ) async {
+    final Database db = await openTestDbAsync(tester);
+    await realAsync(tester, () async {
+      await QuranCorpusRepository(db: db).initialize();
+      final StudyRepositoryImpl repo = StudyRepositoryImpl(db);
+      await repo.ensureSchema();
+      await repo.recordSession(
+        kind: 'vocabulary',
+        contentKey: 'vocab-masjid',
+        title: 'Masjid',
+        score: 1,
+      );
+    });
+    await pumpRealAsync(
+      tester,
+      MaterialApp(
+        theme: QFlowTheme.light,
+        home: MainScaffold(db: db),
+      ),
+      dwell: const Duration(milliseconds: 900),
+    );
+    await _wait(tester, 600);
+
+    final Finder recent = find.byKey(
+      const ValueKey<String>('home-recent-vocab-masjid'),
+    );
+    await tester.scrollUntilVisible(recent, 220);
+    await tester.ensureVisible(recent);
+    await tester.tap(recent);
+    await _waitFor(tester, find.text('DECK VOCABULARY'));
+    expect(find.text('Masjid'), findsWidgets);
+
+    await realAsync(tester, db.close);
+  });
 }
 
 Future<void> _wait(WidgetTester tester, [int milliseconds = 400]) async {

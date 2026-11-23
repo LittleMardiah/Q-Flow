@@ -6128,3 +6128,93 @@ RINGKASAN
 ==============================================================================
 AKHIR KARTU LANJUTKAN SESI TERAKHIR DI HUB STUDY — 2026-11-23
 ==============================================================================
+
+==============================================================================
+DEEP-LINK RIWAYAT TERAKHIR DARI HOME KE TARGET STUDY — 2026-11-23
+==============================================================================
+
+RINGKASAN
+------------------------------------------------------------------------------
+        Posisi awal: commit kartu Lanjutkan sesi terakhir (488/488 test).
+        Hub Study sudah bisa melanjutkan sesi terbaru, tetapi Home masih
+        menampilkan “RIWAYAT TERAKHIR” sebagai kartu pasif. Pengguna harus
+        pindah ke tab Study lalu mencari ulang ayat atau kata yang sama.
+        Riwayat Home kini dapat diketuk dan langsung membuka target yang tepat
+        di tab Study. Tidak ada skema, query, atau benchmark baru; TD-QF-005
+        tetap ditunda ke pengujian perangkat fisik.
+
+1. PERILAKU BARU
+------------------------------------------------------------------------------
+        - StudyRouteRequest membawa flow, verseId, dan query opsional.
+          StudyScreen memproses request sekali lalu mengosongkannya, sehingga
+          rebuild berikutnya tidak membuka ulang flow.
+        - Request quran dengan verseId memanggil _openQuranAtVerse, sehingga
+          Deck Quran langsung berada pada ayat riwayat (initialVerseId).
+        - Request vocabulary dengan query memanggil
+          _openVocabularyFromSearch, sehingga deck langsung terfilter ke kata
+          yang dievaluasi.
+        - Request tanpa target tetap membuka flow biasa; perilaku tombol
+          “deck murojaah dari pencarian” tidak berubah.
+        - Tiga kartu “RIWAYAT TERAKHIR” di Home kini memiliki key stabil
+          home-recent-<contentKey>, chevron, dan onTap. Bila callback tidak
+          diinjeksi (test/widget mandiri), kartu tetap informatif tanpa aksi.
+        - MainScaffold memetakan kind=vocabulary ke query judul dan kind lain
+          yang tersimpan ke verseId/contentKey lalu memilih tab Study.
+        - Tidak ada perubahan pada Mode Tes Tajwid, handoff Quran<->Tajwid,
+          lifecycle audio TickerMode, atau alur E2E yang sudah ada.
+
+2. EFISIENSI
+------------------------------------------------------------------------------
+        - Tidak ada query SQL baru. Home sudah memanggil getStats dan mengambil
+          tiga recentSessions; kartu hanya memakai data yang sama.
+        - Tidak ada polling atau timer. Perpindahan tab tetap memakai
+          _selectTab dan animasi 200 ms yang sudah ada.
+        - Perubahan kode: home_screen +7 baris, study_screen +28 baris,
+          main_scaffold +6 baris. Snapshot UI total +41 baris kode.
+
+3. TEST BARU (+3, TOTAL 491)
+------------------------------------------------------------------------------
+        - test/widget/home_screen_test.dart: seed sesi Quran 1:2, ketuk kartu
+          riwayat Home, dan pastikan callback menerima contentKey, judul, serta
+          kind yang tepat.
+        - app_flow_e2e_test.dart, skenario Quran: MainScaffold nyata, ketuk
+          riwayat Home 1:2, pindah ke tab Study, lalu pastikan sesi terbuka
+          pada “Ayat 1 / 1” dan “Al-Fatihah : 2”.
+        - app_flow_e2e_test.dart, skenario Vocabulary: ketuk riwayat “Masjid”,
+          pastikan “DECK VOCABULARY” terbuka dan kata “Masjid” terlihat.
+        - Test terarah 3 file (Home widget, resume Study, app E2E): 18/18 pass.
+          Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter test penuh: 491/491 pass, exit 0 (1m31s).
+        - flutter analyze: No issues found!, exit 0 (359,9 detik).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          152 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan.
+        - git diff --check: bersih.
+        - Snapshot UI diregenerasi: 26 file, 12.333 baris kode, 12.627 baris
+          snapshot, 410.887 byte; 26/26 file diverifikasi byte-for-byte
+          terhadap sumber. Peta navigasi dan catatan audit memuat riwayat Home
+          yang dapat diketuk serta StudyRouteRequest.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Home hanya menampilkan tiga sesi terbaru; belum ada daftar penuh
+          atau pengelompokan per jenis.
+        - Jenis selain vocabulary dipetakan ke Quran. Saat ini hanya quran dan
+          vocabulary yang menulis study_sessions, jadi fallback ini aman.
+        - Bila judul sesi duplikat, routing tetap memakai contentKey sebagai
+          identitas kartu; query Vocabulary memakai judul kata.
+        - Tidak ada pengukuran frame/memori baru karena tidak ada query atau
+          widget berat tambahan. FPS, cold start, memori, dan audio native
+          tetap wajib diukur di T3.
+        - TD-QF-005 tetap ditunda (OPEN — GATE RELEASE); TD-QF-025 PARTIAL
+          (0 audio berlisensi); TD-QF-029 PARTIAL (6.198/6.236 ayat, 12 hukum);
+          TD-QF-030/031/032 tetap CLOSED.
+        - Tidak ada commit/push.
+
+==============================================================================
+AKHIR DEEP-LINK RIWAYAT TERAKHIR DARI HOME KE TARGET STUDY — 2026-11-23
+==============================================================================

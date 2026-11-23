@@ -54,6 +54,7 @@ class HomeScreen extends StatefulWidget {
   final Database? db;
   final ValueNotifier<int>? refreshListenable;
   final VoidCallback? onOpenStudy;
+  final ValueChanged<StudySessionEntry>? onOpenSession;
   final VoidCallback? onReviewCompleted;
 
   const HomeScreen({
@@ -61,6 +62,7 @@ class HomeScreen extends StatefulWidget {
     this.db,
     this.refreshListenable,
     this.onOpenStudy,
+    this.onOpenSession,
     this.onReviewCompleted,
   });
 
@@ -296,6 +298,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 6),
                 for (final StudySessionEntry session in data.recentSessions)
                   Card(
+                    key: ValueKey<String>('home-recent-${session.contentKey}'),
                     margin: const EdgeInsets.only(bottom: 7),
                     child: ListTile(
                       dense: true,
@@ -317,6 +320,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         '${session.scoreLabel} · '
                         '${session.kind == 'quran' ? 'Quran' : 'Vocabulary'}',
                       ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: widget.onOpenSession == null
+                          ? null
+                          : () => widget.onOpenSession!(session),
                     ),
                   ),
               ],

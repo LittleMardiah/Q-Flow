@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:q_flow/data/repositories/study_repository_impl.dart';
 import 'package:q_flow/presentation/pages/home_screen.dart';
 import 'package:q_flow/presentation/pages/review_screen.dart';
 import 'package:sqflite/sqflite.dart';
@@ -124,6 +125,43 @@ void main() {
     expect(find.text('Deck name'), findsOneWidget);
     expect(find.text('Category'), findsOneWidget);
     expect(find.text('Create'), findsOneWidget);
+
+    await realAsync(tester, db.close);
+  });
+
+  testWidgets('tapping recent history reports its exact session', (
+    tester,
+  ) async {
+    final Database db = await openTestDbAsync(tester);
+    await realAsync(tester, () async {
+      final StudyRepositoryImpl repo = StudyRepositoryImpl(db);
+      await repo.ensureSchema();
+      await repo.recordSession(
+        kind: 'quran',
+        contentKey: '1:2',
+        title: 'Al-Fatihah : 2',
+        score: 3,
+        surah: 'Al-Fatihah',
+        ayah: 2,
+      );
+    });
+
+    StudySessionEntry? opened;
+    await pumpRealAsync(
+      tester,
+      MaterialApp(
+        home: HomeScreen(db: db, onOpenSession: (session) => opened = session),
+      ),
+    );
+
+    final Finder recent = find.byKey(const ValueKey<String>('home-recent-1:2'));
+    await tester.scrollUntilVisible(recent, 200);
+    await tester.tap(recent);
+    await tester.pump();
+
+    expect(opened?.contentKey, '1:2');
+    expect(opened?.title, 'Al-Fatihah : 2');
+    expect(opened?.kind, 'quran');
 
     await realAsync(tester, db.close);
   });
