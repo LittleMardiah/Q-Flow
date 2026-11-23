@@ -31,7 +31,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-22)
   028 RESOLVED (2026-11-21, korpus penuh)
   029 PARTIAL (6.198/6.236 ayat, 12 hukum)
   030 CLOSED (hafalan + catatan lokal)  031 CLOSED (200 akar kata)
-  032 OPEN (statistik Study dibatasi 500 sesi terakhir)
+  032 CLOSED (statistik total/retensi all-time; chart 500 berlabel)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -308,6 +308,10 @@ TD-QF-025 | Repo belum menyertakan berkas murottal Qari berlisensi. Jalur
           play/pause/resume/replay/stop/error/fallback tetap dicakup test
           service dan widget lama. Tidak ada klaim audio penuh: 0 rekaman
           berlisensi masih menjadi blocker konten.
+          Verifikasi 2026-11-23: aturan ekstensi AAC/M4A/MP3/OGG/WAV dipusatkan
+          di lib/data/audio/qari_audio_format.dart dan dipakai validator,
+          katalog, serta cache. Katalog menolak .txt/.flac sebelum playback
+          dan menerima ekstensi case-insensitive; 1 test katalog baru.
           Sisa pekerjaan konten: isi berkas Qari berlisensi + uji playback
           native di perangkat fisik (TD-QF-005).
 
@@ -478,14 +482,18 @@ TD-QF-032 | StudyProgressStats mengambil maksimal 500 sesi terakhir dari
           tercapai setelah sekitar 62 kuis penuh pada instalasi yang sama.
           Dampak: setelah 500 baris, "total sesi" di hub/Statistics berhenti
           bertambah dan retensi adalah retensi sampel 500 terbaru, bukan
-          sepanjang riwayat. UI hub sudah menyebut "Retensi sampel", tetapi
-          batas 500 belum dijelaskan ke pengguna.
-          Status : OPEN (kapasitas V1; perlu rollup/paginasi saat riwayat besar).
-          Bukti 2026-11-22: benchmark 5.000 baris sintetis (test/performance/
-          study_scale_benchmark_test.dart) melaporkan getStats p95 32,83–49,63
-          ms di host, recent8 p95 5,39 ms, total yang dilaporkan 500. Query tetap
-          cepat/terbatas, tetapi angka all-time memang tidak lengkap. Jangan
-          mengklaim statistik all-time sampai agregasi SQL/rollup ditambahkan.
+          sepanjang riwayat.
+          Status : CLOSED (2026-11-23). getStats() kini memakai agregasi SQL
+          all-time untuk total/distribusi/hari aktif dan subquery evaluasi
+          terakhir per content_key untuk item lemah. recentSessions tetap 500
+          baris khusus grafik 7 hari; kartu Statistik menjelaskan jendela itu
+          bila total lebih besar. Hub memakai label "Retensi semua sesi".
+          Bukti 2026-11-23: test 501 sesi membuktikan item lemah di luar 500
+          sesi terbaru tetap muncul; E2E menyimpan 502 sesi dan hub tetap
+          all-time. Benchmark host 5.000 sesi: insert 456–745 ms, getStats p95
+          40,85–77,50 ms, recent8 p95 6,72–17,37 ms. Agregasi tetap memindai
+          seluruh tabel (biaya linear) dan belum ada rollup; chart tetap
+          dibatasi 500 dan kini berlabel jujur.
 
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
@@ -604,11 +612,25 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           audio diekstrak ke library + 6 test fixture CC0;
                           5.000 sesi: getStats p95 32,83–49,63 ms,
                           recent8 p95 5,39 ms, laporan dibatasi 500
-                          (TD-QF-032 OPEN); render hub 500 sesi tetap 3 item
+                          (TD-QF-032 OPEN saat itu; kini CLOSED); render hub
+                          500 sesi tetap 3 item
                           lemah. Snapshot final: 11.946 baris kode /
                           12.283 baris snapshot / 396.951 byte, 26/26
                           verbatim. 0 berkas audio berlisensi (TD-QF-025
                           PARTIAL); validator exit 0.
+  - Statistik all-time: flutter analyze = No issues found! (347,9 detik);
+    + murojaah kata lemah  flutter test = 476/476 pass (2m07s); total,
+                          retensi, distribusi, hari aktif, dan item lemah
+                          dihitung dari seluruh riwayat; grafik 7 hari tetap
+                          500 sesi berlabel. 5.000 sesi: getStats p95
+                          40,85–77,50 ms, recent8 p95 6,72–17,37 ms; kuis
+                          p95 0,97–1,72 ms. Murojaah langsung dari kata
+                          lemah + E2E 501→502 sesi. Format audio Qari
+                          dipusatkan di validator/katalog/cache. Snapshot:
+                          12.055 baris kode / 12.324 snapshot / 397.795
+                          byte, 26/26 verbatim. 0 audio berlisensi
+                          (TD-QF-025 PARTIAL); TD-QF-032 CLOSED; validator
+                          exit 0.
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.
   - Perangkat T3      : BELUM diuji (TD-QF-005 tetap OPEN).
@@ -618,7 +640,7 @@ CHECKLIST RINGKAS UJI T3 (TD-QF-005) — BELUM DIJALANKAN
 ==============================================================================
   Prasyarat: build release WSL, perangkat T3 (Redmi 9 / setara), adb terhubung,
   data app direset hanya bila skenario fresh-install diperlukan.
-  1. Baseline: flutter analyze + flutter test (471/471) + benchmark host;
+  1. Baseline: flutter analyze + flutter test (476/476) + benchmark host;
      catat commit/versi Flutter. Angka host bukan angka perangkat.
   2. Install release, ukur cold start 3x (target <3 s), onboarding tanpa
      crash/ANR; cek log tier + PRAGMA integrity_check.

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:q_flow/data/repositories/study_repository_impl.dart';
 import 'package:q_flow/presentation/pages/stats_screen.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -177,6 +178,48 @@ void main() {
     await switchTab(tester, 'Retention');
 
     expect(find.text('Daily Retention (last 30 days)'), findsOneWidget);
+
+    await realAsync(tester, db.close);
+  });
+
+  testWidgets('Study tab reports all-time total and labels the 500-row chart', (
+    tester,
+  ) async {
+    final Database db = await openTestDbAsync(tester);
+    await realAsync(tester, () async {
+      await StudyRepositoryImpl(db).ensureSchema();
+      final Batch batch = db.batch();
+      final DateTime now = DateTime.now();
+      for (int i = 0; i < 501; i++) {
+        final DateTime created = now.subtract(Duration(minutes: i));
+        batch.insert('study_sessions', <String, Object?>{
+          'id': 'stats-study-$i',
+          'user_id': 'default-user',
+          'kind': 'quran',
+          'content_key': 'stats-item-$i',
+          'title': 'Ayat $i',
+          'score': i < 495 ? 3 : 1,
+          'created_at': created.toIso8601String(),
+          'created_at_unix': created.millisecondsSinceEpoch ~/ 1000,
+        });
+      }
+      await batch.commit(noResult: true);
+    });
+
+    await pumpStats(tester, db);
+    await switchTab(tester, 'Study');
+
+    expect(find.text('Retensi Sesi Study'), findsOneWidget);
+    expect(find.textContaining('501 sesi ·'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('Menampilkan 500 sesi terbaru dari 501 sesi'),
+      240,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(
+      find.textContaining('Menampilkan 500 sesi terbaru dari 501 sesi'),
+      findsOneWidget,
+    );
 
     await realAsync(tester, db.close);
   });

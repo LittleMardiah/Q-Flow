@@ -52,6 +52,7 @@ class StudyDeckEntry {
 
 class StudyWeakItem {
   final String contentKey;
+  final String kind;
   final String title;
   final String? surah;
   final int? ayah;
@@ -59,6 +60,7 @@ class StudyWeakItem {
 
   const StudyWeakItem({
     required this.contentKey,
+    required this.kind,
     required this.title,
     this.surah,
     this.ayah,
@@ -127,6 +129,10 @@ class StudyRepositoryImpl {
       'CREATE INDEX IF NOT EXISTS idx_study_sessions_created '
       'ON $_sessionsTable(created_at_unix DESC)',
     );
+    await _db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_study_sessions_item '
+      'ON $_sessionsTable(content_key, created_at_unix DESC)',
+    );
     await _db.execute('''
       CREATE TABLE IF NOT EXISTS $_decksTable (
         id TEXT PRIMARY KEY,
@@ -193,8 +199,28 @@ class StudyRepositoryImpl {
     return rows.map(_sessionFromRow).toList();
   }
 
+  /// Statistik all-time + jendela 500 sesi terbaru untuk grafik.
+  ///
+  /// Total, distribusi skor, hari aktif, dan item lemah dihitung dari seluruh
+  /// tabel memakai agregasi SQL. Hanya [StudyProgressStats.recentSessions]
+  /// yang dibatasi 500 baris agar chart 7 hari dan pemrosesan Dart tetap
+  /// ringan; UI wajib menyebut jendela ini bila total lebih besar.
   Future<StudyProgressStats> getStats() async {
     await ensureSchema();
+    final List<Map<String, Object?>> summaryRows = await _db.rawQuery('''
+      SELECT
+        COUNT(*) AS total,
+        COALESCE(SUM(CASE WHEN score = 3 THEN 1 ELSE 0 END), 0)
+          AS very_strong,
+        COALESCE(SUM(CASE WHEN score = 2 THEN 1 ELSE 0 END), 0)
+          AS fairly_strong,
+        COALESCE(SUM(CASE WHEN score = 1 THEN 1 ELSE 0 END), 0)
+          AS not_remembered,
+        COUNT(DISTINCT substr(created_at, 1, 10)) AS active_days
+      FROM $_sessionsTable
+    ''');
+    final Map<String, Object?> summary = summaryRows.first;
+
     final List<Map<String, Object?>> rows = await _db.query(
       _sessionsTable,
       orderBy: 'created_at_unix DESC, rowid DESC',
@@ -202,52 +228,45 @@ class StudyRepositoryImpl {
     );
     final List<StudySessionEntry> sessions = rows.map(_sessionFromRow).toList();
 
-    int veryStrong = 0;
-    int fairlyStrong = 0;
-    int notRemembered = 0;
-    final Set<String> activeDayKeys = <String>{};
-    final Map<String, StudySessionEntry> latestPerItem =
-        <String, StudySessionEntry>{};
-    for (final StudySessionEntry session in sessions) {
-      switch (session.score) {
-        case 3:
-          veryStrong++;
-          break;
-        case 2:
-          fairlyStrong++;
-          break;
-        default:
-          notRemembered++;
-      }
-      activeDayKeys.add(
-        '${session.createdAt.year}-${session.createdAt.month}-'
-        '${session.createdAt.day}',
+    // Ambil evaluasi terakhir per item dari SELURUH riwayat. Subquery memakai
+    // index (content_key, created_at_unix) dan tidak menarik semua sesi ke
+    // Dart. Bila dua evaluasi punya detik yang sama, urutan rowid terbaru
+    // menang dan Duplicate di-dedupe lewat putIfAbsent.
+    final List<Map<String, Object?>> weakRows = await _db.rawQuery('''
+      SELECT s.content_key, s.kind, s.title, s.surah, s.ayah, s.created_at,
+             s.created_at_unix
+      FROM $_sessionsTable s
+      INNER JOIN (
+        SELECT content_key, MAX(created_at_unix) AS latest_unix
+        FROM $_sessionsTable
+        GROUP BY content_key
+      ) latest
+        ON latest.content_key = s.content_key
+       AND latest.latest_unix = s.created_at_unix
+      WHERE s.score = 1
+      ORDER BY s.created_at_unix DESC, s.rowid DESC
+    ''');
+    final Map<String, StudyWeakItem> weakByKey = <String, StudyWeakItem>{};
+    for (final Map<String, Object?> row in weakRows) {
+      final StudyWeakItem item = StudyWeakItem(
+        contentKey: row['content_key'] as String,
+        kind: row['kind'] as String? ?? 'quran',
+        title: row['title'] as String? ?? '',
+        surah: row['surah'] as String?,
+        ayah: row['ayah'] as int?,
+        lastReviewedAt: DateTime.parse(row['created_at'] as String),
       );
-      latestPerItem.putIfAbsent(session.contentKey, () => session);
+      weakByKey.putIfAbsent(item.contentKey, () => item);
     }
 
-    final List<StudyWeakItem> weak = latestPerItem.values
-        .where((StudySessionEntry session) => session.score == 1)
-        .map(
-          (StudySessionEntry session) => StudyWeakItem(
-            contentKey: session.contentKey,
-            title: session.title,
-            surah: session.surah,
-            ayah: session.ayah,
-            lastReviewedAt: session.createdAt,
-          ),
-        )
-        .toList();
-
     return StudyProgressStats(
-      totalSessions: sessions.length,
-      veryStrong: veryStrong,
-      fairlyStrong: fairlyStrong,
-      notRemembered: notRemembered,
-      activeDays: activeDayKeys.length,
-      weakItems: weak,
-      // Simpan semua sesi yang dipakai untuk statistik (maksimal 500) agar
-      // grafik frekuensi 7 hari tidak hanya menghitung 14 sesi terakhir.
+      totalSessions: (summary['total'] as num?)?.toInt() ?? 0,
+      veryStrong: (summary['very_strong'] as num?)?.toInt() ?? 0,
+      fairlyStrong: (summary['fairly_strong'] as num?)?.toInt() ?? 0,
+      notRemembered: (summary['not_remembered'] as num?)?.toInt() ?? 0,
+      activeDays: (summary['active_days'] as num?)?.toInt() ?? 0,
+      weakItems: List<StudyWeakItem>.unmodifiable(weakByKey.values),
+      // Jendela terbatas untuk grafik 7 hari; bukan dasar total/retensi.
       recentSessions: sessions,
     );
   }

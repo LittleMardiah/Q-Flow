@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../data/corpus/qflow_corpus.dart';
@@ -16,6 +18,10 @@ class VocabularyStudyFlow extends StatefulWidget {
   /// Query awal dari General Search agar deck langsung terfilter.
   final String initialQuery;
 
+  /// Item lemah dari statistik induk agar kartu murojaah langsung tersedia
+  /// tanpa query ganda saat layar dibuka.
+  final List<StudyWeakItem> weakItems;
+
   const VocabularyStudyFlow({
     super.key,
     required this.settings,
@@ -23,6 +29,7 @@ class VocabularyStudyFlow extends StatefulWidget {
     required this.onBack,
     required this.onProgressChanged,
     this.initialQuery = '',
+    this.weakItems = const <StudyWeakItem>[],
   });
 
   @override
@@ -39,11 +46,43 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   VocabularyQuizSession? _quiz;
   VocabularyQuizAnswer? _feedback;
   bool _saving = false;
+  List<VocabularyItem> _weakWords = const <VocabularyItem>[];
 
   @override
   void initState() {
     super.initState();
     _query = TextEditingController(text: widget.initialQuery);
+    _weakWords = _mapWeakWords(widget.weakItems);
+    unawaited(_loadWeakWords());
+  }
+
+  List<VocabularyItem> _mapWeakWords(List<StudyWeakItem> items) {
+    final Set<String> weakIds = items
+        .where((StudyWeakItem item) => item.kind == 'vocabulary')
+        .map((StudyWeakItem item) => item.contentKey)
+        .toSet();
+    return QFlowCorpus.vocabulary
+        .where((VocabularyItem item) => weakIds.contains(item.id))
+        .toList(growable: false);
+  }
+
+  /// Ambil kata yang evaluasi terakhirnya perlu diulang dari seluruh riwayat,
+  /// lalu petakan ke korpus aktif. Kartu ini menghubungkan statistik Study
+  /// dengan latihan langsung tanpa query per kata.
+  Future<void> _loadWeakWords() async {
+    final StudyRepositoryImpl? repository = widget.repository;
+    if (repository == null) {
+      return;
+    }
+    try {
+      final StudyProgressStats stats = await repository.getStats();
+      final List<VocabularyItem> words = _mapWeakWords(stats.weakItems);
+      if (mounted) {
+        setState(() => _weakWords = words);
+      }
+    } catch (_) {
+      // Statistik tambahan tidak boleh memblokir deck utama.
+    }
   }
 
   @override
@@ -110,6 +149,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
       _saving = false;
     });
     widget.onProgressChanged();
+    unawaited(_loadWeakWords());
   }
 
   Future<void> _answerQuestion(int optionIndex) async {
@@ -301,6 +341,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         score: score,
       );
       widget.onProgressChanged();
+      await _loadWeakWords();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -660,6 +701,58 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           ),
         ),
         const SizedBox(height: 14),
+        if (_weakWords.isNotEmpty) ...<Widget>[
+          Card(
+            key: const ValueKey<String>('weak-words-card'),
+            margin: const EdgeInsets.only(bottom: 12),
+            color: scheme.errorContainer.withValues(alpha: 0.32),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(15, 14, 15, 13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Icon(Icons.replay, size: 19, color: scheme.error),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Murojaah kata lemah',
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${_weakWords.length} kata dengan evaluasi terakhir perlu '
+                    'diulang. Latihan memakai maksimal '
+                    '${VocabularyQuizSession.defaultQuestionCount} kata agar '
+                    'tetap ringan.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.4,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 9),
+                  FilledButton.icon(
+                    key: const ValueKey<String>('quiz-start-weak'),
+                    onPressed: () => _startQuiz(_weakWords),
+                    icon: const Icon(Icons.fitness_center_rounded),
+                    label: Text(
+                      'Latih ${_weakWords.length < VocabularyQuizSession.defaultQuestionCount ? _weakWords.length : VocabularyQuizSession.defaultQuestionCount} '
+                      'kata lemah',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         Card(
           margin: const EdgeInsets.only(bottom: 12),
           child: Padding(

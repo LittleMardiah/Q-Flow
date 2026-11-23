@@ -5595,11 +5595,128 @@ RINGKASAN
         - Opsi kuis selalu 4 kata; bila filter hanya menyisakan 1 kata, soal
           tetap 1 tetapi pengecoh diambil dari korpus. Kuis membutuhkan
           minimal 4 kata unik di korpus (selalu terpenuhi untuk 200 entri).
-        - Statistik Study dibatasi 500 sesi terakhir (TD-QF-032). Angka 5.000
-          pada benchmark adalah data sintetis host, bukan data pengguna nyata.
+        - Statistik Study dibatasi 500 sesi terakhir (TD-QF-032; ditutup
+          2026-11-23 pada bagian berikutnya). Angka 5.000 pada benchmark
+          adalah data sintetis host, bukan data pengguna nyata.
         - TD-QF-025 tetap PARTIAL: 0 audio berlisensi. Uji playback native dan
           performa perangkat tetap menjadi gate TD-QF-005 yang ditunda.
 
 ==============================================================================
 AKHIR LATIHAN KOSAKATA AKTIF + AUDIT AUDIO/SKALA — 2026-11-22
+==============================================================================
+
+==============================================================================
+STATISTIK ALL-TIME + MUROJAAH KATA LEMAH + FORMAT AUDIO — 2026-11-23
+==============================================================================
+
+RINGKASAN
+------------------------------------------------------------------------------
+        Tahap ini menutup batas statistik 500 sesi (TD-QF-032), menambah
+        murojaah langsung dari kata Vocabulary yang terakhir dinilai lemah,
+        dan menyatukan aturan format audio Qari antara validator, katalog
+        runtime, dan cache. Skema, korpus 6.236 ayat, katalog Tajwid, Backup
+        v2, serta lifecycle audio tidak diubah. TD-QF-025 tetap PARTIAL karena
+        masih 0 berkas audio berlisensi; TD-QF-005 tetap ditunda.
+
+1. STATISTIK STUDY ALL-TIME (TD-QF-032)
+------------------------------------------------------------------------------
+        - getStats() kini menghitung total sesi, distribusi skor 3/2/1, dan
+          hari aktif dari SELURUH study_sessions memakai satu agregasi SQL
+          (COUNT, SUM CASE, COUNT DISTINCT tanggal ISO). Tidak ada lagi
+          pemotongan metrik ke 500 baris.
+        - Item lemah diambil dari evaluasi terakhir per content_key di seluruh
+          riwayat melalui subquery MAX(created_at_unix) + join, bukan hanya
+          500 sesi terbaru. Evaluasi dengan detik yang sama di-dedupe memakai
+          urutan rowid terbaru. Indeks baru
+          idx_study_sessions_item(content_key, created_at_unix DESC) menjaga
+          query tetap terarah.
+        - recentSessions tetap maksimal 500 baris dan hanya dipakai untuk
+          grafik frekuensi 7 hari. Bila total lebih besar, kartu Statistik
+          menampilkan “Menampilkan 500 sesi terbaru dari N sesi. Total dan
+          retensi tetap dihitung dari seluruh riwayat.”
+        - Label hub diubah dari “Retensi sampel” menjadi “Retensi semua sesi”.
+          Jumlah “item perlu diulang” kini memakai item unik (weakItems),
+          bukan jumlah baris bernilai 1; sebaran evaluasi tetap menghitung
+          seluruh event skor.
+        - Status TD-QF-032: CLOSED (2026-11-23). Batas 500 pada chart tetap
+          ada, tetapi bukan lagi dasar total/retensi dan sudah dijelaskan di
+          UI.
+
+2. MUROJAAH KATA LEMAH
+------------------------------------------------------------------------------
+        - VocabularyStudyFlow menerima weakItems dari statistik induk dan
+          menampilkan kartu “Murojaah kata lemah” bila ada kata dengan
+          evaluasi terakhir perlu diulang. Latihan memakai maksimal 8 kata,
+          sama seperti kuis biasa, dan tetap memakai 4 opsi unik.
+        - Kartu menampilkan jumlah kata lemah, lalu tombol “Latih N kata
+          lemah”. Setelah jawaban disimpan atau sesi keluar, daftar dimuat
+          ulang agar kata yang sudah benar hilang dari fokus.
+        - Alur tetap offline: tidak ada jaringan, tidak ada tabel baru, dan
+          hasil jawaban tetap satu baris study_sessions per kata.
+        - Hub Study sekarang menampilkan item lemah unik dari seluruh riwayat,
+          jadi kata lama yang sudah keluar dari jendela 500 tetap dapat
+          ditemukan dan dilatih kembali.
+
+3. KONSISTENSI FORMAT AUDIO QARI (TD-QF-025)
+------------------------------------------------------------------------------
+        - Aturan ekstensi dipindah ke lib/data/audio/qari_audio_format.dart
+          yang murni Dart: AAC, M4A, MP3, OGG, WAV (case-insensitive).
+        - tool/qari_audio_validator.dart, QariAudioCatalog.find(), dan
+          FileQariLocalAudioStore kini memakai aturan yang sama. Katalog
+          menolak ekstensi tak didukung sebelum playback; cache juga menolak
+          format yang sama, sehingga manifest yang lolos validator tidak
+          berbeda perilaku dengan runtime.
+        - Manifest produksi tetap 5 Qari dengan files kosong. Validator CLI
+          tetap exit 0 untuk kondisi infrastruktur ini dan memperingatkan
+          bahwa TD-QF-025 belum selesai.
+
+4. TEST BARU (+5) DAN PEMBARUAN
+------------------------------------------------------------------------------
+        - study_repository_test.dart (+1): 501 sesi; item lemah tertua di
+          luar 500 sesi terbaru tetap muncul, total/veryStrong/notRemembered
+          all-time, dan kind item lemah terbaca.
+        - qari_audio_service_test.dart (+1): katalog menolak .txt/.flac,
+          menerima .WAV case-insensitive, dan helper format konsisten.
+        - vocabulary_quiz_test.dart widget (+1): kartu kata lemah hanya
+          memuat kata dengan evaluasi terakhir 1 dan memulai kuis 1 soal.
+        - stats_screen_test.dart (+1): tab Study menampilkan total 501 dan
+          label jendela 500 sesi terbaru.
+        - study_all_time_weak_review_e2e_test.dart (+1): SQLite nyata, 501
+          sesi, buka Vocabulary dari hub, latih kata lemah, simpan jawaban
+          benar, lalu hub menampilkan 502 sesi dan 0 item lemah.
+        - study_scale_benchmark_test.dart diperbarui: total 5.000 all-time,
+          chart 500, distribusi berjumlah 5.000, item lemah <= 200.
+        - study_scale_render_test.dart diperbarui: 500 sesi/200 item unik
+          tetap menampilkan 3 baris lemah tanpa overflow.
+        - Tidak ada test lama yang dihapus, di-skip, atau dilonggarkan.
+
+5. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter test penuh: 476/476 pass, exit 0 (2m07s).
+        - flutter analyze: No issues found!, exit 0 (347,9 detik).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          144 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan.
+        - Snapshot UI: 26 file, 12.055 baris kode, 12.324 baris snapshot,
+          397.795 byte; 26/26 file diverifikasi verbatim.
+
+6. TITIK CERMAT
+------------------------------------------------------------------------------
+        - Benchmark host 5.000 sesi: insert 456–745 ms, getStats p95
+          40,85–77,50 ms, recent8 p95 6,72–17,37 ms. Grafik tetap membaca
+          500 baris; agregasi all-time membaca seluruh tabel, jadi biaya
+          tumbuh linear terhadap jumlah sesi. Belum ada rollup tabel.
+        - Kuis 200 kata: p95 0,97–1,72 ms, max 11,84–13,82 ms.
+        - Angka tersebut berasal dari host, bukan Infinix Note 30/T3. Uji
+          FPS, memori, dan playback native tetap menjadi gate TD-QF-005.
+        - TD-QF-025 PARTIAL: tidak ada rekaman berlisensi. Validator, katalog,
+          cache, stop saat TickerMode nonaktif, dan fallback sudah diuji,
+          tetapi audio nyata dan perangkat fisik belum diuji.
+        - Murojaah kata lemah memakai maksimal 8 soal per sesi dan tidak
+          memakai FSRS/spaced repetition; pengulangan berikutnya mengikuti
+          kata yang masih bernilai 1 pada evaluasi terakhir.
+
+==============================================================================
+AKHIR STATISTIK ALL-TIME + MUROJAAH KATA LEMAH + FORMAT AUDIO — 2026-11-23
 ==============================================================================

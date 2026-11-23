@@ -604,7 +604,7 @@ class _StudyStatsBody extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         '${stats.totalSessions} sesi · ${stats.activeDays} hari '
-                        'aktif · ${stats.notRemembered} perlu diulang.',
+                        'aktif · ${stats.weakItems.length} item perlu diulang.',
                         style: TextStyle(
                           fontSize: 12.5,
                           height: 1.45,
@@ -621,7 +621,10 @@ class _StudyStatsBody extends StatelessWidget {
         const SizedBox(height: 12),
         _ScoreDistributionCard(stats: stats),
         const SizedBox(height: 12),
-        _SessionFrequencyCard(sessions: stats.recentSessions),
+        _SessionFrequencyCard(
+          sessions: stats.recentSessions,
+          totalSessions: stats.totalSessions,
+        ),
         const SizedBox(height: 12),
         _WeakItemsCard(items: stats.weakItems),
       ],
@@ -726,8 +729,12 @@ class _DistributionRow {
 
 class _SessionFrequencyCard extends StatelessWidget {
   final List<StudySessionEntry> sessions;
+  final int totalSessions;
 
-  const _SessionFrequencyCard({required this.sessions});
+  const _SessionFrequencyCard({
+    required this.sessions,
+    required this.totalSessions,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -755,7 +762,16 @@ class _SessionFrequencyCard extends StatelessWidget {
               'Frekuensi Sesi · 7 Hari',
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 4),
+            Text(
+              sessions.length < totalSessions
+                  ? 'Menampilkan ${sessions.length} sesi terbaru dari '
+                        '$totalSessions sesi. Total dan retensi tetap dihitung '
+                        'dari seluruh riwayat.'
+                  : 'Semua ${sessions.length} sesi.',
+              style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 12),
             SizedBox(
               height: 110,
               child: Row(

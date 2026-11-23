@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:q_flow/data/audio/qari_audio_format.dart';
+
 /// Hasil validasi manifest audio Qari. Library ini dipakai oleh CLI
 /// `validate_qari_audio.dart` dan test, sehingga aturan validasi tidak hanya
 /// diuji lewat proses terpisah.
@@ -19,14 +21,6 @@ class QariValidationResult {
 
   bool get isValid => errors.isEmpty;
 }
-
-const Set<String> supportedQariAudioExtensions = <String>{
-  '.aac',
-  '.m4a',
-  '.mp3',
-  '.ogg',
-  '.wav',
-};
 
 QariValidationResult validateQariAudio({
   required Directory root,
@@ -211,8 +205,8 @@ void _validateQari({
       errors.add('Path tidak aman untuk ${file.key}: "$path".');
       continue;
     }
-    if (!supportedQariAudioExtensions.contains(_extension(path))) {
-      final String extension = _extension(path);
+    if (!isSupportedQariAudioPath(path)) {
+      final String extension = qariAudioExtension(path);
       errors.add(
         'Format audio tidak didukung untuk ${file.key}: '
         '"${extension.isEmpty ? '(tanpa ekstensi)' : extension}".',
@@ -243,7 +237,7 @@ Set<String> _audioFiles(Directory root) {
         .substring(root.path.length)
         .replaceAll('\\', '/')
         .replaceFirst(RegExp(r'^/+'), '');
-    if (supportedQariAudioExtensions.contains(_extension(relative))) {
+    if (isSupportedQariAudioPath(relative)) {
       result.add(relative);
     }
   }
@@ -263,14 +257,6 @@ bool _isSafeRelativePath(String path) {
   return segments.every(
     (String segment) => segment.isNotEmpty && segment != '.' && segment != '..',
   );
-}
-
-String _extension(String path) {
-  final int dot = path.lastIndexOf('.');
-  if (dot < 0 || dot == path.length - 1) {
-    return '';
-  }
-  return path.substring(dot).toLowerCase();
 }
 
 String _join(String root, String relative) {

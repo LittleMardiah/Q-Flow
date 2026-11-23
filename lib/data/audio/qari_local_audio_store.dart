@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 import '../../security/validators.dart';
 import '../datasources/local/audio_storage.dart';
 import 'qari_audio_catalog.dart';
+import 'qari_audio_format.dart';
 
 /// Cache/pencarian berkas audio Qari di dokumen aplikasi.
 ///
@@ -30,14 +31,6 @@ class FileQariLocalAudioStore implements QariLocalAudioStore {
   FileQariLocalAudioStore({Future<AudioStorage> Function()? storageFactory})
     : _storageFactory = storageFactory ?? AudioStorage.create;
 
-  static const List<String> _supportedExtensions = <String>[
-    '.aac',
-    '.m4a',
-    '.mp3',
-    '.ogg',
-    '.wav',
-  ];
-
   final Future<AudioStorage> Function() _storageFactory;
   AudioStorage? _storage;
 
@@ -55,7 +48,7 @@ class FileQariLocalAudioStore implements QariLocalAudioStore {
     final AudioStorage storage = await _getStorage();
     final List<String> candidates = <String>[
       if (surahNumber != null)
-        for (final String extension in _supportedExtensions)
+        for (final String extension in supportedQariAudioExtensions)
           storage
               .getQariAudioPath(qariId, '$surahNumber', ayah)
               .replaceFirst(RegExp(r'\.aac$'), extension),
@@ -97,7 +90,7 @@ class FileQariLocalAudioStore implements QariLocalAudioStore {
 
   static String _safeExtension(String fileName) {
     final String extension = p.extension(fileName).toLowerCase();
-    if (!_supportedExtensions.contains(extension)) {
+    if (!isSupportedQariAudioPath(fileName)) {
       throw ArgumentError('Format audio Qari tidak didukung: $extension');
     }
     return extension;

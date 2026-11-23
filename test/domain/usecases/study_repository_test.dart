@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:q_flow/data/corpus/qflow_corpus.dart';
 import 'package:q_flow/data/repositories/deck_repository_impl.dart';
 import 'package:q_flow/data/repositories/study_repository_impl.dart';
+import 'package:sqflite/sqflite.dart';
 
 import '../../widget/db_test_utils.dart';
 
@@ -64,6 +65,7 @@ void main() {
       expect(stats.percentOf(stats.veryStrong), 50);
       expect(stats.weakItems, hasLength(1));
       expect(stats.weakItems.single.title, 'Al-Fatihah : 1');
+      expect(stats.weakItems.single.kind, 'quran');
       expect(stats.recentSessions.first.title, 'Belajar');
     },
   );
@@ -83,6 +85,60 @@ void main() {
     expect(stats.totalSessions, 16);
     expect(stats.recentSessions, hasLength(16));
   });
+
+  test(
+    'all-time totals keep an old weak item outside the 500-row window',
+    () async {
+      await repo.ensureSchema();
+      final Batch batch = db.batch();
+      final DateTime now = DateTime.now();
+      batch.insert('study_sessions', <String, Object?>{
+        'id': 'old-weak',
+        'user_id': 'default-user',
+        'kind': 'vocabulary',
+        'content_key': 'old-weak-key',
+        'title': 'Kata Lama Lemah',
+        'score': 1,
+        'created_at': now
+            .subtract(const Duration(minutes: 1000))
+            .toIso8601String(),
+        'created_at_unix':
+            now
+                .subtract(const Duration(minutes: 1000))
+                .millisecondsSinceEpoch ~/
+            1000,
+      });
+      for (int i = 0; i < 500; i++) {
+        final DateTime created = now.subtract(Duration(minutes: i));
+        batch.insert('study_sessions', <String, Object?>{
+          'id': 'recent-$i',
+          'user_id': 'default-user',
+          'kind': 'quran',
+          'content_key': 'recent-$i',
+          'title': 'Ayat $i',
+          'score': 3,
+          'created_at': created.toIso8601String(),
+          'created_at_unix': created.millisecondsSinceEpoch ~/ 1000,
+        });
+      }
+      await batch.commit(noResult: true);
+
+      final stats = await repo.getStats();
+
+      expect(stats.totalSessions, 501);
+      expect(stats.veryStrong, 500);
+      expect(stats.notRemembered, 1);
+      expect(stats.recentSessions, hasLength(500));
+      expect(
+        stats.recentSessions.any((session) => session.id == 'old-weak'),
+        isFalse,
+      );
+      expect(stats.weakItems, hasLength(1));
+      expect(stats.weakItems.single.contentKey, 'old-weak-key');
+      expect(stats.weakItems.single.kind, 'vocabulary');
+      expect(stats.weakItems.single.title, 'Kata Lama Lemah');
+    },
+  );
 
   test('invalid score is rejected without writing', () async {
     await expectLater(

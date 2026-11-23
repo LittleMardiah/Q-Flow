@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../../security/validators.dart';
+import 'qari_audio_format.dart';
 
 /// Satu berkas Qari yang dipetakan ke ayat kanonik `surah:ayah`.
 class QariAudioAsset {
@@ -84,7 +85,9 @@ class QariAudioCatalog {
       return null;
     }
     final String trimmed = relative.trim();
-    if (trimmed.isEmpty || !InputValidator.isSafeRelativePath(trimmed)) {
+    if (trimmed.isEmpty ||
+        !InputValidator.isSafeRelativePath(trimmed) ||
+        !isSupportedQariAudioPath(trimmed)) {
       return null;
     }
     final String normalized = p.posix.normalize(trimmed);

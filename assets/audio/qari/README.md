@@ -62,10 +62,12 @@ dart run tool/validate_qari_audio.dart --require-audio
 Validator memeriksa format manifest, kunci `surah:ayah` terhadap korpus aktif,
 path relatif yang aman, format berkas, metadata lisensi, duplikasi path, dan
 keberadaan setiap berkas. Berkas audio yang ada tetapi tidak terdaftar akan
-dilaporkan sebagai peringatan. Aturan yang sama tersedia sebagai library
-`tool/qari_audio_validator.dart` dan diuji dengan salinan sementara fixture WAV
-senyap berlisensi CC0 dari `test/fixtures/audio/`; fixture itu bukan rekaman
-murottal.
+dilaporkan sebagai peringatan. Aturan ekstensi dipusatkan di
+`lib/data/audio/qari_audio_format.dart` dan dipakai validator, katalog runtime,
+serta cache, sehingga format yang ditolak validator juga tidak diputar. Aturan
+validator tersedia sebagai library `tool/qari_audio_validator.dart` dan diuji
+dengan salinan sementara fixture WAV senyap berlisensi CC0 dari
+`test/fixtures/audio/`; fixture itu bukan rekaman murottal.
 
 ## Perilaku aplikasi
 

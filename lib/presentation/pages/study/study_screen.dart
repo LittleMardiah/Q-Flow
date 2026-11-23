@@ -245,6 +245,7 @@ class _StudyScreenState extends State<StudyScreen> {
           onBack: back,
           onProgressChanged: _refreshProgress,
           initialQuery: _vocabularyInitialQuery,
+          weakItems: _stats?.weakItems ?? const <StudyWeakItem>[],
         );
       case StudyFlow.tajwid:
         return TajwidStudyFlow(
@@ -306,7 +307,7 @@ class _StudyScreenState extends State<StudyScreen> {
     final StudyProgressStats? stats = _stats;
     final int sessions = stats?.totalSessions ?? 0;
     final int activeDays = stats?.activeDays ?? 0;
-    final int notRemembered = stats?.notRemembered ?? 0;
+    final int weakItems = stats?.weakItems.length ?? 0;
     final int retention = sessions == 0
         ? 0
         : ((((stats!.veryStrong + stats.fairlyStrong) / sessions) * 100)
@@ -370,7 +371,7 @@ class _StudyScreenState extends State<StudyScreen> {
               Text(
                 sessions == 0
                     ? 'Mulai satu ayat hari ini.'
-                    : 'Retensi sampel $retention%',
+                    : 'Retensi semua sesi $retention%',
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
@@ -383,8 +384,7 @@ class _StudyScreenState extends State<StudyScreen> {
                 sessions == 0
                     ? 'Pilih deck di bawah; hasil evaluasi 1–3 akan muncul '
                           'di Statistik.'
-                    : '$notRemembered bahan perlu diulang. Lanjutkan dengan '
-                          'tenang.',
+                    : '$weakItems item perlu diulang. Lanjutkan dengan tenang.',
                 style: TextStyle(
                   fontSize: 12,
                   height: 1.45,

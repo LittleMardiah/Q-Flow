@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:q_flow/data/audio/qari_audio_catalog.dart';
+import 'package:q_flow/data/audio/qari_audio_format.dart';
 import 'package:q_flow/data/audio/qari_audio_player.dart';
 import 'package:q_flow/data/audio/qari_audio_service.dart';
 import 'package:q_flow/data/audio/qari_local_audio_store.dart';
@@ -76,6 +77,36 @@ void main() {
       expect(asset, isNotNull);
       expect(asset!.assetPath, 'assets/audio/qari/qari-001/1_1.aac');
       expect(asset.fileName, '1_1.aac');
+    });
+
+    test('rejects unsupported audio formats before playback', () async {
+      final QariAudioCatalog catalog = QariAudioCatalog(
+        loadManifest: () async => jsonEncode(<String, Object?>{
+          'format': 'qflow-qari-audio',
+          'version': 1,
+          'qaris': <String, Object?>{
+            'qari-001': <String, Object?>{
+              'files': <String, Object?>{
+                '1:1': 'qari-001/1_1.txt',
+                '1:2': 'qari-001/1_2.flac',
+                '1:3': 'qari-001/1_3.WAV',
+              },
+            },
+          },
+        }),
+      );
+
+      expect(await catalog.find(qariId: 'qari-001', verseKey: '1:1'), isNull);
+      expect(await catalog.find(qariId: 'qari-001', verseKey: '1:2'), isNull);
+      final QariAudioAsset? wav = await catalog.find(
+        qariId: 'qari-001',
+        verseKey: '1:3',
+      );
+      expect(wav, isNotNull);
+      expect(wav!.fileName, '1_3.WAV');
+      expect(isSupportedQariAudioPath('qari/1_3.mp3'), isTrue);
+      expect(qariAudioExtension('qari/1_3.OGG'), '.ogg');
+      expect(isSupportedQariAudioPath('qari/1_3.flac'), isFalse);
     });
 
     test('rejects traversal, absolute, and unknown verse paths', () async {

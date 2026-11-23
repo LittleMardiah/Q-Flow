@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:q_flow/data/corpus/qflow_corpus.dart';
+import 'package:q_flow/data/repositories/study_repository_impl.dart';
 import 'package:q_flow/domain/entities/qflow_content.dart';
 import 'package:q_flow/domain/entities/settings_model.dart';
 import 'package:q_flow/presentation/pages/study/vocabulary_study_flow.dart';
 import 'package:q_flow/presentation/theme/qflow_theme.dart';
+import 'package:sqflite/sqflite.dart';
+
+import 'db_test_utils.dart';
 
 void main() {
   Future<int Function()> pumpFlow(WidgetTester tester) async {
@@ -138,6 +142,61 @@ void main() {
     expect(find.text('1 dari 1 benar'), findsOneWidget);
     expect(find.textContaining('0 kata perlu diulang'), findsOneWidget);
     expect(progressCalls(), 2);
+  });
+
+  testWidgets('weak-word murojaah starts only words marked for repeat', (
+    WidgetTester tester,
+  ) async {
+    final Database db = await openTestDbAsync(tester);
+    final StudyRepositoryImpl repo = StudyRepositoryImpl(db);
+    final VocabularyItem weak = QFlowCorpus.vocabulary[0];
+    final VocabularyItem strong = QFlowCorpus.vocabulary[1];
+    await realAsync(tester, () async {
+      await repo.recordSession(
+        kind: 'vocabulary',
+        contentKey: strong.id,
+        title: strong.word,
+        score: 3,
+      );
+      await repo.recordSession(
+        kind: 'vocabulary',
+        contentKey: weak.id,
+        title: weak.word,
+        score: 1,
+      );
+    });
+
+    await pumpRealAsync(
+      tester,
+      MaterialApp(
+        theme: QFlowTheme.light,
+        home: Scaffold(
+          body: VocabularyStudyFlow(
+            settings: const SettingsModel(),
+            repository: repo,
+            onBack: () {},
+            onProgressChanged: () {},
+          ),
+        ),
+      ),
+      dwell: const Duration(milliseconds: 700),
+    );
+
+    expect(find.text('Murojaah kata lemah'), findsOneWidget);
+    expect(
+      find.textContaining('1 kata dengan evaluasi terakhir'),
+      findsOneWidget,
+    );
+    await revealAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('quiz-start-weak')),
+    );
+
+    expect(find.textContaining('Soal 1 / 1'), findsOneWidget);
+    expect(currentTarget(tester).id, weak.id);
+    await answerCorrect(tester);
+
+    await realAsync(tester, db.close);
   });
 
   testWidgets('quiz obeys the active search filter', (

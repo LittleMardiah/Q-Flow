@@ -7,8 +7,8 @@ import 'package:sqflite/sqflite.dart';
 
 import 'db_test_utils.dart';
 
-/// Render hub dengan histori penuh: query dibatasi 500 sesi dan daftar "perlu
-/// diulang" hanya menampilkan tiga item, bukan seluruh ratusan item lemah.
+/// Render hub dengan histori penuh: total dihitung all-time, daftar "perlu
+/// diulang" memakai item unik dan hanya menampilkan tiga baris.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -50,7 +50,7 @@ void main() {
 
     expect(find.text('Mau latihan apa sekarang?'), findsOneWidget);
     expect(find.textContaining('500 sesi'), findsOneWidget);
-    expect(find.textContaining('500 bahan perlu diulang'), findsOneWidget);
+    expect(find.textContaining('200 item perlu diulang'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('PERLU DIULANG'),
