@@ -2,7 +2,7 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-23 (Deep-link item lemah, handoff antar-deck, indeks Tajwid)
+Update  : 2026-11-23 (Deep-link, handoff, indeks + cache Tajwid per sesi)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -101,6 +101,11 @@ TD-QF-005 | Benchmark (test/performance/benchmark_suite.dart) berjalan di
           Audit 2026-11-23: suite 484/484 pass; deep-link item lemah Quran
           (E2E), handoff Quran↔Tajwid (widget), dan indeks 6.198 item (unit +
           benchmark) ikut terkunci. Uji perangkat fisik TETAP belum dijalankan.
+          Audit cache 2026-11-23: suite 486/486 pass; data Tajwid siap-pakai
+          dibagi dalam satu StudyScreen, dan test E2E membuktikan buka ulang
+          deck tidak memicu batch ayat kedua. Cold load host 655 ms,
+          cache-hit 0 ms. Memori 6.198 QuranVerse yang ditahan belum diukur;
+          target <220 MB PSS tetap gate T3. Status tetap OPEN.
 
 
 TD-QF-006 | PRAGMA journal_mode = WAL di dalam V001_initial_schema.sql tidak
@@ -367,7 +372,7 @@ TD-QF-029 | Markup tajwid korpus penuh mencakup 6.198 ayat unik (99,39%)
           Dampak: toggle Tajwid pada ayat di luar katalog tetap menampilkan
           teks bersih tanpa warna; aplikasi tidak mengklaim anotasi seluruh
           6.236 ayat.
-          Status : PARTIAL (2026-11-22).
+          Status : PARTIAL (2026-11-23).
           Catatan: lib/data/corpus/tajwid_catalog.dart menyimpan markup per id
           kanonik surah:ayah. Setiap markup divalidasi merekonstruksi teks
           Arab aktif persis sebelum dipakai; markup invalid/bergeser otomatis
@@ -419,7 +424,12 @@ TD-QF-029 | Markup tajwid korpus penuh mencakup 6.198 ayat unik (99,39%)
           penuh kini melaporkan 6.190 ayat bertag / 46 bersih; delapan ayat
           kurasi tidak dapat diturunkan otomatis sehingga katalog tetap
           menjadi sumber final. Tajwid memuat 6.198 ayat lewat satu query
-          massal (versesByIds, chunk 400).
+          massal (versesByIds, chunk 400). Sejak 2026-11-23 hasil filter +
+          urut + indeks disimpan sebagai TajwidStudyData per repository;
+          StudyScreen membagi satu repository ke Quran/Tajwid/General,
+          sehingga buka ulang deck atau handoff tidak mengulang query dan
+          validasi 6.198 markup. Cache dapat diinvalidasi eksplisit; data
+          tetap hilang saat StudyScreen/aplikasi ditutup.
           Katalog memakai id kanonik surah:ayah sehingga menambah batch tidak
           mengubah teks korpus maupun perilaku toggle/Mode Tes. Mekanisme
           lawsForVerse() (diperkenalkan pada batch 38 ayat) menurunkan SEMUA
@@ -663,6 +673,13 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           12.535 snapshot / 406.721 byte, 26/26 verbatim.
                           0 audio berlisensi (TD-QF-025 PARTIAL);
                           TD-QF-005 tetap ditunda.
+  - Cache Tajwid       : flutter analyze = No issues found! (365,9 detik);
+     per sesi Study      flutter test = 486/486 pass (2m10s); cold load 6.198
+                          ayat 655 ms, cache-hit 0 ms (host); batas ayat hanya
+                          satu batch di E2E; dedupe id memakai Set; snapshot
+                          12.150 kode / 12.514 baris / 406.225 byte, 26/26
+                          verbatim. 0 audio berlisensi (TD-QF-025 PARTIAL);
+                          TD-QF-005 tetap ditunda.
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.
   - Perangkat T3      : BELUM diuji (TD-QF-005 tetap OPEN).
@@ -683,9 +700,15 @@ BATAS KAPASITAS SOFTWARE (HOST) — 2026-11-23
     4,84 ms; kuis 200 kata p95 0,67 ms, max 4,50 ms.
   - Indeks Tajwid: 6.198 item build 22–66 ms; 20.000 lookup juz/surah/item
     16–40 ms. Angka ini mengukur struktur indeks di host, bukan waktu render
-    frame perangkat T3. Biaya build tetap dibayar sekali per mount flow.
+    frame perangkat T3. Biaya build kini dibayar sekali per sesi Study.
+  - Cache Tajwid: cold load 6.198 ayat + validasi + indeks = 655 ms;
+    cache-hit 0 ms. Cache menahan 6.198 QuranVerse selama StudyScreen hidup.
+    Buka ulang/handoff tidak memicu batch query; pembukaan pertama tetap
+    membayar cold load. Memori belum diukur dan tetap gate TD-QF-005.
   - Titik berat yang teridentifikasi: biaya statistik linear terhadap riwayat,
-    LIKE full scan saat pencarian, dan grafik history 500 baris. Batas aman
+    LIKE full scan saat pencarian, grafik history 500 baris, dan cold load
+    Tajwid 6.198 ayat. Cache hanya menghilangkan pengulangan dalam satu sesi
+    Study; membuka deck pertama kali tetap memuat seluruh ayat. Batas aman
     software yang diuji: 20.000 sesi statistik, 6.236 ayat pencarian, dan
     render 5.000 sesi dengan chart 500.
   - Gate perangkat: FPS, memori, cold start, dan playback audio nyata tetap
@@ -696,7 +719,7 @@ CHECKLIST RINGKAS UJI T3 (TD-QF-005) — BELUM DIJALANKAN
 ==============================================================================
   Prasyarat: build release WSL, perangkat T3 (Redmi 9 / setara), adb terhubung,
   data app direset hanya bila skenario fresh-install diperlukan.
-  1. Baseline: flutter analyze + flutter test (484/484) + benchmark host;
+  1. Baseline: flutter analyze + flutter test (486/486) + benchmark host;
      catat commit/versi Flutter. Angka host bukan angka perangkat.
   2. Install release, ukur cold start 3x (target <3 s), onboarding tanpa
      crash/ANR; cek log tier + PRAGMA integrity_check.

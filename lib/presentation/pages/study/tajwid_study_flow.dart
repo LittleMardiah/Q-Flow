@@ -7,6 +7,7 @@ import '../../../data/audio/qari_audio_service.dart';
 import '../../../data/corpus/qflow_corpus.dart';
 import '../../../data/corpus/tajwid_browse_index.dart';
 import '../../../data/corpus/tajwid_catalog.dart';
+import '../../../data/corpus/tajwid_study_data.dart';
 import '../../../data/repositories/quran_corpus_repository.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
@@ -50,7 +51,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   late final QariAudioService _qariAudio;
   late final bool _ownsAudio;
   bool _tickerActive = true;
-  final Map<String, QuranVerse> _versesById = <String, QuranVerse>{};
+  Map<String, QuranVerse> _versesById = const <String, QuranVerse>{};
   late TajwidBrowseIndex _browseIndex;
   List<TajwidItem> _allItems = <TajwidItem>[];
   List<int> _juzOptions = <int>[1];
@@ -85,52 +86,16 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   }
 
   Future<void> _initializeCorpus() async {
-    await _corpus.initialize();
-    final List<TajwidItem> source = _corpus.hasFullCorpus
-        ? TajwidCatalog.items
-        : QFlowCorpus.tajwidItems;
-    final List<QuranVerse> loaded = await _corpus.versesByIds(
-      source.map((TajwidItem item) => item.verseId),
-    );
-    final Map<String, QuranVerse> versesById = <String, QuranVerse>{
-      for (final QuranVerse verse in loaded) verse.id: verse,
-    };
-    final List<TajwidItem> items = <TajwidItem>[];
-    for (final TajwidItem item in source) {
-      final QuranVerse? verse = versesById[item.verseId];
-      if (verse == null) {
-        continue;
-      }
-      if (!verse.tajwidSegments.any(
-        (TajwidSegment segment) => segment.rule != TajwidRule.none,
-      )) {
-        continue;
-      }
-      items.add(item);
-      _versesById[item.verseId] = verse;
-    }
-    items.sort((TajwidItem a, TajwidItem b) {
-      final QuranVerse verseA = _versesById[a.verseId]!;
-      final QuranVerse verseB = _versesById[b.verseId]!;
-      final int surahOrder = (verseA.surahNumber ?? 0).compareTo(
-        verseB.surahNumber ?? 0,
-      );
-      if (surahOrder != 0) {
-        return surahOrder;
-      }
-      return verseA.ayah.compareTo(verseB.ayah);
-    });
+    // Repository pada satu layar Study menyimpan hasil ini, sehingga membuka
+    // kembali deck atau handoff antar-deck tidak memuat ulang 6.198 ayat.
+    final TajwidStudyData data = await _corpus.loadTajwidStudyData();
     if (!mounted) {
       return;
     }
-    // Dibangun sekali agar rebuild (ganti mode, toggle tes, pilih hukum)
-    // tidak memindai 6.198 anotasi berulang kali.
-    final TajwidBrowseIndex browseIndex = TajwidBrowseIndex.build(
-      items,
-      _versesById,
-    );
-    _browseIndex = browseIndex;
-    final List<int> juzs = browseIndex.juzOptions;
+    _versesById = data.versesById;
+    final List<TajwidItem> items = data.items;
+    _browseIndex = data.browseIndex;
+    final List<int> juzs = data.browseIndex.juzOptions;
     if (juzs.isEmpty) {
       setState(() {
         _initializing = false;

@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:q_flow/data/corpus/qflow_corpus.dart';
 import 'package:q_flow/data/corpus/tajwid_catalog.dart';
+import 'package:q_flow/data/corpus/tajwid_study_data.dart';
 import 'package:q_flow/data/repositories/quran_corpus_repository.dart';
 import 'package:q_flow/data/repositories/study_repository_impl.dart';
 import 'package:q_flow/domain/entities/qflow_content.dart';
@@ -146,6 +148,61 @@ void main() {
         (await db.rawQuery('SELECT COUNT(*) AS c FROM quran_surahs'))
             .first['c'],
         114,
+      );
+    },
+  );
+
+  test(
+    'prepared Tajwid data is built once and reused until invalidated',
+    () async {
+      final repo = QuranCorpusRepository(db: db);
+      await repo.initialize();
+
+      final Stopwatch coldWatch = Stopwatch()..start();
+      final Future<TajwidStudyData> firstFuture = repo.loadTajwidStudyData();
+      final Future<TajwidStudyData> secondFuture = repo.loadTajwidStudyData();
+      expect(identical(firstFuture, secondFuture), isTrue);
+      final TajwidStudyData data = await firstFuture;
+      coldWatch.stop();
+
+      expect(data.items, hasLength(6198));
+      expect(data.versesById, hasLength(6198));
+      expect(data.browseIndex.juzOptions, List<int>.generate(30, (i) => i + 1));
+      expect(data.items.first.verseId, '1:1');
+      for (int i = 1; i < data.items.length; i++) {
+        final QuranVerse previous = data.versesById[data.items[i - 1].verseId]!;
+        final QuranVerse current = data.versesById[data.items[i].verseId]!;
+        final int previousOrder =
+            (previous.surahNumber ?? 0) * 1000 + previous.ayah;
+        final int currentOrder =
+            (current.surahNumber ?? 0) * 1000 + current.ayah;
+        expect(currentOrder, greaterThan(previousOrder));
+      }
+
+      final Stopwatch warmWatch = Stopwatch()..start();
+      final TajwidStudyData cached = await repo.loadTajwidStudyData();
+      warmWatch.stop();
+      expect(identical(cached, data), isTrue);
+      expect(warmWatch.elapsedMilliseconds, lessThan(250));
+
+      final List<QuranVerse> deduped = await repo.versesByIds(<String>[
+        '2:255',
+        '2:255',
+        '1:1',
+        '2:255',
+      ]);
+      expect(deduped.map((QuranVerse verse) => verse.id), <String>[
+        '2:255',
+        '1:1',
+      ]);
+
+      repo.invalidateTajwidStudyData();
+      final TajwidStudyData rebuilt = await repo.loadTajwidStudyData();
+      expect(identical(rebuilt, data), isFalse);
+      expect(rebuilt.items, hasLength(6198));
+      debugPrint(
+        'Tajwid study data: cold=${coldWatch.elapsedMilliseconds}ms, '
+        'cache-hit=${warmWatch.elapsedMilliseconds}ms',
       );
     },
   );

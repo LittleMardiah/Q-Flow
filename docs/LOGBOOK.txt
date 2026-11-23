@@ -5933,3 +5933,97 @@ RINGKASAN
 ==============================================================================
 AKHIR DEEP-LINK ITEM LEMAH + HANDOFF ANTAR-DECK + INDEKS TAJWID — 2026-11-23
 ==============================================================================
+
+==============================================================================
+CACHE DATA TAJWID PER SESI STUDY + DEDUPLIKASI BATCH — 2026-11-23
+==============================================================================
+
+RINGKASAN
+------------------------------------------------------------------------------
+        Posisi awal: origin/main 3d41161 (484/484 test). Deck Tajwid memuat
+        6.198 ayat dan membangun indeks setiap kali layar dibuka. Handoff
+        Quran -> Tajwid dan buka-tutup deck karena itu mengulang satu rangkaian
+        query massal serta validasi markup yang sama. Perbaikan ini menyimpan
+        data siap-pakai selama satu sesi Study, tanpa mengubah skema, korpus,
+        anotasi, alur E2E, Mode Tes, atau lifecycle audio. TD-QF-005 tetap
+        ditunda ke pengujian perangkat fisik.
+
+1. CACHE DATA TAJWID PER SESI
+------------------------------------------------------------------------------
+        - lib/data/corpus/tajwid_study_data.dart menyatukan langkah filter
+          markup valid, pemetaan ayat, pengurutan surah/ayah, dan pembangunan
+          TajwidBrowseIndex menjadi satu objek immutable.
+        - QuranCorpusRepository.loadTajwidStudyData() menyimpan Future hasil
+          tersebut. Pemanggil kedua menerima objek yang sama; tidak ada query
+          ayat, validasi 6.198 markup, atau build indeks ulang.
+        - StudyScreen kini memiliki satu QuranCorpusRepository untuk Deck
+          Quran, Deck Tajwid, dan General. Handoff antar-deck memakai cache
+          yang sama, bukan repository baru per layar.
+        - invalidateTajwidStudyData() disediakan untuk perubahan korpus atau
+          restore pada koneksi database yang sama. Repository uji tetap dapat
+          diinjeksi lewat parameter corpus pada StudyScreen.
+        - Cache bersifat per StudyScreen/per repository dan tidak bertahan
+          setelah aplikasi ditutup; tidak ada state global yang bocor ke test.
+
+2. DEDUPLIKASI ID YANG LEBIH MURAH
+------------------------------------------------------------------------------
+        - versesByIds() sebelumnya memakai List.contains untuk setiap id,
+          sehingga 6.198 id unik mendekati O(n^2) pemeriksaan string.
+        - Sekarang memakai Set<String> sambil mempertahankan urutan id asli;
+          query massal, fallback sampel, dan urutan hasil tidak berubah.
+        - Perbaikan ini juga berlaku untuk pemanggil lain, bukan hanya cache.
+
+3. HASIL UKUR (HOST WSL, BUKAN T3)
+------------------------------------------------------------------------------
+        - Test cache: cold load 6.198 ayat = 655 ms; cache-hit = 0 ms.
+          Angka cold mencakup query batch, validasi markup, sort, dan build
+          indeks. Cache-hit mengembalikan Future/objek yang sama.
+        - Indeks hasil build tetap sekitar 37-38 ms untuk 6.198 item;
+          20.000 lookup sekitar 23-28 ms pada run verifikasi ini.
+        - Biaya 655 ms masih dibayar sekali saat deck pertama kali dibuka
+          dalam satu sesi Study. Belum ada prewarm lintas proses.
+        - Cache menahan 6.198 QuranVerse beserta teks Arab/terjemahan sampai
+          StudyScreen dibuang. Memori puncak belum diukur; angka <220 MB PSS
+          tetap wajib diverifikasi di T3 (TD-QF-005).
+
+4. TEST BARU (+2)
+------------------------------------------------------------------------------
+        - quran_corpus_repository_test.dart: prepared Tajwid data dibangun
+          sekali, Future kedua identik, cache-hit <250 ms, urutan 6.198 ayat
+          monoton, lookup indeks 30 juz, invalidasi menghasilkan objek baru,
+          dan versesByIds mempertahankan urutan sambil membuang duplikat.
+        - test/integration/study_tajwid_cache_e2e_test.dart: buka Deck Tajwid,
+          kembali ke hub, buka lagi pada StudyScreen yang sama; repository
+          penghitung membuktikan batch ayat hanya dipanggil sekali.
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+
+5. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter test penuh: 486/486 pass, exit 0 (2m10s).
+        - flutter analyze: No issues found!, exit 0 (365,9 detik).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          151 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan.
+        - Snapshot UI: 26 file, 12.150 baris kode, 12.514 baris snapshot,
+          406.225 byte; 26/26 file diverifikasi verbatim.
+
+6. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Cache mempercepat pembukaan ulang/handoff, bukan pembukaan pertama.
+          Lazy per-juz belum diterapkan; seluruh 6.198 ayat tetap disiapkan
+          pada pemakaian pertama.
+        - Cache memperpanjang masa hidup data 6.198 ayat selama tab Study.
+          Ini trade-off memori yang harus diukur di perangkat kelas menengah
+          bawah; belum ada klaim PASS memori.
+        - Tidak ada cache lintas restart aplikasi atau lintas database.
+        - Semua angka berasal dari host WSL. FPS, cold start, memori, dan
+          playback audio native tetap wajib diuji di T3.
+        - TD-QF-005 tetap ditunda (OPEN — GATE RELEASE); TD-QF-025 PARTIAL
+          (0 audio berlisensi); TD-QF-029 PARTIAL (6.198/6.236 ayat, 12 hukum);
+          TD-QF-030/031/032 tetap CLOSED.
+        - Tidak ada commit/push.
+
+==============================================================================
+AKHIR CACHE DATA TAJWID PER SESI STUDY + DEDUPLIKASI BATCH — 2026-11-23
+==============================================================================

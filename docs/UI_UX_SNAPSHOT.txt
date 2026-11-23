@@ -11,6 +11,7 @@ Snapshot : 2026-11-23, latihan dua arah + batas kapasitas + validasi isi audio +
            progres + titik lanjut, latihan uji ingatan 8 soal dua arah (Arab→arti /
            arti→Arab), kartu item lemah yang langsung membuka ayat/deck tepat,
            tombol lintas-deck Quran↔Tajwid, indeks jelajah Tajwid sekali bangun,
+           cache data Tajwid per sesi Study (6.198 ayat tidak dimuat ulang),
            statistik total/retensi all-time dengan grafik 7 hari berlabel sampel,
            serta audio Qari yang berhenti saat tab nonaktif. Snapshot sumber verbatim,
            bukan screenshot visual.
@@ -32,8 +33,8 @@ DAFTAR ISI (path + jumlah baris)
 10. lib/presentation/pages/stats_screen.dart                  1264 baris
 11. lib/presentation/pages/study/general_search_flow.dart      682 baris
 12. lib/presentation/pages/study/quran_study_flow.dart        1495 baris
-13. lib/presentation/pages/study/study_screen.dart             606 baris
-14. lib/presentation/pages/study/tajwid_study_flow.dart        878 baris
+13. lib/presentation/pages/study/study_screen.dart             618 baris
+14. lib/presentation/pages/study/tajwid_study_flow.dart        843 baris
 15. lib/presentation/pages/study/vocabulary_study_flow.dart   1094 baris
 16. lib/presentation/pages/tutorial_screen.dart                255 baris
 17. lib/presentation/pages/welcome_screen.dart                 166 baris
@@ -47,7 +48,7 @@ DAFTAR ISI (path + jumlah baris)
 25. lib/presentation/widgets/study_flow_header.dart             54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart    109 baris
 
-TOTAL: 26 file, 12255 baris kode; 12535 baris snapshot, 406721 byte.
+TOTAL: 26 file, 12150 baris kode; 12514 baris snapshot, 406225 byte.
 
 
 PETA NAVIGASI LAYAR
@@ -99,7 +100,8 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    ├─ ayat multi-hukum muncul di setiap hukum yang dimilikinya
   │     │    ├─ initialLaw/initialVerseId dari General memilih ayat tepat
   │     │    ├─ “Buka ayat ini di Deck Quran” tanpa memilih ulang juz/surah
-  │     │    ├─ indeks juz/surah dibangun sekali; filter tidak memindai 6.198
+  │     │    ├─ indeks + cache 6.198 ayat dibangun sekali per sesi Study;
+  │     │    │  buka ulang deck/handoff tidak memicu batch query lagi
   │     │    ├─ mode belajar vs Mode Tes (warna & penjelasan disembunyikan)
   │     │    ├─ ringkasan + panduan “Cara baca” per hukum (ikut tes disembunyikan)
   │     │    ├─ “Contoh lain · <hukum>” sampai 3 ayat, ketuk untuk pindah ayat
@@ -7670,12 +7672,13 @@ class _ScoreButton extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/quran_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/study_screen.dart (606 baris) =====
+===== FILE: lib/presentation/pages/study/study_screen.dart (618 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../../data/corpus/qflow_corpus.dart';
 import '../../../data/corpus/tajwid_catalog.dart';
+import '../../../data/repositories/quran_corpus_repository.dart';
 import '../../../data/repositories/settings_repository_impl.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/settings_model.dart';
@@ -7693,6 +7696,9 @@ class StudyScreen extends StatefulWidget {
   final ValueNotifier<int>? restoreListenable;
   final VoidCallback? onStudyDataChanged;
 
+  /// Repository opsional untuk test atau pemilik cache di atas layar Study.
+  final QuranCorpusRepository? corpus;
+
   const StudyScreen({
     super.key,
     this.db,
@@ -7700,6 +7706,7 @@ class StudyScreen extends StatefulWidget {
     this.flowRequest,
     this.restoreListenable,
     this.onStudyDataChanged,
+    this.corpus,
   });
 
   @override
@@ -7708,6 +7715,7 @@ class StudyScreen extends StatefulWidget {
 
 class _StudyScreenState extends State<StudyScreen> {
   StudyFlow? _flow;
+  late final QuranCorpusRepository? _corpus;
   String? _quranInitialVerseId;
   String _vocabularyInitialQuery = '';
   String? _tajwidInitialLaw;
@@ -7726,6 +7734,9 @@ class _StudyScreenState extends State<StudyScreen> {
   @override
   void initState() {
     super.initState();
+    _corpus =
+        widget.corpus ??
+        (widget.db == null ? null : QuranCorpusRepository(db: widget.db));
     _settings = widget.settingsListenable?.value ?? const SettingsModel();
     widget.settingsListenable?.addListener(_onSettingsChanged);
     widget.flowRequest?.addListener(_onFlowRequested);
@@ -7938,6 +7949,7 @@ class _StudyScreenState extends State<StudyScreen> {
           db: widget.db,
           settings: _settings,
           repository: _repository,
+          corpus: _corpus,
           studyDecks: _decks,
           initialVerseId: _quranInitialVerseId,
           onBack: back,
@@ -7960,6 +7972,7 @@ class _StudyScreenState extends State<StudyScreen> {
           key: const ValueKey<String>('tajwid-flow'),
           db: widget.db,
           settings: _settings,
+          corpus: _corpus,
           onBack: back,
           initialLaw: _tajwidInitialLaw,
           initialVerseId: _tajwidInitialVerse,
@@ -7971,6 +7984,7 @@ class _StudyScreenState extends State<StudyScreen> {
           db: widget.db,
           settings: _settings,
           repository: _repository,
+          corpus: _corpus,
           onBack: back,
           onDeckCreated: () {
             _refreshDecks();
@@ -8279,7 +8293,7 @@ class _StudyCategoryCard extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/study_screen.dart =====
 
-===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (878 baris) =====
+===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (843 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8289,6 +8303,7 @@ import '../../../data/audio/qari_audio_service.dart';
 import '../../../data/corpus/qflow_corpus.dart';
 import '../../../data/corpus/tajwid_browse_index.dart';
 import '../../../data/corpus/tajwid_catalog.dart';
+import '../../../data/corpus/tajwid_study_data.dart';
 import '../../../data/repositories/quran_corpus_repository.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
@@ -8332,7 +8347,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   late final QariAudioService _qariAudio;
   late final bool _ownsAudio;
   bool _tickerActive = true;
-  final Map<String, QuranVerse> _versesById = <String, QuranVerse>{};
+  Map<String, QuranVerse> _versesById = const <String, QuranVerse>{};
   late TajwidBrowseIndex _browseIndex;
   List<TajwidItem> _allItems = <TajwidItem>[];
   List<int> _juzOptions = <int>[1];
@@ -8367,52 +8382,16 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   }
 
   Future<void> _initializeCorpus() async {
-    await _corpus.initialize();
-    final List<TajwidItem> source = _corpus.hasFullCorpus
-        ? TajwidCatalog.items
-        : QFlowCorpus.tajwidItems;
-    final List<QuranVerse> loaded = await _corpus.versesByIds(
-      source.map((TajwidItem item) => item.verseId),
-    );
-    final Map<String, QuranVerse> versesById = <String, QuranVerse>{
-      for (final QuranVerse verse in loaded) verse.id: verse,
-    };
-    final List<TajwidItem> items = <TajwidItem>[];
-    for (final TajwidItem item in source) {
-      final QuranVerse? verse = versesById[item.verseId];
-      if (verse == null) {
-        continue;
-      }
-      if (!verse.tajwidSegments.any(
-        (TajwidSegment segment) => segment.rule != TajwidRule.none,
-      )) {
-        continue;
-      }
-      items.add(item);
-      _versesById[item.verseId] = verse;
-    }
-    items.sort((TajwidItem a, TajwidItem b) {
-      final QuranVerse verseA = _versesById[a.verseId]!;
-      final QuranVerse verseB = _versesById[b.verseId]!;
-      final int surahOrder = (verseA.surahNumber ?? 0).compareTo(
-        verseB.surahNumber ?? 0,
-      );
-      if (surahOrder != 0) {
-        return surahOrder;
-      }
-      return verseA.ayah.compareTo(verseB.ayah);
-    });
+    // Repository pada satu layar Study menyimpan hasil ini, sehingga membuka
+    // kembali deck atau handoff antar-deck tidak memuat ulang 6.198 ayat.
+    final TajwidStudyData data = await _corpus.loadTajwidStudyData();
     if (!mounted) {
       return;
     }
-    // Dibangun sekali agar rebuild (ganti mode, toggle tes, pilih hukum)
-    // tidak memindai 6.198 anotasi berulang kali.
-    final TajwidBrowseIndex browseIndex = TajwidBrowseIndex.build(
-      items,
-      _versesById,
-    );
-    _browseIndex = browseIndex;
-    final List<int> juzs = browseIndex.juzOptions;
+    _versesById = data.versesById;
+    final List<TajwidItem> items = data.items;
+    _browseIndex = data.browseIndex;
+    final List<int> juzs = data.browseIndex.juzOptions;
     if (juzs.isEmpty) {
       setState(() {
         _initializing = false;

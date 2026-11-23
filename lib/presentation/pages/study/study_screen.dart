@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../../data/corpus/qflow_corpus.dart';
 import '../../../data/corpus/tajwid_catalog.dart';
+import '../../../data/repositories/quran_corpus_repository.dart';
 import '../../../data/repositories/settings_repository_impl.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/settings_model.dart';
@@ -20,6 +21,9 @@ class StudyScreen extends StatefulWidget {
   final ValueNotifier<int>? restoreListenable;
   final VoidCallback? onStudyDataChanged;
 
+  /// Repository opsional untuk test atau pemilik cache di atas layar Study.
+  final QuranCorpusRepository? corpus;
+
   const StudyScreen({
     super.key,
     this.db,
@@ -27,6 +31,7 @@ class StudyScreen extends StatefulWidget {
     this.flowRequest,
     this.restoreListenable,
     this.onStudyDataChanged,
+    this.corpus,
   });
 
   @override
@@ -35,6 +40,7 @@ class StudyScreen extends StatefulWidget {
 
 class _StudyScreenState extends State<StudyScreen> {
   StudyFlow? _flow;
+  late final QuranCorpusRepository? _corpus;
   String? _quranInitialVerseId;
   String _vocabularyInitialQuery = '';
   String? _tajwidInitialLaw;
@@ -53,6 +59,9 @@ class _StudyScreenState extends State<StudyScreen> {
   @override
   void initState() {
     super.initState();
+    _corpus =
+        widget.corpus ??
+        (widget.db == null ? null : QuranCorpusRepository(db: widget.db));
     _settings = widget.settingsListenable?.value ?? const SettingsModel();
     widget.settingsListenable?.addListener(_onSettingsChanged);
     widget.flowRequest?.addListener(_onFlowRequested);
@@ -265,6 +274,7 @@ class _StudyScreenState extends State<StudyScreen> {
           db: widget.db,
           settings: _settings,
           repository: _repository,
+          corpus: _corpus,
           studyDecks: _decks,
           initialVerseId: _quranInitialVerseId,
           onBack: back,
@@ -287,6 +297,7 @@ class _StudyScreenState extends State<StudyScreen> {
           key: const ValueKey<String>('tajwid-flow'),
           db: widget.db,
           settings: _settings,
+          corpus: _corpus,
           onBack: back,
           initialLaw: _tajwidInitialLaw,
           initialVerseId: _tajwidInitialVerse,
@@ -298,6 +309,7 @@ class _StudyScreenState extends State<StudyScreen> {
           db: widget.db,
           settings: _settings,
           repository: _repository,
+          corpus: _corpus,
           onBack: back,
           onDeckCreated: () {
             _refreshDecks();

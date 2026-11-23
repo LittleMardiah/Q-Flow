@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 import '../../domain/entities/qflow_content.dart';
 import '../corpus/qflow_corpus.dart';
 import '../corpus/tajwid_catalog.dart';
+import '../corpus/tajwid_study_data.dart';
 
 class QuranCorpusException implements Exception {
   final String message;
@@ -206,6 +207,7 @@ class QuranCorpusRepository {
   bool _full = false;
   String? _error;
   Future<void>? _initialization;
+  Future<TajwidStudyData>? _tajwidStudyData;
 
   QuranCorpusRepository({this.db, this.loadAssetJson});
 
@@ -587,8 +589,9 @@ class QuranCorpusRepository {
   /// tetap di bawah batas variabel SQLite saat katalog tumbuh.
   Future<List<QuranVerse>> versesByIds(Iterable<String> ids) async {
     final List<String> wanted = <String>[];
+    final Set<String> seen = <String>{};
     for (final String id in ids) {
-      if (!wanted.contains(id)) {
+      if (seen.add(id)) {
         wanted.add(id);
       }
     }
@@ -626,6 +629,32 @@ class QuranCorpusRepository {
         .map((String id) => byId[id])
         .whereType<QuranVerse>()
         .toList(growable: false);
+  }
+
+  /// Menyiapkan data Tajwid lengkap sekali per repository.
+  ///
+  /// Flow Quran, Tajwid, dan General pada satu layar Study memakai repository
+  /// yang sama. Dengan begitu, membuka kembali Deck Tajwid atau berpindah dari
+  /// Quran tidak lagi membaca ulang 6.198 ayat dan membangun indeksnya.
+  Future<TajwidStudyData> loadTajwidStudyData() {
+    return _tajwidStudyData ??= _loadTajwidStudyData();
+  }
+
+  Future<TajwidStudyData> _loadTajwidStudyData() async {
+    await initialize();
+    final Iterable<TajwidItem> source = _full
+        ? TajwidCatalog.items
+        : QFlowCorpus.tajwidItems;
+    final List<QuranVerse> verses = await versesByIds(
+      source.map((TajwidItem item) => item.verseId),
+    );
+    return TajwidStudyData.build(source: source, loadedVerses: verses);
+  }
+
+  /// Membuang cache data Tajwid, misalnya setelah restore atau perubahan
+  /// korpus pada koneksi database yang sama.
+  void invalidateTajwidStudyData() {
+    _tajwidStudyData = null;
   }
 
   Future<QuranSearchPage> searchPage(
