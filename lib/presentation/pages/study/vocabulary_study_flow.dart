@@ -376,188 +376,197 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     final double progress =
         (session.index + (session.hasAnsweredCurrent ? 1 : 0)) / session.total;
 
-    return ListView(
+    // Daftar soal hanya berisi belasan widget, jadi seluruh opsi sengaja
+    // dibangun langsung. Ini menjaga opsi yang benar tetap ada di pohon widget
+    // saat pengguna/tes menggulir, tanpa risiko jendela lazy-build ListView.
+    return SingleChildScrollView(
       controller: _quizScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-      children: <Widget>[
-        StudyFlowHeader(
-          eyebrow: 'LATIHAN KOSAKATA',
-          title: _direction == VocabularyQuizDirection.wordToMeaning
-              ? 'Uji ingatan arti'
-              : 'Uji ingatan kata',
-          onBack: _exitQuiz,
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: <Widget>[
-            Text(
-              'Soal ${session.index + 1} / ${session.total}',
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const Spacer(),
-            Text(
-              'Benar ${session.correctCount}',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: scheme.primary,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 7),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: LinearProgressIndicator(value: progress, minHeight: 6),
-        ),
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(
-                  _direction == VocabularyQuizDirection.wordToMeaning
-                      ? 'Apa arti kata Arab berikut?'
-                      : 'Kata Arab apa untuk arti berikut?',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  _direction == VocabularyQuizDirection.wordToMeaning
-                      ? question.target.arabic
-                      : question.target.word,
-                  key: const ValueKey<String>('quiz-prompt'),
-                  textAlign: TextAlign.center,
-                  textDirection:
-                      _direction == VocabularyQuizDirection.wordToMeaning
-                      ? TextDirection.rtl
-                      : null,
-                  style: _direction == VocabularyQuizDirection.wordToMeaning
-                      ? TextStyle(
-                          fontFamily: 'serif',
-                          fontSize: widget.settings.arabicFontSize + 6,
-                          height: 1.7,
-                          color: scheme.primary,
-                        )
-                      : TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w800,
-                          height: 1.35,
-                          color: scheme.primary,
-                        ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  question.target.category,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          StudyFlowHeader(
+            eyebrow: 'LATIHAN KOSAKATA',
+            title: _direction == VocabularyQuizDirection.wordToMeaning
+                ? 'Uji ingatan arti'
+                : 'Uji ingatan kata',
+            onBack: _exitQuiz,
           ),
-        ),
-        const SizedBox(height: 10),
-        for (int i = 0; i < question.options.length; i++) ...<Widget>[
-          _QuizOptionButton(
-            item: question.options[i],
-            answered: answered,
-            isTarget: question.options[i].id == question.target.id,
-            isSelected: feedback?.selected.id == question.options[i].id,
-            showArabic: _direction == VocabularyQuizDirection.meaningToWord,
-            onPressed: answered ? null : () => _answerQuestion(i),
-          ),
-          const SizedBox(height: 8),
-        ],
-        if (feedback != null) ...<Widget>[
-          const SizedBox(height: 4),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: feedback.isCorrect
-                  ? scheme.primaryContainer.withValues(alpha: 0.55)
-                  : scheme.errorContainer.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(
-                  feedback.isCorrect
-                      ? 'Benar — ${question.target.word}'
-                      : _direction == VocabularyQuizDirection.wordToMeaning
-                      ? 'Belum tepat — arti: ${question.target.word}'
-                      : 'Belum tepat — ${question.target.word} '
-                            '(${question.target.arabic})',
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                  ),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              Text(
+                'Soal ${session.index + 1} / ${session.total}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
                 ),
-                if (question.target.hasRoot) ...<Widget>[
+              ),
+              const Spacer(),
+              Text(
+                'Benar ${session.correctCount}',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(value: progress, minHeight: 6),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    _direction == VocabularyQuizDirection.wordToMeaning
+                        ? 'Apa arti kata Arab berikut?'
+                        : 'Kata Arab apa untuk arti berikut?',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    _direction == VocabularyQuizDirection.wordToMeaning
+                        ? question.target.arabic
+                        : question.target.word,
+                    key: const ValueKey<String>('quiz-prompt'),
+                    textAlign: TextAlign.center,
+                    textDirection:
+                        _direction == VocabularyQuizDirection.wordToMeaning
+                        ? TextDirection.rtl
+                        : null,
+                    style: _direction == VocabularyQuizDirection.wordToMeaning
+                        ? TextStyle(
+                            fontFamily: 'serif',
+                            fontSize: widget.settings.arabicFontSize + 6,
+                            height: 1.7,
+                            color: scheme.primary,
+                          )
+                        : TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            height: 1.35,
+                            color: scheme.primary,
+                          ),
+                  ),
                   const SizedBox(height: 4),
                   Text(
-                    'Akar kata: ${question.target.root}',
+                    question.target.category,
+                    textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ],
-                const SizedBox(height: 4),
-                Text(
-                  question.target.exampleArabic,
-                  textAlign: TextAlign.right,
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(
-                    fontFamily: 'serif',
-                    fontSize: widget.settings.arabicFontSize - 3,
-                    height: 1.6,
-                  ),
-                ),
-                if (widget.settings.showTranslation) ...<Widget>[
-                  const SizedBox(height: 2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (int i = 0; i < question.options.length; i++) ...<Widget>[
+            _QuizOptionButton(
+              item: question.options[i],
+              answered: answered,
+              isTarget: question.options[i].id == question.target.id,
+              isSelected: feedback?.selected.id == question.options[i].id,
+              showArabic: _direction == VocabularyQuizDirection.meaningToWord,
+              onPressed: answered ? null : () => _answerQuestion(i),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (feedback != null) ...<Widget>[
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: feedback.isCorrect
+                    ? scheme.primaryContainer.withValues(alpha: 0.55)
+                    : scheme.errorContainer.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
                   Text(
-                    question.target.exampleTranslation,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: scheme.onSurfaceVariant,
-                      height: 1.4,
+                    feedback.isCorrect
+                        ? 'Benar — ${question.target.word}'
+                        : _direction == VocabularyQuizDirection.wordToMeaning
+                        ? 'Belum tepat — arti: ${question.target.word}'
+                        : 'Belum tepat — ${question.target.word} '
+                              '(${question.target.arabic})',
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
+                  if (question.target.hasRoot) ...<Widget>[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Akar kata: ${question.target.root}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  Text(
+                    question.target.exampleArabic,
+                    textAlign: TextAlign.right,
+                    textDirection: TextDirection.rtl,
+                    style: TextStyle(
+                      fontFamily: 'serif',
+                      fontSize: widget.settings.arabicFontSize - 3,
+                      height: 1.6,
+                    ),
+                  ),
+                  if (widget.settings.showTranslation) ...<Widget>[
+                    const SizedBox(height: 2),
+                    Text(
+                      question.target.exampleTranslation,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: scheme.onSurfaceVariant,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          FilledButton(
-            key: const ValueKey<String>('quiz-next'),
-            onPressed: _saving ? null : _nextQuestion,
-            child: Text(
-              session.index + 1 >= session.total
-                  ? 'Lihat hasil'
-                  : 'Soal berikutnya',
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const ValueKey<String>('quiz-next'),
+              onPressed: _saving ? null : _nextQuestion,
+              child: Text(
+                session.index + 1 >= session.total
+                    ? 'Lihat hasil'
+                    : 'Soal berikutnya',
+              ),
             ),
-          ),
-        ] else ...<Widget>[
-          const SizedBox(height: 4),
-          TextButton(onPressed: _exitQuiz, child: const Text('Akhiri latihan')),
+          ] else ...<Widget>[
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: _exitQuiz,
+              child: const Text('Akhiri latihan'),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 

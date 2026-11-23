@@ -35,6 +35,7 @@ class StudyScreen extends StatefulWidget {
 
 class _StudyScreenState extends State<StudyScreen> {
   StudyFlow? _flow;
+  String? _quranInitialVerseId;
   String _vocabularyInitialQuery = '';
   String? _tajwidInitialLaw;
   String? _tajwidInitialVerse;
@@ -162,6 +163,7 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   Future<void> _openFlow(StudyFlow flow) async {
+    _quranInitialVerseId = null;
     _vocabularyInitialQuery = '';
     _tajwidInitialLaw = null;
     _tajwidInitialVerse = null;
@@ -175,6 +177,7 @@ class _StudyScreenState extends State<StudyScreen> {
 
   void _openVocabularyFromSearch(String query) {
     setState(() {
+      _quranInitialVerseId = null;
       _vocabularyInitialQuery = query;
       _tajwidInitialLaw = null;
       _tajwidInitialVerse = null;
@@ -184,6 +187,7 @@ class _StudyScreenState extends State<StudyScreen> {
 
   void _openTajwidFromSearch({String? law, String? verseId}) {
     setState(() {
+      _quranInitialVerseId = null;
       _vocabularyInitialQuery = '';
       _tajwidInitialLaw = law;
       _tajwidInitialVerse = verseId;
@@ -194,8 +198,36 @@ class _StudyScreenState extends State<StudyScreen> {
   Future<void> _openQuranFromSearch() async {
     await _refreshDecks();
     if (mounted) {
-      setState(() => _flow = StudyFlow.quran);
+      setState(() {
+        _quranInitialVerseId = null;
+        _flow = StudyFlow.quran;
+      });
     }
+  }
+
+  /// Membuka Deck Quran tepat pada ayat dari kartu item lemah atau tautan
+  /// Deck Tajwid. Ini menghilangkan langkah memilih juz/surah/rentang lagi.
+  Future<void> _openQuranAtVerse(String verseId) async {
+    await _refreshDecks();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _quranInitialVerseId = verseId;
+      _flow = StudyFlow.quran;
+    });
+  }
+
+  void _openWeakItem(StudyWeakItem item) {
+    if (item.kind == 'vocabulary') {
+      _openVocabularyFromSearch(item.title);
+      return;
+    }
+    if (item.kind == 'quran' && item.contentKey.trim().isNotEmpty) {
+      _openQuranAtVerse(item.contentKey);
+      return;
+    }
+    _openFlow(StudyFlow.quran);
   }
 
   @override
@@ -234,8 +266,11 @@ class _StudyScreenState extends State<StudyScreen> {
           settings: _settings,
           repository: _repository,
           studyDecks: _decks,
+          initialVerseId: _quranInitialVerseId,
           onBack: back,
           onProgressChanged: _refreshProgress,
+          onOpenTajwid: (String verseId) =>
+              _openTajwidFromSearch(verseId: verseId),
         );
       case StudyFlow.vocabulary:
         return VocabularyStudyFlow(
@@ -255,6 +290,7 @@ class _StudyScreenState extends State<StudyScreen> {
           onBack: back,
           initialLaw: _tajwidInitialLaw,
           initialVerseId: _tajwidInitialVerse,
+          onOpenQuran: _openQuranAtVerse,
         );
       case StudyFlow.general:
         return GeneralSearchFlow(
@@ -445,6 +481,7 @@ class _StudyScreenState extends State<StudyScreen> {
           const SizedBox(height: 6),
           for (final StudyWeakItem item in stats.weakItems.take(3))
             Card(
+              key: ValueKey<String>('study-weak-${item.contentKey}'),
               margin: const EdgeInsets.only(bottom: 7),
               child: ListTile(
                 dense: true,
@@ -456,7 +493,7 @@ class _StudyScreenState extends State<StudyScreen> {
                       : '${item.surah} : ${item.ayah} · perlu diulang',
                 ),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => _openFlow(StudyFlow.quran),
+                onTap: () => _openWeakItem(item),
               ),
             ),
         ],

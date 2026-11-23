@@ -21,6 +21,12 @@ class QuranStudyFlow extends StatefulWidget {
   final VoidCallback onBack;
   final VoidCallback onProgressChanged;
 
+  /// Deep-link item lemah/deck lain: langsung membuka ayat ini sebagai sesi.
+  final String? initialVerseId;
+
+  /// Membuka ayat aktif di Deck Tajwid setelah evaluasi selesai.
+  final ValueChanged<String>? onOpenTajwid;
+
   /// Service yang dapat diinjeksi test. Bila null, flow memiliki service sendiri.
   final QariAudioService? audioService;
 
@@ -33,6 +39,8 @@ class QuranStudyFlow extends StatefulWidget {
     required this.studyDecks,
     required this.onBack,
     required this.onProgressChanged,
+    this.initialVerseId,
+    this.onOpenTajwid,
     this.audioService,
   });
 
@@ -92,7 +100,6 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     _ownsAudio = widget.audioService == null;
     _qariAudio = widget.audioService ?? QariAudioService();
     _initializeCorpus();
-    _refreshMemoryOverview();
   }
 
   @override
@@ -116,6 +123,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _initializing = false;
         _corpusWarning = 'Korpus Quran tidak dapat dimuat.';
       });
+      await _refreshMemoryOverview();
       return;
     }
     setState(() {
@@ -125,7 +133,55 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _corpusWarning = _corpus.error;
       _initializing = false;
     });
-    await _loadJuz(_juz);
+    // Ringkasan dan pilihan awal dimuat paralel agar setup tidak menunggu
+    // dua rangkaian query SQLite secara berurutan. Korpus sudah diinisialisasi,
+    // jadi id ayat penuh (mis. "2:255") dapat dipetakan ke tombol Lanjutkan.
+    final Future<void> overview = _refreshMemoryOverview();
+    final Future<void> selection = _loadJuz(_juz);
+    // Deep-link tidak perlu menunggu daftar juz/surah selesai dimuat; setup
+    // tetap dilanjutkan di belakang agar pengguna langsung masuk ke ayatnya.
+    await _openInitialVerse();
+    await selection;
+    await overview;
+  }
+
+  /// Membuka satu ayat dari kartu item lemah/antar-deck tanpa memaksa
+  /// pengguna memilih juz, surah, dan rentang lagi.
+  Future<void> _openInitialVerse() async {
+    final String? verseId = widget.initialVerseId;
+    if (verseId == null) {
+      return;
+    }
+    final QuranVerse? verse = await _corpus.verseById(verseId);
+    if (!mounted || verse == null) {
+      return;
+    }
+    final Map<String, QuranMemoryStatus> marks = await _memorization
+        .statusesFor(<String>[verse.id]);
+    Map<String, String> notes = <String, String>{};
+    try {
+      notes = await _memorization.notesFor(<String>[verse.id]);
+    } catch (_) {
+      // Deep-link tetap berjalan tanpa catatan lama.
+    }
+    await _qariAudio.stop();
+    if (!mounted) {
+      return;
+    }
+    _deckName.text = verse.reference;
+    setState(() {
+      _verses = <QuranVerse>[verse];
+      _marks = marks;
+      _notes = notes;
+      _index = 0;
+      _peekArabic = false;
+      _scores.clear();
+      _finished = false;
+      _scoring = false;
+      _started = true;
+    });
+    _syncNoteController(verse);
+    _resetSessionScroll();
   }
 
   Future<void> _loadJuz(int juz) async {
@@ -857,7 +913,11 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                         )
                       : const Icon(Icons.play_arrow),
                   label: Text(
-                    _starting ? 'Menyiapkan sesi…' : 'Mulai Sesi Hafalan',
+                    _starting
+                        ? 'Menyiapkan sesi…'
+                        : _loadingSelection
+                        ? 'Memuat pilihan…'
+                        : 'Mulai Sesi Hafalan',
                   ),
                 ),
               ],
@@ -1359,6 +1419,15 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     ),
                     icon: const Icon(Icons.replay_circle_filled_outlined),
                     label: Text('Ulangi $reviewMarks ayat perlu diulang'),
+                  ),
+                ],
+                if (widget.onOpenTajwid != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const ValueKey<String>('quran-open-tajwid'),
+                    onPressed: () => widget.onOpenTajwid!(_verses[_index].id),
+                    icon: const Icon(Icons.palette_outlined),
+                    label: const Text('Latih Tajwid ayat ini'),
                   ),
                 ],
                 const SizedBox(height: 8),

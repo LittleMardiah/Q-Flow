@@ -5821,3 +5821,115 @@ RINGKASAN
 ==============================================================================
 AKHIR LATIHAN DUA ARAH + VALIDASI ISI AUDIO + BATAS KAPASITAS — 2026-11-23
 ==============================================================================
+
+==============================================================================
+DEEP-LINK ITEM LEMAH + HANDOFF ANTAR-DECK + INDEKS TAJWID — 2026-11-23
+==============================================================================
+
+RINGKASAN
+------------------------------------------------------------------------------
+        Tahap ini mengurangi langkah saat murojaah: kartu item lemah pada hub
+        Study langsung membuka ayat Quran atau kata Vocabulary yang tepat,
+        ayat aktif dapat dibawa antara Deck Quran dan Deck Tajwid, dan layar
+        Tajwid memakai indeks jelajah yang dibangun sekali. Tidak ada perubahan
+        skema, korpus, jumlah kata, atau klaim audio berlisensi. TD-QF-025
+        tetap PARTIAL; TD-QF-005 tetap ditunda ke pengujian perangkat fisik.
+
+1. DEEP-LINK ITEM LEMAH
+------------------------------------------------------------------------------
+        - StudyScreen memberi setiap kartu item lemah key
+          study-weak-<contentKey>. Item kind "quran" membuka QuranStudyFlow
+          dengan initialVerseId, bukan layar setup kosong. Item "vocabulary"
+          membuka VocabularyStudyFlow dengan initialQuery dari judul kata.
+        - QuranStudyFlow.initialVerseId memuat ayat, status hafalan, dan
+          catatan ayat tersebut, lalu langsung memulai sesi satu ayat.
+          Deep-link tidak menunggu daftar juz/surah selesai dimuat; setup
+          tetap dilanjutkan di belakang agar pengguna langsung masuk.
+        - Ringkasan hafalan all-time dan pilihan awal dimuat paralel setelah
+          korpus siap. Ini juga menutup race lama ketika tombol "Lanjutkan"
+          dapat tampil sebelum id ayat penuh berhasil dipetakan.
+        - Kasus ayat tidak ditemukan tetap jatuh ke setup biasa tanpa crash.
+
+2. HANDOFF QURAN <-> TAJWID
+------------------------------------------------------------------------------
+        - Layar selesai evaluasi Quran menampilkan "Latih Tajwid ayat ini"
+          (key quran-open-tajwid) bila callback lintas-deck tersedia. Ayat
+          yang dibawa adalah ayat terakhir sesi, bukan ayat pertama deck.
+        - Kartu ayat Tajwid menampilkan "Buka ayat ini di Deck Quran"
+          (key tajwid-open-quran-<verseId>). Deep-link memakai id ayat penuh
+          (mis. 2:255), sehingga Quran, Tajwid, General, dan statistik
+          memakai kontrak id yang sama.
+        - Kedua arah mempertahankan Mode Tes, TickerMode/stop audio, dan
+          tombol kembali; tidak ada duplikasi service audio atau state sesi.
+
+3. INDEKS JELAJAH TAJWID
+------------------------------------------------------------------------------
+        - lib/data/corpus/tajwid_browse_index.dart baru: grouping
+          juz -> surah -> item, daftar juz, daftar surah per juz, dan lookup
+          item O(1) per kombinasi. Indeks dibangun sekali per pemuatan flow.
+        - Sebelumnya getter scope/laws/lawItems memindai seluruh 6.198 item
+          pada rebuild (ganti mode, pilih hukum, toggle tes). Sekarang
+          perpindahan filter hanya membaca potongan juz/surah yang relevan.
+        - Urutan surah mempertahankan urutan kemunculan katalog, bukan
+          alfabetis, agar pilihan awal Juz 1 tetap Al-Fatihah dan perilaku
+          lama tidak berubah. Guard _initializing dipindah sebelum akses
+          indeks agar build awal tidak pernah menyentuh field late.
+        - Benchmark unit (host): build 22-66 ms; 20.000 lookup 16-40 ms.
+          Angka ini bukan klaim FPS atau latency perangkat T3.
+
+4. KETAHANAN UI YANG IKUT DIPERBAIKI
+------------------------------------------------------------------------------
+        - Tombol mulai sesi Quran menampilkan "Memuat pilihan..." selama
+          daftar juz/surah dimuat, sehingga pengguna tidak menekan tombol
+          nonaktif yang masih berlabel "Mulai Sesi Hafalan".
+        - Daftar soal Vocabulary memakai SingleChildScrollView + Column
+          karena hanya belasan widget; seluruh opsi selalu terbangun dan
+          tidak ada opsi yang hilang sementara saat digulir. Ini juga
+          menghilangkan flake lazy-build pada suite paralel.
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+
+5. TEST BARU (+4)
+------------------------------------------------------------------------------
+        - test/domain/tajwid_browse_index_test.dart (+1): 6.198 item
+          terkelompok benar, lookup juz/surah/item kosong aman, dan budget
+          build/20.000 lookup.
+        - test/widget/study_cross_deck_test.dart (+2): deep-link ayat Quran
+          membuka ayat tepat lalu handoff ke Tajwid; ayat Tajwid membuka
+          Deck Quran pada id yang sama.
+        - test/integration/study_weak_item_deep_link_e2e_test.dart (+1):
+          seed sesi skor 1 + status perlu diulang, buka hub Study, gulir ke
+          kartu item lemah, ketuk, lalu pastikan sesi "Ayat 1 / 1" dengan
+          status perlu diulang.
+        - Verifikasi terarah juga menjalankan ulang test Quran, Tajwid,
+          hub, audio lifecycle, dan E2E lama; semua lulus.
+
+6. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter test penuh: 484/484 pass, exit 0 (1m56s).
+        - flutter analyze: No issues found!, exit 0 (327,2 detik).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          149 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan.
+        - Snapshot UI: 26 file, 12.255 baris kode, 12.535 baris snapshot,
+          406.721 byte; 26/26 file diverifikasi verbatim.
+
+7. BATAS TERUKUR DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Indeks menghemat pemindaian per rebuild, tetapi build indeks dan
+          inisialisasi korpus tetap terjadi setiap flow dibuka; belum ada
+          cache lintas-mount. Item lemah yang membuka Quran juga tetap
+          menunggu inisialisasi korpus 6.236 ayat pada perangkat.
+        - Deep-link hanya membuka satu ayat; pengguna yang ingin rentang
+          lebih panjang memilih juz/surah/rentang setelahnya.
+        - Semua angka benchmark berasal dari host WSL. FPS, memori, cold
+          start, dan playback audio nyata tetap wajib diukur di T3.
+        - TD-QF-005 tetap ditunda ke tahap paling akhir (OPEN — GATE
+          RELEASE); TD-QF-025 tetap PARTIAL (0 audio berlisensi);
+          TD-QF-029 tetap PARTIAL (6.198/6.236 ayat, 12 hukum);
+          TD-QF-030/031/032 tetap CLOSED.
+        - Tidak ada commit/push.
+
+==============================================================================
+AKHIR DEEP-LINK ITEM LEMAH + HANDOFF ANTAR-DECK + INDEKS TAJWID — 2026-11-23
+==============================================================================

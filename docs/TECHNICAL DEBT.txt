@@ -2,14 +2,14 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-22 (Latihan kosakata, validator audio, uji skala)
+Update  : 2026-11-23 (Deep-link item lemah, handoff antar-deck, indeks Tajwid)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-11-22)
+RINGKASAN STATUS KANONIK (per 2026-11-23)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -98,6 +98,9 @@ TD-QF-005 | Benchmark (test/performance/benchmark_suite.dart) berjalan di
           401/401 pass. Home/Study/Review/Stats, General Search ke Deck
           Quran, Settings ke sesi, dan stop audio saat tab nonaktif sudah
           terkunci. Bukti ini tetap software/host, bukan perangkat T3.
+          Audit 2026-11-23: suite 484/484 pass; deep-link item lemah Quran
+          (E2E), handoff Quran↔Tajwid (widget), dan indeks 6.198 item (unit +
+          benchmark) ikut terkunci. Uji perangkat fisik TETAP belum dijalankan.
 
 
 TD-QF-006 | PRAGMA journal_mode = WAL di dalam V001_initial_schema.sql tidak
@@ -448,6 +451,14 @@ TD-QF-029 | Markup tajwid korpus penuh mencakup 6.198 ayat unik (99,39%)
           tiga ayat per hukum dari TajwidCatalog.examplesFor; daftar ini
           diderivasi ulang dari lawsForVerse sehingga selalu konsisten
           dengan markup, bukan daftar manual yang bisa basi.
+          Audit 2026-11-23: browse index Tajwid (TajwidBrowseIndex) dibangun
+          sekali per pemuatan flow, mengelompokkan item per juz/surah sehingga
+          getter scope/laws/lawItems tidak lagi memindai 6.198 item pada tiap
+          rebuild. Urutan surah mengikuti kemunculan katalog agar pilihan awal
+          tetap Al-Fatihah pada Juz 1. Deep-link item lemah Quran dan tombol
+          lintas-deck Quran↔Tajwid hanya membuka satu ayat; pengguna tetap
+          dapat memilih rentang/juz lain setelahnya. Indeks tidak dibagi
+          antar-mount flow, jadi biaya build tetap ada saat layar dibuka.
 
 TD-QF-030 | Penanda hafalan per ayat (quran_memorization) dan catatan singkat
           per ayat (quran_verse_notes) bersifat lokal serta dibuat aditif saat
@@ -644,6 +655,14 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           12.131 kode / 12.402 snapshot / 401.157 byte,
                           26/26 verbatim. 0 audio berlisensi (TD-QF-025
                           PARTIAL); TD-QF-005 tetap ditunda.
+  - Deep-link + handoff: flutter analyze = No issues found! (327,2 detik);
+     + indeks Tajwid      flutter test = 484/484 pass (1m56s); item lemah
+                          Quran membuka ayat tepat; tombol Quran↔Tajwid;
+                          indeks 6.198 item build 22–66 ms, 20.000 lookup
+                          16–40 ms (host). Snapshot: 12.255 kode /
+                          12.535 snapshot / 406.721 byte, 26/26 verbatim.
+                          0 audio berlisensi (TD-QF-025 PARTIAL);
+                          TD-QF-005 tetap ditunda.
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.
   - Perangkat T3      : BELUM diuji (TD-QF-005 tetap OPEN).
@@ -662,6 +681,9 @@ BATAS KAPASITAS SOFTWARE (HOST) — 2026-11-23
   - Render hub: 5.000 sesi, chart 500, 3 baris item lemah, tanpa overflow.
   - Benchmark 5.000 sesi: insert 349 ms, getStats p95 34,28 ms, recent8 p95
     4,84 ms; kuis 200 kata p95 0,67 ms, max 4,50 ms.
+  - Indeks Tajwid: 6.198 item build 22–66 ms; 20.000 lookup juz/surah/item
+    16–40 ms. Angka ini mengukur struktur indeks di host, bukan waktu render
+    frame perangkat T3. Biaya build tetap dibayar sekali per mount flow.
   - Titik berat yang teridentifikasi: biaya statistik linear terhadap riwayat,
     LIKE full scan saat pencarian, dan grafik history 500 baris. Batas aman
     software yang diuji: 20.000 sesi statistik, 6.236 ayat pencarian, dan
@@ -674,7 +696,7 @@ CHECKLIST RINGKAS UJI T3 (TD-QF-005) — BELUM DIJALANKAN
 ==============================================================================
   Prasyarat: build release WSL, perangkat T3 (Redmi 9 / setara), adb terhubung,
   data app direset hanya bila skenario fresh-install diperlukan.
-  1. Baseline: flutter analyze + flutter test (480/480) + benchmark host;
+  1. Baseline: flutter analyze + flutter test (484/484) + benchmark host;
      catat commit/versi Flutter. Angka host bukan angka perangkat.
   2. Install release, ukur cold start 3x (target <3 s), onboarding tanpa
      crash/ANR; cek log tier + PRAGMA integrity_check.

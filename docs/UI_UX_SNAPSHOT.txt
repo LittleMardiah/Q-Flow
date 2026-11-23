@@ -3,50 +3,52 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-23, latihan dua arah + batas kapasitas + validasi isi audio: korpus 114 surah /
-           6.236 ayat / 30 juz, anotasi 6.198 ayat / 114 surah / 12 hukum
-           (38 ayat bersih), 200 kosakata pada 10 topik dengan akar kata,
-           Mode Hafalan + catatan per ayat, ringkasan progres + titik lanjut,
-           latihan uji ingatan 8 soal dua arah (Arab→arti / arti→Arab)
-           dengan umpan balik akar, ulangi kata salah, murojaah langsung dari
-           kata yang terakhir lemah,
-           statistik total/retensi all-time dengan grafik 7 hari berlabel
-           sampel, panel contoh Tajwid, serta audio Qari yang berhenti saat
-           tab nonaktif. Snapshot sumber verbatim, bukan screenshot visual.
+Snapshot : 2026-11-23, latihan dua arah + batas kapasitas + validasi isi audio +
+           deep-link item lemah + handoff antar-deck: korpus 114 surah / 6.236 ayat /
+           30 juz,
+           anotasi 6.198 ayat / 114 surah / 12 hukum (38 ayat bersih), 200 kosakata
+           pada 10 topik dengan akar kata, Mode Hafalan + catatan per ayat, ringkasan
+           progres + titik lanjut, latihan uji ingatan 8 soal dua arah (Arab→arti /
+           arti→Arab), kartu item lemah yang langsung membuka ayat/deck tepat,
+           tombol lintas-deck Quran↔Tajwid, indeks jelajah Tajwid sekali bangun,
+           statistik total/retensi all-time dengan grafik 7 hari berlabel sampel,
+           serta audio Qari yang berhenti saat tab nonaktif. Snapshot sumber verbatim,
+           bukan screenshot visual.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
            tanpa ringkasan dan tanpa perubahan kode. File hanya dipisahkan
            oleh header penanda.
 
 DAFTAR ISI (path + jumlah baris)
 ------------------------------------------------------------------------------
- 1. lib/main.dart                                                  82 baris
- 2. lib/presentation/navigation/qflow_route.dart                   44 baris
- 3. lib/presentation/pages/backup_restore_screen.dart             327 baris
- 4. lib/presentation/pages/home_screen.dart                       799 baris
- 5. lib/presentation/pages/import_export_screen.dart              502 baris
- 6. lib/presentation/pages/language_selection_screen.dart         114 baris
- 7. lib/presentation/pages/review_screen.dart                     900 baris
- 8. lib/presentation/pages/settings_screen.dart                  1056 baris
- 9. lib/presentation/pages/splash_screen.dart                     168 baris
-10. lib/presentation/pages/stats_screen.dart                     1264 baris
-11. lib/presentation/pages/study/general_search_flow.dart         682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart           1426 baris
-13. lib/presentation/pages/study/study_screen.dart                569 baris
-14. lib/presentation/pages/study/tajwid_study_flow.dart           869 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart      1085 baris
-16. lib/presentation/pages/tutorial_screen.dart                   255 baris
-17. lib/presentation/pages/welcome_screen.dart                    166 baris
-18. lib/presentation/theme/qflow_theme.dart                       257 baris
-19. lib/presentation/widgets/main_scaffold.dart                   266 baris
-20. lib/presentation/widgets/qari_playback_widget.dart            247 baris
-21. lib/presentation/widgets/qari_selector_widget.dart            121 baris
-22. lib/presentation/widgets/quran_study_widgets.dart             463 baris
-23. lib/presentation/widgets/recording_widget.dart                265 baris
-24. lib/presentation/widgets/settings_tile.dart                    41 baris
-25. lib/presentation/widgets/study_flow_header.dart                54 baris
-26. lib/presentation/widgets/waveform_visualizer_widget.dart      109 baris
+ 1. lib/main.dart                                               82 baris
+ 2. lib/presentation/navigation/qflow_route.dart                44 baris
+ 3. lib/presentation/pages/backup_restore_screen.dart          327 baris
+ 4. lib/presentation/pages/home_screen.dart                    799 baris
+ 5. lib/presentation/pages/import_export_screen.dart           502 baris
+ 6. lib/presentation/pages/language_selection_screen.dart      114 baris
+ 7. lib/presentation/pages/review_screen.dart                  900 baris
+ 8. lib/presentation/pages/settings_screen.dart               1056 baris
+ 9. lib/presentation/pages/splash_screen.dart                  168 baris
+10. lib/presentation/pages/stats_screen.dart                  1264 baris
+11. lib/presentation/pages/study/general_search_flow.dart      682 baris
+12. lib/presentation/pages/study/quran_study_flow.dart        1495 baris
+13. lib/presentation/pages/study/study_screen.dart             606 baris
+14. lib/presentation/pages/study/tajwid_study_flow.dart        878 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart   1094 baris
+16. lib/presentation/pages/tutorial_screen.dart                255 baris
+17. lib/presentation/pages/welcome_screen.dart                 166 baris
+18. lib/presentation/theme/qflow_theme.dart                    257 baris
+19. lib/presentation/widgets/main_scaffold.dart                266 baris
+20. lib/presentation/widgets/qari_playback_widget.dart         247 baris
+21. lib/presentation/widgets/qari_selector_widget.dart         121 baris
+22. lib/presentation/widgets/quran_study_widgets.dart          463 baris
+23. lib/presentation/widgets/recording_widget.dart             265 baris
+24. lib/presentation/widgets/settings_tile.dart                 41 baris
+25. lib/presentation/widgets/study_flow_header.dart             54 baris
+26. lib/presentation/widgets/waveform_visualizer_widget.dart    109 baris
 
-TOTAL: 26 file, 12131 baris kode; 12402 baris snapshot, 401157 byte.
+TOTAL: 26 file, 12255 baris kode; 12535 baris snapshot, 406721 byte.
+
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -69,6 +71,8 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    ├─ setup: Mode Hafalan (sembunyikan Arab) + filter ayat perlu diulang
   │     │    ├─ ringkasan progres: hafal/perlu diulang/catatan + titik lanjut
   │     │    ├─ “Lanjutkan” membuka ayat terakhir; “Ulangi N ayat” murojaah
+  │     │    ├─ kartu item lemah Quran langsung membuka ayat terkait
+  │     │    ├─ selesai evaluasi → “Latih Tajwid ayat ini” (lintas deck)
   │     │    ├─ catatan singkat per ayat (maks 200 karakter, lokal, ikut backup)
   │     │    ├─ deck murojaah dari General (id ayat penuh, mis. 2:255)
   │     │    ├─ sesi: teks Arab max-height + scroll internal
@@ -94,6 +98,8 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    ├─ Jalur A pilih ayat / Jalur B pilih hukum lalu saring ayat
   │     │    ├─ ayat multi-hukum muncul di setiap hukum yang dimilikinya
   │     │    ├─ initialLaw/initialVerseId dari General memilih ayat tepat
+  │     │    ├─ “Buka ayat ini di Deck Quran” tanpa memilih ulang juz/surah
+  │     │    ├─ indeks juz/surah dibangun sekali; filter tidak memindai 6.198
   │     │    ├─ mode belajar vs Mode Tes (warna & penjelasan disembunyikan)
   │     │    ├─ ringkasan + panduan “Cara baca” per hukum (ikut tes disembunyikan)
   │     │    ├─ “Contoh lain · <hukum>” sampai 3 ayat, ketuk untuk pindah ayat
@@ -177,6 +183,10 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
 - Audit E2E 2026-11-22 (lanjutan): skor Quran menulis status hafalan lokal,
   Mode Hafalan menyembunyikan lalu menampilkan ayat lewat ketukan, dan chip
   “Contoh lain · <hukum>” berpindah ayat dengan warna/penjelasan konsisten.
+- Audit lanjutan 2026-11-23: kartu item lemah Quran membuka sesi ayat yang
+  tepat (bukan setup kosong), dan tombol lintas-deck membawa ayat aktif antara
+  Deck Quran dan Deck Tajwid. Indeks jelajah Tajwid memangkas pemindaian ulang
+  katalog saat rebuild; Mode Tes dan stop audio TickerMode tetap terkunci test.
 
 CATATAN PEMBACAAN
 ------------------------------------------------------------------------------
@@ -6162,7 +6172,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (1426 baris) =====
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (1495 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6186,6 +6196,12 @@ class QuranStudyFlow extends StatefulWidget {
   final VoidCallback onBack;
   final VoidCallback onProgressChanged;
 
+  /// Deep-link item lemah/deck lain: langsung membuka ayat ini sebagai sesi.
+  final String? initialVerseId;
+
+  /// Membuka ayat aktif di Deck Tajwid setelah evaluasi selesai.
+  final ValueChanged<String>? onOpenTajwid;
+
   /// Service yang dapat diinjeksi test. Bila null, flow memiliki service sendiri.
   final QariAudioService? audioService;
 
@@ -6198,6 +6214,8 @@ class QuranStudyFlow extends StatefulWidget {
     required this.studyDecks,
     required this.onBack,
     required this.onProgressChanged,
+    this.initialVerseId,
+    this.onOpenTajwid,
     this.audioService,
   });
 
@@ -6257,7 +6275,6 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     _ownsAudio = widget.audioService == null;
     _qariAudio = widget.audioService ?? QariAudioService();
     _initializeCorpus();
-    _refreshMemoryOverview();
   }
 
   @override
@@ -6281,6 +6298,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _initializing = false;
         _corpusWarning = 'Korpus Quran tidak dapat dimuat.';
       });
+      await _refreshMemoryOverview();
       return;
     }
     setState(() {
@@ -6290,7 +6308,55 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _corpusWarning = _corpus.error;
       _initializing = false;
     });
-    await _loadJuz(_juz);
+    // Ringkasan dan pilihan awal dimuat paralel agar setup tidak menunggu
+    // dua rangkaian query SQLite secara berurutan. Korpus sudah diinisialisasi,
+    // jadi id ayat penuh (mis. "2:255") dapat dipetakan ke tombol Lanjutkan.
+    final Future<void> overview = _refreshMemoryOverview();
+    final Future<void> selection = _loadJuz(_juz);
+    // Deep-link tidak perlu menunggu daftar juz/surah selesai dimuat; setup
+    // tetap dilanjutkan di belakang agar pengguna langsung masuk ke ayatnya.
+    await _openInitialVerse();
+    await selection;
+    await overview;
+  }
+
+  /// Membuka satu ayat dari kartu item lemah/antar-deck tanpa memaksa
+  /// pengguna memilih juz, surah, dan rentang lagi.
+  Future<void> _openInitialVerse() async {
+    final String? verseId = widget.initialVerseId;
+    if (verseId == null) {
+      return;
+    }
+    final QuranVerse? verse = await _corpus.verseById(verseId);
+    if (!mounted || verse == null) {
+      return;
+    }
+    final Map<String, QuranMemoryStatus> marks = await _memorization
+        .statusesFor(<String>[verse.id]);
+    Map<String, String> notes = <String, String>{};
+    try {
+      notes = await _memorization.notesFor(<String>[verse.id]);
+    } catch (_) {
+      // Deep-link tetap berjalan tanpa catatan lama.
+    }
+    await _qariAudio.stop();
+    if (!mounted) {
+      return;
+    }
+    _deckName.text = verse.reference;
+    setState(() {
+      _verses = <QuranVerse>[verse];
+      _marks = marks;
+      _notes = notes;
+      _index = 0;
+      _peekArabic = false;
+      _scores.clear();
+      _finished = false;
+      _scoring = false;
+      _started = true;
+    });
+    _syncNoteController(verse);
+    _resetSessionScroll();
   }
 
   Future<void> _loadJuz(int juz) async {
@@ -7022,7 +7088,11 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                         )
                       : const Icon(Icons.play_arrow),
                   label: Text(
-                    _starting ? 'Menyiapkan sesi…' : 'Mulai Sesi Hafalan',
+                    _starting
+                        ? 'Menyiapkan sesi…'
+                        : _loadingSelection
+                        ? 'Memuat pilihan…'
+                        : 'Mulai Sesi Hafalan',
                   ),
                 ),
               ],
@@ -7526,6 +7596,15 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     label: Text('Ulangi $reviewMarks ayat perlu diulang'),
                   ),
                 ],
+                if (widget.onOpenTajwid != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const ValueKey<String>('quran-open-tajwid'),
+                    onPressed: () => widget.onOpenTajwid!(_verses[_index].id),
+                    icon: const Icon(Icons.palette_outlined),
+                    label: const Text('Latih Tajwid ayat ini'),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: () {
@@ -7591,7 +7670,7 @@ class _ScoreButton extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/quran_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/study_screen.dart (569 baris) =====
+===== FILE: lib/presentation/pages/study/study_screen.dart (606 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -7629,6 +7708,7 @@ class StudyScreen extends StatefulWidget {
 
 class _StudyScreenState extends State<StudyScreen> {
   StudyFlow? _flow;
+  String? _quranInitialVerseId;
   String _vocabularyInitialQuery = '';
   String? _tajwidInitialLaw;
   String? _tajwidInitialVerse;
@@ -7756,6 +7836,7 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   Future<void> _openFlow(StudyFlow flow) async {
+    _quranInitialVerseId = null;
     _vocabularyInitialQuery = '';
     _tajwidInitialLaw = null;
     _tajwidInitialVerse = null;
@@ -7769,6 +7850,7 @@ class _StudyScreenState extends State<StudyScreen> {
 
   void _openVocabularyFromSearch(String query) {
     setState(() {
+      _quranInitialVerseId = null;
       _vocabularyInitialQuery = query;
       _tajwidInitialLaw = null;
       _tajwidInitialVerse = null;
@@ -7778,6 +7860,7 @@ class _StudyScreenState extends State<StudyScreen> {
 
   void _openTajwidFromSearch({String? law, String? verseId}) {
     setState(() {
+      _quranInitialVerseId = null;
       _vocabularyInitialQuery = '';
       _tajwidInitialLaw = law;
       _tajwidInitialVerse = verseId;
@@ -7788,8 +7871,36 @@ class _StudyScreenState extends State<StudyScreen> {
   Future<void> _openQuranFromSearch() async {
     await _refreshDecks();
     if (mounted) {
-      setState(() => _flow = StudyFlow.quran);
+      setState(() {
+        _quranInitialVerseId = null;
+        _flow = StudyFlow.quran;
+      });
     }
+  }
+
+  /// Membuka Deck Quran tepat pada ayat dari kartu item lemah atau tautan
+  /// Deck Tajwid. Ini menghilangkan langkah memilih juz/surah/rentang lagi.
+  Future<void> _openQuranAtVerse(String verseId) async {
+    await _refreshDecks();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _quranInitialVerseId = verseId;
+      _flow = StudyFlow.quran;
+    });
+  }
+
+  void _openWeakItem(StudyWeakItem item) {
+    if (item.kind == 'vocabulary') {
+      _openVocabularyFromSearch(item.title);
+      return;
+    }
+    if (item.kind == 'quran' && item.contentKey.trim().isNotEmpty) {
+      _openQuranAtVerse(item.contentKey);
+      return;
+    }
+    _openFlow(StudyFlow.quran);
   }
 
   @override
@@ -7828,8 +7939,11 @@ class _StudyScreenState extends State<StudyScreen> {
           settings: _settings,
           repository: _repository,
           studyDecks: _decks,
+          initialVerseId: _quranInitialVerseId,
           onBack: back,
           onProgressChanged: _refreshProgress,
+          onOpenTajwid: (String verseId) =>
+              _openTajwidFromSearch(verseId: verseId),
         );
       case StudyFlow.vocabulary:
         return VocabularyStudyFlow(
@@ -7849,6 +7963,7 @@ class _StudyScreenState extends State<StudyScreen> {
           onBack: back,
           initialLaw: _tajwidInitialLaw,
           initialVerseId: _tajwidInitialVerse,
+          onOpenQuran: _openQuranAtVerse,
         );
       case StudyFlow.general:
         return GeneralSearchFlow(
@@ -8039,6 +8154,7 @@ class _StudyScreenState extends State<StudyScreen> {
           const SizedBox(height: 6),
           for (final StudyWeakItem item in stats.weakItems.take(3))
             Card(
+              key: ValueKey<String>('study-weak-${item.contentKey}'),
               margin: const EdgeInsets.only(bottom: 7),
               child: ListTile(
                 dense: true,
@@ -8050,7 +8166,7 @@ class _StudyScreenState extends State<StudyScreen> {
                       : '${item.surah} : ${item.ayah} · perlu diulang',
                 ),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => _openFlow(StudyFlow.quran),
+                onTap: () => _openWeakItem(item),
               ),
             ),
         ],
@@ -8163,7 +8279,7 @@ class _StudyCategoryCard extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/study_screen.dart =====
 
-===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (869 baris) =====
+===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (878 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8171,6 +8287,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../../data/audio/qari_audio_service.dart';
 import '../../../data/corpus/qflow_corpus.dart';
+import '../../../data/corpus/tajwid_browse_index.dart';
 import '../../../data/corpus/tajwid_catalog.dart';
 import '../../../data/repositories/quran_corpus_repository.dart';
 import '../../../domain/entities/qflow_content.dart';
@@ -8191,6 +8308,9 @@ class TajwidStudyFlow extends StatefulWidget {
   /// Service yang dapat diinjeksi test. Bila null, flow memiliki service sendiri.
   final QariAudioService? audioService;
 
+  /// Membuka ayat aktif di Deck Quran tanpa kehilangan konteks belajar.
+  final ValueChanged<String>? onOpenQuran;
+
   const TajwidStudyFlow({
     super.key,
     required this.db,
@@ -8200,6 +8320,7 @@ class TajwidStudyFlow extends StatefulWidget {
     this.initialLaw,
     this.initialVerseId,
     this.audioService,
+    this.onOpenQuran,
   });
 
   @override
@@ -8212,6 +8333,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   late final bool _ownsAudio;
   bool _tickerActive = true;
   final Map<String, QuranVerse> _versesById = <String, QuranVerse>{};
+  late TajwidBrowseIndex _browseIndex;
   List<TajwidItem> _allItems = <TajwidItem>[];
   List<int> _juzOptions = <int>[1];
   List<String> _surahs = <String>[];
@@ -8283,12 +8405,14 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     if (!mounted) {
       return;
     }
-    final List<int> juzs =
-        items
-            .map((TajwidItem item) => _versesById[item.verseId]!.juz)
-            .toSet()
-            .toList()
-          ..sort();
+    // Dibangun sekali agar rebuild (ganti mode, toggle tes, pilih hukum)
+    // tidak memindai 6.198 anotasi berulang kali.
+    final TajwidBrowseIndex browseIndex = TajwidBrowseIndex.build(
+      items,
+      _versesById,
+    );
+    _browseIndex = browseIndex;
+    final List<int> juzs = browseIndex.juzOptions;
     if (juzs.isEmpty) {
       setState(() {
         _initializing = false;
@@ -8351,13 +8475,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   }
 
   void _applyJuzValues(int juz) {
-    final List<String> surahs = <String>[];
-    for (final TajwidItem item in _allItems) {
-      final QuranVerse? verse = _versesById[item.verseId];
-      if (verse != null && verse.juz == juz && !surahs.contains(verse.surah)) {
-        surahs.add(verse.surah);
-      }
-    }
+    final List<String> surahs = _browseIndex.surahsForJuz(juz);
     _juz = juz;
     _surahs = surahs;
     _surah = surahs.isEmpty ? null : surahs.first;
@@ -8365,12 +8483,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     _selectedIndex = 0;
   }
 
-  List<TajwidItem> get _scope {
-    return _allItems.where((TajwidItem item) {
-      final QuranVerse? verse = _versesById[item.verseId];
-      return verse != null && verse.juz == _juz && verse.surah == _surah;
-    }).toList();
-  }
+  List<TajwidItem> get _scope => _browseIndex.itemsFor(_juz, _surah);
 
   List<String> _lawsFor(TajwidItem item) {
     if (!_fullCorpus) {
@@ -8578,14 +8691,6 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final List<String> surahs = _surahs;
-    final List<TajwidItem> scope = _scope;
-    final TajwidItem? item = _item;
-    final QuranVerse? verse = _verse;
-    final Widget? exampleLinks = !_testMode && item != null && verse != null
-        ? _buildExampleLinks(item, verse)
-        : null;
-
     if (_initializing) {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -8606,6 +8711,14 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
         ],
       );
     }
+
+    final List<String> surahs = _surahs;
+    final List<TajwidItem> scope = _scope;
+    final TajwidItem? item = _item;
+    final QuranVerse? verse = _verse;
+    final Widget? exampleLinks = !_testMode && item != null && verse != null
+        ? _buildExampleLinks(item, verse)
+        : null;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -8881,6 +8994,18 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
               ),
             ],
           ),
+          if (widget.onOpenQuran != null) ...<Widget>[
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: ValueKey<String>('tajwid-open-quran-${verse.id}'),
+                onPressed: () => widget.onOpenQuran!(verse.id),
+                icon: const Icon(Icons.auto_stories_outlined, size: 17),
+                label: const Text('Buka ayat ini di Deck Quran'),
+              ),
+            ),
+          ],
           ?exampleLinks,
         ],
         const SizedBox(height: 16),
@@ -9035,7 +9160,7 @@ class _TajwidLegend extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1085 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1094 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9414,188 +9539,197 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     final double progress =
         (session.index + (session.hasAnsweredCurrent ? 1 : 0)) / session.total;
 
-    return ListView(
+    // Daftar soal hanya berisi belasan widget, jadi seluruh opsi sengaja
+    // dibangun langsung. Ini menjaga opsi yang benar tetap ada di pohon widget
+    // saat pengguna/tes menggulir, tanpa risiko jendela lazy-build ListView.
+    return SingleChildScrollView(
       controller: _quizScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-      children: <Widget>[
-        StudyFlowHeader(
-          eyebrow: 'LATIHAN KOSAKATA',
-          title: _direction == VocabularyQuizDirection.wordToMeaning
-              ? 'Uji ingatan arti'
-              : 'Uji ingatan kata',
-          onBack: _exitQuiz,
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: <Widget>[
-            Text(
-              'Soal ${session.index + 1} / ${session.total}',
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const Spacer(),
-            Text(
-              'Benar ${session.correctCount}',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: scheme.primary,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 7),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: LinearProgressIndicator(value: progress, minHeight: 6),
-        ),
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(
-                  _direction == VocabularyQuizDirection.wordToMeaning
-                      ? 'Apa arti kata Arab berikut?'
-                      : 'Kata Arab apa untuk arti berikut?',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  _direction == VocabularyQuizDirection.wordToMeaning
-                      ? question.target.arabic
-                      : question.target.word,
-                  key: const ValueKey<String>('quiz-prompt'),
-                  textAlign: TextAlign.center,
-                  textDirection:
-                      _direction == VocabularyQuizDirection.wordToMeaning
-                      ? TextDirection.rtl
-                      : null,
-                  style: _direction == VocabularyQuizDirection.wordToMeaning
-                      ? TextStyle(
-                          fontFamily: 'serif',
-                          fontSize: widget.settings.arabicFontSize + 6,
-                          height: 1.7,
-                          color: scheme.primary,
-                        )
-                      : TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w800,
-                          height: 1.35,
-                          color: scheme.primary,
-                        ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  question.target.category,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          StudyFlowHeader(
+            eyebrow: 'LATIHAN KOSAKATA',
+            title: _direction == VocabularyQuizDirection.wordToMeaning
+                ? 'Uji ingatan arti'
+                : 'Uji ingatan kata',
+            onBack: _exitQuiz,
           ),
-        ),
-        const SizedBox(height: 10),
-        for (int i = 0; i < question.options.length; i++) ...<Widget>[
-          _QuizOptionButton(
-            item: question.options[i],
-            answered: answered,
-            isTarget: question.options[i].id == question.target.id,
-            isSelected: feedback?.selected.id == question.options[i].id,
-            showArabic: _direction == VocabularyQuizDirection.meaningToWord,
-            onPressed: answered ? null : () => _answerQuestion(i),
-          ),
-          const SizedBox(height: 8),
-        ],
-        if (feedback != null) ...<Widget>[
-          const SizedBox(height: 4),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: feedback.isCorrect
-                  ? scheme.primaryContainer.withValues(alpha: 0.55)
-                  : scheme.errorContainer.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Text(
-                  feedback.isCorrect
-                      ? 'Benar — ${question.target.word}'
-                      : _direction == VocabularyQuizDirection.wordToMeaning
-                      ? 'Belum tepat — arti: ${question.target.word}'
-                      : 'Belum tepat — ${question.target.word} '
-                            '(${question.target.arabic})',
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                  ),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              Text(
+                'Soal ${session.index + 1} / ${session.total}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
                 ),
-                if (question.target.hasRoot) ...<Widget>[
+              ),
+              const Spacer(),
+              Text(
+                'Benar ${session.correctCount}',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(value: progress, minHeight: 6),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    _direction == VocabularyQuizDirection.wordToMeaning
+                        ? 'Apa arti kata Arab berikut?'
+                        : 'Kata Arab apa untuk arti berikut?',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    _direction == VocabularyQuizDirection.wordToMeaning
+                        ? question.target.arabic
+                        : question.target.word,
+                    key: const ValueKey<String>('quiz-prompt'),
+                    textAlign: TextAlign.center,
+                    textDirection:
+                        _direction == VocabularyQuizDirection.wordToMeaning
+                        ? TextDirection.rtl
+                        : null,
+                    style: _direction == VocabularyQuizDirection.wordToMeaning
+                        ? TextStyle(
+                            fontFamily: 'serif',
+                            fontSize: widget.settings.arabicFontSize + 6,
+                            height: 1.7,
+                            color: scheme.primary,
+                          )
+                        : TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            height: 1.35,
+                            color: scheme.primary,
+                          ),
+                  ),
                   const SizedBox(height: 4),
                   Text(
-                    'Akar kata: ${question.target.root}',
+                    question.target.category,
+                    textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ],
-                const SizedBox(height: 4),
-                Text(
-                  question.target.exampleArabic,
-                  textAlign: TextAlign.right,
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(
-                    fontFamily: 'serif',
-                    fontSize: widget.settings.arabicFontSize - 3,
-                    height: 1.6,
-                  ),
-                ),
-                if (widget.settings.showTranslation) ...<Widget>[
-                  const SizedBox(height: 2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (int i = 0; i < question.options.length; i++) ...<Widget>[
+            _QuizOptionButton(
+              item: question.options[i],
+              answered: answered,
+              isTarget: question.options[i].id == question.target.id,
+              isSelected: feedback?.selected.id == question.options[i].id,
+              showArabic: _direction == VocabularyQuizDirection.meaningToWord,
+              onPressed: answered ? null : () => _answerQuestion(i),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (feedback != null) ...<Widget>[
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: feedback.isCorrect
+                    ? scheme.primaryContainer.withValues(alpha: 0.55)
+                    : scheme.errorContainer.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
                   Text(
-                    question.target.exampleTranslation,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: scheme.onSurfaceVariant,
-                      height: 1.4,
+                    feedback.isCorrect
+                        ? 'Benar — ${question.target.word}'
+                        : _direction == VocabularyQuizDirection.wordToMeaning
+                        ? 'Belum tepat — arti: ${question.target.word}'
+                        : 'Belum tepat — ${question.target.word} '
+                              '(${question.target.arabic})',
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
+                  if (question.target.hasRoot) ...<Widget>[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Akar kata: ${question.target.root}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 4),
+                  Text(
+                    question.target.exampleArabic,
+                    textAlign: TextAlign.right,
+                    textDirection: TextDirection.rtl,
+                    style: TextStyle(
+                      fontFamily: 'serif',
+                      fontSize: widget.settings.arabicFontSize - 3,
+                      height: 1.6,
+                    ),
+                  ),
+                  if (widget.settings.showTranslation) ...<Widget>[
+                    const SizedBox(height: 2),
+                    Text(
+                      question.target.exampleTranslation,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: scheme.onSurfaceVariant,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          FilledButton(
-            key: const ValueKey<String>('quiz-next'),
-            onPressed: _saving ? null : _nextQuestion,
-            child: Text(
-              session.index + 1 >= session.total
-                  ? 'Lihat hasil'
-                  : 'Soal berikutnya',
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const ValueKey<String>('quiz-next'),
+              onPressed: _saving ? null : _nextQuestion,
+              child: Text(
+                session.index + 1 >= session.total
+                    ? 'Lihat hasil'
+                    : 'Soal berikutnya',
+              ),
             ),
-          ),
-        ] else ...<Widget>[
-          const SizedBox(height: 4),
-          TextButton(onPressed: _exitQuiz, child: const Text('Akhiri latihan')),
+          ] else ...<Widget>[
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: _exitQuiz,
+              child: const Text('Akhiri latihan'),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 

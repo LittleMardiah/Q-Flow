@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../../data/audio/qari_audio_service.dart';
 import '../../../data/corpus/qflow_corpus.dart';
+import '../../../data/corpus/tajwid_browse_index.dart';
 import '../../../data/corpus/tajwid_catalog.dart';
 import '../../../data/repositories/quran_corpus_repository.dart';
 import '../../../domain/entities/qflow_content.dart';
@@ -25,6 +26,9 @@ class TajwidStudyFlow extends StatefulWidget {
   /// Service yang dapat diinjeksi test. Bila null, flow memiliki service sendiri.
   final QariAudioService? audioService;
 
+  /// Membuka ayat aktif di Deck Quran tanpa kehilangan konteks belajar.
+  final ValueChanged<String>? onOpenQuran;
+
   const TajwidStudyFlow({
     super.key,
     required this.db,
@@ -34,6 +38,7 @@ class TajwidStudyFlow extends StatefulWidget {
     this.initialLaw,
     this.initialVerseId,
     this.audioService,
+    this.onOpenQuran,
   });
 
   @override
@@ -46,6 +51,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   late final bool _ownsAudio;
   bool _tickerActive = true;
   final Map<String, QuranVerse> _versesById = <String, QuranVerse>{};
+  late TajwidBrowseIndex _browseIndex;
   List<TajwidItem> _allItems = <TajwidItem>[];
   List<int> _juzOptions = <int>[1];
   List<String> _surahs = <String>[];
@@ -117,12 +123,14 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     if (!mounted) {
       return;
     }
-    final List<int> juzs =
-        items
-            .map((TajwidItem item) => _versesById[item.verseId]!.juz)
-            .toSet()
-            .toList()
-          ..sort();
+    // Dibangun sekali agar rebuild (ganti mode, toggle tes, pilih hukum)
+    // tidak memindai 6.198 anotasi berulang kali.
+    final TajwidBrowseIndex browseIndex = TajwidBrowseIndex.build(
+      items,
+      _versesById,
+    );
+    _browseIndex = browseIndex;
+    final List<int> juzs = browseIndex.juzOptions;
     if (juzs.isEmpty) {
       setState(() {
         _initializing = false;
@@ -185,13 +193,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   }
 
   void _applyJuzValues(int juz) {
-    final List<String> surahs = <String>[];
-    for (final TajwidItem item in _allItems) {
-      final QuranVerse? verse = _versesById[item.verseId];
-      if (verse != null && verse.juz == juz && !surahs.contains(verse.surah)) {
-        surahs.add(verse.surah);
-      }
-    }
+    final List<String> surahs = _browseIndex.surahsForJuz(juz);
     _juz = juz;
     _surahs = surahs;
     _surah = surahs.isEmpty ? null : surahs.first;
@@ -199,12 +201,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     _selectedIndex = 0;
   }
 
-  List<TajwidItem> get _scope {
-    return _allItems.where((TajwidItem item) {
-      final QuranVerse? verse = _versesById[item.verseId];
-      return verse != null && verse.juz == _juz && verse.surah == _surah;
-    }).toList();
-  }
+  List<TajwidItem> get _scope => _browseIndex.itemsFor(_juz, _surah);
 
   List<String> _lawsFor(TajwidItem item) {
     if (!_fullCorpus) {
@@ -412,14 +409,6 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final List<String> surahs = _surahs;
-    final List<TajwidItem> scope = _scope;
-    final TajwidItem? item = _item;
-    final QuranVerse? verse = _verse;
-    final Widget? exampleLinks = !_testMode && item != null && verse != null
-        ? _buildExampleLinks(item, verse)
-        : null;
-
     if (_initializing) {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -440,6 +429,14 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
         ],
       );
     }
+
+    final List<String> surahs = _surahs;
+    final List<TajwidItem> scope = _scope;
+    final TajwidItem? item = _item;
+    final QuranVerse? verse = _verse;
+    final Widget? exampleLinks = !_testMode && item != null && verse != null
+        ? _buildExampleLinks(item, verse)
+        : null;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -715,6 +712,18 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
               ),
             ],
           ),
+          if (widget.onOpenQuran != null) ...<Widget>[
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: ValueKey<String>('tajwid-open-quran-${verse.id}'),
+                onPressed: () => widget.onOpenQuran!(verse.id),
+                icon: const Icon(Icons.auto_stories_outlined, size: 17),
+                label: const Text('Buka ayat ini di Deck Quran'),
+              ),
+            ),
+          ],
           ?exampleLinks,
         ],
         const SizedBox(height: 16),
