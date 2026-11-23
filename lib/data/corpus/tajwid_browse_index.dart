@@ -2,7 +2,7 @@ import '../../domain/entities/qflow_content.dart';
 
 /// Indeks jelajah katalog Tajwid yang dibangun sekali.
 ///
-/// Sebelumnya layar Tajwid memindai seluruh katalog (6.198 item) pada setiap
+/// Sebelumnya layar Tajwid memindai seluruh katalog (6.218 item) pada setiap
 /// getter `scope`, `laws`, dan `lawItems` yang dipanggil saat build. Index ini
 /// mengelompokkan item per juz/surah dan menyimpan daftar surah per juz agar
 /// perpindahan filter hanya membaca potongan yang relevan.

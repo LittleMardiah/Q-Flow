@@ -4,8 +4,8 @@ import 'package:q_flow/data/corpus/tajwid_browse_index.dart';
 import 'package:q_flow/domain/entities/qflow_content.dart';
 
 void main() {
-  test('Tajwid browse index groups 6.198 items by juz and surah', () {
-    const int itemCount = 6198;
+  test('Tajwid browse index groups 6.218 items by juz and surah', () {
+    const int itemCount = 6218;
     final List<TajwidItem> items = <TajwidItem>[];
     final Map<String, QuranVerse> verses = <String, QuranVerse>{};
     for (int i = 0; i < itemCount; i++) {

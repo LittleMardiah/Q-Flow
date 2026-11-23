@@ -9,6 +9,7 @@ import '../../../data/repositories/quran_memorization_store.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
+import '../../../domain/usecases/quran_recall_exercise.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
 
@@ -67,6 +68,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   bool _showTajwid = true;
   bool _hideArabic = false;
   bool _peekArabic = false;
+  QuranRecallMode _recallMode = QuranRecallMode.off;
+  bool _recallRevealedAll = false;
+  final Set<int> _recallRevealedWords = <int>{};
   bool _reviewOnly = false;
   Map<String, QuranMemoryStatus> _marks = <String, QuranMemoryStatus>{};
   Map<String, QuranMemoryStatus> _selectionMarks =
@@ -175,6 +179,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _notes = notes;
       _index = 0;
       _peekArabic = false;
+      _resetRecallState();
       _scores.clear();
       _finished = false;
       _scoring = false;
@@ -392,6 +397,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _notes = notes;
         _index = 0;
         _peekArabic = false;
+        _resetRecallState();
         _scores.clear();
         _finished = false;
         _scoring = false;
@@ -442,6 +448,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _notes = notes;
         _index = 0;
         _peekArabic = false;
+        _resetRecallState();
         _scores.clear();
         _finished = false;
         _scoring = false;
@@ -502,6 +509,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       }
       _marks[verse.id] = memoryStatus;
       setState(() {
+        _resetRecallState();
         if (_index >= _verses.length - 1) {
           _finished = true;
         } else {
@@ -519,6 +527,41 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
 
   void _syncNoteController(QuranVerse verse) {
     _noteController.text = _notes[verse.id] ?? '';
+  }
+
+  /// State intipan selalu lokal untuk ayat aktif. Jangan dipanggil di luar
+  /// setState saat sedang membangun sesi baru.
+  void _resetRecallState() {
+    _recallRevealedAll = false;
+    _recallRevealedWords.clear();
+  }
+
+  void _setRecallMode(QuranRecallMode mode) {
+    setState(() {
+      _recallMode = mode;
+      _resetRecallState();
+    });
+  }
+
+  void _cycleRecallMode() {
+    final QuranRecallMode next = switch (_recallMode) {
+      QuranRecallMode.off => QuranRecallMode.partial,
+      QuranRecallMode.partial => QuranRecallMode.continuation,
+      QuranRecallMode.continuation => QuranRecallMode.off,
+    };
+    _setRecallMode(next);
+  }
+
+  void _revealRecallWord(int index) {
+    setState(() => _recallRevealedWords.add(index));
+  }
+
+  void _revealAllRecall() {
+    setState(() => _recallRevealedAll = true);
+  }
+
+  void _resetRecallReveal() {
+    setState(_resetRecallState);
   }
 
   /// Sesi selalu dimulai dari ayat pertama. Setup bisa jadi panjang (mis.
@@ -556,6 +599,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _notes = notes;
       _index = 0;
       _peekArabic = false;
+      _resetRecallState();
       _scores.clear();
       _finished = false;
       _scoring = false;
@@ -625,6 +669,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _notes = notes;
         _index = 0;
         _peekArabic = false;
+        _resetRecallState();
         _scores.clear();
         _finished = false;
         _scoring = false;
@@ -669,6 +714,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _verses = verses;
       _index = 0;
       _peekArabic = false;
+      _resetRecallState();
       _scores.clear();
       _finished = false;
       _scoring = false;
@@ -968,6 +1014,37 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     color: scheme.primary,
                   ),
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  'Latihan Hafalan Aktif',
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Uji ingatan tanpa membuka seluruh teks. Pilih Sebagian untuk '
+                  'kata bergantian, atau Sambung untuk kelanjutan ayat.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: <Widget>[
+                    for (final QuranRecallMode mode in QuranRecallMode.values)
+                      ChoiceChip(
+                        key: ValueKey<String>('quran-recall-mode-${mode.name}'),
+                        label: Text(mode.label),
+                        selected: _recallMode == mode,
+                        onSelected: _starting
+                            ? null
+                            : (_) => _setRecallMode(mode),
+                      ),
+                  ],
+                ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   value: _reviewOnly,
@@ -1242,6 +1319,12 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     }
     final QuranVerse verse = _verses[_index];
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final int recallHidden = QuranRecallExercise.hiddenCount(
+      verse.arabic,
+      _recallMode,
+      revealedAll: _recallRevealedAll,
+      revealedWords: _recallRevealedWords,
+    );
     return ListView(
       controller: _sessionScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -1292,6 +1375,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
               onPressed: () => setState(() {
                 _hideArabic = !_hideArabic;
                 _peekArabic = false;
+                _resetRecallState();
               }),
               icon: Icon(
                 _hideArabic ? Icons.visibility_off : Icons.visibility,
@@ -1299,6 +1383,35 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
               ),
               label: Text('Mode Hafalan: ${_hideArabic ? 'ON' : 'OFF'}'),
             ),
+            TextButton.icon(
+              key: const ValueKey<String>('quran-recall-toggle'),
+              onPressed: _cycleRecallMode,
+              icon: Icon(
+                _recallMode == QuranRecallMode.off
+                    ? Icons.psychology_alt_outlined
+                    : Icons.psychology_alt,
+                size: 18,
+              ),
+              label: Text(_recallMode.sessionLabel),
+            ),
+            if (_recallMode != QuranRecallMode.off)
+              OutlinedButton.icon(
+                key: const ValueKey<String>('quran-recall-reveal-reset'),
+                onPressed: _recallRevealedAll || recallHidden == 0
+                    ? _resetRecallReveal
+                    : _revealAllRecall,
+                icon: Icon(
+                  _recallRevealedAll || recallHidden == 0
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  size: 18,
+                ),
+                label: Text(
+                  _recallRevealedAll || recallHidden == 0
+                      ? 'Sembunyikan lagi'
+                      : 'Intip $recallHidden kata',
+                ),
+              ),
             if (_marks[verse.id] != null)
               Chip(
                 key: ValueKey<String>('quran-memory-${verse.id}'),
@@ -1344,7 +1457,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                   child: _hideArabic && !_peekArabic
                       ? InkWell(
                           key: ValueKey<String>('quran-hidden-${verse.id}'),
-                          onTap: () => setState(() => _peekArabic = true),
+                          onTap: () => setState(() {
+                            _peekArabic = true;
+                            _resetRecallState();
+                          }),
                           borderRadius: BorderRadius.circular(14),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 28),
@@ -1368,13 +1484,33 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                             ),
                           ),
                         )
-                      : QuranArabicText(
+                      : QuranActiveRecallText(
                           verse: verse,
+                          mode: _recallMode,
                           showTajwid: _showTajwid,
                           fontSize: widget.settings.arabicFontSize,
                           maxHeight: 240,
+                          revealedAll: _recallRevealedAll,
+                          revealedWords: _recallRevealedWords,
+                          onRevealWord: _revealRecallWord,
+                          onRevealAll: _revealAllRecall,
                         ),
                 ),
+                if (_recallMode != QuranRecallMode.off) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Text(
+                    _recallRevealedAll || recallHidden == 0
+                        ? 'Intipan aktif untuk ayat ini. Ketuk '
+                              '“Sembunyikan lagi” untuk mengulang latihan.'
+                        : 'Ketuk kata bertitik untuk mengintip satu kata, atau '
+                              'tombol Intip untuk membuka semuanya.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.4,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
                 if (widget.settings.showTranslation) ...<Widget>[
                   const SizedBox(height: 12),
                   Text(

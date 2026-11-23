@@ -78,7 +78,7 @@ void main() {
     final repo = QuranCorpusRepository(db: db);
     await repo.initialize();
 
-    expect(TajwidCatalog.items, hasLength(6198));
+    expect(TajwidCatalog.items, hasLength(6218));
     final Set<int> juzs = <int>{};
     final Set<int> surahNumbers = <int>{};
     for (final TajwidItem item in TajwidCatalog.items) {
@@ -165,8 +165,8 @@ void main() {
       final TajwidStudyData data = await firstFuture;
       coldWatch.stop();
 
-      expect(data.items, hasLength(6198));
-      expect(data.versesById, hasLength(6198));
+      expect(data.items, hasLength(6218));
+      expect(data.versesById, hasLength(6218));
       expect(data.browseIndex.juzOptions, List<int>.generate(30, (i) => i + 1));
       expect(data.items.first.verseId, '1:1');
       for (int i = 1; i < data.items.length; i++) {
@@ -199,7 +199,7 @@ void main() {
       repo.invalidateTajwidStudyData();
       final TajwidStudyData rebuilt = await repo.loadTajwidStudyData();
       expect(identical(rebuilt, data), isFalse);
-      expect(rebuilt.items, hasLength(6198));
+      expect(rebuilt.items, hasLength(6218));
       debugPrint(
         'Tajwid study data: cold=${coldWatch.elapsedMilliseconds}ms, '
         'cache-hit=${warmWatch.elapsedMilliseconds}ms',

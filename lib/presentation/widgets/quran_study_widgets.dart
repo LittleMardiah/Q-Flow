@@ -10,6 +10,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../data/audio/qari_audio_service.dart';
 import '../../domain/entities/qflow_content.dart';
+import '../../domain/usecases/quran_recall_exercise.dart';
 
 class QuranArabicText extends StatelessWidget {
   final QuranVerse verse;
@@ -61,6 +62,167 @@ class QuranArabicText extends StatelessWidget {
           ),
           textAlign: textAlign,
           textDirection: TextDirection.rtl,
+        ),
+      ),
+    );
+  }
+}
+
+/// Teks ayat untuk latihan hafalan aktif.
+///
+/// Saat tidak ada kata yang disembunyikan, widget mendelegasikan ke
+/// [QuranArabicText] agar warna tajwid tetap tampil. Saat aktif, kata
+/// tersembunyi memakai placeholder tanpa teks Arab agar tidak bocor.
+class QuranActiveRecallText extends StatelessWidget {
+  final QuranVerse verse;
+  final QuranRecallMode mode;
+  final bool showTajwid;
+  final double fontSize;
+  final double maxHeight;
+  final bool revealedAll;
+  final Set<int> revealedWords;
+  final ValueChanged<int> onRevealWord;
+  final VoidCallback onRevealAll;
+
+  const QuranActiveRecallText({
+    super.key,
+    required this.verse,
+    required this.mode,
+    required this.showTajwid,
+    required this.fontSize,
+    this.maxHeight = 240,
+    required this.revealedAll,
+    required this.revealedWords,
+    required this.onRevealWord,
+    required this.onRevealAll,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (mode == QuranRecallMode.off || revealedAll) {
+      return QuranArabicText(
+        verse: verse,
+        showTajwid: showTajwid,
+        fontSize: fontSize,
+        maxHeight: maxHeight,
+      );
+    }
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final List<String> words = QuranRecallExercise.words(verse.arabic);
+    final Set<int> hidden = QuranRecallExercise.hiddenWordIndexes(
+      verse.arabic,
+      mode,
+    );
+    if (hidden.isEmpty) {
+      return QuranArabicText(
+        verse: verse,
+        showTajwid: showTajwid,
+        fontSize: fontSize,
+        maxHeight: maxHeight,
+      );
+    }
+    final TextStyle base = TextStyle(
+      fontFamily: 'serif',
+      fontSize: fontSize,
+      height: 1.75,
+      color: scheme.onSurface,
+      fontWeight: FontWeight.w500,
+    );
+
+    if (mode == QuranRecallMode.continuation) {
+      final int start = hidden.reduce((int a, int b) => a < b ? a : b);
+      final int remaining = hidden.length;
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: SingleChildScrollView(
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                for (int index = 0; index < start; index++)
+                  Text(words[index], style: base),
+                Semantics(
+                  button: true,
+                  label: 'Intip $remaining kata kelanjutan ayat',
+                  child: InkWell(
+                    key: const ValueKey<String>('quran-recall-continuation'),
+                    onTap: onRevealAll,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer.withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: scheme.outlineVariant),
+                      ),
+                      child: Text(
+                        '••• $remaining kata · ketuk untuk intip',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: SingleChildScrollView(
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              for (int index = 0; index < words.length; index++)
+                if (!hidden.contains(index) || revealedWords.contains(index))
+                  Text(words[index], style: base)
+                else
+                  Semantics(
+                    button: true,
+                    label: 'Kata ke-${index + 1} tersembunyi',
+                    child: InkWell(
+                      key: ValueKey<String>('quran-recall-word-$index'),
+                      onTap: () => onRevealWord(index),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        width: 48,
+                        height: fontSize * 1.1 + 14,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: scheme.primaryContainer.withValues(
+                            alpha: 0.45,
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: scheme.outlineVariant),
+                        ),
+                        child: Text(
+                          '•••',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: scheme.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+            ],
+          ),
         ),
       ),
     );

@@ -635,7 +635,7 @@ class QuranCorpusRepository {
   ///
   /// Flow Quran, Tajwid, dan General pada satu layar Study memakai repository
   /// yang sama. Dengan begitu, membuka kembali Deck Tajwid atau berpindah dari
-  /// Quran tidak lagi membaca ulang 6.198 ayat dan membangun indeksnya.
+  /// Quran tidak lagi membaca ulang 6.218 ayat dan membangun indeksnya.
   Future<TajwidStudyData> loadTajwidStudyData() {
     return _tajwidStudyData ??= _loadTajwidStudyData();
   }

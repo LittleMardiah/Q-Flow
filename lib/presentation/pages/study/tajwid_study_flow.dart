@@ -108,7 +108,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
 
   Future<void> _initializeCorpus() async {
     // Repository pada satu layar Study menyimpan hasil ini, sehingga membuka
-    // kembali deck atau handoff antar-deck tidak memuat ulang 6.198 ayat.
+    // kembali deck atau handoff antar-deck tidak memuat ulang 6.218 ayat.
     final TajwidStudyData data = await _corpus.loadTajwidStudyData();
     if (!mounted) {
       return;

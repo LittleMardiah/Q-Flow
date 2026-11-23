@@ -365,10 +365,10 @@ TD-QF-028 | Korpus Study masih sampel terkurasi (Juz 1: Al-Fatihah dan
           leksikal besar); Tajwid memakai katalog anotasi bertahap pada
           korpus penuh (lihat TD-QF-029).
 
-TD-QF-029 | Markup tajwid korpus penuh mencakup 6.198 ayat unik (99,39%)
+TD-QF-029 | Markup tajwid korpus penuh mencakup 6.218 ayat unik (99,71%)
           dari 114 surah pada 30 juz dan 12 hukum. Kolom
           quran_ayahs.tajwid_markup masih kosong; overlay memakai katalog
-          runtime. Sisa 38 ayat tanpa pola berkonfidensi tinggi tampil
+          runtime. Sisa 18 ayat tanpa pola berkonfidensi tinggi tampil
           bersih tanpa warna.
           Dampak: toggle Tajwid pada ayat di luar katalog tetap menampilkan
           teks bersih tanpa warna; aplikasi tidak mengklaim anotasi seluruh
@@ -450,13 +450,20 @@ TD-QF-029 | Markup tajwid korpus penuh mencakup 6.198 ayat unik (99,39%)
           sebelumnya bersih: 77:6 (Izhar Halqi), 80:28 (Idgham Bighunnah),
           89:22 dan 93:8 (Ikhfa). Jembatan hanya aktif bila alif menempel
           pada tanwin dan kata berikutnya terpisah spasi; alif wasl tidak
-          dilewati. Rincian hukum utama: Ghunnah 2.464, Mad Thabi'i 929,
-          Mad Munfasil 753, Ikhfa 508, Mad Badal 496, Idgham Bighunnah 459,
-          Qalqalah 313, Iqlab 129, Mad Lazim 105, Idgham Bilaghunnah 34,
-          Izhar Halqi 7, Ikhfa Syafawi 1. Seluruh 38 ayat tanpa pola tetap
-          bersih; sebagian memuat superscript alef akhir, maddah, akhir
-          ayat, atau tanwin yang sengaja ditolak. Langkah berikutnya: sisa
-          38 ayat perlu tinjauan manual dan revisi aturan terpisah.
+          dilewati. Batch 9 (audit manual 38 ayat bersih) mengangkat 20 ayat:
+          mad thabi'i pada akhir kata/alif maqsura dan waw jama'ah, satu Mad
+          Badal maddah hamza (53:57), serta satu Qalqalah sughra sad bersukun
+          (77:13). Setiap markup lolos stripTags == arabic dan hanya memakai
+          hukum yang didukung katalog; 18 ayat sisanya tidak memiliki pola
+          12 hukum yang aman untuk dianotasi. Rincian hukum utama: Ghunnah
+          2.464, Mad Thabi'i 947,
+          Mad Munfasil 753, Ikhfa 508, Mad Badal 497, Idgham Bighunnah 459,
+          Qalqalah 314, Iqlab 129, Mad Lazim 105, Idgham Bilaghunnah 34,
+          Izhar Halqi 7, Ikhfa Syafawi 1. Setelah batch 9, 18 ayat tanpa pola
+          tetap bersih; sebagian besar hanya berisi maddah muttasil, akhir
+          ayat tanpa mad thabi'i, atau tanwin lintas ayat yang sengaja
+          ditolak. Langkah berikutnya: 18 ayat memerlukan keputusan kaidah
+          baru, bukan paksaan ke 12 hukum yang ada.
           Vocabulary 200 entri juga masih kurasi, bukan korpus leksikal
           (bukan bagian TD-QF-029). Panel “Contoh lain” memakai maksimal
           tiga ayat per hukum dari TajwidCatalog.examplesFor; daftar ini
@@ -722,6 +729,17 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           13.190 kode / 13.506 baris / 440.030 byte, 26/26
                           verbatim. 0 audio berlisensi (TD-QF-025 PARTIAL);
                           TD-QF-005 tetap ditunda.
+  - Latihan hafalan    : flutter analyze = No issues found! (375,3 detik);
+     aktif + audit 38    flutter test = 517/517 pass (3m43s, concurrency=4);
+                          Sebagian/Sambung dengan intip per kata + reset yang
+                          dibersihkan antar-ayat; evaluasi tetap ke
+                          study_sessions kind=quran dan status hafalan. Audit
+                          manual mengangkat 20 ayat, cakupan 6.218/6.236
+                          (99,71%), 18 ayat tetap bersih, 0 markup bergeser.
+                          11 test baru (6 unit + 2 widget + 2 E2E + 1 markup);
+                          snapshot 13.488 kode / 13.788 baris / 451.584 byte,
+                          26/26 verbatim. 0 audio berlisensi (TD-QF-025
+                          PARTIAL); TD-QF-005 tetap ditunda.
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.
   - Perangkat T3      : BELUM diuji (TD-QF-005 tetap OPEN).

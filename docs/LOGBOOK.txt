@@ -6425,3 +6425,94 @@ KUIS IDENTIFIKASI HUKUM TAJWID + MUROJAAH GLOBAL LINTAS SURAH — 2026-11-23
           diuji dengan puluhan ribu status.
         - Memori, FPS, cold start, dan playback audio native tetap belum
           diukur di perangkat T3 (TD-QF-005).
+
+==============================================================================
+LATIHAN HAFALAN AKTIF + AUDIT MARKUP TAJWID 38 AYAT — 2026-11-23
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Deck Quran mendapat Latihan Hafalan Aktif dengan tiga pilihan:
+          Mati, Sebagian, dan Sambung. Sebagian menyembunyikan kata bergantian
+          (indeks 1, 3, 5, ...) sehingga awal ayat tetap menjadi konteks;
+          Sambung menampilkan sekitar 60% awal ayat dan menyembunyikan
+          kelanjutannya. Placeholder tidak memuat teks Arab sehingga tidak
+          membocorkan lafaz.
+        - Setiap kata tersembunyi dapat diintip satu per satu. Tombol
+          “Intip N kata” membuka semua, lalu berubah menjadi “Sembunyikan
+          lagi” untuk mengulang latihan. State intipan dibersihkan setiap
+          pindah ayat dan setiap sesi baru, termasuk deep-link, Lanjutkan,
+          murojaah global, dan Ulangi Sesi.
+        - Latihan aktif kompatibel dengan Mode Hafalan lama: panel penuh tetap
+          disembunyikan lebih dulu; setelah diketuk, latihan aktif merender
+          kata/kelanjutan yang belum diintip. Evaluasi tetap memakai tiga
+          tombol skor dan menyimpan study_sessions kind='quran' + status
+          quran_memorization tanpa jalur baru.
+        - Audit 38 ayat bersih menemukan 20 ayat yang dapat dianotasi tanpa
+          ambiguitas: 18 ayat Mad Thabi'i (mad akhir kata/alif maqsura dan waw
+          jama'ah), 53:57 Mad Badal pada maddah hamza, dan 77:13 Qalqalah
+          sughra pada sad bersukun. Batch disimpan di
+          tajwid_generated_batch_9.dart dan diimpor katalog.
+        - Cakupan Tajwid naik dari 6.198 menjadi 6.218 ayat unik (99,71% dari
+          6.236), tetap 114 surah, 30 juz, dan 12 hukum. Setiap markup baru
+          lolos stripTags == arabic; 18 ayat sisa tidak dipaksakan.
+
+2. BATAS YANG DIJAGA
+------------------------------------------------------------------------------
+        - TD-QF-005 tetap OPEN — GATE RELEASE dan ditunda ke tahap paling
+          akhir; tidak ada klaim uji perangkat fisik atau performa T3.
+        - Mode Tes Tajwid, handoff Quran↔Tajwid, cache katalog/indeks per sesi
+          Study, dan penghentian audio saat TickerMode nonaktif tidak diubah.
+        - TajwidQuizBuilder tetap memakai satu hukum per soal; ayat multi-hukum
+          tidak masuk kandidat. TajwidBrowseIndex dibangun ulang dari 6.218
+          item dan tetap sekali per pemuatan flow.
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+
+3. TEST BARU (+11, TOTAL 517)
+------------------------------------------------------------------------------
+        - quran_recall_exercise_test.dart (+6): mode off, kata bergantian,
+          kelanjutan, ayat satu kata, hitungan intip, dan teks kosong.
+        - quran_active_recall_test.dart (+2): intip/reset Sambung tanpa bocor,
+          lalu Sebagian yang direset saat pindah ayat dan tetap menyimpan
+          sesi + status hafalan.
+        - quran_active_recall_e2e_test.dart (+1): flow Deck Quran dengan DB
+          nyata menyimpan study_sessions dan status memorized.
+        - tajwid_coverage_e2e_test.dart (+1): ayat audit 92:6 dimuat dari
+          korpus penuh dan dirender dengan potongan warna.
+        - tajwid_markup_test.dart (+1): batch manual 20 ayat unik, hukum
+          utama, dan total katalog 6.218.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: No issues found!, exit 0 (375,3 detik).
+        - flutter test --no-pub --concurrency=4: 517/517 pass, exit 0 (3m43s).
+          Run penuh pertama sempat gagal 1 test Vocabulary lama karena flake
+          scroll paralel; test itu lulus saat diisolasi, lalu run penuh ulang
+          dengan perintah yang sama lulus seluruhnya.
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          164 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan.
+        - git diff --check: bersih.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          13.488 baris kode, 13.788 baris snapshot, 451.584 byte; 26/26
+          blok terverifikasi verbatim.
+        - Status TD: TD-QF-025 PARTIAL (0 audio berlisensi); TD-QF-029
+          PARTIAL (6.218/6.236 ayat, 99,71%, 12 hukum, 18 ayat bersih);
+          TD-QF-030/031/032 CLOSED; TD-QF-005 tetap ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Latihan aktif bekerja per ayat; state intipan tidak dipersist dan
+          tidak menambah jenis sesi baru. Evaluasi tetap memakai skor 1–3
+          yang sudah ada.
+        - Sambung memakai pembagian kata deterministik sekitar 40% akhir;
+          ayat satu kata disembunyikan seluruhnya. Belum ada pilihan panjang
+          potongan manual atau pengujian urutan kata via drag.
+        - 18 ayat yang masih bersih umumnya memuat maddah muttasil/wajib,
+          mad 'aridh di akhir ayat, tanwin lintas ayat, atau pola yang tidak
+          termasuk 12 hukum katalog. Menambahnya memerlukan keputusan kaidah
+          baru, bukan sekadar tag tambahan.
+        - Memori, FPS, cold start, dan playback audio native tetap belum
+          diukur di perangkat T3 (TD-QF-005).
