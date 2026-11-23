@@ -2,7 +2,8 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-23 (Deep-link, handoff, indeks + cache Tajwid per sesi)
+Update  : 2026-11-23 (Deep-link, handoff, indeks + cache Tajwid per sesi,
+          statistik ringan Home/Study + riwayat belajar bertahap)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -519,6 +520,11 @@ TD-QF-032 | StudyProgressStats mengambil maksimal 500 sesi terakhir dari
           40,85–77,50 ms, recent8 p95 6,72–17,37 ms. Agregasi tetap memindai
           seluruh tabel (biaya linear) dan belum ada rollup; chart tetap
           dibatasi 500 dan kini berlabel jujur.
+          Catatan lanjutan 2026-11-23: getStats menerima recentLimit (1..500)
+          dan includeWeakItems. Home memakai 3/tanpa item lemah, hub Study 1,
+          Stats tetap 500. Riwayat lama diakses lewat getSessionHistory
+          bertahap 30 sesi per halaman, bukan dengan memperbesar getStats atau
+          memuat seluruh tabel ke widget. Paginasi masih berbasis offset.
 
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
@@ -697,6 +703,14 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           snapshot 12.333 kode / 12.627 baris / 410.887 byte,
                           26/26 verbatim. 0 audio berlisensi (TD-QF-025
                           PARTIAL); TD-QF-005 tetap ditunda.
+  - Statistik ringan   : flutter analyze = No issues found! (372,9 detik);
+     + riwayat bertahap   flutter test = 497/497 pass (3m04s, concurrency=4);
+                          Home 3 sesi tanpa item lemah, hub Study 1 sesi, Stats
+                          500; sheet 30 sesi/halaman + filter + muat berikutnya;
+                          6 test baru; 20.000 sesi p95 getStats penuh 53,53 ms,
+                          Home 25,79 ms, riwayat31 5,69 ms; snapshot 12.681 kode /
+                          12.981 baris / 421.972 byte, 26/26 verbatim. 0 audio
+                          berlisensi (TD-QF-025 PARTIAL); TD-QF-005 ditunda.
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.
   - Perangkat T3      : BELUM diuji (TD-QF-005 tetap OPEN).
@@ -707,9 +721,12 @@ BATAS KAPASITAS SOFTWARE (HOST) — 2026-11-23
   Semua angka diukur di WSL/host, bukan perangkat T3. Budget dipakai sebagai
   alarm regresi software; perangkat fisik dapat lebih lambat.
 
-  - Statistik Study: 20.000 sesi sintetis, getStats p95 22,94–48,86 ms,
-    chart 500, item lemah 134. Budget test <500 ms. Agregasi all-time masih
-    memindai seluruh tabel (linear); belum ada rollup.
+  - Statistik Study: 20.000 sesi sintetis, getStats penuh p95 53,53 ms (chart
+    500, item lemah 134); jalur Home lean p95 25,79 ms; halaman riwayat 31
+    sesi p95 5,69 ms. Budget test <500 ms. Agregasi all-time masih memindai
+    seluruh tabel (linear); belum ada rollup. Home lebih murah karena hanya
+    mendekode 3 baris dan melewati subquery item lemah, bukan karena agregasi
+    all-time dihilangkan.
   - Pencarian Quran: 6.236 ayat, query LIKE "Allah", p95 7,71–10,22 ms,
     2.190 hasil, halaman 6. Budget test <200 ms. Pencarian masih full scan.
   - Render hub: 5.000 sesi, chart 500, 3 baris item lemah, tanpa overflow.
@@ -728,12 +745,17 @@ BATAS KAPASITAS SOFTWARE (HOST) — 2026-11-23
   - Riwayat Home: tiga kartu memakai recentSessions yang sudah diambil Home.
     Deep-link memakai StudyRouteRequest sekali pakai; tidak ada query, timer,
     atau polling baru. Perpindahan tab tetap animasi 200 ms yang sudah ada.
+    Sheet “Riwayat Belajar” menjalankan satu query 31 baris saat dibuka,
+    berganti filter, atau memuat halaman berikutnya; maksimal 30 baris ditahan
+    per halaman. Paginasi offset dapat bergeser bila ada sesi baru di antara
+    halaman, dan belum ada keyset pagination.
   - Titik berat yang teridentifikasi: biaya statistik linear terhadap riwayat,
-    LIKE full scan saat pencarian, grafik history 500 baris, dan cold load
-    Tajwid 6.198 ayat. Cache hanya menghilangkan pengulangan dalam satu sesi
-    Study; membuka deck pertama kali tetap memuat seluruh ayat. Batas aman
-    software yang diuji: 20.000 sesi statistik, 6.236 ayat pencarian, dan
-    render 5.000 sesi dengan chart 500.
+    LIKE full scan saat pencarian, grafik history 500 baris, akumulasi daftar
+    pada sheet riwayat yang dimuat bertahap, dan cold load Tajwid 6.198 ayat.
+    Cache hanya menghilangkan pengulangan dalam satu sesi Study; membuka deck
+    pertama kali tetap memuat seluruh ayat. Batas aman software yang diuji:
+    20.000 sesi statistik, 6.236 ayat pencarian, dan render 5.000 sesi dengan
+    chart 500.
   - Gate perangkat: FPS, memori, cold start, dan playback audio nyata tetap
     harus diukur di T3 sebelum klaim performa perangkat.
 
@@ -742,7 +764,7 @@ CHECKLIST RINGKAS UJI T3 (TD-QF-005) — BELUM DIJALANKAN
 ==============================================================================
   Prasyarat: build release WSL, perangkat T3 (Redmi 9 / setara), adb terhubung,
   data app direset hanya bila skenario fresh-install diperlukan.
-  1. Baseline: flutter analyze + flutter test (486/486) + benchmark host;
+  1. Baseline: flutter analyze + flutter test (497/497) + benchmark host;
      catat commit/versi Flutter. Angka host bukan angka perangkat.
   2. Install release, ukur cold start 3x (target <3 s), onboarding tanpa
      crash/ANR; cek log tier + PRAGMA integrity_check.

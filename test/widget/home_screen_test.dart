@@ -166,6 +166,93 @@ void main() {
     await realAsync(tester, db.close);
   });
 
+  testWidgets('history sheet filters sessions and opens an older target', (
+    tester,
+  ) async {
+    final Database db = await openTestDbAsync(tester);
+    final List<StudySessionEntry> seeded = await realAsync(tester, () async {
+      final StudyRepositoryImpl repo = StudyRepositoryImpl(db);
+      await repo.ensureSchema();
+      return <StudySessionEntry>[
+        await repo.recordSession(
+          kind: 'quran',
+          contentKey: '1:1',
+          title: 'Al-Fatihah : 1',
+          score: 3,
+        ),
+        await repo.recordSession(
+          kind: 'vocabulary',
+          contentKey: 'vocab-belajar',
+          title: 'Belajar',
+          score: 1,
+        ),
+        await repo.recordSession(
+          kind: 'quran',
+          contentKey: '1:2',
+          title: 'Al-Fatihah : 2',
+          score: 2,
+        ),
+        await repo.recordSession(
+          kind: 'vocabulary',
+          contentKey: 'vocab-masjid',
+          title: 'Masjid',
+          score: 3,
+        ),
+      ];
+    });
+
+    StudySessionEntry? opened;
+    await pumpRealAsync(
+      tester,
+      MaterialApp(
+        home: HomeScreen(db: db, onOpenSession: (session) => opened = session),
+      ),
+    );
+
+    final Finder open = find.byKey(const ValueKey<String>('home-history-open'));
+    await tester.scrollUntilVisible(open, 200);
+    await tester.tap(open);
+    await tester.pump();
+    await realAsync(
+      tester,
+      () => Future<void>.delayed(const Duration(milliseconds: 350)),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Riwayat Belajar'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey<String>('history-filter-vocabulary')),
+    );
+    await tester.pump();
+    await realAsync(
+      tester,
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pump(const Duration(milliseconds: 250));
+
+    final Finder older = find.byKey(
+      ValueKey<String>('history-session-${seeded[1].id}'),
+    );
+    expect(older, findsOneWidget);
+    expect(
+      find.byKey(ValueKey<String>('history-session-${seeded[2].id}')),
+      findsNothing,
+    );
+
+    await tester.tap(older);
+    await tester.pump();
+    await realAsync(
+      tester,
+      () => Future<void>.delayed(const Duration(milliseconds: 350)),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(opened?.id, seeded[1].id);
+    expect(opened?.contentKey, 'vocab-belajar');
+
+    await realAsync(tester, db.close);
+  });
+
   testWidgets('tapping a deck navigates to ReviewScreen', (tester) async {
     final Database db = await openTestDbAsync(tester);
     final int overdue = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 86400;

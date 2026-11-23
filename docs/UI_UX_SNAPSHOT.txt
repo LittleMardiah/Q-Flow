@@ -3,20 +3,18 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-23, latihan dua arah + batas kapasitas + validasi isi audio +
-           deep-link item lemah + handoff antar-deck: korpus 114 surah / 6.236 ayat /
-           30 juz,
+Snapshot : 2026-11-23, optimasi statistik + riwayat belajar bertahap:
+           korpus 114 surah / 6.236 ayat / 30 juz,
            anotasi 6.198 ayat / 114 surah / 12 hukum (38 ayat bersih), 200 kosakata
            pada 10 topik dengan akar kata, Mode Hafalan + catatan per ayat, ringkasan
            progres + titik lanjut, latihan uji ingatan 8 soal dua arah (Arab→arti /
            arti→Arab), kartu item lemah yang langsung membuka ayat/deck tepat,
            tombol lintas-deck Quran↔Tajwid, indeks jelajah Tajwid sekali bangun,
            cache data Tajwid per sesi Study (6.198 ayat tidak dimuat ulang),
-           kartu “Lanjutkan” sesi terakhir yang langsung membuka ayat Quran atau
-           deck Vocabulary yang tepat, riwayat terakhir Home yang dapat diketuk
-           menuju target yang sama, statistik total/retensi all-time dengan
-           grafik 7 hari berlabel sampel, serta audio Qari yang berhenti saat tab
-           nonaktif. Snapshot sumber verbatim, bukan screenshot visual.
+           kartu “Lanjutkan” sesi terakhir, riwayat terakhir Home yang dapat diketuk,
+           sheet “Riwayat Belajar” 30 sesi + filter + muat berikutnya, statistik
+           all-time dengan jendela grafik 500 yang tetap berlabel, serta audio Qari
+           yang berhenti saat tab nonaktif. Snapshot sumber verbatim, bukan screenshot.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
            tanpa ringkasan dan tanpa perubahan kode. File hanya dipisahkan
            oleh header penanda.
@@ -26,18 +24,18 @@ DAFTAR ISI (path + jumlah baris)
  1. lib/main.dart                                               82 baris
  2. lib/presentation/navigation/qflow_route.dart                44 baris
  3. lib/presentation/pages/backup_restore_screen.dart          327 baris
- 4. lib/presentation/pages/home_screen.dart                    806 baris
+ 4. lib/presentation/pages/home_screen.dart                    1148 baris
  5. lib/presentation/pages/import_export_screen.dart           502 baris
  6. lib/presentation/pages/language_selection_screen.dart      114 baris
  7. lib/presentation/pages/review_screen.dart                  900 baris
- 8. lib/presentation/pages/settings_screen.dart               1056 baris
+ 8. lib/presentation/pages/settings_screen.dart                1056 baris
  9. lib/presentation/pages/splash_screen.dart                  168 baris
-10. lib/presentation/pages/stats_screen.dart                  1264 baris
+10. lib/presentation/pages/stats_screen.dart                   1264 baris
 11. lib/presentation/pages/study/general_search_flow.dart      682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart        1495 baris
-13. lib/presentation/pages/study/study_screen.dart             706 baris
+12. lib/presentation/pages/study/quran_study_flow.dart         1495 baris
+13. lib/presentation/pages/study/study_screen.dart             712 baris
 14. lib/presentation/pages/study/tajwid_study_flow.dart        843 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart   1094 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart    1094 baris
 16. lib/presentation/pages/tutorial_screen.dart                255 baris
 17. lib/presentation/pages/welcome_screen.dart                 166 baris
 18. lib/presentation/theme/qflow_theme.dart                    257 baris
@@ -48,9 +46,9 @@ DAFTAR ISI (path + jumlah baris)
 23. lib/presentation/widgets/recording_widget.dart             265 baris
 24. lib/presentation/widgets/settings_tile.dart                 41 baris
 25. lib/presentation/widgets/study_flow_header.dart             54 baris
-26. lib/presentation/widgets/waveform_visualizer_widget.dart    109 baris
+26. lib/presentation/widgets/waveform_visualizer_widget.dart   109 baris
 
-TOTAL: 26 file, 12333 baris kode; 12627 baris snapshot, 410887 byte.
+TOTAL: 26 file, 12681 baris kode; 12981 baris snapshot, 421972 byte.
 
 
 PETA NAVIGASI LAYAR
@@ -67,6 +65,7 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     ├─ daftar deck review → ReviewScreen
   │     ├─ deck murojaah hasil pencarian → tab Study (Deck Quran)
   │     ├─ riwayat sesi Study terakhir (ketuk → ayat/kata di tab Study)
+  │     ├─ “Lihat semua” → sheet Riwayat Belajar 30 sesi + filter jenis
   │     └─ FAB Create New Deck → dialog nama/kategori → INSERT decks
   ├─ Tab 1 StudyScreen (bukan placeholder)
   │     ├─ kartu “Lanjutkan <sesi>” → ayat Quran / deck Vocabulary terakhir
@@ -149,7 +148,9 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
 - Statistik Study kini all-time untuk total, retensi, distribusi, hari
   aktif, dan item lemah. Hanya grafik frekuensi 7 hari yang memakai 500
   sesi terbaru; kartu grafik menjelaskan jendela itu saat total lebih besar.
-  Angka benchmark tetap host, bukan perangkat T3.
+  Home meminta 3 sesi tanpa subquery item lemah, hub Study 1 sesi, dan sheet
+  Riwayat Belajar memuat 30 sesi per halaman saat dibuka. Angka benchmark
+  tetap host, bukan perangkat T3.
 - TD-QF-029 PARTIAL: 6.198 ayat unik / 114 surah / 12 hukum memiliki
   anotasi tervalidasi (batch manual Az-Zalzalah sampai An-Nas, batch
   generator An-Naba 1-40 sampai Al-Infitar 1-3, batch 82:4-5:84, batch
@@ -201,6 +202,11 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   mengirim StudyRouteRequest ke MainScaffold, lalu tab Study langsung membuka
   ayat Quran atau kata Vocabulary dari riwayat itu. Tidak ada query baru;
   data berasal dari getStats yang sudah dipakai ringkasan Home.
+- Audit 2026-11-23: Home memakai getStats(recentLimit: 3, includeWeakItems:
+  false), hub Study memakai recentLimit: 1, dan Stats tetap 500. Sheet
+  “Riwayat Belajar” baru menjalankan getSessionHistory saat dibuka, berganti
+  filter, atau menekan “Muat sesi berikutnya”; maksimal 30 baris ditahan per
+  halaman. Respons lama dibuang lewat token agar hasil filter tidak tercampur.
 
 CATATAN PEMBACAAN
 ------------------------------------------------------------------------------
@@ -677,7 +683,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
 }
 ===== END FILE: lib/presentation/pages/backup_restore_screen.dart =====
 
-===== FILE: lib/presentation/pages/home_screen.dart (806 baris) =====
+===== FILE: lib/presentation/pages/home_screen.dart (1148 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -826,11 +832,16 @@ class _HomeScreenState extends State<HomeScreen> {
     List<StudySessionEntry> recentSessions = const <StudySessionEntry>[];
     try {
       final StudyRepositoryImpl studyRepo = StudyRepositoryImpl(db);
-      final StudyProgressStats stats = await studyRepo.getStats();
+      // Home hanya butuh tiga kartu dan tidak menampilkan item lemah. Jangan
+      // dekode 500 sesi / jalankan subquery item lemah pada setiap refresh.
+      final StudyProgressStats stats = await studyRepo.getStats(
+        recentLimit: 3,
+        includeWeakItems: false,
+      );
       studySessions = stats.totalSessions;
       activeDays = stats.activeDays;
       studyDecks = await studyRepo.getDecks();
-      recentSessions = stats.recentSessions.take(3).toList();
+      recentSessions = stats.recentSessions;
     } catch (_) {
       // Ringkasan Study bersifat pelengkap; kegagalan tabel progres tidak
       // boleh memblokir daftar deck review yang sudah ada.
@@ -864,6 +875,30 @@ class _HomeScreenState extends State<HomeScreen> {
     widget.onReviewCompleted?.call();
     if (mounted) {
       setState(() {});
+    }
+  }
+
+  Future<void> _openSessionHistory() async {
+    final Database? db = widget.db;
+    if (db == null) {
+      return;
+    }
+    final StudySessionEntry? selected =
+        await showModalBottomSheet<StudySessionEntry>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          showDragHandle: true,
+          builder: (BuildContext context) => FractionallySizedBox(
+            heightFactor: 0.86,
+            child: _SessionHistorySheet(
+              db: db,
+              onOpenSession: widget.onOpenSession,
+            ),
+          ),
+        );
+    if (selected != null && mounted) {
+      widget.onOpenSession?.call(selected);
     }
   }
 
@@ -968,14 +1003,29 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
               if (data.recentSessions.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 16),
-                Text(
-                  'RIWAYAT TERAKHIR',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    letterSpacing: 0.7,
-                  ),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        'RIWAYAT TERAKHIR',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          letterSpacing: 0.7,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      key: const ValueKey<String>('home-history-open'),
+                      onPressed: _openSessionHistory,
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      child: const Text('Lihat semua'),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 2),
                 for (final StudySessionEntry session in data.recentSessions)
                   Card(
                     key: ValueKey<String>('home-recent-${session.contentKey}'),
@@ -1012,6 +1062,304 @@ class _HomeScreenState extends State<HomeScreen> {
         },
       ),
     );
+  }
+}
+
+/// Riwayat bertahap dengan query yang baru berjalan saat sheet dibuka.
+/// Halaman pertama 30 sesi; filter memakai ulang query yang sama di SQLite.
+class _SessionHistorySheet extends StatefulWidget {
+  final Database db;
+  final ValueChanged<StudySessionEntry>? onOpenSession;
+
+  const _SessionHistorySheet({required this.db, this.onOpenSession});
+
+  @override
+  State<_SessionHistorySheet> createState() => _SessionHistorySheetState();
+}
+
+class _SessionHistorySheetState extends State<_SessionHistorySheet> {
+  static const int _pageSize = 30;
+
+  final ScrollController _scroll = ScrollController();
+  final List<StudySessionEntry> _sessions = <StudySessionEntry>[];
+  String? _kindFilter;
+  bool _loading = true;
+  bool _loadingMore = false;
+  bool _hasMore = false;
+  String? _error;
+  int _requestToken = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFirstPage();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadFirstPage() async {
+    final int token = ++_requestToken;
+    setState(() {
+      _loading = true;
+      _error = null;
+      _sessions.clear();
+      _hasMore = false;
+    });
+    try {
+      final List<StudySessionEntry> rows = await StudyRepositoryImpl(widget.db)
+          .getSessionHistory(kind: _kindFilter, limit: _pageSize + 1);
+      if (!mounted || token != _requestToken) {
+        return;
+      }
+      setState(() {
+        _sessions.addAll(rows.take(_pageSize));
+        _hasMore = rows.length > _pageSize;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted || token != _requestToken) {
+        return;
+      }
+      setState(() {
+        _loading = false;
+        _error = 'Gagal memuat riwayat: $e';
+      });
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore) {
+      return;
+    }
+    final int token = _requestToken;
+    setState(() => _loadingMore = true);
+    try {
+      final List<StudySessionEntry> rows = await StudyRepositoryImpl(widget.db)
+          .getSessionHistory(
+            kind: _kindFilter,
+            limit: _pageSize + 1,
+            offset: _sessions.length,
+          );
+      if (!mounted || token != _requestToken) {
+        return;
+      }
+      setState(() {
+        _sessions.addAll(rows.take(_pageSize));
+        _hasMore = rows.length > _pageSize;
+        _loadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted || token != _requestToken) {
+        return;
+      }
+      setState(() {
+        _loadingMore = false;
+        _error = 'Gagal memuat riwayat: $e';
+      });
+    }
+  }
+
+  void _applyFilter(String? kind) {
+    if (_kindFilter == kind) {
+      return;
+    }
+    _kindFilter = kind;
+    _loadFirstPage();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'Riwayat Belajar',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Ketuk sesi untuk kembali ke ayat atau kata yang sama.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: <Widget>[
+                  ChoiceChip(
+                    key: const ValueKey<String>('history-filter-all'),
+                    label: const Text('Semua'),
+                    selected: _kindFilter == null,
+                    onSelected: (_) => _applyFilter(null),
+                  ),
+                  ChoiceChip(
+                    key: const ValueKey<String>('history-filter-quran'),
+                    label: const Text('Quran'),
+                    selected: _kindFilter == 'quran',
+                    onSelected: (_) => _applyFilter('quran'),
+                  ),
+                  ChoiceChip(
+                    key: const ValueKey<String>('history-filter-vocabulary'),
+                    label: const Text('Vocabulary'),
+                    selected: _kindFilter == 'vocabulary',
+                    onSelected: (_) => _applyFilter('vocabulary'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(child: _buildBody(scheme)),
+      ],
+    );
+  }
+
+  Widget _buildBody(ColorScheme scheme) {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(_error!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _loadFirstPage,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_sessions.isEmpty) {
+      return Center(
+        child: Text(
+          _kindFilter == null
+              ? 'Belum ada riwayat belajar.'
+              : 'Belum ada sesi ${_historyKindLabel(_kindFilter!)}.',
+          style: TextStyle(color: scheme.onSurfaceVariant),
+        ),
+      );
+    }
+    return ListView.separated(
+      controller: _scroll,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+      itemCount: _sessions.length + (_hasMore ? 1 : 0),
+      separatorBuilder: (_, _) => const SizedBox(height: 2),
+      itemBuilder: (BuildContext context, int index) {
+        if (index == _sessions.length) {
+          return Center(
+            child: _loadingMore
+                ? const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : TextButton.icon(
+                    key: const ValueKey<String>('history-load-more'),
+                    onPressed: _loadMore,
+                    icon: const Icon(Icons.expand_more),
+                    label: const Text('Muat sesi berikutnya'),
+                  ),
+          );
+        }
+        final StudySessionEntry session = _sessions[index];
+        return ListTile(
+          key: ValueKey<String>('history-session-${session.id}'),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          leading: CircleAvatar(
+            backgroundColor: scheme.primaryContainer,
+            child: Text(
+              '${session.score}',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                color: scheme.primary,
+              ),
+            ),
+          ),
+          title: Text(
+            session.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            '${_historyKindLabel(session.kind)} · ${session.scoreLabel} · '
+            '${_formatHistoryDate(session.createdAt)}',
+          ),
+          trailing: widget.onOpenSession == null
+              ? null
+              : const Icon(Icons.chevron_right),
+          onTap: widget.onOpenSession == null
+              ? null
+              : () => Navigator.of(context).pop(session),
+        );
+      },
+    );
+  }
+
+  static String _historyKindLabel(String kind) {
+    switch (kind) {
+      case 'vocabulary':
+        return 'Vocabulary';
+      case 'tajwid':
+        return 'Tajwid';
+      default:
+        return 'Quran';
+    }
+  }
+
+  static String _formatHistoryDate(DateTime value) {
+    final DateTime date = value.toLocal();
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    final DateTime day = DateTime(date.year, date.month, date.day);
+    final int diff = today.difference(day).inDays;
+    if (diff == 0) {
+      return 'Hari ini';
+    }
+    if (diff == 1) {
+      return 'Kemarin';
+    }
+    const List<String> months = <String>[
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 }
 
@@ -7691,7 +8039,7 @@ class _ScoreButton extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/quran_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/study_screen.dart (706 baris) =====
+===== FILE: lib/presentation/pages/study/study_screen.dart (712 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -7842,7 +8190,11 @@ class _StudyScreenState extends State<StudyScreen> {
       }
       final StudyRepositoryImpl repository = StudyRepositoryImpl(db);
       await repository.ensureSchema();
-      final StudyProgressStats stats = await repository.getStats();
+      // Hub hanya membutuhkan sesi terbaru untuk kartu “Lanjutkan”; jangan
+      // dekode jendela 500 baris yang diperuntukkan bagi grafik Stats.
+      final StudyProgressStats stats = await repository.getStats(
+        recentLimit: 1,
+      );
       final List<StudyDeckEntry> decks = await repository.getDecks();
       if (!mounted) {
         return;
@@ -7870,7 +8222,9 @@ class _StudyScreenState extends State<StudyScreen> {
       return;
     }
     try {
-      final StudyProgressStats stats = await repository.getStats();
+      final StudyProgressStats stats = await repository.getStats(
+        recentLimit: 1,
+      );
       if (mounted) {
         setState(() => _stats = stats);
       }

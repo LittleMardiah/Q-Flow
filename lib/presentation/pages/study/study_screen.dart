@@ -148,7 +148,11 @@ class _StudyScreenState extends State<StudyScreen> {
       }
       final StudyRepositoryImpl repository = StudyRepositoryImpl(db);
       await repository.ensureSchema();
-      final StudyProgressStats stats = await repository.getStats();
+      // Hub hanya membutuhkan sesi terbaru untuk kartu “Lanjutkan”; jangan
+      // dekode jendela 500 baris yang diperuntukkan bagi grafik Stats.
+      final StudyProgressStats stats = await repository.getStats(
+        recentLimit: 1,
+      );
       final List<StudyDeckEntry> decks = await repository.getDecks();
       if (!mounted) {
         return;
@@ -176,7 +180,9 @@ class _StudyScreenState extends State<StudyScreen> {
       return;
     }
     try {
-      final StudyProgressStats stats = await repository.getStats();
+      final StudyProgressStats stats = await repository.getStats(
+        recentLimit: 1,
+      );
       if (mounted) {
         setState(() => _stats = stats);
       }

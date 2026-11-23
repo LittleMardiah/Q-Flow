@@ -199,13 +199,24 @@ class StudyRepositoryImpl {
     return rows.map(_sessionFromRow).toList();
   }
 
-  /// Statistik all-time + jendela 500 sesi terbaru untuk grafik.
+  /// Statistik all-time + jendela sesi terbaru untuk grafik.
   ///
   /// Total, distribusi skor, hari aktif, dan item lemah dihitung dari seluruh
-  /// tabel memakai agregasi SQL. Hanya [StudyProgressStats.recentSessions]
-  /// yang dibatasi 500 baris agar chart 7 hari dan pemrosesan Dart tetap
-  /// ringan; UI wajib menyebut jendela ini bila total lebih besar.
-  Future<StudyProgressStats> getStats() async {
+  /// tabel memakai agregasi SQL. [recentLimit] membatasi baris yang didekode
+  /// ke Dart: Stats memakai 500 untuk chart 7 hari, Home hanya 3, dan hub
+  /// Study hanya 1. [includeWeakItems] dapat dimatikan oleh Home yang tidak
+  /// menampilkan item lemah agar subquery evaluasi terakhir tidak dijalankan.
+  Future<StudyProgressStats> getStats({
+    int recentLimit = 500,
+    bool includeWeakItems = true,
+  }) async {
+    if (recentLimit < 1 || recentLimit > 500) {
+      throw ArgumentError.value(
+        recentLimit,
+        'recentLimit',
+        'Must be between 1 and 500.',
+      );
+    }
     await ensureSchema();
     final List<Map<String, Object?>> summaryRows = await _db.rawQuery('''
       SELECT
@@ -224,39 +235,43 @@ class StudyRepositoryImpl {
     final List<Map<String, Object?>> rows = await _db.query(
       _sessionsTable,
       orderBy: 'created_at_unix DESC, rowid DESC',
-      limit: 500,
+      limit: recentLimit,
     );
     final List<StudySessionEntry> sessions = rows.map(_sessionFromRow).toList();
 
-    // Ambil evaluasi terakhir per item dari SELURUH riwayat. Subquery memakai
-    // index (content_key, created_at_unix) dan tidak menarik semua sesi ke
-    // Dart. Bila dua evaluasi punya detik yang sama, urutan rowid terbaru
-    // menang dan Duplicate di-dedupe lewat putIfAbsent.
-    final List<Map<String, Object?>> weakRows = await _db.rawQuery('''
-      SELECT s.content_key, s.kind, s.title, s.surah, s.ayah, s.created_at,
-             s.created_at_unix
-      FROM $_sessionsTable s
-      INNER JOIN (
-        SELECT content_key, MAX(created_at_unix) AS latest_unix
-        FROM $_sessionsTable
-        GROUP BY content_key
-      ) latest
-        ON latest.content_key = s.content_key
-       AND latest.latest_unix = s.created_at_unix
-      WHERE s.score = 1
-      ORDER BY s.created_at_unix DESC, s.rowid DESC
-    ''');
-    final Map<String, StudyWeakItem> weakByKey = <String, StudyWeakItem>{};
-    for (final Map<String, Object?> row in weakRows) {
-      final StudyWeakItem item = StudyWeakItem(
-        contentKey: row['content_key'] as String,
-        kind: row['kind'] as String? ?? 'quran',
-        title: row['title'] as String? ?? '',
-        surah: row['surah'] as String?,
-        ayah: row['ayah'] as int?,
-        lastReviewedAt: DateTime.parse(row['created_at'] as String),
-      );
-      weakByKey.putIfAbsent(item.contentKey, () => item);
+    List<StudyWeakItem> weakItems = const <StudyWeakItem>[];
+    if (includeWeakItems) {
+      // Ambil evaluasi terakhir per item dari SELURUH riwayat. Subquery memakai
+      // index (content_key, created_at_unix) dan tidak menarik semua sesi ke
+      // Dart. Bila dua evaluasi punya detik yang sama, urutan rowid terbaru
+      // menang dan duplikat di-dedupe lewat putIfAbsent.
+      final List<Map<String, Object?>> weakRows = await _db.rawQuery('''
+        SELECT s.content_key, s.kind, s.title, s.surah, s.ayah, s.created_at,
+               s.created_at_unix
+        FROM $_sessionsTable s
+        INNER JOIN (
+          SELECT content_key, MAX(created_at_unix) AS latest_unix
+          FROM $_sessionsTable
+          GROUP BY content_key
+        ) latest
+          ON latest.content_key = s.content_key
+         AND latest.latest_unix = s.created_at_unix
+        WHERE s.score = 1
+        ORDER BY s.created_at_unix DESC, s.rowid DESC
+      ''');
+      final Map<String, StudyWeakItem> weakByKey = <String, StudyWeakItem>{};
+      for (final Map<String, Object?> row in weakRows) {
+        final StudyWeakItem item = StudyWeakItem(
+          contentKey: row['content_key'] as String,
+          kind: row['kind'] as String? ?? 'quran',
+          title: row['title'] as String? ?? '',
+          surah: row['surah'] as String?,
+          ayah: row['ayah'] as int?,
+          lastReviewedAt: DateTime.parse(row['created_at'] as String),
+        );
+        weakByKey.putIfAbsent(item.contentKey, () => item);
+      }
+      weakItems = List<StudyWeakItem>.unmodifiable(weakByKey.values);
     }
 
     return StudyProgressStats(
@@ -265,10 +280,44 @@ class StudyRepositoryImpl {
       fairlyStrong: (summary['fairly_strong'] as num?)?.toInt() ?? 0,
       notRemembered: (summary['not_remembered'] as num?)?.toInt() ?? 0,
       activeDays: (summary['active_days'] as num?)?.toInt() ?? 0,
-      weakItems: List<StudyWeakItem>.unmodifiable(weakByKey.values),
-      // Jendela terbatas untuk grafik 7 hari; bukan dasar total/retensi.
+      weakItems: weakItems,
+      // Jendela terbatas untuk grafik/riwayat ringkas; total tetap all-time.
       recentSessions: sessions,
     );
+  }
+
+  /// Riwayat sesi bertahap untuk sheet “Riwayat Belajar”.
+  ///
+  /// Query hanya dijalankan saat sheet dibuka atau memuat halaman berikutnya,
+  /// sehingga Home tetap ringan. [kind] membatasi ke jenis tertentu; null
+  /// berarti semua jenis. Offset + limit memakai urutan terbaru yang sama
+  /// dengan recentSessions.
+  Future<List<StudySessionEntry>> getSessionHistory({
+    String? kind,
+    int limit = 30,
+    int offset = 0,
+  }) async {
+    if (limit < 1 || limit > 200) {
+      throw ArgumentError.value(limit, 'limit', 'Must be between 1 and 200.');
+    }
+    if (offset < 0) {
+      throw ArgumentError.value(offset, 'offset', 'Must be >= 0.');
+    }
+    await ensureSchema();
+    final String? normalizedKind = kind?.trim();
+    final List<Map<String, Object?>> rows = await _db.query(
+      _sessionsTable,
+      where: normalizedKind == null || normalizedKind.isEmpty
+          ? null
+          : 'kind = ?',
+      whereArgs: normalizedKind == null || normalizedKind.isEmpty
+          ? null
+          : <Object?>[normalizedKind],
+      orderBy: 'created_at_unix DESC, rowid DESC',
+      limit: limit,
+      offset: offset,
+    );
+    return rows.map(_sessionFromRow).toList();
   }
 
   Future<List<StudyDeckEntry>> getDecks() async {

@@ -535,10 +535,87 @@ void main() {
 
     final Finder recent = find.byKey(const ValueKey<String>('home-recent-1:2'));
     await tester.scrollUntilVisible(recent, 220);
-    await tester.ensureVisible(recent);
+    // Header “Lihat semua” menambah tinggi daftar; geser kartu ke atas agar
+    // pusat kartu tidak tertutup bottom navigation.
+    await tester.drag(find.byType(ListView).first, const Offset(0, -160));
+    await _wait(tester, 300);
     await tester.tap(recent);
     await _waitFor(tester, find.text('Ayat 1 / 1'));
     expect(find.text('Al-Fatihah : 2'), findsWidgets);
+
+    await realAsync(tester, db.close);
+  });
+
+  testWidgets('Home history sheet opens a session older than the three cards', (
+    WidgetTester tester,
+  ) async {
+    final Database db = await openTestDbAsync(tester);
+    await realAsync(tester, () async {
+      await QuranCorpusRepository(db: db).initialize();
+      final StudyRepositoryImpl repo = StudyRepositoryImpl(db);
+      await repo.ensureSchema();
+      await repo.recordSession(
+        kind: 'quran',
+        contentKey: '1:1',
+        title: 'Al-Fatihah : 1',
+        score: 2,
+        surah: 'Al-Fatihah',
+        ayah: 1,
+        juz: 1,
+      );
+      await repo.recordSession(
+        kind: 'quran',
+        contentKey: '1:2',
+        title: 'Al-Fatihah : 2',
+        score: 3,
+        surah: 'Al-Fatihah',
+        ayah: 2,
+        juz: 1,
+      );
+      await repo.recordSession(
+        kind: 'vocabulary',
+        contentKey: 'vocab-masjid',
+        title: 'Masjid',
+        score: 3,
+      );
+      await repo.recordSession(
+        kind: 'vocabulary',
+        contentKey: 'vocab-belajar',
+        title: 'Belajar',
+        score: 3,
+      );
+    });
+    await pumpRealAsync(
+      tester,
+      MaterialApp(
+        theme: QFlowTheme.light,
+        home: MainScaffold(db: db),
+      ),
+      dwell: const Duration(milliseconds: 900),
+    );
+    await _wait(tester, 600);
+
+    final Finder open = find.byKey(const ValueKey<String>('home-history-open'));
+    await tester.scrollUntilVisible(open, 220);
+    // Geser sedikit lagi agar tombol tidak tertutup FAB di kanan bawah.
+    await tester.drag(find.byType(ListView).first, const Offset(0, -180));
+    await _wait(tester, 300);
+    await tester.tap(open);
+    await tester.pump();
+    await _wait(tester, 500);
+    await _waitFor(tester, find.text('Riwayat Belajar'));
+
+    await tester.tap(
+      find.byKey(const ValueKey<String>('history-filter-quran')),
+    );
+    await tester.pump();
+    await _wait(tester, 450);
+
+    // Al-Fatihah : 1 adalah sesi keempat terbaru dan tidak dirender di tiga
+    // kartu Home; hanya sheet yang memuatnya.
+    await tester.tap(find.text('Al-Fatihah : 1'));
+    await _waitFor(tester, find.text('Ayat 1 / 1'));
+    expect(find.text('Al-Fatihah : 1'), findsWidgets);
 
     await realAsync(tester, db.close);
   });
@@ -572,7 +649,8 @@ void main() {
       const ValueKey<String>('home-recent-vocab-masjid'),
     );
     await tester.scrollUntilVisible(recent, 220);
-    await tester.ensureVisible(recent);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -160));
+    await _wait(tester, 300);
     await tester.tap(recent);
     await _waitFor(tester, find.text('DECK VOCABULARY'));
     expect(find.text('Masjid'), findsWidgets);

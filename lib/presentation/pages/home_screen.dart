@@ -146,11 +146,16 @@ class _HomeScreenState extends State<HomeScreen> {
     List<StudySessionEntry> recentSessions = const <StudySessionEntry>[];
     try {
       final StudyRepositoryImpl studyRepo = StudyRepositoryImpl(db);
-      final StudyProgressStats stats = await studyRepo.getStats();
+      // Home hanya butuh tiga kartu dan tidak menampilkan item lemah. Jangan
+      // dekode 500 sesi / jalankan subquery item lemah pada setiap refresh.
+      final StudyProgressStats stats = await studyRepo.getStats(
+        recentLimit: 3,
+        includeWeakItems: false,
+      );
       studySessions = stats.totalSessions;
       activeDays = stats.activeDays;
       studyDecks = await studyRepo.getDecks();
-      recentSessions = stats.recentSessions.take(3).toList();
+      recentSessions = stats.recentSessions;
     } catch (_) {
       // Ringkasan Study bersifat pelengkap; kegagalan tabel progres tidak
       // boleh memblokir daftar deck review yang sudah ada.
@@ -184,6 +189,30 @@ class _HomeScreenState extends State<HomeScreen> {
     widget.onReviewCompleted?.call();
     if (mounted) {
       setState(() {});
+    }
+  }
+
+  Future<void> _openSessionHistory() async {
+    final Database? db = widget.db;
+    if (db == null) {
+      return;
+    }
+    final StudySessionEntry? selected =
+        await showModalBottomSheet<StudySessionEntry>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          showDragHandle: true,
+          builder: (BuildContext context) => FractionallySizedBox(
+            heightFactor: 0.86,
+            child: _SessionHistorySheet(
+              db: db,
+              onOpenSession: widget.onOpenSession,
+            ),
+          ),
+        );
+    if (selected != null && mounted) {
+      widget.onOpenSession?.call(selected);
     }
   }
 
@@ -288,14 +317,29 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
               if (data.recentSessions.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 16),
-                Text(
-                  'RIWAYAT TERAKHIR',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    letterSpacing: 0.7,
-                  ),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        'RIWAYAT TERAKHIR',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          letterSpacing: 0.7,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      key: const ValueKey<String>('home-history-open'),
+                      onPressed: _openSessionHistory,
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      child: const Text('Lihat semua'),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 2),
                 for (final StudySessionEntry session in data.recentSessions)
                   Card(
                     key: ValueKey<String>('home-recent-${session.contentKey}'),
@@ -332,6 +376,304 @@ class _HomeScreenState extends State<HomeScreen> {
         },
       ),
     );
+  }
+}
+
+/// Riwayat bertahap dengan query yang baru berjalan saat sheet dibuka.
+/// Halaman pertama 30 sesi; filter memakai ulang query yang sama di SQLite.
+class _SessionHistorySheet extends StatefulWidget {
+  final Database db;
+  final ValueChanged<StudySessionEntry>? onOpenSession;
+
+  const _SessionHistorySheet({required this.db, this.onOpenSession});
+
+  @override
+  State<_SessionHistorySheet> createState() => _SessionHistorySheetState();
+}
+
+class _SessionHistorySheetState extends State<_SessionHistorySheet> {
+  static const int _pageSize = 30;
+
+  final ScrollController _scroll = ScrollController();
+  final List<StudySessionEntry> _sessions = <StudySessionEntry>[];
+  String? _kindFilter;
+  bool _loading = true;
+  bool _loadingMore = false;
+  bool _hasMore = false;
+  String? _error;
+  int _requestToken = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFirstPage();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadFirstPage() async {
+    final int token = ++_requestToken;
+    setState(() {
+      _loading = true;
+      _error = null;
+      _sessions.clear();
+      _hasMore = false;
+    });
+    try {
+      final List<StudySessionEntry> rows = await StudyRepositoryImpl(widget.db)
+          .getSessionHistory(kind: _kindFilter, limit: _pageSize + 1);
+      if (!mounted || token != _requestToken) {
+        return;
+      }
+      setState(() {
+        _sessions.addAll(rows.take(_pageSize));
+        _hasMore = rows.length > _pageSize;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted || token != _requestToken) {
+        return;
+      }
+      setState(() {
+        _loading = false;
+        _error = 'Gagal memuat riwayat: $e';
+      });
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || !_hasMore) {
+      return;
+    }
+    final int token = _requestToken;
+    setState(() => _loadingMore = true);
+    try {
+      final List<StudySessionEntry> rows = await StudyRepositoryImpl(widget.db)
+          .getSessionHistory(
+            kind: _kindFilter,
+            limit: _pageSize + 1,
+            offset: _sessions.length,
+          );
+      if (!mounted || token != _requestToken) {
+        return;
+      }
+      setState(() {
+        _sessions.addAll(rows.take(_pageSize));
+        _hasMore = rows.length > _pageSize;
+        _loadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted || token != _requestToken) {
+        return;
+      }
+      setState(() {
+        _loadingMore = false;
+        _error = 'Gagal memuat riwayat: $e';
+      });
+    }
+  }
+
+  void _applyFilter(String? kind) {
+    if (_kindFilter == kind) {
+      return;
+    }
+    _kindFilter = kind;
+    _loadFirstPage();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'Riwayat Belajar',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Ketuk sesi untuk kembali ke ayat atau kata yang sama.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: <Widget>[
+                  ChoiceChip(
+                    key: const ValueKey<String>('history-filter-all'),
+                    label: const Text('Semua'),
+                    selected: _kindFilter == null,
+                    onSelected: (_) => _applyFilter(null),
+                  ),
+                  ChoiceChip(
+                    key: const ValueKey<String>('history-filter-quran'),
+                    label: const Text('Quran'),
+                    selected: _kindFilter == 'quran',
+                    onSelected: (_) => _applyFilter('quran'),
+                  ),
+                  ChoiceChip(
+                    key: const ValueKey<String>('history-filter-vocabulary'),
+                    label: const Text('Vocabulary'),
+                    selected: _kindFilter == 'vocabulary',
+                    onSelected: (_) => _applyFilter('vocabulary'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        Expanded(child: _buildBody(scheme)),
+      ],
+    );
+  }
+
+  Widget _buildBody(ColorScheme scheme) {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(_error!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _loadFirstPage,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_sessions.isEmpty) {
+      return Center(
+        child: Text(
+          _kindFilter == null
+              ? 'Belum ada riwayat belajar.'
+              : 'Belum ada sesi ${_historyKindLabel(_kindFilter!)}.',
+          style: TextStyle(color: scheme.onSurfaceVariant),
+        ),
+      );
+    }
+    return ListView.separated(
+      controller: _scroll,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+      itemCount: _sessions.length + (_hasMore ? 1 : 0),
+      separatorBuilder: (_, _) => const SizedBox(height: 2),
+      itemBuilder: (BuildContext context, int index) {
+        if (index == _sessions.length) {
+          return Center(
+            child: _loadingMore
+                ? const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : TextButton.icon(
+                    key: const ValueKey<String>('history-load-more'),
+                    onPressed: _loadMore,
+                    icon: const Icon(Icons.expand_more),
+                    label: const Text('Muat sesi berikutnya'),
+                  ),
+          );
+        }
+        final StudySessionEntry session = _sessions[index];
+        return ListTile(
+          key: ValueKey<String>('history-session-${session.id}'),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          leading: CircleAvatar(
+            backgroundColor: scheme.primaryContainer,
+            child: Text(
+              '${session.score}',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                color: scheme.primary,
+              ),
+            ),
+          ),
+          title: Text(
+            session.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            '${_historyKindLabel(session.kind)} · ${session.scoreLabel} · '
+            '${_formatHistoryDate(session.createdAt)}',
+          ),
+          trailing: widget.onOpenSession == null
+              ? null
+              : const Icon(Icons.chevron_right),
+          onTap: widget.onOpenSession == null
+              ? null
+              : () => Navigator.of(context).pop(session),
+        );
+      },
+    );
+  }
+
+  static String _historyKindLabel(String kind) {
+    switch (kind) {
+      case 'vocabulary':
+        return 'Vocabulary';
+      case 'tajwid':
+        return 'Tajwid';
+      default:
+        return 'Quran';
+    }
+  }
+
+  static String _formatHistoryDate(DateTime value) {
+    final DateTime date = value.toLocal();
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    final DateTime day = DateTime(date.year, date.month, date.day);
+    final int diff = today.difference(day).inDays;
+    if (diff == 0) {
+      return 'Hari ini';
+    }
+    if (diff == 1) {
+      return 'Kemarin';
+    }
+    const List<String> months = <String>[
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 }
 

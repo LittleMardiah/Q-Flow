@@ -6218,3 +6218,119 @@ RINGKASAN
 ==============================================================================
 AKHIR DEEP-LINK RIWAYAT TERAKHIR DARI HOME KE TARGET STUDY — 2026-11-23
 ==============================================================================
+
+==============================================================================
+OPTIMASI STATISTIK HOME/STUDY + RIWAYAT BELAJAR BERTAHAP — 2026-11-23
+==============================================================================
+
+RINGKASAN
+------------------------------------------------------------------------------
+        Posisi awal: commit deep-link riwayat Home (491/491 test). Home dan
+        hub Study sama-sama memanggil getStats() tanpa parameter, sehingga
+        keduanya selalu mendekode 500 sesi terbaru; Home juga menjalankan
+        subquery item lemah yang tidak ditampilkan. Padahal Home hanya
+        membutuhkan tiga kartu dan hub Study satu sesi untuk kartu “Lanjutkan”.
+        Iterasi ini memisahkan kebutuhan tersebut, lalu menambahkan sheet
+        “Riwayat Belajar” bertahap agar riwayat lama tetap dapat diakses tanpa
+        membebani Home. Tidak ada perubahan skema, Mode Tes Tajwid, handoff
+        Quran<->Tajwid, atau lifecycle audio TickerMode. TD-QF-005 tetap
+        ditunda ke pengujian perangkat fisik.
+
+1. PERILAKU DAN STRUKTUR BARU
+------------------------------------------------------------------------------
+        - StudyRepositoryImpl.getStats kini menerima recentLimit (1..500,
+          default 500) dan includeWeakItems (default true). Query sesi memakai
+          LIMIT tersebut; subquery evaluasi terakhir hanya dijalankan bila
+          includeWeakItems=true. Total, retensi, distribusi, dan hari aktif
+          tetap dihitung all-time lewat agregasi SQL.
+        - Home memakai getStats(recentLimit: 3, includeWeakItems: false) dan
+          langsung merender tiga recentSessions tanpa take(3) lagi.
+        - Hub Study memakai getStats(recentLimit: 1) pada pemuatan awal dan
+          refresh progres; StatsScreen tetap memakai default 500 untuk grafik
+          7 hari yang berlabel jendela.
+        - getSessionHistory({kind, limit: 30, offset: 0}) baru: limit 1..200,
+          offset >= 0, urutan created_at_unix DESC lalu rowid DESC, dan filter
+          kind opsional. Query hanya berjalan saat sheet dibuka, filter diganti,
+          atau “Muat sesi berikutnya” ditekan.
+        - Header “RIWAYAT TERAKHIR” di Home kini punya tombol “Lihat semua”
+          (key home-history-open). Tombol membuka modal 86% tinggi berisi
+          sheet Riwayat Belajar dengan chip Semua/Quran/Vocabulary, 30 sesi
+          per halaman, tombol muat berikutnya, state kosong/error + coba lagi,
+          dan label tanggal Hari ini/Kemarin/tanggal lokal.
+        - Memilih baris sheet menutup modal lalu memakai callback
+          onOpenSession yang sudah ada; deep-link Quran/Vocabulary tetap
+          memakai StudyRouteRequest sekali pakai. Token permintaan membuang
+          respons lama bila filter berganti saat query masih berjalan.
+
+2. EFISIENSI
+------------------------------------------------------------------------------
+        - Home: dekode 3 baris (sebelumnya 500) dan melewati subquery item
+          lemah yang tidak dipakai. Hub Study: dekode 1 baris (sebelumnya 500).
+          Tidak ada query atau timer baru pada pemuatan Home/Study.
+        - Sheet menahan maksimal 30 sesi per halaman di Dart dan memakai satu
+          query per halaman; tidak memuat 500 baris ke widget.
+        - Benchmark host 20.000 sesi (run bersih): getStats penuh p95 53,53 ms
+          (chart 500, item lemah 134); Home lean p95 25,79 ms; halaman riwayat
+          31 sesi p95 5,69 ms; pencarian 6.236 ayat p95 11,77 ms. Angka ini
+          host, bukan perangkat T3.
+        - Pada run yang sama, jalur Home sekitar 52% lebih rendah dari getStats
+          penuh; ini efek menghindari dekode 497 baris dan subquery item lemah,
+          bukan klaim frame rate perangkat.
+
+3. TEST BARU (+6, TOTAL 497)
+------------------------------------------------------------------------------
+        - study_repository_test.dart (+4): stats lean tetap membawa total/retensi
+          all-time, recentLimit divalidasi sebelum query, riwayat berpaginasi
+          dan terfilter kind, serta limit/offset riwayat divalidasi.
+        - home_screen_test.dart (+1): sheet memfilter Vocabulary lalu membuka
+          sesi lama dan meneruskan target yang tepat.
+        - app_flow_e2e_test.dart (+1): MainScaffold nyata, buka “Lihat semua”,
+          pilih sesi keempat (1:1) yang tidak ada di tiga kartu Home, lalu
+          pastikan sesi Quran terbuka pada “Ayat 1 / 1”.
+        - capacity_limits_test.dart diperluas (bukan test baru): mengukur
+          getStats penuh, Home lean, dan halaman riwayat 31 sesi pada 20.000
+          sesi, dengan budget yang sama seperti sebelumnya.
+        - Dua E2E lama hanya diberi gulir tambahan sebelum mengetuk kartu agar
+          tidak tertutup bottom navigation; assertion tidak diubah. Tidak ada
+          test yang dihapus, di-skip, atau dilemahkan.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze: No issues found!, exit 0 (372,9 detik).
+        - flutter test --no-pub --concurrency=4: 497/497 pass, exit 0 (3m04s).
+          Catatan flake host: suite default paralel sempat gagal pada dua test
+          kuis Vocabulary dan satu test Tajwid yang tidak terkait perubahan ini;
+          file terkait lulus saat dijalankan sendiri, lalu suite penuh lulus
+          dengan concurrency dibatasi. Tidak ada test yang diubah untuk itu.
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          152 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan.
+        - git diff --check: bersih.
+        - Snapshot UI diregenerasi: 26 file, 12.681 baris kode, 12.981 baris
+          snapshot, 421.972 byte; 26/26 file diverifikasi byte-for-byte
+          terhadap sumber. Peta navigasi dan catatan audit memuat sheet
+          Riwayat Belajar, recentLimit Home/Study, dan filter jenis.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Sheet memakai paginasi offset; bila ada sesi baru ditulis di antara
+          halaman, batas halaman dapat bergeser. Ini dapat diterima untuk
+          riwayat lokal single-user, tetapi belum memakai keyset pagination.
+        - Maksimal 30 sesi ditahan per halaman; memuat semua riwayat tetap
+          membutuhkan beberapa query dan akumulasi daftar di memori sheet.
+        - getStats all-time tetap linear terhadap jumlah sesi karena belum ada
+          rollup; optimasi ini hanya memangkas pekerjaan Dart dan subquery item
+          lemah untuk pemanggil yang tidak membutuhkannya.
+        - Filter sheet hanya quran/vocabulary/all. Jenis lain tetap tampil di
+          “Semua” dan mengikuti fallback deep-link yang sudah ada.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3; angka benchmark tetap host. TD-QF-005 tetap OPEN —
+          GATE RELEASE dan ditunda ke tahap paling akhir.
+        - Status TD: TD-QF-025 PARTIAL (0 audio berlisensi); TD-QF-029 PARTIAL
+          (6.198/6.236 ayat, 12 hukum); TD-QF-030/031/032 tetap CLOSED.
+        - Tidak ada commit/push.
+
+==============================================================================
+AKHIR OPTIMASI STATISTIK HOME/STUDY + RIWAYAT BELAJAR BERTAHAP — 2026-11-23
+==============================================================================

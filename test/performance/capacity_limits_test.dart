@@ -48,15 +48,46 @@ void main() {
       samples.add(watch.elapsedMicroseconds / 1000);
     }
     final double p95 = _p95(samples);
+
+    final List<double> homeSamples = <double>[];
+    late StudyProgressStats homeStats;
+    for (int i = 0; i < 7; i++) {
+      final Stopwatch watch = Stopwatch()..start();
+      homeStats = await repo.getStats(recentLimit: 3, includeWeakItems: false);
+      watch.stop();
+      homeSamples.add(watch.elapsedMicroseconds / 1000);
+    }
+    final double homeP95 = _p95(homeSamples);
+
+    final List<double> historySamples = <double>[];
+    late List<StudySessionEntry> historyPage;
+    for (int i = 0; i < 7; i++) {
+      final Stopwatch watch = Stopwatch()..start();
+      historyPage = await repo.getSessionHistory(limit: 31);
+      watch.stop();
+      historySamples.add(watch.elapsedMicroseconds / 1000);
+    }
+    final double historyP95 = _p95(historySamples);
+
     debugPrint(
       'Capacity stats: $totalRows sessions, p95=${p95.toStringAsFixed(2)}ms, '
-      'chart=${stats.recentSessions.length}, weak=${stats.weakItems.length}',
+      'chart=${stats.recentSessions.length}, weak=${stats.weakItems.length}; '
+      'home p95=${homeP95.toStringAsFixed(2)}ms, '
+      'history31 p95=${historyP95.toStringAsFixed(2)}ms',
     );
 
     expect(stats.totalSessions, totalRows);
     expect(stats.recentSessions, hasLength(500));
     expect(stats.weakItems.length, lessThanOrEqualTo(400));
     expect(p95, lessThan(500));
+
+    expect(homeStats.totalSessions, totalRows);
+    expect(homeStats.recentSessions, hasLength(3));
+    expect(homeStats.weakItems, isEmpty);
+    expect(homeP95, lessThan(500));
+    expect(historyPage, hasLength(31));
+    expect(historyPage.first.id, 'capacity-0');
+    expect(historyP95, lessThan(100));
 
     await db.close();
   });

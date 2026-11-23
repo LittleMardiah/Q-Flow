@@ -87,6 +87,94 @@ void main() {
   });
 
   test(
+    'lean stats decodes only the requested recent rows and skips weak items',
+    () async {
+      for (int i = 0; i < 5; i++) {
+        await repo.recordSession(
+          kind: 'quran',
+          contentKey: 'lean-$i',
+          title: 'Lean $i',
+          score: i == 0 ? 1 : 3,
+        );
+      }
+
+      final stats = await repo.getStats(
+        recentLimit: 2,
+        includeWeakItems: false,
+      );
+
+      expect(stats.totalSessions, 5);
+      expect(stats.recentSessions, hasLength(2));
+      expect(stats.recentSessions.map((session) => session.title), <String>[
+        'Lean 4',
+        'Lean 3',
+      ]);
+      expect(stats.weakItems, isEmpty);
+
+      final full = await repo.getStats();
+      expect(full.recentSessions, hasLength(5));
+      expect(full.weakItems.single.contentKey, 'lean-0');
+    },
+  );
+
+  test('recent limit is validated before querying', () async {
+    await expectLater(repo.getStats(recentLimit: 0), throwsArgumentError);
+    await expectLater(repo.getStats(recentLimit: 501), throwsArgumentError);
+  });
+
+  test('session history paginates and filters by kind', () async {
+    await repo.recordSession(
+      kind: 'quran',
+      contentKey: '1:1',
+      title: 'Al-Fatihah : 1',
+      score: 3,
+    );
+    await repo.recordSession(
+      kind: 'vocabulary',
+      contentKey: 'vocab-1',
+      title: 'Belajar',
+      score: 1,
+    );
+    await repo.recordSession(
+      kind: 'quran',
+      contentKey: '1:2',
+      title: 'Al-Fatihah : 2',
+      score: 2,
+    );
+    await repo.recordSession(
+      kind: 'vocabulary',
+      contentKey: 'vocab-2',
+      title: 'Masjid',
+      score: 3,
+    );
+
+    final firstPage = await repo.getSessionHistory(limit: 2);
+    expect(firstPage.map((session) => session.title), <String>[
+      'Masjid',
+      'Al-Fatihah : 2',
+    ]);
+
+    final secondPage = await repo.getSessionHistory(limit: 2, offset: 2);
+    expect(secondPage.map((session) => session.title), <String>[
+      'Belajar',
+      'Al-Fatihah : 1',
+    ]);
+
+    final vocabulary = await repo.getSessionHistory(kind: 'vocabulary');
+    expect(vocabulary, hasLength(2));
+    expect(vocabulary.every((session) => session.kind == 'vocabulary'), isTrue);
+
+    final quran = await repo.getSessionHistory(kind: 'quran', limit: 1);
+    expect(quran.single.title, 'Al-Fatihah : 2');
+  });
+
+  test('session history validates limit and offset', () async {
+    await expectLater(repo.getSessionHistory(limit: 0), throwsArgumentError);
+    await expectLater(repo.getSessionHistory(limit: 201), throwsArgumentError);
+    await expectLater(repo.getSessionHistory(offset: -1), throwsArgumentError);
+  });
+
+  test(
     'all-time totals keep an old weak item outside the 500-row window',
     () async {
       await repo.ensureSchema();
