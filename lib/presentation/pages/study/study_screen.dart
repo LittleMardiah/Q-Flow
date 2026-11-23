@@ -239,6 +239,40 @@ class _StudyScreenState extends State<StudyScreen> {
     _openFlow(StudyFlow.quran);
   }
 
+  /// Melanjutkan evaluasi terakhir tanpa harus mencari deck/kata lagi. Sesi
+  /// dengan skor 3 pun tetap bisa dibuka; kartu item lemah hanya mencakup
+  /// evaluasi terakhir berskor 1.
+  Future<void> _resumeSession(StudySessionEntry session) async {
+    if (session.kind == 'vocabulary') {
+      _openVocabularyFromSearch(session.title);
+      return;
+    }
+    if (session.kind == 'quran' && session.contentKey.trim().isNotEmpty) {
+      await _openQuranAtVerse(session.contentKey);
+      return;
+    }
+    await _openFlow(StudyFlow.quran);
+  }
+
+  StudySessionEntry? get _latestSession {
+    final List<StudySessionEntry>? sessions = _stats?.recentSessions;
+    if (sessions == null || sessions.isEmpty) {
+      return null;
+    }
+    return sessions.first;
+  }
+
+  String _sessionKindLabel(String kind) {
+    switch (kind) {
+      case 'vocabulary':
+        return 'Vocabulary';
+      case 'tajwid':
+        return 'Tajwid';
+      default:
+        return 'Quran';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
@@ -360,6 +394,7 @@ class _StudyScreenState extends State<StudyScreen> {
         ? 0
         : ((((stats!.veryStrong + stats.fairlyStrong) / sessions) * 100)
               .round());
+    final StudySessionEntry? latest = _latestSession;
 
     return ListView(
       key: const ValueKey<String>('study-hub'),
@@ -443,6 +478,31 @@ class _StudyScreenState extends State<StudyScreen> {
           ),
         ),
         const SizedBox(height: 16),
+        if (latest != null) ...<Widget>[
+          Card(
+            key: ValueKey<String>('study-resume-${latest.contentKey}'),
+            margin: const EdgeInsets.only(bottom: 10),
+            color: scheme.primaryContainer.withValues(alpha: 0.45),
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: scheme.primary,
+                foregroundColor: scheme.onPrimary,
+                child: const Icon(Icons.play_arrow_rounded),
+              ),
+              title: Text(
+                'Lanjutkan ${latest.title}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              subtitle: Text(
+                '${_sessionKindLabel(latest.kind)} · ${latest.scoreLabel}',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _resumeSession(latest),
+            ),
+          ),
+        ],
         _StudyCategoryCard(
           icon: '📖',
           title: 'Deck Quran',

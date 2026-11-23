@@ -12,9 +12,10 @@ Snapshot : 2026-11-23, latihan dua arah + batas kapasitas + validasi isi audio +
            arti→Arab), kartu item lemah yang langsung membuka ayat/deck tepat,
            tombol lintas-deck Quran↔Tajwid, indeks jelajah Tajwid sekali bangun,
            cache data Tajwid per sesi Study (6.198 ayat tidak dimuat ulang),
-           statistik total/retensi all-time dengan grafik 7 hari berlabel sampel,
-           serta audio Qari yang berhenti saat tab nonaktif. Snapshot sumber verbatim,
-           bukan screenshot visual.
+           kartu “Lanjutkan” sesi terakhir yang langsung membuka ayat Quran atau
+           deck Vocabulary yang tepat, statistik total/retensi all-time dengan
+           grafik 7 hari berlabel sampel, serta audio Qari yang berhenti saat tab
+           nonaktif. Snapshot sumber verbatim, bukan screenshot visual.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
            tanpa ringkasan dan tanpa perubahan kode. File hanya dipisahkan
            oleh header penanda.
@@ -33,7 +34,7 @@ DAFTAR ISI (path + jumlah baris)
 10. lib/presentation/pages/stats_screen.dart                  1264 baris
 11. lib/presentation/pages/study/general_search_flow.dart      682 baris
 12. lib/presentation/pages/study/quran_study_flow.dart        1495 baris
-13. lib/presentation/pages/study/study_screen.dart             618 baris
+13. lib/presentation/pages/study/study_screen.dart             678 baris
 14. lib/presentation/pages/study/tajwid_study_flow.dart        843 baris
 15. lib/presentation/pages/study/vocabulary_study_flow.dart   1094 baris
 16. lib/presentation/pages/tutorial_screen.dart                255 baris
@@ -48,7 +49,7 @@ DAFTAR ISI (path + jumlah baris)
 25. lib/presentation/widgets/study_flow_header.dart             54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart    109 baris
 
-TOTAL: 26 file, 12150 baris kode; 12514 baris snapshot, 406225 byte.
+TOTAL: 26 file, 12292 baris kode; 12581 baris snapshot, 408822 byte.
 
 
 PETA NAVIGASI LAYAR
@@ -67,6 +68,7 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     ├─ riwayat sesi Study terakhir
   │     └─ FAB Create New Deck → dialog nama/kategori → INSERT decks
   ├─ Tab 1 StudyScreen (bukan placeholder)
+  │     ├─ kartu “Lanjutkan <sesi>” → ayat Quran / deck Vocabulary terakhir
   │     ├─ Deck Quran · 114 surah / 6.236 ayat / 30 juz
   │     │    ├─ setup: nama deck, Juz 1–30, Surah dari database, rentang ayat
   │     │    ├─ setup: Mode Hafalan (sembunyikan Arab) + filter ayat perlu diulang
@@ -189,6 +191,11 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   tepat (bukan setup kosong), dan tombol lintas-deck membawa ayat aktif antara
   Deck Quran dan Deck Tajwid. Indeks jelajah Tajwid memangkas pemindaian ulang
   katalog saat rebuild; Mode Tes dan stop audio TickerMode tetap terkunci test.
+- Audit 2026-11-23: kartu “Lanjutkan” di hub Study memakai sesi terbaru dari
+  recentSessions tanpa query tambahan. Sesi Quran membuka ayat tepat lewat
+  initialVerseId; sesi Vocabulary membuka deck terfilter lewat initialQuery.
+  Sesi berskor 2/3 tetap dapat dilanjutkan, berbeda dari kartu item lemah yang
+  hanya menampilkan evaluasi terakhir berskor 1.
 
 CATATAN PEMBACAAN
 ------------------------------------------------------------------------------
@@ -7672,7 +7679,7 @@ class _ScoreButton extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/quran_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/study_screen.dart (618 baris) =====
+===== FILE: lib/presentation/pages/study/study_screen.dart (678 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -7914,6 +7921,40 @@ class _StudyScreenState extends State<StudyScreen> {
     _openFlow(StudyFlow.quran);
   }
 
+  /// Melanjutkan evaluasi terakhir tanpa harus mencari deck/kata lagi. Sesi
+  /// dengan skor 3 pun tetap bisa dibuka; kartu item lemah hanya mencakup
+  /// evaluasi terakhir berskor 1.
+  Future<void> _resumeSession(StudySessionEntry session) async {
+    if (session.kind == 'vocabulary') {
+      _openVocabularyFromSearch(session.title);
+      return;
+    }
+    if (session.kind == 'quran' && session.contentKey.trim().isNotEmpty) {
+      await _openQuranAtVerse(session.contentKey);
+      return;
+    }
+    await _openFlow(StudyFlow.quran);
+  }
+
+  StudySessionEntry? get _latestSession {
+    final List<StudySessionEntry>? sessions = _stats?.recentSessions;
+    if (sessions == null || sessions.isEmpty) {
+      return null;
+    }
+    return sessions.first;
+  }
+
+  String _sessionKindLabel(String kind) {
+    switch (kind) {
+      case 'vocabulary':
+        return 'Vocabulary';
+      case 'tajwid':
+        return 'Tajwid';
+      default:
+        return 'Quran';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
@@ -8035,6 +8076,7 @@ class _StudyScreenState extends State<StudyScreen> {
         ? 0
         : ((((stats!.veryStrong + stats.fairlyStrong) / sessions) * 100)
               .round());
+    final StudySessionEntry? latest = _latestSession;
 
     return ListView(
       key: const ValueKey<String>('study-hub'),
@@ -8118,6 +8160,31 @@ class _StudyScreenState extends State<StudyScreen> {
           ),
         ),
         const SizedBox(height: 16),
+        if (latest != null) ...<Widget>[
+          Card(
+            key: ValueKey<String>('study-resume-${latest.contentKey}'),
+            margin: const EdgeInsets.only(bottom: 10),
+            color: scheme.primaryContainer.withValues(alpha: 0.45),
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: scheme.primary,
+                foregroundColor: scheme.onPrimary,
+                child: const Icon(Icons.play_arrow_rounded),
+              ),
+              title: Text(
+                'Lanjutkan ${latest.title}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              subtitle: Text(
+                '${_sessionKindLabel(latest.kind)} · ${latest.scoreLabel}',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _resumeSession(latest),
+            ),
+          ),
+        ],
         _StudyCategoryCard(
           icon: '📖',
           title: 'Deck Quran',

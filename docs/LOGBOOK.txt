@@ -6027,3 +6027,104 @@ RINGKASAN
 ==============================================================================
 AKHIR CACHE DATA TAJWID PER SESI STUDY + DEDUPLIKASI BATCH — 2026-11-23
 ==============================================================================
+
+==============================================================================
+KARTU LANJUTKAN SESI TERAKHIR DI HUB STUDY — 2026-11-23
+==============================================================================
+
+RINGKASAN
+------------------------------------------------------------------------------
+        Posisi awal: commit cache Tajwid per sesi (486/486 test). Hub Study
+        sudah menampilkan statistik dan item lemah, tetapi untuk melanjutkan
+        evaluasi terakhir pengguna harus membuka kategori lalu mencari deck
+        atau kata yang sama. Kartu “Lanjutkan” kini memakai sesi terbaru yang
+        sudah dimuat bersama statistik, tanpa skema, query, atau cache baru,
+        dan langsung membuka ayat Quran atau deck Vocabulary yang tepat.
+        TD-QF-005 tetap ditunda ke pengujian perangkat fisik.
+
+1. PERILAKU BARU
+------------------------------------------------------------------------------
+        - StudyScreen mengambil sessions.first dari
+          StudyProgressStats.recentSessions. Repositori sudah mengurutkan
+          created_at_unix DESC, rowid DESC, jadi tidak ada query tambahan.
+        - Kartu hanya muncul bila ada riwayat sesi. Key stabil
+          study-resume-<contentKey> memudahkan test dan tidak berubah saat
+          rebuild.
+        - Sesi kind=quran dengan contentKey valid memanggil
+          _openQuranAtVerse(contentKey), sehingga sesi langsung dibuka pada
+          ayat yang dievaluasi (initialVerseId), bukan setup kosong.
+        - Sesi kind=vocabulary memanggil _openVocabularyFromSearch(title),
+          sehingga deck Vocabulary langsung terbuka pada kata tersebut.
+        - Jenis lain jatuh ke Deck Quran. Label kartu memakai jenis sesi
+          (Quran/Tajwid/Vocabulary) dan scoreLabel yang ada.
+        - Berbeda dari kartu item lemah yang hanya menampilkan skor 1, kartu
+          Lanjutkan menerima skor berapa pun. Evaluasi terakhir berskor 2/3
+          tetap bisa dilanjutkan tanpa mencari ulang.
+        - Kartu ditempatkan tepat setelah hero hub; daftar kategori, riwayat,
+          dan item lemah tidak berubah. Tidak ada tabel, migrasi, atau
+          dependensi baru.
+        - Mode Tes Tajwid, handoff Quran<->Tajwid, alur E2E, serta
+          pemberhentian audio saat TickerMode nonaktif tidak disentuh.
+
+2. EFISIENSI
+------------------------------------------------------------------------------
+        - Tidak ada query SQL baru. Data recentSessions sudah diambil oleh
+          getStats untuk riwayat hub, sehingga kartu tidak menambah round-trip
+          SQLite maupun alokasi daftar sesi baru.
+        - Hanya satu sesi terbaru yang ditampilkan; tidak ada pemindaian
+          seluruh riwayat di widget. Render 5.000 sesi tetap memakai item
+          lemah terbatas dan tidak overflow pada test skala.
+        - Perubahan kode terbatas pada +60 baris di study_screen.dart. Tidak
+          ada perubahan pada QuranCorpusRepository, cache Tajwid, atau jalur
+          audio.
+
+3. TEST BARU (+2, TOTAL 488)
+------------------------------------------------------------------------------
+        - test/integration/study_resume_last_session_test.dart, skenario 1:
+          seed sesi Quran 1:2 skor 3, buka hub, pastikan kartu memuat judul,
+          jenis, dan skor benar, lalu ketuk dan pastikan sesi Quran terbuka
+          pada “Ayat 1 / 1” beserta “Al-Fatihah : 2”.
+        - Skenario 2: seed sesi Quran 1:1 lalu Vocabulary “Belajar” yang lebih
+          baru; pastikan kartu mengikuti sesi terbaru, kartu Quran lama tidak
+          tampil, dan ketukan membuka “Kosakata Bahasa Arab” dengan kata
+          “Belajar” terlihat.
+        - Test terarah 4 file (resume, hub, skala 5.000 sesi, weak-item E2E):
+          10/10 pass. Test lama tidak dihapus, di-skip, atau dilemahkan.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter test penuh: 488/488 pass, exit 0 (2m12s).
+        - flutter analyze: No issues found!, exit 0 (378,3 detik).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          152 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan.
+        - git diff --check: bersih.
+        - Snapshot UI diregenerasi: 26 file, 12.292 baris kode, 12.581 baris
+          snapshot, 408.822 byte; 26/26 file diverifikasi byte-for-byte
+          terhadap sumber. Peta navigasi dan catatan audit memuat kartu
+          Lanjutkan serta perbedaan skor 1 vs skor 2/3.
+        - Total TOC snapshot sekaligus diselaraskan; header sebelumnya
+          mencantumkan 12.150 baris kode, sedangkan jumlah TOC saat itu
+          12.232 baris. Angka baru kini konsisten dengan isi.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Hanya sesi paling baru yang ditampilkan; belum ada daftar beberapa
+          sesi terakhir atau pilihan “lanjutkan yang mana”.
+        - Judul kartu mengandalkan title sesi. Bila judul sangat panjang,
+          ListTile memotong dengan ellipsis; routing tetap memakai
+          contentKey/title penuh.
+        - Sesi dengan kind tidak dikenal jatuh ke Deck Quran, bukan pesan
+          khusus. Ini fallback aman, bukan klaim dukungan jenis baru.
+        - Tidak ada pengukuran frame atau memori baru karena perubahan hanya
+          satu kartu dan tidak menambah query; FPS, cold start, memori, dan
+          audio native tetap wajib diukur di T3.
+        - TD-QF-005 tetap ditunda (OPEN — GATE RELEASE); TD-QF-025 PARTIAL
+          (0 audio berlisensi); TD-QF-029 PARTIAL (6.198/6.236 ayat, 12 hukum);
+          TD-QF-030/031/032 tetap CLOSED.
+        - Tidak ada commit/push.
+
+==============================================================================
+AKHIR KARTU LANJUTKAN SESI TERAKHIR DI HUB STUDY — 2026-11-23
+==============================================================================

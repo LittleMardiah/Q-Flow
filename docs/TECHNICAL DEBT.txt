@@ -680,6 +680,15 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           12.150 kode / 12.514 baris / 406.225 byte, 26/26
                           verbatim. 0 audio berlisensi (TD-QF-025 PARTIAL);
                           TD-QF-005 tetap ditunda.
+  - Lanjutkan sesi     : flutter analyze = No issues found! (378,3 detik);
+     terakhir di hub      flutter test = 488/488 pass (2m12s); kartu memakai
+                          recentSessions yang sudah dimuat, tanpa query baru;
+                          Quran membuka ayat tepat, Vocabulary membuka kata
+                          terfilter, sesi terbaru menang; skor 2/3 tetap bisa
+                          dilanjutkan; 2 test integrasi baru; snapshot 12.292
+                          kode / 12.581 baris / 408.822 byte, 26/26 verbatim.
+                          0 audio berlisensi (TD-QF-025 PARTIAL); TD-QF-005
+                          tetap ditunda.
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.
   - Perangkat T3      : BELUM diuji (TD-QF-005 tetap OPEN).
@@ -705,6 +714,9 @@ BATAS KAPASITAS SOFTWARE (HOST) — 2026-11-23
     cache-hit 0 ms. Cache menahan 6.198 QuranVerse selama StudyScreen hidup.
     Buka ulang/handoff tidak memicu batch query; pembukaan pertama tetap
     membayar cold load. Memori belum diukur dan tetap gate TD-QF-005.
+  - Hub resume: memakai recentSessions dari getStats yang sama, tanpa query
+    tambahan. Hanya sesi terbaru yang dirender; tidak ada pemindaian riwayat
+    di widget. Ini bukan benchmark frame baru.
   - Titik berat yang teridentifikasi: biaya statistik linear terhadap riwayat,
     LIKE full scan saat pencarian, grafik history 500 baris, dan cold load
     Tajwid 6.198 ayat. Cache hanya menghilangkan pengulangan dalam satu sesi
