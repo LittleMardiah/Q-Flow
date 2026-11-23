@@ -12,7 +12,7 @@ import 'db_test_utils.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Study hub renders a bounded weak list with 500 sessions', (
+  testWidgets('Study hub renders a bounded weak list with 5.000 sessions', (
     WidgetTester tester,
   ) async {
     final Database db = await openTestDbAsync(tester);
@@ -20,7 +20,7 @@ void main() {
       await StudyRepositoryImpl(db).ensureSchema();
       final Batch batch = db.batch();
       final DateTime now = DateTime.now();
-      for (int i = 0; i < 500; i++) {
+      for (int i = 0; i < 5000; i++) {
         final DateTime created = now.subtract(Duration(minutes: i));
         batch.insert('study_sessions', <String, Object?>{
           'id': 'render-$i',
@@ -49,7 +49,7 @@ void main() {
     );
 
     expect(find.text('Mau latihan apa sekarang?'), findsOneWidget);
-    expect(find.textContaining('500 sesi'), findsOneWidget);
+    expect(find.textContaining('5000 sesi'), findsOneWidget);
     expect(find.textContaining('200 item perlu diulang'), findsOneWidget);
 
     await tester.scrollUntilVisible(

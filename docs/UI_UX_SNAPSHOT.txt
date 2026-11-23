@@ -3,12 +3,13 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-23, statistik all-time + murojaah kata lemah: korpus 114 surah /
+Snapshot : 2026-11-23, latihan dua arah + batas kapasitas + validasi isi audio: korpus 114 surah /
            6.236 ayat / 30 juz, anotasi 6.198 ayat / 114 surah / 12 hukum
            (38 ayat bersih), 200 kosakata pada 10 topik dengan akar kata,
            Mode Hafalan + catatan per ayat, ringkasan progres + titik lanjut,
-           latihan uji ingatan 8 soal Arab→arti dengan umpan balik akar,
-           ulangi kata salah, murojaah langsung dari kata yang terakhir lemah,
+           latihan uji ingatan 8 soal dua arah (Arab→arti / arti→Arab)
+           dengan umpan balik akar, ulangi kata salah, murojaah langsung dari
+           kata yang terakhir lemah,
            statistik total/retensi all-time dengan grafik 7 hari berlabel
            sampel, panel contoh Tajwid, serta audio Qari yang berhenti saat
            tab nonaktif. Snapshot sumber verbatim, bukan screenshot visual.
@@ -32,7 +33,7 @@ DAFTAR ISI (path + jumlah baris)
 12. lib/presentation/pages/study/quran_study_flow.dart           1426 baris
 13. lib/presentation/pages/study/study_screen.dart                569 baris
 14. lib/presentation/pages/study/tajwid_study_flow.dart           869 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart      1009 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart      1085 baris
 16. lib/presentation/pages/tutorial_screen.dart                   255 baris
 17. lib/presentation/pages/welcome_screen.dart                    166 baris
 18. lib/presentation/theme/qflow_theme.dart                       257 baris
@@ -45,7 +46,7 @@ DAFTAR ISI (path + jumlah baris)
 25. lib/presentation/widgets/study_flow_header.dart                54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart      109 baris
 
-TOTAL: 26 file, 12055 baris kode; 12324 baris snapshot, 397795 byte.
+TOTAL: 26 file, 12131 baris kode; 12402 baris snapshot, 401157 byte.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -82,8 +83,9 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     ├─ Vocabulary (200 kata / 10 topik; initialQuery dari General)
   │     │    ├─ filter topik + live search per huruf (Arab tanpa harakat)
   │     │    ├─ paginasi 4 kartu, arti + contoh kalimat + akar kata
-  │     │    ├─ “Mulai latihan”: 8 soal Arab→arti, skor, feedback akar,
-  │     │    │  ulangi kata salah, dan hasil masuk study_sessions
+  │     │    ├─ arah latihan Arab→arti atau arti→Arab (pilihan di atas kartu)
+  │     │    ├─ “Mulai latihan”: 8 soal, skor, feedback akar, ulangi kata
+  │     │    │  salah, dan hasil masuk study_sessions
   │     │    ├─ “Murojaah kata lemah”: kata dengan evaluasi terakhir 1
   │     │    │  dari seluruh riwayat, maksimal 8 soal per sesi
   │     │    └─ latih kata → skor 1/3 → study_sessions
@@ -9033,7 +9035,7 @@ class _TajwidLegend extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1009 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1085 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9044,6 +9046,8 @@ import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/services/vocabulary_quiz.dart';
 import '../../widgets/study_flow_header.dart';
+
+enum VocabularyQuizDirection { wordToMeaning, meaningToWord }
 
 class VocabularyStudyFlow extends StatefulWidget {
   final SettingsModel settings;
@@ -9082,6 +9086,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   VocabularyQuizSession? _quiz;
   VocabularyQuizAnswer? _feedback;
   bool _saving = false;
+  VocabularyQuizDirection _direction = VocabularyQuizDirection.wordToMeaning;
   List<VocabularyItem> _weakWords = const <VocabularyItem>[];
 
   @override
@@ -9415,7 +9420,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
       children: <Widget>[
         StudyFlowHeader(
           eyebrow: 'LATIHAN KOSAKATA',
-          title: 'Uji ingatan arti',
+          title: _direction == VocabularyQuizDirection.wordToMeaning
+              ? 'Uji ingatan arti'
+              : 'Uji ingatan kata',
           onBack: _exitQuiz,
         ),
         const SizedBox(height: 12),
@@ -9452,7 +9459,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Text(
-                  'Apa arti kata Arab berikut?',
+                  _direction == VocabularyQuizDirection.wordToMeaning
+                      ? 'Apa arti kata Arab berikut?'
+                      : 'Kata Arab apa untuk arti berikut?',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12.5,
@@ -9462,16 +9471,28 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  question.target.arabic,
+                  _direction == VocabularyQuizDirection.wordToMeaning
+                      ? question.target.arabic
+                      : question.target.word,
                   key: const ValueKey<String>('quiz-prompt'),
                   textAlign: TextAlign.center,
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(
-                    fontFamily: 'serif',
-                    fontSize: widget.settings.arabicFontSize + 6,
-                    height: 1.7,
-                    color: scheme.primary,
-                  ),
+                  textDirection:
+                      _direction == VocabularyQuizDirection.wordToMeaning
+                      ? TextDirection.rtl
+                      : null,
+                  style: _direction == VocabularyQuizDirection.wordToMeaning
+                      ? TextStyle(
+                          fontFamily: 'serif',
+                          fontSize: widget.settings.arabicFontSize + 6,
+                          height: 1.7,
+                          color: scheme.primary,
+                        )
+                      : TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                          height: 1.35,
+                          color: scheme.primary,
+                        ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -9494,6 +9515,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             answered: answered,
             isTarget: question.options[i].id == question.target.id,
             isSelected: feedback?.selected.id == question.options[i].id,
+            showArabic: _direction == VocabularyQuizDirection.meaningToWord,
             onPressed: answered ? null : () => _answerQuestion(i),
           ),
           const SizedBox(height: 8),
@@ -9514,7 +9536,10 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                 Text(
                   feedback.isCorrect
                       ? 'Benar — ${question.target.word}'
-                      : 'Belum tepat — arti: ${question.target.word}',
+                      : _direction == VocabularyQuizDirection.wordToMeaning
+                      ? 'Belum tepat — arti: ${question.target.word}'
+                      : 'Belum tepat — ${question.target.word} '
+                            '(${question.target.arabic})',
                   style: const TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w800,
@@ -9737,6 +9762,45 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           ),
         ),
         const SizedBox(height: 14),
+        Row(
+          children: <Widget>[
+            Text(
+              'Arah latihan',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Wrap(
+                spacing: 8,
+                children: <Widget>[
+                  ChoiceChip(
+                    key: const ValueKey<String>('quiz-direction-word'),
+                    label: const Text('Arab → arti'),
+                    selected:
+                        _direction == VocabularyQuizDirection.wordToMeaning,
+                    onSelected: (_) => setState(
+                      () => _direction = VocabularyQuizDirection.wordToMeaning,
+                    ),
+                  ),
+                  ChoiceChip(
+                    key: const ValueKey<String>('quiz-direction-meaning'),
+                    label: const Text('Arti → Arab'),
+                    selected:
+                        _direction == VocabularyQuizDirection.meaningToWord,
+                    onSelected: (_) => setState(
+                      () => _direction = VocabularyQuizDirection.meaningToWord,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
         if (_weakWords.isNotEmpty) ...<Widget>[
           Card(
             key: const ValueKey<String>('weak-words-card'),
@@ -9981,6 +10045,7 @@ class _QuizOptionButton extends StatelessWidget {
   final bool answered;
   final bool isTarget;
   final bool isSelected;
+  final bool showArabic;
   final VoidCallback? onPressed;
 
   const _QuizOptionButton({
@@ -9988,6 +10053,7 @@ class _QuizOptionButton extends StatelessWidget {
     required this.answered,
     required this.isTarget,
     required this.isSelected,
+    required this.showArabic,
     required this.onPressed,
   });
 
@@ -10025,13 +10091,25 @@ class _QuizOptionButton extends StatelessWidget {
         child: Row(
           children: <Widget>[
             Expanded(
-              child: Text(
-                item.word,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+              child: showArabic
+                  ? Text(
+                      item.arabic,
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                        fontFamily: 'serif',
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        height: 1.5,
+                      ),
+                    )
+                  : Text(
+                      item.word,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
             ),
             if (showCorrect)
               Icon(Icons.check_circle_rounded, size: 18, color: scheme.primary)

@@ -98,6 +98,55 @@ void main() {
     },
   );
 
+  test('rejects empty and mismatched audio content', () async {
+    await File('${temp.path}/qari-001/empty.wav').create(recursive: true);
+    await File('${temp.path}/qari-001/fake.mp3')
+        .writeAsString('ini bukan audio');
+    await copySilence('qari-001/mismatch.mp3');
+    await writeManifest(<String, Object?>{
+      'qari-001': <String, Object?>{
+        'name': 'Fixture Reciter',
+        'license': 'CC0-1.0',
+        'source': 'local fixture',
+        'files': <String, Object?>{
+          '1:1': 'qari-001/empty.wav',
+          '1:2': 'qari-001/fake.mp3',
+          '1:3': 'qari-001/mismatch.mp3',
+        },
+      },
+    });
+
+    final QariValidationResult result = validateQariAudio(
+      root: temp,
+      ayahCounts: counts,
+    );
+    final String joined = result.errors.join('\n');
+
+    expect(result.isValid, isFalse);
+    expect(joined, contains('kosong/tidak memiliki header'));
+    expect(joined, contains('tidak cocok dengan ekstensi'));
+    expect(result.audioCount, 3);
+    expect(result.actualAudioCount, 3);
+    expect(
+      hasSupportedQariAudioSignature('.ogg', <int>[
+        0x4F,
+        0x67,
+        0x67,
+        0x53,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+      ]),
+      isTrue,
+    );
+    expect(hasSupportedQariAudioSignature('.wav', <int>[1, 2, 3]), isFalse);
+  });
+
   test('rejects duplicate paths and warns about unregistered files', () async {
     await copySilence('qari-001/1_1.wav');
     await copySilence('qari-001/extra.wav');

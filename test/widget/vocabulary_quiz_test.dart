@@ -199,6 +199,31 @@ void main() {
     await realAsync(tester, db.close);
   });
 
+  testWidgets('reverse quiz prompts meaning and answers with Arabic', (
+    WidgetTester tester,
+  ) async {
+    await pumpFlow(tester);
+    await revealAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('quiz-direction-meaning')),
+    );
+    await startQuiz(tester);
+
+    expect(find.text('Kata Arab apa untuk arti berikut?'), findsOneWidget);
+    final Text prompt = tester.widget<Text>(
+      find.byKey(const ValueKey<String>('quiz-prompt')),
+    );
+    final VocabularyItem target = QFlowCorpus.vocabulary.firstWhere(
+      (VocabularyItem item) => item.word == prompt.data,
+    );
+    expect(find.text(target.arabic), findsOneWidget);
+    await revealAndTap(
+      tester,
+      find.byKey(ValueKey<String>('quiz-option-${target.id}')),
+    );
+    expect(find.text('Benar — ${target.word}'), findsOneWidget);
+  });
+
   testWidgets('quiz obeys the active search filter', (
     WidgetTester tester,
   ) async {

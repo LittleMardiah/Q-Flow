@@ -312,6 +312,10 @@ TD-QF-025 | Repo belum menyertakan berkas murottal Qari berlisensi. Jalur
           di lib/data/audio/qari_audio_format.dart dan dipakai validator,
           katalog, serta cache. Katalog menolak .txt/.flac sebelum playback
           dan menerima ekstensi case-insensitive; 1 test katalog baru.
+          Tahap lanjutan 2026-11-23: validator membaca header berkas dan
+          menolak berkas kosong atau container yang tidak cocok dengan
+          ekstensi (WAV/OGG/M4A/MP3/AAC). Ini gate murah, bukan decoder penuh;
+          playback native dan rekaman berlisensi tetap belum tersedia.
           Sisa pekerjaan konten: isi berkas Qari berlisensi + uji playback
           native di perangkat fisik (TD-QF-005).
 
@@ -631,16 +635,46 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           byte, 26/26 verbatim. 0 audio berlisensi
                           (TD-QF-025 PARTIAL); TD-QF-032 CLOSED; validator
                           exit 0.
+  - Latihan dua arah   : flutter analyze = No issues found! (385,5 detik);
+     + validasi audio      flutter test = 480/480 pass (1m23s); Vocabulary
+     + batas kapasitas     Arab→arti / arti→Arab; validator menolak berkas
+                          kosong/container salah; 20.000 sesi getStats p95
+                          22,94–48,86 ms; pencarian 6.236 ayat p95 7,71–10,22
+                          ms; render 5.000 sesi tetap 3 item. Snapshot:
+                          12.131 kode / 12.402 snapshot / 401.157 byte,
+                          26/26 verbatim. 0 audio berlisensi (TD-QF-025
+                          PARTIAL); TD-QF-005 tetap ditunda.
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.
   - Perangkat T3      : BELUM diuji (TD-QF-005 tetap OPEN).
+
+==============================================================================
+BATAS KAPASITAS SOFTWARE (HOST) — 2026-11-23
+==============================================================================
+  Semua angka diukur di WSL/host, bukan perangkat T3. Budget dipakai sebagai
+  alarm regresi software; perangkat fisik dapat lebih lambat.
+
+  - Statistik Study: 20.000 sesi sintetis, getStats p95 22,94–48,86 ms,
+    chart 500, item lemah 134. Budget test <500 ms. Agregasi all-time masih
+    memindai seluruh tabel (linear); belum ada rollup.
+  - Pencarian Quran: 6.236 ayat, query LIKE "Allah", p95 7,71–10,22 ms,
+    2.190 hasil, halaman 6. Budget test <200 ms. Pencarian masih full scan.
+  - Render hub: 5.000 sesi, chart 500, 3 baris item lemah, tanpa overflow.
+  - Benchmark 5.000 sesi: insert 349 ms, getStats p95 34,28 ms, recent8 p95
+    4,84 ms; kuis 200 kata p95 0,67 ms, max 4,50 ms.
+  - Titik berat yang teridentifikasi: biaya statistik linear terhadap riwayat,
+    LIKE full scan saat pencarian, dan grafik history 500 baris. Batas aman
+    software yang diuji: 20.000 sesi statistik, 6.236 ayat pencarian, dan
+    render 5.000 sesi dengan chart 500.
+  - Gate perangkat: FPS, memori, cold start, dan playback audio nyata tetap
+    harus diukur di T3 sebelum klaim performa perangkat.
 
 ==============================================================================
 CHECKLIST RINGKAS UJI T3 (TD-QF-005) — BELUM DIJALANKAN
 ==============================================================================
   Prasyarat: build release WSL, perangkat T3 (Redmi 9 / setara), adb terhubung,
   data app direset hanya bila skenario fresh-install diperlukan.
-  1. Baseline: flutter analyze + flutter test (476/476) + benchmark host;
+  1. Baseline: flutter analyze + flutter test (480/480) + benchmark host;
      catat commit/versi Flutter. Angka host bukan angka perangkat.
   2. Install release, ukur cold start 3x (target <3 s), onboarding tanpa
      crash/ANR; cek log tier + PRAGMA integrity_check.

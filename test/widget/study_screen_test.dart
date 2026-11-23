@@ -108,6 +108,8 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.textContaining('Hal 1 / 50 · 200 kata'), findsOneWidget);
+    await tester.ensureVisible(find.text('Berikutnya'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Berikutnya'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Hal 2 / 50'), findsOneWidget);
@@ -134,6 +136,8 @@ void main() {
       250,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('Berikutnya'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Berikutnya'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Hal 2 / 5'), findsOneWidget);

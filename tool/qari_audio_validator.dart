@@ -219,6 +219,29 @@ void _validateQari({
     final File audio = File(_join(root.path, path));
     if (!audio.existsSync()) {
       errors.add('Berkas audio tidak ditemukan: "$path" (${audio.path}).');
+    } else {
+      List<int> header = const <int>[];
+      try {
+        final RandomAccessFile handle = audio.openSync();
+        try {
+          header = handle.readSync(12);
+        } finally {
+          handle.closeSync();
+        }
+      } catch (error) {
+        errors.add('Berkas audio tidak dapat dibaca: "$path" ($error).');
+      }
+      if (header.isEmpty) {
+        errors.add('Berkas audio kosong/tidak memiliki header: "$path".');
+      } else if (!hasSupportedQariAudioSignature(
+        qariAudioExtension(path),
+        header,
+      )) {
+        errors.add(
+          'Isi berkas tidak cocok dengan ekstensi '
+          '"${qariAudioExtension(path)}": "$path".',
+        );
+      }
     }
     onAudio();
   }
