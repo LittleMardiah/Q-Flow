@@ -266,11 +266,27 @@ class _StudyScreenState extends State<StudyScreen> {
       _openVocabularyFromSearch(item.title);
       return;
     }
+    if (item.kind == 'tajwid') {
+      _openTajwidAtWeakItem(item.contentKey);
+      return;
+    }
     if (item.kind == 'quran' && item.contentKey.trim().isNotEmpty) {
       _openQuranAtVerse(item.contentKey);
       return;
     }
     _openFlow(StudyFlow.quran);
+  }
+
+  void _openTajwidAtWeakItem(String contentKey) {
+    const String prefix = 'tajwid:';
+    final String verseId = contentKey.startsWith(prefix)
+        ? contentKey.substring(prefix.length)
+        : contentKey.trim();
+    if (verseId.isEmpty) {
+      _openFlow(StudyFlow.tajwid);
+      return;
+    }
+    _openTajwidFromSearch(verseId: verseId);
   }
 
   /// Melanjutkan evaluasi terakhir tanpa harus mencari deck/kata lagi. Sesi
@@ -279,6 +295,10 @@ class _StudyScreenState extends State<StudyScreen> {
   Future<void> _resumeSession(StudySessionEntry session) async {
     if (session.kind == 'vocabulary') {
       _openVocabularyFromSearch(session.title);
+      return;
+    }
+    if (session.kind == 'tajwid') {
+      _openTajwidAtWeakItem(session.contentKey);
       return;
     }
     if (session.kind == 'quran' && session.contentKey.trim().isNotEmpty) {
@@ -366,6 +386,8 @@ class _StudyScreenState extends State<StudyScreen> {
           db: widget.db,
           settings: _settings,
           corpus: _corpus,
+          repository: _repository,
+          onProgressChanged: _refreshProgress,
           onBack: back,
           initialLaw: _tajwidInitialLaw,
           initialVerseId: _tajwidInitialVerse,

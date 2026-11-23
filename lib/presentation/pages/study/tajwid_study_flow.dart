@@ -9,8 +9,10 @@ import '../../../data/corpus/tajwid_browse_index.dart';
 import '../../../data/corpus/tajwid_catalog.dart';
 import '../../../data/corpus/tajwid_study_data.dart';
 import '../../../data/repositories/quran_corpus_repository.dart';
+import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
+import '../../../domain/usecases/tajwid_quiz_builder.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
 
@@ -27,6 +29,12 @@ class TajwidStudyFlow extends StatefulWidget {
   /// Service yang dapat diinjeksi test. Bila null, flow memiliki service sendiri.
   final QariAudioService? audioService;
 
+  /// Penyimpanan progres; bila null, flow membuat repository dari [db].
+  final StudyRepositoryImpl? repository;
+
+  /// Dipanggil setelah jawaban kuis tersimpan agar statistik ikut segar.
+  final VoidCallback? onProgressChanged;
+
   /// Membuka ayat aktif di Deck Quran tanpa kehilangan konteks belajar.
   final ValueChanged<String>? onOpenQuran;
 
@@ -39,6 +47,8 @@ class TajwidStudyFlow extends StatefulWidget {
     this.initialLaw,
     this.initialVerseId,
     this.audioService,
+    this.repository,
+    this.onProgressChanged,
     this.onOpenQuran,
   });
 
@@ -49,6 +59,7 @@ class TajwidStudyFlow extends StatefulWidget {
 class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   late final QuranCorpusRepository _corpus;
   late final QariAudioService _qariAudio;
+  late final StudyRepositoryImpl? _repository;
   late final bool _ownsAudio;
   bool _tickerActive = true;
   Map<String, QuranVerse> _versesById = const <String, QuranVerse>{};
@@ -65,11 +76,21 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   bool _testMode = false;
   String? _selectedLaw;
   int _selectedIndex = 0;
+  List<TajwidQuizQuestion> _quizQuestions = const <TajwidQuizQuestion>[];
+  int _quizIndex = 0;
+  String? _quizChoice;
+  int _quizCorrect = 0;
+  bool _quizStarted = false;
+  bool _quizFinished = false;
+  bool _quizSaving = false;
 
   @override
   void initState() {
     super.initState();
     _corpus = widget.corpus ?? QuranCorpusRepository(db: widget.db);
+    _repository =
+        widget.repository ??
+        (widget.db == null ? null : StudyRepositoryImpl(widget.db!));
     _ownsAudio = widget.audioService == null;
     _qariAudio = widget.audioService ?? QariAudioService();
     _initializeCorpus();
@@ -371,6 +392,355 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     );
   }
 
+  void _startQuiz() {
+    final List<TajwidQuizQuestion> questions = TajwidQuizBuilder.build(
+      items: _allItems,
+      availableVerseIds: _versesById.keys.toSet(),
+    );
+    if (questions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Belum ada cukup ayat satu-hukum untuk menyusun kuis.'),
+        ),
+      );
+      return;
+    }
+    _stopAudio();
+    setState(() {
+      _quizQuestions = questions;
+      _quizIndex = 0;
+      _quizChoice = null;
+      _quizCorrect = 0;
+      _quizFinished = false;
+      _quizStarted = true;
+      _quizSaving = false;
+    });
+  }
+
+  void _exitQuiz() {
+    _stopAudio();
+    setState(() {
+      _quizStarted = false;
+      _quizFinished = false;
+      _quizChoice = null;
+      _quizQuestions = const <TajwidQuizQuestion>[];
+    });
+  }
+
+  Future<void> _answerQuiz(String choice) async {
+    if (_quizSaving ||
+        _quizChoice != null ||
+        _quizIndex >= _quizQuestions.length) {
+      return;
+    }
+    final TajwidQuizQuestion question = _quizQuestions[_quizIndex];
+    final QuranVerse? verse = _versesById[question.verseId];
+    final bool correct = choice == question.law;
+    setState(() {
+      _quizChoice = choice;
+      _quizSaving = true;
+      if (correct) {
+        _quizCorrect++;
+      }
+    });
+    try {
+      if (verse != null) {
+        await _repository?.recordSession(
+          kind: 'tajwid',
+          contentKey: 'tajwid:${question.verseId}',
+          title: '${verse.reference} · ${question.law}',
+          score: correct ? 3 : 1,
+          juz: verse.juz,
+          surah: verse.surah,
+          ayah: verse.ayah,
+        );
+        widget.onProgressChanged?.call();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal menyimpan progres: $e')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _quizSaving = false);
+      }
+    }
+  }
+
+  void _nextQuizQuestion() {
+    if (_quizChoice == null || _quizSaving) {
+      return;
+    }
+    if (_quizIndex >= _quizQuestions.length - 1) {
+      setState(() => _quizFinished = true);
+      return;
+    }
+    setState(() {
+      _quizIndex++;
+      _quizChoice = null;
+    });
+  }
+
+  Widget _buildQuiz(ColorScheme scheme) {
+    if (_quizFinished) {
+      final int wrong = _quizQuestions.length - _quizCorrect;
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  CircleAvatar(
+                    radius: 32,
+                    backgroundColor: scheme.primaryContainer,
+                    child: Icon(
+                      Icons.quiz_outlined,
+                      color: scheme.primary,
+                      size: 32,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Kuis selesai',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '$_quizCorrect dari ${_quizQuestions.length} benar · '
+                    '$wrong perlu diulang.',
+                    key: const ValueKey<String>('tajwid-quiz-result'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: scheme.onSurfaceVariant,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  FilledButton.icon(
+                    key: const ValueKey<String>('tajwid-quiz-restart'),
+                    onPressed: _startQuiz,
+                    icon: const Icon(Icons.replay),
+                    label: const Text('Ulangi Kuis'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    key: const ValueKey<String>('tajwid-quiz-exit'),
+                    onPressed: _exitQuiz,
+                    child: const Text('Kembali ke Deck Tajwid'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    if (_quizQuestions.isEmpty || _quizIndex >= _quizQuestions.length) {
+      return const Center(child: Text('Soal kuis tidak tersedia.'));
+    }
+    final TajwidQuizQuestion question = _quizQuestions[_quizIndex];
+    final QuranVerse? verse = _versesById[question.verseId];
+    if (verse == null) {
+      return const Center(child: Text('Ayat kuis tidak ditemukan.'));
+    }
+    final bool answered = _quizChoice != null;
+    final bool correct = _quizChoice == question.law;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      children: <Widget>[
+        StudyFlowHeader(
+          eyebrow: 'KUIS TAJWID',
+          title: 'Identifikasi Hukum',
+          onBack: _exitQuiz,
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: <Widget>[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                'Soal ${_quizIndex + 1} / ${_quizQuestions.length}',
+                key: const ValueKey<String>('tajwid-quiz-progress'),
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                  color: scheme.onPrimaryContainer,
+                ),
+              ),
+            ),
+            const Spacer(),
+            Text(
+              '$_quizCorrect benar',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: scheme.primary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Card(
+          key: const ValueKey<String>('tajwid-quiz-prompt'),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  verse.reference,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: scheme.primary,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.05),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: QuranArabicText(
+                    verse: verse,
+                    showTajwid: answered,
+                    fontSize: widget.settings.arabicFontSize,
+                    maxHeight: 240,
+                  ),
+                ),
+                if (!answered) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Warna tajwid disembunyikan. Baca ayat, lalu pilih satu '
+                    'hukum yang paling tepat.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        for (final String law in question.options) ...<Widget>[
+          OutlinedButton(
+            key: ValueKey<String>('tajwid-quiz-option-$law'),
+            onPressed: answered || _quizSaving ? null : () => _answerQuiz(law),
+            style: OutlinedButton.styleFrom(
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              backgroundColor: !answered
+                  ? null
+                  : law == question.law
+                  ? const Color(0xFF047857).withValues(alpha: 0.12)
+                  : law == _quizChoice
+                  ? scheme.errorContainer
+                  : null,
+              side: BorderSide(
+                color: answered && law == question.law
+                    ? const Color(0xFF047857)
+                    : answered && law == _quizChoice
+                    ? scheme.error
+                    : scheme.outlineVariant,
+              ),
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(child: Text(law)),
+                if (answered && law == question.law)
+                  const Icon(Icons.check_circle, size: 18),
+                if (answered && law == _quizChoice && law != question.law)
+                  Icon(Icons.cancel, size: 18, color: scheme.error),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (answered) ...<Widget>[
+          Container(
+            key: const ValueKey<String>('tajwid-quiz-feedback'),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: correct
+                  ? const Color(0xFF047857).withValues(alpha: 0.08)
+                  : scheme.errorContainer.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  correct
+                      ? 'Benar — ${question.law}'
+                      : 'Belum tepat — ${question.law}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  question.summary,
+                  style: const TextStyle(fontSize: 12.5, height: 1.45),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  question.note,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.45,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                if (question.readingTip != null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Cara baca: ${question.readingTip}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.45,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            key: const ValueKey<String>('tajwid-quiz-next'),
+            onPressed: _quizSaving ? null : _nextQuizQuestion,
+            icon: _quizSaving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.arrow_forward),
+            label: Text(
+              _quizIndex >= _quizQuestions.length - 1
+                  ? 'Lihat Hasil'
+                  : 'Soal Berikutnya',
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
@@ -402,6 +772,10 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     final Widget? exampleLinks = !_testMode && item != null && verse != null
         ? _buildExampleLinks(item, verse)
         : null;
+
+    if (_quizStarted) {
+      return _buildQuiz(scheme);
+    }
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -691,6 +1065,21 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
           ],
           ?exampleLinks,
         ],
+        const SizedBox(height: 14),
+        Card(
+          color: scheme.secondaryContainer.withValues(alpha: 0.45),
+          child: ListTile(
+            key: const ValueKey<String>('tajwid-quiz-start'),
+            enabled: !_initializing,
+            onTap: _startQuiz,
+            leading: Icon(Icons.quiz_outlined, color: scheme.primary),
+            title: const Text('Kuis Identifikasi Hukum'),
+            subtitle: const Text(
+              'Maksimal 8 ayat · 4 opsi · warna dibuka setelah menjawab',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+          ),
+        ),
         const SizedBox(height: 16),
         Text(
           _fullCorpus

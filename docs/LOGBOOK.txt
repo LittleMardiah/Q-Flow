@@ -6334,3 +6334,94 @@ RINGKASAN
 ==============================================================================
 AKHIR OPTIMASI STATISTIK HOME/STUDY + RIWAYAT BELAJAR BERTAHAP — 2026-11-23
 ==============================================================================
+
+==============================================================================
+KUIS IDENTIFIKASI HUKUM TAJWID + MUROJAAH GLOBAL LINTAS SURAH — 2026-11-23
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Deck Tajwid mendapat kuis identifikasi hukum deterministik: maksimal
+          8 soal per sesi, 4 opsi hukum unik dari 12 hukum, memakai ayat nyata
+          katalog 6.198 ayat yang tepat memiliki satu hukum. Seed tetap
+          membuat urutan soal stabil; ayat multi-hukum dikecualikan agar
+          jawaban tidak ambigu.
+        - Warna Tajwid disembunyikan saat soal. Setelah memilih, jawaban
+          menampilkan warna hukum, status benar/salah, dan penjelasan
+          “Cara baca”. Tombol “Soal berikutnya” mereset tampilan sebelum soal
+          baru, dan hasil akhir merangkum skor sesi.
+        - Setiap jawaban disimpan sebagai study_sessions kind='tajwid' dengan
+          contentKey berprefix “tajwid:<verseId>”. Progres ikut masuk
+          statistik all-time dan item lemah; kartu item lemah Tajwid membuka
+          Deck Tajwid pada ayat terkait, bukan Deck Quran.
+        - Deck Quran mendapat tombol global “Murojaah N ayat lintas surah”
+          yang menghitung seluruh status perlu diulang, memuat ayat lewat
+          lookup massal, dan mengurutkan surah/ayah kanonik sebelum sesi.
+          Tombol hanya muncul bila jumlah global > 0.
+
+2. BATAS YANG DIJAGA
+------------------------------------------------------------------------------
+        - TD-QF-005 tetap OPEN — GATE RELEASE dan ditunda ke tahap paling
+          akhir; tidak ada klaim pengujian perangkat fisik.
+        - Mode Tes Tajwid lama dan penghentian audio saat TickerMode tab
+          nonaktif tidak diubah. Cache katalog/indeks Tajwid per sesi Study
+          tetap dipakai; tidak ada batch query baru saat membuka ulang deck.
+        - Riwayat Home/Study, sheet Riwayat Belajar, dan navigasi tab tidak
+          disentuh pada putaran ini.
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+
+3. TEST BARU (+9, TOTAL 506)
+------------------------------------------------------------------------------
+        - tajwid_quiz_builder_test.dart (+4): batas 8 soal deterministik,
+          4 opsi unik dari katalog, pengecualian ayat multi-hukum, serta
+          validasi limit.
+        - quran_memorization_store_test.dart (+1): needsReviewVerseIds
+          mengembalikan hanya id berstatus perlu diulang, termasuk lintas
+          surah.
+        - tajwid_quiz_test.dart (+1): warna tersembunyi sebelum jawab, warna
+          dan “Cara baca” muncul setelah jawab, sesi kind='tajwid' tersimpan,
+          lalu soal berikutnya kembali menyembunyikan warna.
+        - quran_global_review_test.dart (+1): setup menampilkan jumlah global,
+          tombol memulai sesi dua ayat dari surah berbeda, dan skor maju ke
+          ayat kedua.
+        - tajwid_quiz_e2e_test.dart (+1): jawaban salah deterministik masuk
+          database, muncul sebagai item lemah Study, lalu membuka kembali Deck
+          Tajwid pada ayat yang sama.
+        - quran_global_review_e2e_test.dart (+1): seed 1:1 dan 2:255,
+          murojaah global menyelesaikan kedua ayat lintas surah, dan satu sesi
+          Quran tersimpan.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: No issues found!, exit 0 (337,6 detik).
+        - flutter test --no-pub --concurrency=4: 506/506 pass, exit 0
+          (2m45s). Run penuh pertama sempat gagal 1 test yang tidak tertangkap
+          di output terpotong; run penuh ulang dengan perintah yang sama lulus
+          seluruhnya. Enam file test baru/terkait juga lulus bersama dengan
+          concurrency=2 sebelum suite penuh.
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          158 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan.
+        - git diff --check: bersih.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          13.190 baris kode, 13.506 baris snapshot, 440.030 byte.
+        - Status TD: TD-QF-025 PARTIAL (0 audio berlisensi); TD-QF-029
+          PARTIAL (6.198/6.236 ayat, 12 hukum); TD-QF-030/031/032 CLOSED.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Kuis sengaja hanya memakai ayat satu hukum; ayat multi-hukum belum
+          punya mode “hukum utama” yang tidak ambigu.
+        - Opsi kuis selalu 4 hukum unik. Bila katalog tidak menyediakan cukup
+          ayat satu-hukum, builder mengembalikan sesi lebih pendek (termasuk
+          kosong), bukan soal dengan jawaban ambigu.
+        - Item lemah Tajwid memakai prefix contentKey agar tidak bertabrakan
+          dengan item Quran pada verseId yang sama. Statistik tetap menghitung
+          keduanya sebagai sesi terpisah.
+        - Murojaah global menahan seluruh id/ayat perlu diulang di memori dan
+          belum berpaginasi; skala lokal saat ini masih kecil, tetapi belum
+          diuji dengan puluhan ribu status.
+        - Memori, FPS, cold start, dan playback audio native tetap belum
+          diukur di perangkat T3 (TD-QF-005).

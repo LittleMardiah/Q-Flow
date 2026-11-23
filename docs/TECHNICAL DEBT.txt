@@ -711,6 +711,17 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           Home 25,79 ms, riwayat31 5,69 ms; snapshot 12.681 kode /
                           12.981 baris / 421.972 byte, 26/26 verbatim. 0 audio
                           berlisensi (TD-QF-025 PARTIAL); TD-QF-005 ditunda.
+  - Kuis Tajwid +      : flutter analyze = No issues found! (337,6 detik);
+     murojaah global      flutter test = 506/506 pass (2m45s, concurrency=4);
+                          kuis deterministik maks 8 soal/4 opsi dari ayat satu
+                          hukum, warna + “Cara baca” baru tampil setelah jawab;
+                          tiap jawaban masuk study_sessions kind=tajwid dan item
+                          lemah memakai prefix tajwid:; tombol global memutar
+                          semua ayat perlu diulang lintas surah dengan jumlah
+                          total. 9 test baru (unit + widget + 2 E2E); snapshot
+                          13.190 kode / 13.506 baris / 440.030 byte, 26/26
+                          verbatim. 0 audio berlisensi (TD-QF-025 PARTIAL);
+                          TD-QF-005 tetap ditunda.
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.
   - Perangkat T3      : BELUM diuji (TD-QF-005 tetap OPEN).
@@ -742,6 +753,13 @@ BATAS KAPASITAS SOFTWARE (HOST) — 2026-11-23
   - Hub resume: memakai recentSessions dari getStats yang sama, tanpa query
     tambahan. Hanya sesi terbaru yang dirender; tidak ada pemindaian riwayat
     di widget. Ini bukan benchmark frame baru.
+  - Kuis Tajwid: kandidat dibangun sekali dari katalog 6.198 ayat yang tepat
+    memiliki satu hukum; maksimal 8 soal per sesi, 4 opsi unik, seed tetap.
+    Tidak ada query per soal setelah katalog tersedia. Ini bukan benchmark
+    frame perangkat.
+  - Murojaah global: satu lookup id status perlu diulang + satu lookup ayat
+    massal, lalu sort kanonik di memori. Jumlah ayat yang ditahan sama dengan
+    seluruh status perlu diulang; belum ada paginasi karena skala lokal.
   - Riwayat Home: tiga kartu memakai recentSessions yang sudah diambil Home.
     Deep-link memakai StudyRouteRequest sekali pakai; tidak ada query, timer,
     atau polling baru. Perpindahan tab tetap animasi 200 ms yang sudah ada.

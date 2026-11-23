@@ -2000,6 +2000,10 @@ class TajwidCatalog {
   static List<String> examplesFor(String law) =>
       _exampleVersesByLaw[law] ?? const <String>[];
 
+  /// Seluruh hukum yang memiliki ringkasan dan panduan baca (12 hukum).
+  static List<String> get supportedLaws =>
+      List<String>.unmodifiable(_summaries.keys);
+
   static String? summaryFor(String law) => _summaries[law];
 
   /// Panduan praktis satu kalimat untuk melatih hukum tertentu.

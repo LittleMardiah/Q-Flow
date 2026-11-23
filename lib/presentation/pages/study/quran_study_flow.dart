@@ -572,6 +572,93 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     await _start();
   }
 
+  /// Murojaah seluruh ayat berstatus perlu diulang lintas surah/korpus.
+  Future<void> _startGlobalReview() async {
+    if (_starting) {
+      return;
+    }
+    setState(() => _starting = true);
+    try {
+      final List<String> ids = await _memorization.needsReviewVerseIds();
+      if (ids.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Belum ada ayat bertanda perlu diulang.'),
+            ),
+          );
+        }
+        return;
+      }
+      final List<QuranVerse> loaded = await _corpus.versesByIds(ids);
+      if (!mounted) {
+        return;
+      }
+      final List<QuranVerse> verses = loaded.toList(growable: false)
+        ..sort(_compareVerses);
+      if (verses.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Ayat perlu diulang tidak ditemukan di korpus.'),
+          ),
+        );
+        return;
+      }
+      final Map<String, QuranMemoryStatus> marks = await _memorization
+          .statusesFor(verses.map((QuranVerse verse) => verse.id));
+      Map<String, String> notes = <String, String>{};
+      try {
+        notes = await _memorization.notesFor(
+          verses.map((QuranVerse verse) => verse.id),
+        );
+      } catch (_) {
+        // Catatan bersifat pelengkap; murojaah tetap berjalan.
+      }
+      await _qariAudio.stop();
+      if (!mounted) {
+        return;
+      }
+      _deckName.text = 'Murojaah ${verses.length} ayat perlu diulang';
+      setState(() {
+        _verses = verses;
+        _marks = marks;
+        _notes = notes;
+        _index = 0;
+        _peekArabic = false;
+        _scores.clear();
+        _finished = false;
+        _scoring = false;
+        _started = true;
+      });
+      _syncNoteController(verses.first);
+      _resetSessionScroll();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memuat murojaah lintas surah: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _starting = false);
+      }
+    }
+  }
+
+  static int _compareVerses(QuranVerse a, QuranVerse b) {
+    final int bySurah = (a.surahNumber ?? 9999).compareTo(
+      b.surahNumber ?? 9999,
+    );
+    if (bySurah != 0) {
+      return bySurah;
+    }
+    final int byName = a.surah.compareTo(b.surah);
+    if (byName != 0) {
+      return byName;
+    }
+    return a.ayah.compareTo(b.ayah);
+  }
+
   /// Mengulang kumpulan ayat tertentu (mis. hanya yang perlu diulang) tanpa
   /// memuat ulang korpus atau menanyakan rentang lagi.
   void _restartWith(List<QuranVerse> verses) {
@@ -1037,6 +1124,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     label: const Text('Lanjutkan'),
                   ),
                 ],
+              ),
+            ],
+            if (summary.needsReview > 0) ...<Widget>[
+              const SizedBox(height: 8),
+              FilledButton.tonalIcon(
+                key: const ValueKey<String>('quran-start-global-review'),
+                onPressed: _starting ? null : _startGlobalReview,
+                icon: const Icon(Icons.public, size: 18),
+                label: Text(
+                  'Murojaah ${summary.needsReview} ayat lintas surah',
+                ),
               ),
             ],
             if (reviewCount > 0) ...<Widget>[

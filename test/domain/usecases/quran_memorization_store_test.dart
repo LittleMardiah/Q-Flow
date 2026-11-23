@@ -113,6 +113,22 @@ void main() {
     },
   );
 
+  test('needs-review ids are global and exclude memorized marks', () async {
+    await store.setStatus('1:1', QuranMemoryStatus.needsReview);
+    await store.setStatus('1:2', QuranMemoryStatus.memorized);
+    await store.setStatus('2:255', QuranMemoryStatus.needsReview);
+    await store.setStatus('114:6', QuranMemoryStatus.needsReview);
+
+    expect(
+      await store.needsReviewVerseIds(),
+      unorderedEquals(<String>['1:1', '114:6', '2:255']),
+    );
+    expect(
+      await const QuranMemorizationStore(null).needsReviewVerseIds(),
+      isEmpty,
+    );
+  });
+
   test(
     'notes table is additive and unavailable store is a safe no-op',
     () async {

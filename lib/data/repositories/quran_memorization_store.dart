@@ -180,6 +180,26 @@ class QuranMemorizationStore {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  /// Seluruh id ayat bertanda perlu diulang lintas korpus.
+  Future<List<String>> needsReviewVerseIds() async {
+    final Database? db = _db;
+    if (db == null) {
+      return const <String>[];
+    }
+    await ensureSchema();
+    final List<Map<String, Object?>> rows = await db.query(
+      tableName,
+      columns: const <String>['verse_id'],
+      where: 'status = ?',
+      whereArgs: <Object?>[QuranMemoryStatus.needsReview.code],
+      orderBy: 'verse_id',
+    );
+    return rows
+        .map((Map<String, Object?> row) => row['verse_id'] as String? ?? '')
+        .where((String id) => id.isNotEmpty)
+        .toList(growable: false);
+  }
+
   /// Jumlah ayat bertanda perlu diulang pada kumpulan id tertentu.
   Future<int> countNeedingReview(Iterable<String> verseIds) async {
     final Map<String, QuranMemoryStatus> marks = await statusesFor(verseIds);
