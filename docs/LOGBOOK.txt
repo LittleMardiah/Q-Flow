@@ -6620,3 +6620,99 @@ LATIHAN AKAR/KALIMAT VOCABULARY + RINGKASAN TAJWID AYAT — 2026-11-24
           panduan baca tetap berada di Deck Tajwid melalui aksi Latih.
         - Memori, FPS, cold start, dan playback audio native tetap belum
           diukur di perangkat T3 (TD-QF-005).
+
+==============================================================================
+AUDIT AKHIR 18 AYAT TAJWID + PENANDA FOKUS MUROJAAH — 2026-11-24
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Audit menelusuri 18 ayat yang masih bersih setelah batch 9:
+          18:85, 20:1, 55:17, 74:1, 74:3, 74:7, 74:19, 75:8, 75:9, 77:9,
+          77:11, 80:30, 84:3, 84:18, 88:18, 88:20, 89:3, dan 90:13.
+        - Hanya 84:18 (وَٱلۡقَمَرِ إِذَا ٱتَّسَقَ) yang diangkat. Qaf
+          berharakat di akhir ayat dibaca qalqalah kubra saat waqf, sehingga
+          markup yang dipakai:
+          وَٱلۡقَمَرِ إِذَا ٱتَّسَ[qalqalah]قَ[/qalqalah].
+        - 17 ayat lain sengaja tetap bersih. Alasannya: mad muttasil/layyin,
+          alif wasl, qalqalah yang bukan pada posisi waqf, atau akhir ayat
+          bukan huruf qalqalah. Tidak ada anotasi yang dipaksakan ke 12 hukum
+          katalog.
+        - Katalog kini 6.219 ayat / 114 surah / 30 juz / 12 hukum. Cakupan
+          6.219 / 6.236 = 99,73%; sisa 17 ayat bersih. Qalqalah utama menjadi
+          315 ayat.
+        - Setiap markup baru wajib lolos stripTags == arabic. Test penuh
+          merekonstruksi seluruh item katalog terhadap quran_id.json,
+          memastikan 0 pergeseran, dan konsisten dengan lawsForVerse,
+          TajwidQuizBuilder, serta TajwidBrowseIndex.
+
+2. PENANDA AYAT PENTING / FOKUS MUROJAAH
+------------------------------------------------------------------------------
+        - Tabel aditif quran_focus_verses (verse_id PRIMARY KEY,
+          updated_at_unix) dibuat dengan CREATE TABLE IF NOT EXISTS. Tidak ada
+          kolom baru di skema V001 dan tidak ada kenaikan versi database.
+        - QuranMemorizationStore mendapat focusVerseIds(), setFocused(), dan
+          hitungan focused pada QuranMemorySummary; isEmpty ikut menghitung
+          fokus. Store tanpa database tetap no-op yang aman.
+        - Ikon bookmark pada setiap kartu ayat menjadi toggle penanda. Ikon
+          terisi saat ayat bertanda; SnackBar mengonfirmasi tambah/hapus dan
+          kegagalan penyimpanan tidak mengubah UI secara diam-diam.
+        - Setup Deck Quran menampilkan switch “Hanya ayat penting”, jumlah ayat
+          bertanda pada surah/rentang aktif, dan tombol
+          “Murojaah N ayat penting pada surah ini”. Aksi cepat mematikan filter
+          review agar sesi tidak kosong; filter bekerja pada surah/rentang yang
+          sedang dipilih.
+        - Penanda dimuat pada sesi baru, deep-link ayat, deck, murojaah global,
+          dan restart sesi. Restart mempertahankan irisan ayat yang masih ada.
+        - Ringkasan progres menampilkan “· N ayat penting” hanya bila N > 0,
+          sehingga teks lama dengan fokus 0 tetap identik.
+        - Backup & Restore format 2 memuat quran_focus_verses sebagai optional
+          list. Restore memvalidasi verse_id unik dan timestamp, mengganti tabel
+          secara atomik bila kunci ada, dan mempertahankan data lokal bila
+          backup lama tidak memuat kunci tersebut. Hasil restore menampilkan
+          jumlah ayat penting.
+
+3. TEST BARU (+4, TOTAL 532)
+------------------------------------------------------------------------------
+        - quran_memorization_store_test.dart (+1): fokus aditif, idempoten,
+          ter-scope, masuk summary, terhapus, dan no-op tanpa database.
+        - tajwid_markup_test.dart (+1): batch audit akhir hanya 84:18, hukum
+          Qalqalah, rekonstruksi persis, dan hitungan 6.219.
+        - quran_memorization_test.dart widget (+1): ringkasan fokus, aksi cepat
+          hanya memuat ayat bertanda, toggle menghapus/menambah penanda lokal.
+        - quran_focus_e2e_test.dart (+1): dua surah ditandai, akses cepat surah
+          aktif hanya memuat 1:2, lalu toggle menghapus 1:2 dan menyisakan
+          2:255.
+        - backup_repository_test.dart diperluas: fokus ikut ekspor, restore
+          mengembalikannya, dan backup lama tanpa kunci fokus tidak menghapus
+          data lokal.
+        - Test E2E kuis Tajwid lama diperkuat agar menggulir kembali ke header
+          sebelum menekan Kembali dan menunggu penulisan sesi selesai; tidak ada
+          assertion yang dihapus atau dilemahkan.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, no issues.
+        - flutter test --no-pub --concurrency=4: 532/532 pass, exit 0
+          (3m46s).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          170 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          13.819 baris kode, 14.135 baris snapshot, 465.816 byte;
+          26/26 blok terverifikasi verbatim.
+        - Status TD: TD-QF-029 PARTIAL (6.219/6.236, 99,73%, 12 hukum,
+          17 ayat bersih); TD-QF-030 CLOSED untuk hafalan/catatan/fokus lokal;
+          TD-QF-025 PARTIAL (0 audio berlisensi); TD-QF-005 tetap OPEN dan
+          ditunda ke tahap paling akhir.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Filter fokus saat ini bekerja pada surah/rentang aktif. Belum ada
+          daftar fokus lintas surah, pengingat, atau sinkronisasi cloud.
+        - 17 ayat bersih memerlukan keputusan kaidah baru (misalnya mad
+          muttasil atau tanwin lintas ayat) agar tidak menjadi false positive.
+        - Memori, FPS, cold start, dan playback audio native tetap belum
+          diukur di perangkat T3 (TD-QF-005).

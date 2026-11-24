@@ -197,6 +197,59 @@ void main() {
     expect(notes, <String, String>{verseId: 'perlu latihan mad'});
   });
 
+  testWidgets('focus marker filters a quick session and toggles locally', (
+    WidgetTester tester,
+  ) async {
+    final List<QuranVerse> verses = (await tester.runAsync(
+      () =>
+          corpus.versesFor(juz: 1, surah: 'Al-Fatihah', fromAyah: 1, toAyah: 2),
+    ))!;
+    expect(verses, hasLength(2));
+    final String focusedId = verses[1].id;
+    await tester.runAsync(() => store.setFocused(focusedId, true));
+
+    await pumpQuran(tester);
+    expect(
+      find.textContaining('1 ayat pada surah ini ditandai penting'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('0 hafal · 0 perlu diulang · 0 catatan · 1 ayat penting.'),
+      findsOneWidget,
+    );
+    final Finder quick = find.byKey(
+      const ValueKey<String>('quran-start-focus'),
+    );
+    expect(quick, findsOneWidget);
+    await tester.ensureVisible(quick);
+    await settleAsync(tester);
+    await tester.tap(quick);
+    await settleAsync(tester, dwell: const Duration(milliseconds: 1200));
+
+    expect(find.text('Al-Fatihah : 2'), findsOneWidget);
+    expect(find.text('Al-Fatihah : 1'), findsNothing);
+    expect(find.text('Ayat 1 / 1'), findsOneWidget);
+
+    final Finder toggle = find.byKey(
+      ValueKey<String>('quran-focus-toggle-$focusedId'),
+    );
+    expect(toggle, findsOneWidget);
+    await tester.tap(toggle);
+    await settleAsync(tester);
+    expect(find.text('Penanda ayat penting dihapus.'), findsOneWidget);
+    expect(
+      await tester.runAsync(() => store.focusVerseIds(<String>[focusedId])),
+      isEmpty,
+    );
+
+    await tester.tap(toggle);
+    await settleAsync(tester);
+    expect(
+      await tester.runAsync(() => store.focusVerseIds(<String>[focusedId])),
+      <String>{focusedId},
+    );
+  });
+
   testWidgets('completion can replay only the verses needing review', (
     WidgetTester tester,
   ) async {

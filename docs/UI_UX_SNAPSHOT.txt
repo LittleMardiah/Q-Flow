@@ -3,9 +3,9 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-24, latihan akar/kalimat + ringkasan Tajwid ayat:
+Snapshot : 2026-11-24, audit akhir Tajwid + penanda fokus murojaah Quran:
            korpus 114 surah / 6.236 ayat / 30 juz,
-           anotasi 6.218 ayat / 114 surah / 12 hukum (18 ayat bersih),
+           anotasi 6.219 ayat / 114 surah / 12 hukum (17 ayat bersih),
            200 kosakata pada 10 topik dengan akar kata, Mode Hafalan + catatan
            per ayat, ringkasan progres + titik lanjut, latihan uji ingatan
            8 soal dengan empat mode (Arab→arti, arti→Arab, akar kata, dan
@@ -15,13 +15,14 @@ Snapshot : 2026-11-24, latihan akar/kalimat + ringkasan Tajwid ayat:
            aksi langsung ke Deck Tajwid (disembunyikan saat Mode Hafalan
            menutup seluruh ayat), kartu item lemah yang langsung membuka
            ayat/deck tepat, tombol lintas-deck Quran↔Tajwid, indeks jelajah
-           Tajwid sekali bangun, cache data Tajwid per sesi Study (6.218 ayat
+           Tajwid sekali bangun, cache data Tajwid per sesi Study (6.219 ayat
            tidak dimuat ulang), kartu “Lanjutkan” sesi terakhir, riwayat
            terakhir Home yang dapat diketuk, sheet “Riwayat Belajar” 30 sesi +
            filter + muat berikutnya, statistik all-time dengan jendela grafik
            500 yang tetap berlabel, kuis identifikasi hukum Tajwid
            deterministik 8 soal yang menyembunyikan warna sampai dijawab,
-           murojaah semua ayat “Perlu diulang” lintas surah, serta audio Qari
+           murojaah semua ayat “Perlu diulang” lintas surah, penanda ayat
+           penting + aksi murojaah cepat pada surah aktif, serta audio Qari
            yang berhenti saat tab nonaktif. Snapshot sumber verbatim, bukan
            screenshot.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
@@ -30,33 +31,33 @@ Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
 
 DAFTAR ISI (path + jumlah baris)
 ------------------------------------------------------------------------------
- 1. lib/main.dart                                                82 baris
- 2. lib/presentation/navigation/qflow_route.dart                 44 baris
- 3. lib/presentation/pages/backup_restore_screen.dart           327 baris
- 4. lib/presentation/pages/home_screen.dart                    1148 baris
- 5. lib/presentation/pages/import_export_screen.dart            502 baris
- 6. lib/presentation/pages/language_selection_screen.dart       114 baris
- 7. lib/presentation/pages/review_screen.dart                   900 baris
- 8. lib/presentation/pages/settings_screen.dart                1056 baris
- 9. lib/presentation/pages/splash_screen.dart                   168 baris
-10. lib/presentation/pages/stats_screen.dart                   1264 baris
-11. lib/presentation/pages/study/general_search_flow.dart       682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart         1843 baris
-13. lib/presentation/pages/study/study_screen.dart              734 baris
-14. lib/presentation/pages/study/tajwid_study_flow.dart        1232 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart    1162 baris
-16. lib/presentation/pages/tutorial_screen.dart                 255 baris
-17. lib/presentation/pages/welcome_screen.dart                  166 baris
-18. lib/presentation/theme/qflow_theme.dart                     257 baris
-19. lib/presentation/widgets/main_scaffold.dart                 272 baris
-20. lib/presentation/widgets/qari_playback_widget.dart          247 baris
-21. lib/presentation/widgets/qari_selector_widget.dart          121 baris
-22. lib/presentation/widgets/quran_study_widgets.dart           625 baris
-23. lib/presentation/widgets/recording_widget.dart              265 baris
-24. lib/presentation/widgets/settings_tile.dart                  41 baris
-25. lib/presentation/widgets/study_flow_header.dart              54 baris
-26. lib/presentation/widgets/waveform_visualizer_widget.dart    109 baris
-TOTAL: 26 file, 13670 baris kode; 13977 baris snapshot, 459744 byte.
+ 1. lib/main.dart                                            82 baris
+ 2. lib/presentation/navigation/qflow_route.dart             44 baris
+ 3. lib/presentation/pages/backup_restore_screen.dart       328 baris
+ 4. lib/presentation/pages/home_screen.dart                1148 baris
+ 5. lib/presentation/pages/import_export_screen.dart        502 baris
+ 6. lib/presentation/pages/language_selection_screen.dart   114 baris
+ 7. lib/presentation/pages/review_screen.dart               900 baris
+ 8. lib/presentation/pages/settings_screen.dart            1056 baris
+ 9. lib/presentation/pages/splash_screen.dart               168 baris
+10. lib/presentation/pages/stats_screen.dart               1264 baris
+11. lib/presentation/pages/study/general_search_flow.dart   682 baris
+12. lib/presentation/pages/study/quran_study_flow.dart     1991 baris
+13. lib/presentation/pages/study/study_screen.dart          734 baris
+14. lib/presentation/pages/study/tajwid_study_flow.dart    1232 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart 1162 baris
+16. lib/presentation/pages/tutorial_screen.dart             255 baris
+17. lib/presentation/pages/welcome_screen.dart              166 baris
+18. lib/presentation/theme/qflow_theme.dart                 257 baris
+19. lib/presentation/widgets/main_scaffold.dart             272 baris
+20. lib/presentation/widgets/qari_playback_widget.dart      247 baris
+21. lib/presentation/widgets/qari_selector_widget.dart      121 baris
+22. lib/presentation/widgets/quran_study_widgets.dart       625 baris
+23. lib/presentation/widgets/recording_widget.dart          265 baris
+24. lib/presentation/widgets/settings_tile.dart              41 baris
+25. lib/presentation/widgets/study_flow_header.dart          54 baris
+26. lib/presentation/widgets/waveform_visualizer_widget.dart  109 baris
+TOTAL: 26 file, 13819 baris kode; 14135 baris snapshot, 465816 byte.
 
 
 PETA NAVIGASI LAYAR
@@ -79,11 +80,13 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     ├─ kartu “Lanjutkan <sesi>” → ayat Quran / deck Vocabulary terakhir
   │     ├─ Deck Quran · 114 surah / 6.236 ayat / 30 juz
   │     │    ├─ setup: nama deck, Juz 1–30, Surah dari database, rentang ayat
-  │     │    ├─ setup: Mode Hafalan (sembunyikan Arab) + filter ayat perlu diulang
-│     │    ├─ setup: Latihan Hafalan Aktif — Mati / Sebagian / Sambung
-  │     │    ├─ ringkasan progres: hafal/perlu diulang/catatan + titik lanjut
+  │     │    ├─ setup: Mode Hafalan (sembunyikan Arab) + filter perlu diulang/fokus
+  │     │    ├─ setup: Latihan Hafalan Aktif — Mati / Sebagian / Sambung
+  │     │    ├─ ringkasan progres: hafal/perlu diulang/catatan/fokus + titik lanjut
   │     │    ├─ “Murojaah N ayat lintas surah” memutar semua ayat perlu diulang
   │     │    │  dari seluruh korpus, diurutkan kanonik surah/ayah
+  │     │    ├─ “Murojaah N ayat penting” hanya memutar ayat bertanda fokus
+  │     │    │  pada surah aktif; filter review otomatis dimatikan
   │     │    ├─ “Lanjutkan” membuka ayat terakhir; “Ulangi N ayat” murojaah
   │     │    ├─ kartu item lemah Quran langsung membuka ayat terkait
   │     │    ├─ selesai evaluasi → “Latih Tajwid ayat ini” (lintas deck)
@@ -94,9 +97,11 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    │  dan aksi “Latih” ke Deck Tajwid; ikut tersembunyi saat ayat ditutup
   │     │    ├─ toggle terjemahan, ukuran font, toggle warna Tajwid
   │     │    ├─ toggle Mode Hafalan; ketuk panel untuk mengintip ayat
-│     │    ├─ sesi: kata bergantian / kelanjutan ayat disembunyikan;
-│     │    │  Intip N kata, intip per kata, dan Sembunyikan lagi
-│     │    ├─ intipan direset saat pindah ayat agar tidak bocor antar-ayat
+  │     │    ├─ sesi: kata bergantian / kelanjutan ayat disembunyikan;
+  │     │    │  Intip N kata, intip per kata, dan Sembunyikan lagi
+  │     │    ├─ intipan direset saat pindah ayat agar tidak bocor antar-ayat
+  │     │    ├─ toggle ikon penanda ayat penting pada kartu sesi, tersimpan
+  │     │    │  lokal dan ikut Backup; ikon terisi saat ayat bertanda
   │     │    ├─ status hafalan per ayat (Hafal / Perlu diulang) tersimpan
   │     │    │  di tabel lokal quran_memorization, bukan hanya di memori
   │     │    ├─ audio Qari per ayat: Dengar Qari / Hentikan / Lanjutkan /
@@ -113,13 +118,13 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    ├─ “Murojaah kata lemah”: kata dengan evaluasi terakhir 1
   │     │    │  dari seluruh riwayat, maksimal 8 soal per sesi
   │     │    └─ latih kata → skor 1/3 → study_sessions
-  │     ├─ Tajwid (6.218 ayat / 114 surah / 12 hukum; 18 ayat tanpa pola)
+  │     ├─ Tajwid (6.219 ayat / 114 surah / 12 hukum; 17 ayat tanpa pola)
   │     │    ├─ pilih Juz yang memiliki anotasi + Surah teranotasi
   │     │    ├─ Jalur A pilih ayat / Jalur B pilih hukum lalu saring ayat
   │     │    ├─ ayat multi-hukum muncul di setiap hukum yang dimilikinya
   │     │    ├─ initialLaw/initialVerseId dari General memilih ayat tepat
   │     │    ├─ “Buka ayat ini di Deck Quran” tanpa memilih ulang juz/surah
-  │     │    ├─ indeks + cache 6.218 ayat dibangun sekali per sesi Study;
+  │     │    ├─ indeks + cache 6.219 ayat dibangun sekali per sesi Study;
   │     │    │  buka ulang deck/handoff tidak memicu batch query lagi
   │     │    ├─ mode belajar vs Mode Tes (warna & penjelasan disembunyikan)
   │     │    ├─ kuis identifikasi hukum: maksimal 8 soal, 4 opsi unik; warna
@@ -160,32 +165,35 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   Aktivitas, Alam, Kegiatan, Percakapan, Keluarga, Benda). Seluruh 200
   entri memiliki akar kata 3–4 huruf hasil kurasi manual, bukan derivasi
   morfologi otomatis.
-- Status hafalan per ayat disimpan di tabel aditif quran_memorization
-  (dibuat saat pertama dipakai, tanpa migrasi versi skema). Data ini lokal,
-  belum ikut Backup & Restore, dan tidak disinkronkan ke cloud.
+- Status hafalan, catatan singkat, dan penanda ayat penting disimpan di
+  tabel aditif quran_memorization / quran_verse_notes / quran_focus_verses
+  (dibuat saat pertama dipakai, tanpa migrasi versi skema). Ketiganya lokal,
+  ikut Backup & Restore, dan tidak disinkronkan ke cloud.
 - Mode Hafalan menyembunyikan seluruh teks Arab pada sesi berjalan. Latihan
   Hafalan Aktif menambahkan mode Sebagian (kata bergantian) dan Sambung
   (kelanjutan ayat), dengan intip per kata/semua lalu reset. Intipan dibersihkan
   saat pindah ayat; pilihan setup tidak dipersist antar-kunjungan. Filter
-  “Hanya ayat perlu diulang” bekerja pada surah/rentang yang sedang dipilih.
+  “Hanya ayat perlu diulang” dan “Hanya ayat bertanda penting” bekerja pada
+  surah/rentang yang sedang dipilih; aksi cepat fokus mematikan filter review.
 - Statistik Study kini all-time untuk total, retensi, distribusi, hari
   aktif, dan item lemah. Hanya grafik frekuensi 7 hari yang memakai 500
   sesi terbaru; kartu grafik menjelaskan jendela itu saat total lebih besar.
   Home meminta 3 sesi tanpa subquery item lemah, hub Study 1 sesi, dan sheet
   Riwayat Belajar memuat 30 sesi per halaman saat dibuka. Angka benchmark
   tetap host, bukan perangkat T3.
-- TD-QF-029 PARTIAL: 6.218 ayat unik / 114 surah / 12 hukum memiliki
+- TD-QF-029 PARTIAL: 6.219 ayat unik / 114 surah / 12 hukum memiliki
   anotasi tervalidasi (batch manual Az-Zalzalah sampai An-Nas, batch
   generator An-Naba 1-40 sampai Al-Infitar 1-3, batch 82:4-5:84, batch
   5:85-14:3, batch 14:4-23:85, batch 23:86-36:53, batch terakhir
   36:54-87:10, batch audit 18 ayat, batch jembatan tanwin-alif 4 ayat,
-  serta batch audit manual 20 ayat), termasuk indeks multi-hukum dan seluruh
-  12 hukum yang didukung. Batch audit menambah Izhar Halqi dan Ikhfa Syafawi
-  serta 12 mad fatha + alef superscript; batch jembatan menambah Izhar Halqi,
-  Idgham Bighunnah, dan dua Ikhfa; batch manual 20 ayat menambah mad akhir
-  kata, satu Mad Badal maddah hamza, dan satu Qalqalah sughra. 18 ayat tanpa
-  pola aman tampil bersih tanpa warna; tidak ada klaim tajwid penuh 6.236
-  ayat. Audit tidak menemukan false positive pada sampel Mad Lazim, Idgham
+  batch audit manual 20 ayat, dan batch audit akhir 84:18), termasuk indeks
+  multi-hukum dan seluruh 12 hukum yang didukung. Batch audit menambah Izhar
+  Halqi dan Ikhfa Syafawi serta 12 mad fatha + alef superscript; batch
+  jembatan menambah Izhar Halqi, Idgham Bighunnah, dan dua Ikhfa; batch manual
+  20 ayat menambah mad akhir kata, satu Mad Badal maddah hamza, dan satu
+  Qalqalah sughra; batch akhir menambah satu Qalqalah kubra (84:18). 17 ayat
+  tanpa pola aman tampil bersih tanpa warna; tidak ada klaim tajwid penuh
+  6.236 ayat. Audit tidak menemukan false positive pada sampel Mad Lazim, Idgham
   Bilaghunnah, dan ayat multi-hukum.
   Deep-link General -> Tajwid memakai initialLaw/initialVerseId;
   General -> Vocabulary memakai initialQuery. Pencarian General juga
@@ -239,6 +247,7 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   “Riwayat Belajar” baru menjalankan getSessionHistory saat dibuka, berganti
   filter, atau menekan “Muat sesi berikutnya”; maksimal 30 baris ditahan per
   halaman. Respons lama dibuang lewat token agar hasil filter tidak tercampur.
+
 
 CATATAN PEMBACAAN
 ------------------------------------------------------------------------------
@@ -383,7 +392,7 @@ class QFlowPageRoute<T> extends PageRouteBuilder<T> {
        );
 }
 ===== END FILE: lib/presentation/navigation/qflow_route.dart =====
-===== FILE: lib/presentation/pages/backup_restore_screen.dart (327 baris) =====
+===== FILE: lib/presentation/pages/backup_restore_screen.dart (328 baris) =====
 import 'dart:convert';
 import 'dart:io';
 
@@ -695,7 +704,8 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                       '${_restored!.reviews} review · '
                       '${_restored!.studySessions} sesi Study · '
                       '${_restored!.memoryMarks} penanda hafalan · '
-                      '${_restored!.verseNotes} catatan ayat.',
+                      '${_restored!.verseNotes} catatan ayat · '
+                      '${_restored!.focusVerses} ayat penting.',
                       style: TextStyle(
                         fontSize: 12,
                         color: scheme.onPrimaryContainer,
@@ -6562,7 +6572,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
   }
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (1843 baris) =====
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (1991 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6638,6 +6648,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   bool _recallRevealedAll = false;
   final Set<int> _recallRevealedWords = <int>{};
   bool _reviewOnly = false;
+  bool _focusOnly = false;
+  bool _focusSaving = false;
+  Set<String> _sessionFocusIds = <String>{};
+  Set<String> _selectionFocusIds = <String>{};
   Map<String, QuranMemoryStatus> _marks = <String, QuranMemoryStatus>{};
   Map<String, QuranMemoryStatus> _selectionMarks =
       <String, QuranMemoryStatus>{};
@@ -6728,6 +6742,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     }
     final Map<String, QuranMemoryStatus> marks = await _memorization
         .statusesFor(<String>[verse.id]);
+    final Set<String> focused = await _memorization.focusVerseIds(<String>[
+      verse.id,
+    ]);
     Map<String, String> notes = <String, String>{};
     try {
       notes = await _memorization.notesFor(<String>[verse.id]);
@@ -6743,6 +6760,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _verses = <QuranVerse>[verse];
       _marks = marks;
       _notes = notes;
+      _sessionFocusIds = focused;
       _index = 0;
       _peekArabic = false;
       _resetRecallState();
@@ -6804,12 +6822,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     if (!_memorization.isAvailable) {
       return;
     }
+    final Iterable<String> ids = verses.map((QuranVerse verse) => verse.id);
     final Map<String, QuranMemoryStatus> marks = await _memorization
-        .statusesFor(verses.map((QuranVerse verse) => verse.id));
+        .statusesFor(ids);
+    final Set<String> focused = await _memorization.focusVerseIds(ids);
     if (!mounted) {
       return;
     }
-    setState(() => _selectionMarks = marks);
+    setState(() {
+      _selectionMarks = marks;
+      _selectionFocusIds = focused;
+    });
   }
 
   /// Memuat ringkasan seluruh perangkat + penanda terbaru untuk tombol
@@ -6918,13 +6941,15 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         );
         return;
       }
+      final Iterable<String> sessionIds = verses.map(
+        (QuranVerse verse) => verse.id,
+      );
       final Map<String, QuranMemoryStatus> marks = await _memorization
-          .statusesFor(verses.map((QuranVerse verse) => verse.id));
+          .statusesFor(sessionIds);
+      final Set<String> focused = await _memorization.focusVerseIds(sessionIds);
       Map<String, String> notes = <String, String>{};
       try {
-        notes = await _memorization.notesFor(
-          verses.map((QuranVerse verse) => verse.id),
-        );
+        notes = await _memorization.notesFor(sessionIds);
       } catch (_) {
         // Catatan bersifat pelengkap; sesi tetap berjalan tanpa catatan lama.
       }
@@ -6933,22 +6958,30 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       }
       List<QuranVerse> sessionVerses = verses;
       if (_reviewOnly) {
-        sessionVerses = verses
+        sessionVerses = sessionVerses
             .where(
               (QuranVerse verse) =>
                   marks[verse.id] == QuranMemoryStatus.needsReview,
             )
             .toList();
-        if (sessionVerses.isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Belum ada ayat bertanda perlu diulang pada rentang ini.',
-              ),
+      }
+      if (_focusOnly) {
+        sessionVerses = sessionVerses
+            .where((QuranVerse verse) => focused.contains(verse.id))
+            .toList();
+      }
+      if (sessionVerses.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _focusOnly
+                  ? 'Belum ada ayat penting pada rentang ini. Tandai ayat '
+                        'lewat ikon penanda di sesi.'
+                  : 'Belum ada ayat bertanda perlu diulang pada rentang ini.',
             ),
-          );
-          return;
-        }
+          ),
+        );
+        return;
       }
       if (_randomOrder) {
         sessionVerses.shuffle();
@@ -6961,6 +6994,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _verses = sessionVerses;
         _marks = marks;
         _notes = notes;
+        _sessionFocusIds = focused;
         _index = 0;
         _peekArabic = false;
         _resetRecallState();
@@ -6998,6 +7032,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _deckName.text = deck.name;
       final Map<String, QuranMemoryStatus> marks = await _memorization
           .statusesFor(<String>[verse.id]);
+      final Set<String> focused = await _memorization.focusVerseIds(<String>[
+        verse.id,
+      ]);
       Map<String, String> notes = <String, String>{};
       try {
         notes = await _memorization.notesFor(<String>[verse.id]);
@@ -7012,6 +7049,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _verses = <QuranVerse>[verse];
         _marks = marks;
         _notes = notes;
+        _sessionFocusIds = focused;
         _index = 0;
         _peekArabic = false;
         _resetRecallState();
@@ -7178,7 +7216,19 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   /// Langsung memulai sesi berisi ayat yang bertanda perlu diulang pada surah
   /// yang sedang dipilih, tanpa perlu menyalakan switch terlebih dahulu.
   Future<void> _startReviewQuick() async {
-    setState(() => _reviewOnly = true);
+    setState(() {
+      _reviewOnly = true;
+      _focusOnly = false;
+    });
+    await _start();
+  }
+
+  /// Memulai sesi hanya dari ayat bertanda penting pada surah aktif.
+  Future<void> _startFocusQuick() async {
+    setState(() {
+      _focusOnly = true;
+      _reviewOnly = false;
+    });
     await _start();
   }
 
@@ -7214,13 +7264,15 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         );
         return;
       }
+      final Iterable<String> sessionIds = verses.map(
+        (QuranVerse verse) => verse.id,
+      );
       final Map<String, QuranMemoryStatus> marks = await _memorization
-          .statusesFor(verses.map((QuranVerse verse) => verse.id));
+          .statusesFor(sessionIds);
+      final Set<String> focused = await _memorization.focusVerseIds(sessionIds);
       Map<String, String> notes = <String, String>{};
       try {
-        notes = await _memorization.notesFor(
-          verses.map((QuranVerse verse) => verse.id),
-        );
+        notes = await _memorization.notesFor(sessionIds);
       } catch (_) {
         // Catatan bersifat pelengkap; murojaah tetap berjalan.
       }
@@ -7233,6 +7285,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _verses = verses;
         _marks = marks;
         _notes = notes;
+        _sessionFocusIds = focused;
         _index = 0;
         _peekArabic = false;
         _resetRecallState();
@@ -7276,8 +7329,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     if (verses.isEmpty) {
       return;
     }
+    final Set<String> ids = verses.map((QuranVerse verse) => verse.id).toSet();
     setState(() {
       _verses = verses;
+      _sessionFocusIds = _sessionFocusIds.intersection(ids);
       _index = 0;
       _peekArabic = false;
       _resetRecallState();
@@ -7288,6 +7343,51 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     });
     _syncNoteController(verses.first);
     _resetSessionScroll();
+  }
+
+  Future<void> _toggleFocus(QuranVerse verse) async {
+    if (_focusSaving || !_memorization.isAvailable) {
+      return;
+    }
+    final bool focused = !_sessionFocusIds.contains(verse.id);
+    setState(() => _focusSaving = true);
+    try {
+      await _memorization.setFocused(verse.id, focused);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        if (focused) {
+          _sessionFocusIds.add(verse.id);
+          if (_surahVerses.any((QuranVerse item) => item.id == verse.id)) {
+            _selectionFocusIds.add(verse.id);
+          }
+        } else {
+          _sessionFocusIds.remove(verse.id);
+          _selectionFocusIds.remove(verse.id);
+        }
+      });
+      unawaited(_refreshMemoryOverview());
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            focused
+                ? 'Ayat ditandai penting untuk murojaah cepat.'
+                : 'Penanda ayat penting dihapus.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Penanda ayat tidak tersimpan: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _focusSaving = false);
+      }
+    }
   }
 
   Future<void> _saveNote(QuranVerse verse) async {
@@ -7343,6 +7443,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
           (QuranMemoryStatus status) => status == QuranMemoryStatus.needsReview,
         )
         .length;
+    final int focusCount = _selectionFocusIds.length;
     if (_initializing) {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -7392,7 +7493,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         ],
         if (_memorization.isAvailable) ...<Widget>[
           const SizedBox(height: 14),
-          _buildMemoryOverview(scheme, reviewCount),
+          _buildMemoryOverview(scheme, reviewCount, focusCount),
         ],
         const SizedBox(height: 14),
         Card(
@@ -7629,6 +7730,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     color: scheme.primary,
                   ),
                 ),
+                SwitchListTile(
+                  key: const ValueKey<String>('quran-focus-only'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _focusOnly,
+                  onChanged: (bool value) => setState(() => _focusOnly = value),
+                  title: const Text('Hanya ayat penting'),
+                  subtitle: Text(
+                    focusCount == 0
+                        ? 'Belum ada ayat penting pada surah ini. Tandai lewat '
+                              'ikon penanda di sesi.'
+                        : '$focusCount ayat pada surah ini ditandai penting.',
+                  ),
+                  secondary: Icon(
+                    Icons.bookmark_added_outlined,
+                    color: scheme.primary,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 FilledButton.icon(
                   onPressed:
@@ -7702,7 +7820,11 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     );
   }
 
-  Widget _buildMemoryOverview(ColorScheme scheme, int reviewCount) {
+  Widget _buildMemoryOverview(
+    ColorScheme scheme,
+    int reviewCount,
+    int focusCount,
+  ) {
     final QuranMemorySummary summary = _memorySummary;
     final QuranMemoryMark? latest = _latestMark;
     return Card(
@@ -7730,7 +7852,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                         'dan catatan di perangkat ini.'
                   : '${summary.memorized} hafal · '
                         '${summary.needsReview} perlu diulang · '
-                        '${summary.notes} catatan.',
+                        '${summary.notes} catatan'
+                        '${summary.focused > 0 ? ' · ${summary.focused} ayat penting' : ''}.',
               key: const ValueKey<String>('quran-memory-overview-text'),
               style: TextStyle(
                 fontSize: 12,
@@ -7789,6 +7912,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     : _startReviewQuick,
                 icon: const Icon(Icons.replay, size: 18),
                 label: Text('Ulangi $reviewCount ayat pada surah ini'),
+              ),
+            ],
+            if (focusCount > 0) ...<Widget>[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const ValueKey<String>('quran-start-focus'),
+                onPressed: _starting || _loadingSelection
+                    ? null
+                    : _startFocusQuick,
+                icon: const Icon(Icons.bookmark_added_outlined, size: 18),
+                label: Text('Murojaah $focusCount ayat penting pada surah ini'),
               ),
             ],
             const SizedBox(height: 6),
@@ -8010,6 +8144,30 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                           fontWeight: FontWeight.w800,
                           color: scheme.primary,
                         ),
+                      ),
+                    ),
+                    IconButton(
+                      key: ValueKey<String>('quran-focus-toggle-${verse.id}'),
+                      onPressed: _focusSaving
+                          ? null
+                          : () => _toggleFocus(verse),
+                      tooltip: _sessionFocusIds.contains(verse.id)
+                          ? 'Hapus penanda ayat penting'
+                          : 'Tandai ayat penting',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 34,
+                        height: 34,
+                      ),
+                      iconSize: 19,
+                      icon: Icon(
+                        _sessionFocusIds.contains(verse.id)
+                            ? Icons.bookmark_added
+                            : Icons.bookmark_border,
+                        color: _sessionFocusIds.contains(verse.id)
+                            ? scheme.primary
+                            : scheme.onSurfaceVariant,
                       ),
                     ),
                     QuranAudioButton(
@@ -9254,7 +9412,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
 
   Future<void> _initializeCorpus() async {
     // Repository pada satu layar Study menyimpan hasil ini, sehingga membuka
-    // kembali deck atau handoff antar-deck tidak memuat ulang 6.218 ayat.
+    // kembali deck atau handoff antar-deck tidak memuat ulang 6.219 ayat.
     final TajwidStudyData data = await _corpus.loadTajwidStudyData();
     if (!mounted) {
       return;

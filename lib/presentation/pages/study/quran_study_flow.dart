@@ -73,6 +73,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   bool _recallRevealedAll = false;
   final Set<int> _recallRevealedWords = <int>{};
   bool _reviewOnly = false;
+  bool _focusOnly = false;
+  bool _focusSaving = false;
+  Set<String> _sessionFocusIds = <String>{};
+  Set<String> _selectionFocusIds = <String>{};
   Map<String, QuranMemoryStatus> _marks = <String, QuranMemoryStatus>{};
   Map<String, QuranMemoryStatus> _selectionMarks =
       <String, QuranMemoryStatus>{};
@@ -163,6 +167,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     }
     final Map<String, QuranMemoryStatus> marks = await _memorization
         .statusesFor(<String>[verse.id]);
+    final Set<String> focused = await _memorization.focusVerseIds(<String>[
+      verse.id,
+    ]);
     Map<String, String> notes = <String, String>{};
     try {
       notes = await _memorization.notesFor(<String>[verse.id]);
@@ -178,6 +185,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _verses = <QuranVerse>[verse];
       _marks = marks;
       _notes = notes;
+      _sessionFocusIds = focused;
       _index = 0;
       _peekArabic = false;
       _resetRecallState();
@@ -239,12 +247,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     if (!_memorization.isAvailable) {
       return;
     }
+    final Iterable<String> ids = verses.map((QuranVerse verse) => verse.id);
     final Map<String, QuranMemoryStatus> marks = await _memorization
-        .statusesFor(verses.map((QuranVerse verse) => verse.id));
+        .statusesFor(ids);
+    final Set<String> focused = await _memorization.focusVerseIds(ids);
     if (!mounted) {
       return;
     }
-    setState(() => _selectionMarks = marks);
+    setState(() {
+      _selectionMarks = marks;
+      _selectionFocusIds = focused;
+    });
   }
 
   /// Memuat ringkasan seluruh perangkat + penanda terbaru untuk tombol
@@ -353,13 +366,15 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         );
         return;
       }
+      final Iterable<String> sessionIds = verses.map(
+        (QuranVerse verse) => verse.id,
+      );
       final Map<String, QuranMemoryStatus> marks = await _memorization
-          .statusesFor(verses.map((QuranVerse verse) => verse.id));
+          .statusesFor(sessionIds);
+      final Set<String> focused = await _memorization.focusVerseIds(sessionIds);
       Map<String, String> notes = <String, String>{};
       try {
-        notes = await _memorization.notesFor(
-          verses.map((QuranVerse verse) => verse.id),
-        );
+        notes = await _memorization.notesFor(sessionIds);
       } catch (_) {
         // Catatan bersifat pelengkap; sesi tetap berjalan tanpa catatan lama.
       }
@@ -368,22 +383,30 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       }
       List<QuranVerse> sessionVerses = verses;
       if (_reviewOnly) {
-        sessionVerses = verses
+        sessionVerses = sessionVerses
             .where(
               (QuranVerse verse) =>
                   marks[verse.id] == QuranMemoryStatus.needsReview,
             )
             .toList();
-        if (sessionVerses.isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Belum ada ayat bertanda perlu diulang pada rentang ini.',
-              ),
+      }
+      if (_focusOnly) {
+        sessionVerses = sessionVerses
+            .where((QuranVerse verse) => focused.contains(verse.id))
+            .toList();
+      }
+      if (sessionVerses.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _focusOnly
+                  ? 'Belum ada ayat penting pada rentang ini. Tandai ayat '
+                        'lewat ikon penanda di sesi.'
+                  : 'Belum ada ayat bertanda perlu diulang pada rentang ini.',
             ),
-          );
-          return;
-        }
+          ),
+        );
+        return;
       }
       if (_randomOrder) {
         sessionVerses.shuffle();
@@ -396,6 +419,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _verses = sessionVerses;
         _marks = marks;
         _notes = notes;
+        _sessionFocusIds = focused;
         _index = 0;
         _peekArabic = false;
         _resetRecallState();
@@ -433,6 +457,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _deckName.text = deck.name;
       final Map<String, QuranMemoryStatus> marks = await _memorization
           .statusesFor(<String>[verse.id]);
+      final Set<String> focused = await _memorization.focusVerseIds(<String>[
+        verse.id,
+      ]);
       Map<String, String> notes = <String, String>{};
       try {
         notes = await _memorization.notesFor(<String>[verse.id]);
@@ -447,6 +474,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _verses = <QuranVerse>[verse];
         _marks = marks;
         _notes = notes;
+        _sessionFocusIds = focused;
         _index = 0;
         _peekArabic = false;
         _resetRecallState();
@@ -613,7 +641,19 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   /// Langsung memulai sesi berisi ayat yang bertanda perlu diulang pada surah
   /// yang sedang dipilih, tanpa perlu menyalakan switch terlebih dahulu.
   Future<void> _startReviewQuick() async {
-    setState(() => _reviewOnly = true);
+    setState(() {
+      _reviewOnly = true;
+      _focusOnly = false;
+    });
+    await _start();
+  }
+
+  /// Memulai sesi hanya dari ayat bertanda penting pada surah aktif.
+  Future<void> _startFocusQuick() async {
+    setState(() {
+      _focusOnly = true;
+      _reviewOnly = false;
+    });
     await _start();
   }
 
@@ -649,13 +689,15 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         );
         return;
       }
+      final Iterable<String> sessionIds = verses.map(
+        (QuranVerse verse) => verse.id,
+      );
       final Map<String, QuranMemoryStatus> marks = await _memorization
-          .statusesFor(verses.map((QuranVerse verse) => verse.id));
+          .statusesFor(sessionIds);
+      final Set<String> focused = await _memorization.focusVerseIds(sessionIds);
       Map<String, String> notes = <String, String>{};
       try {
-        notes = await _memorization.notesFor(
-          verses.map((QuranVerse verse) => verse.id),
-        );
+        notes = await _memorization.notesFor(sessionIds);
       } catch (_) {
         // Catatan bersifat pelengkap; murojaah tetap berjalan.
       }
@@ -668,6 +710,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _verses = verses;
         _marks = marks;
         _notes = notes;
+        _sessionFocusIds = focused;
         _index = 0;
         _peekArabic = false;
         _resetRecallState();
@@ -711,8 +754,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     if (verses.isEmpty) {
       return;
     }
+    final Set<String> ids = verses.map((QuranVerse verse) => verse.id).toSet();
     setState(() {
       _verses = verses;
+      _sessionFocusIds = _sessionFocusIds.intersection(ids);
       _index = 0;
       _peekArabic = false;
       _resetRecallState();
@@ -723,6 +768,51 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     });
     _syncNoteController(verses.first);
     _resetSessionScroll();
+  }
+
+  Future<void> _toggleFocus(QuranVerse verse) async {
+    if (_focusSaving || !_memorization.isAvailable) {
+      return;
+    }
+    final bool focused = !_sessionFocusIds.contains(verse.id);
+    setState(() => _focusSaving = true);
+    try {
+      await _memorization.setFocused(verse.id, focused);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        if (focused) {
+          _sessionFocusIds.add(verse.id);
+          if (_surahVerses.any((QuranVerse item) => item.id == verse.id)) {
+            _selectionFocusIds.add(verse.id);
+          }
+        } else {
+          _sessionFocusIds.remove(verse.id);
+          _selectionFocusIds.remove(verse.id);
+        }
+      });
+      unawaited(_refreshMemoryOverview());
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            focused
+                ? 'Ayat ditandai penting untuk murojaah cepat.'
+                : 'Penanda ayat penting dihapus.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Penanda ayat tidak tersimpan: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _focusSaving = false);
+      }
+    }
   }
 
   Future<void> _saveNote(QuranVerse verse) async {
@@ -778,6 +868,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
           (QuranMemoryStatus status) => status == QuranMemoryStatus.needsReview,
         )
         .length;
+    final int focusCount = _selectionFocusIds.length;
     if (_initializing) {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -827,7 +918,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         ],
         if (_memorization.isAvailable) ...<Widget>[
           const SizedBox(height: 14),
-          _buildMemoryOverview(scheme, reviewCount),
+          _buildMemoryOverview(scheme, reviewCount, focusCount),
         ],
         const SizedBox(height: 14),
         Card(
@@ -1064,6 +1155,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     color: scheme.primary,
                   ),
                 ),
+                SwitchListTile(
+                  key: const ValueKey<String>('quran-focus-only'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _focusOnly,
+                  onChanged: (bool value) => setState(() => _focusOnly = value),
+                  title: const Text('Hanya ayat penting'),
+                  subtitle: Text(
+                    focusCount == 0
+                        ? 'Belum ada ayat penting pada surah ini. Tandai lewat '
+                              'ikon penanda di sesi.'
+                        : '$focusCount ayat pada surah ini ditandai penting.',
+                  ),
+                  secondary: Icon(
+                    Icons.bookmark_added_outlined,
+                    color: scheme.primary,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 FilledButton.icon(
                   onPressed:
@@ -1137,7 +1245,11 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     );
   }
 
-  Widget _buildMemoryOverview(ColorScheme scheme, int reviewCount) {
+  Widget _buildMemoryOverview(
+    ColorScheme scheme,
+    int reviewCount,
+    int focusCount,
+  ) {
     final QuranMemorySummary summary = _memorySummary;
     final QuranMemoryMark? latest = _latestMark;
     return Card(
@@ -1165,7 +1277,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                         'dan catatan di perangkat ini.'
                   : '${summary.memorized} hafal · '
                         '${summary.needsReview} perlu diulang · '
-                        '${summary.notes} catatan.',
+                        '${summary.notes} catatan'
+                        '${summary.focused > 0 ? ' · ${summary.focused} ayat penting' : ''}.',
               key: const ValueKey<String>('quran-memory-overview-text'),
               style: TextStyle(
                 fontSize: 12,
@@ -1224,6 +1337,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     : _startReviewQuick,
                 icon: const Icon(Icons.replay, size: 18),
                 label: Text('Ulangi $reviewCount ayat pada surah ini'),
+              ),
+            ],
+            if (focusCount > 0) ...<Widget>[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const ValueKey<String>('quran-start-focus'),
+                onPressed: _starting || _loadingSelection
+                    ? null
+                    : _startFocusQuick,
+                icon: const Icon(Icons.bookmark_added_outlined, size: 18),
+                label: Text('Murojaah $focusCount ayat penting pada surah ini'),
               ),
             ],
             const SizedBox(height: 6),
@@ -1445,6 +1569,30 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                           fontWeight: FontWeight.w800,
                           color: scheme.primary,
                         ),
+                      ),
+                    ),
+                    IconButton(
+                      key: ValueKey<String>('quran-focus-toggle-${verse.id}'),
+                      onPressed: _focusSaving
+                          ? null
+                          : () => _toggleFocus(verse),
+                      tooltip: _sessionFocusIds.contains(verse.id)
+                          ? 'Hapus penanda ayat penting'
+                          : 'Tandai ayat penting',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 34,
+                        height: 34,
+                      ),
+                      iconSize: 19,
+                      icon: Icon(
+                        _sessionFocusIds.contains(verse.id)
+                            ? Icons.bookmark_added
+                            : Icons.bookmark_border,
+                        color: _sessionFocusIds.contains(verse.id)
+                            ? scheme.primary
+                            : scheme.onSurfaceVariant,
                       ),
                     ),
                     QuranAudioButton(

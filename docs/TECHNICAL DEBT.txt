@@ -2,8 +2,8 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-24 (Latihan akar kata/makna kalimat Vocabulary + ringkasan
-          Tajwid pada ayat aktif dengan handoff cepat ke Deck Tajwid)
+Update  : 2026-11-24 (Audit akhir 84:18 + penanda ayat penting/fokus murojaah
+          pada Deck Quran, tersimpan lokal dan ikut Backup)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -30,7 +30,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-24)
   026 OPEN (normalisasi Arab)
   027 OPEN (i18n UI)
   028 RESOLVED (2026-11-21, korpus penuh)
-  029 PARTIAL (6.198/6.236 ayat, 12 hukum)
+  029 PARTIAL (6.219/6.236 ayat, 12 hukum)
   030 CLOSED (hafalan + catatan lokal)  031 CLOSED (200 akar kata)
   032 CLOSED (statistik total/retensi all-time; chart 500 berlabel)
 
@@ -365,15 +365,15 @@ TD-QF-028 | Korpus Study masih sampel terkurasi (Juz 1: Al-Fatihah dan
           leksikal besar); Tajwid memakai katalog anotasi bertahap pada
           korpus penuh (lihat TD-QF-029).
 
-TD-QF-029 | Markup tajwid korpus penuh mencakup 6.218 ayat unik (99,71%)
+TD-QF-029 | Markup tajwid korpus penuh mencakup 6.219 ayat unik (99,73%)
           dari 114 surah pada 30 juz dan 12 hukum. Kolom
           quran_ayahs.tajwid_markup masih kosong; overlay memakai katalog
-          runtime. Sisa 18 ayat tanpa pola berkonfidensi tinggi tampil
+          runtime. Sisa 17 ayat tanpa pola berkonfidensi tinggi tampil
           bersih tanpa warna.
           Dampak: toggle Tajwid pada ayat di luar katalog tetap menampilkan
           teks bersih tanpa warna; aplikasi tidak mengklaim anotasi seluruh
           6.236 ayat.
-          Status : PARTIAL (2026-11-23).
+          Status : PARTIAL (2026-11-24).
           Catatan: lib/data/corpus/tajwid_catalog.dart menyimpan markup per id
           kanonik surah:ayah. Setiap markup divalidasi merekonstruksi teks
           Arab aktif persis sebelum dipakai; markup invalid/bergeser otomatis
@@ -397,8 +397,8 @@ TD-QF-029 | Markup tajwid korpus penuh mencakup 6.218 ayat unik (99,71%)
           (23:86-36:53), batch terakhir 1.892 ayat
           (36:54-87:10), batch audit 18 ayat (12 mad fatha + alef
           superscript, 6 izhar halqi, 1 ikhfa syafawi), lalu batch jembatan
-          tanwin-alif 4 ayat
-          sehingga total 6.198 ayat / 114 surah; setiap markup
+          tanwin-alif 4 ayat, lalu batch audit akhir 1 ayat (qalqalah kubra
+          84:18) sehingga total 6.219 ayat / 114 surah; setiap markup
           direkonstruksi ke teks Arab aktif dan markup yang tidak cocok
           diabaikan. Ayat tanpa hukum yang didukung katalog tetap bersih;
           108:2 kini beranotasi Izhar Halqi dan 88:22 Ikhfa Syafawi.
@@ -424,12 +424,12 @@ TD-QF-029 | Markup tajwid korpus penuh mencakup 6.218 ayat unik (99,71%)
           ayat unik; seluruhnya lolos stripTags == arabic. Generator korpus
           penuh kini melaporkan 6.190 ayat bertag / 46 bersih; delapan ayat
           kurasi tidak dapat diturunkan otomatis sehingga katalog tetap
-          menjadi sumber final. Tajwid memuat 6.198 ayat lewat satu query
+          menjadi sumber final. Tajwid memuat 6.219 ayat lewat satu query
           massal (versesByIds, chunk 400). Sejak 2026-11-23 hasil filter +
           urut + indeks disimpan sebagai TajwidStudyData per repository;
           StudyScreen membagi satu repository ke Quran/Tajwid/General,
           sehingga buka ulang deck atau handoff tidak mengulang query dan
-          validasi 6.198 markup. Cache dapat diinvalidasi eksplisit; data
+          validasi 6.219 markup. Cache dapat diinvalidasi eksplisit; data
           tetap hilang saat StudyScreen/aplikasi ditutup.
           Katalog memakai id kanonik surah:ayah sehingga menambah batch tidak
           mengubah teks korpus maupun perilaku toggle/Mode Tes. Mekanisme
@@ -453,17 +453,19 @@ TD-QF-029 | Markup tajwid korpus penuh mencakup 6.218 ayat unik (99,71%)
           dilewati. Batch 9 (audit manual 38 ayat bersih) mengangkat 20 ayat:
           mad thabi'i pada akhir kata/alif maqsura dan waw jama'ah, satu Mad
           Badal maddah hamza (53:57), serta satu Qalqalah sughra sad bersukun
-          (77:13). Setiap markup lolos stripTags == arabic dan hanya memakai
-          hukum yang didukung katalog; 18 ayat sisanya tidak memiliki pola
-          12 hukum yang aman untuk dianotasi. Rincian hukum utama: Ghunnah
-          2.464, Mad Thabi'i 947,
-          Mad Munfasil 753, Ikhfa 508, Mad Badal 497, Idgham Bighunnah 459,
-          Qalqalah 314, Iqlab 129, Mad Lazim 105, Idgham Bilaghunnah 34,
-          Izhar Halqi 7, Ikhfa Syafawi 1. Setelah batch 9, 18 ayat tanpa pola
-          tetap bersih; sebagian besar hanya berisi maddah muttasil, akhir
-          ayat tanpa mad thabi'i, atau tanwin lintas ayat yang sengaja
-          ditolak. Langkah berikutnya: 18 ayat memerlukan keputusan kaidah
-          baru, bukan paksaan ke 12 hukum yang ada.
+          (77:13). Batch 10 (audit akhir 18 ayat bersih) hanya mengangkat
+          84:18 sebagai Qalqalah kubra pada qaf berharakat di akhir ayat;
+          17 ayat lain tetap bersih karena mad muttasil/layyin, alif wasl,
+          qalqalah bukan pada posisi waqf, atau akhir bukan huruf qalqalah.
+          Setiap markup lolos stripTags == arabic dan hanya memakai hukum
+          yang didukung katalog. Rincian hukum utama: Ghunnah 2.464, Mad
+          Thabi'i 947, Mad Munfasil 753, Ikhfa 508, Mad Badal 497, Idgham
+          Bighunnah 459, Qalqalah 315, Iqlab 129, Mad Lazim 105, Idgham
+          Bilaghunnah 34, Izhar Halqi 7, Ikhfa Syafawi 1. Setelah batch 10,
+          17 ayat tanpa pola tetap bersih; sebagian besar hanya berisi maddah
+          muttasil, akhir ayat tanpa mad thabi'i, atau tanwin lintas ayat yang
+          sengaja ditolak. Langkah berikutnya: 17 ayat memerlukan keputusan
+          kaidah baru, bukan paksaan ke 12 hukum yang ada.
           Sejak 2026-11-24 sesi Quran memakai
           TajwidCatalog.verifiedLawsForVerse(id, arabic) untuk ringkasan satu
           baris pada ayat aktif: markup wajib lolos rekonstruksi persis,
@@ -477,25 +479,29 @@ TD-QF-029 | Markup tajwid korpus penuh mencakup 6.218 ayat unik (99,71%)
           dengan markup, bukan daftar manual yang bisa basi.
           Audit 2026-11-23: browse index Tajwid (TajwidBrowseIndex) dibangun
           sekali per pemuatan flow, mengelompokkan item per juz/surah sehingga
-          getter scope/laws/lawItems tidak lagi memindai 6.198 item pada tiap
+          getter scope/laws/lawItems tidak lagi memindai 6.219 item pada tiap
           rebuild. Urutan surah mengikuti kemunculan katalog agar pilihan awal
           tetap Al-Fatihah pada Juz 1. Deep-link item lemah Quran dan tombol
           lintas-deck Quran↔Tajwid hanya membuka satu ayat; pengguna tetap
           dapat memilih rentang/juz lain setelahnya. Indeks tidak dibagi
           antar-mount flow, jadi biaya build tetap ada saat layar dibuka.
 
-TD-QF-030 | Penanda hafalan per ayat (quran_memorization) dan catatan singkat
-          per ayat (quran_verse_notes) bersifat lokal serta dibuat aditif saat
+TD-QF-030 | Penanda hafalan per ayat (quran_memorization), catatan singkat
+          per ayat (quran_verse_notes), dan penanda ayat penting/fokus
+          (quran_focus_verses) bersifat lokal serta dibuat aditif saat
           pertama dipakai, tanpa kolom di skema V001 dan tanpa migrasi versi.
-          Keduanya tidak memakai foreign key ke quran_ayahs agar korpus
+          Ketiganya tidak memakai foreign key ke quran_ayahs agar korpus
           sampel/uji tetap dapat menyimpan status. Backup & Restore format 2
-          menyertakan kedua tabel sebagai optional list; file validasi
+          menyertakan ketiga tabel sebagai optional list; file validasi
           menolak status di luar 0..2 atau catatan kosong/terlalu panjang.
+          Penanda fokus dapat difilter pada surah/rentang aktif dan dipakai
+          aksi cepat “Murojaah N ayat penting”; filter review otomatis mati
+          agar sesi fokus tidak kosong.
           Backup lama yang belum memuat kunci tersebut tidak menghapus data
           lokal (bagian itu dipertahankan), sedangkan backup yang memuatnya
           mengganti isi secara atomik.
-          Status : CLOSED untuk penanda + catatan lokal (2026-11-22); sisa
-          PARTIAL untuk sinkronisasi/filter lintas surah.
+          Status : CLOSED untuk penanda + catatan + fokus lokal (2026-11-24);
+          sisa PARTIAL untuk sinkronisasi/filter fokus lintas surah.
           Catatan: hanya dua status (Hafal / Perlu diulang) yang diturunkan
           dari evaluasi 1/2/3. Import/Export kartu belum memuat data hafalan
           (hanya Backup & Restore). Belum ada filter lintas surah, pengingat
@@ -758,6 +764,19 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           tersembunyi saat Mode Hafalan menutup ayat. 11 test
                           baru (6 unit + 3 widget + 2 E2E); snapshot 13.670
                           kode / 13.977 baris / 459.744 byte, 26/26 verbatim.
+                          0 audio berlisensi (TD-QF-025 PARTIAL); TD-QF-005
+                          tetap ditunda.
+  - Audit akhir 18     : flutter analyze = exit 0, no issues; flutter test =
+     ayat + fokus Quran   532/532 pass (3m46s, concurrency=4); hanya 84:18
+                          diangkat sebagai qalqalah kubra, 17 ayat tetap
+                          bersih; katalog 6.219/6.236 (99,73%), Qalqalah 315,
+                          0 stripTags mismatch. Penanda quran_focus_verses
+                          aditif tanpa migrasi, toggle di kartu sesi, filter
+                          fokus + aksi cepat surah aktif, dan ikut Backup.
+                          4 test baru (unit store, markup, widget, E2E) +
+                          perluasan backup; test kuis Tajwid lama diperkuat
+                          tanpa melemahkan assertion. Snapshot 13.819 kode /
+                          14.135 baris / 465.816 byte, 26/26 verbatim.
                           0 audio berlisensi (TD-QF-025 PARTIAL); TD-QF-005
                           tetap ditunda.
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter

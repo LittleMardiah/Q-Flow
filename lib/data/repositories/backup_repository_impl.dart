@@ -13,6 +13,7 @@ class BackupRestoreResult {
   final int studyDecks;
   final int memoryMarks;
   final int verseNotes;
+  final int focusVerses;
   final DateTime restoredAt;
 
   const BackupRestoreResult({
@@ -24,6 +25,7 @@ class BackupRestoreResult {
     required this.restoredAt,
     this.memoryMarks = 0,
     this.verseNotes = 0,
+    this.focusVerses = 0,
   });
 }
 
@@ -61,6 +63,7 @@ class BackupRepositoryImpl {
     'study_decks',
     'quran_memorization',
     'quran_verse_notes',
+    'quran_focus_verses',
   ];
 
   final Database _db;
@@ -101,6 +104,7 @@ class BackupRepositoryImpl {
     // lama tidak diam-diam menghapus penanda/catatan pengguna.
     final bool replaceMemory = data.containsKey('quran_memorization');
     final bool replaceNotes = data.containsKey('quran_verse_notes');
+    final bool replaceFocus = data.containsKey('quran_focus_verses');
 
     final List<Map<String, dynamic>> users = _rows(data, 'users');
     final List<Map<String, dynamic>> settings = _rows(data, 'settings');
@@ -120,9 +124,13 @@ class BackupRepositoryImpl {
       data,
       'quran_verse_notes',
     );
+    final List<Map<String, dynamic>> focusVerses = _rows(
+      data,
+      'quran_focus_verses',
+    );
 
     _validateRows(users, settings, decks, cards, reviews, sessions, studyDecks);
-    _validateMemoryRows(memoryMarks, verseNotes);
+    _validateMemoryRows(memoryMarks, verseNotes, focusVerses);
 
     final DateTime now = DateTime.now();
     await _db.transaction((Transaction txn) async {
@@ -139,6 +147,7 @@ class BackupRepositoryImpl {
         'users',
         if (replaceMemory) 'quran_memorization',
         if (replaceNotes) 'quran_verse_notes',
+        if (replaceFocus) 'quran_focus_verses',
       ]) {
         await txn.delete(table);
       }
@@ -159,6 +168,9 @@ class BackupRepositoryImpl {
       if (replaceNotes) {
         await _insertAll(txn, 'quran_verse_notes', verseNotes);
       }
+      if (replaceFocus) {
+        await _insertAll(txn, 'quran_focus_verses', focusVerses);
+      }
     });
 
     return BackupRestoreResult(
@@ -169,6 +181,7 @@ class BackupRepositoryImpl {
       studyDecks: studyDecks.length,
       memoryMarks: memoryMarks.length,
       verseNotes: verseNotes.length,
+      focusVerses: focusVerses.length,
       restoredAt: now,
     );
   }
@@ -359,6 +372,7 @@ class BackupRepositoryImpl {
   void _validateMemoryRows(
     List<Map<String, dynamic>> marks,
     List<Map<String, dynamic>> notes,
+    List<Map<String, dynamic>> focusVerses,
   ) {
     _requireUniqueIds(marks, 'verse_id', 'quran_memorization');
     for (final Map<String, dynamic> row in marks) {
@@ -388,6 +402,16 @@ class BackupRepositoryImpl {
       if ((row['updated_at_unix'] as num?) == null) {
         throw const BackupValidationException(
           'Waktu catatan ayat tidak valid.',
+        );
+      }
+    }
+
+    _requireUniqueIds(focusVerses, 'verse_id', 'quran_focus_verses');
+    for (final Map<String, dynamic> row in focusVerses) {
+      _requireString(row, 'verse_id', 'quran_focus_verses');
+      if ((row['updated_at_unix'] as num?) == null) {
+        throw const BackupValidationException(
+          'Waktu penanda ayat penting tidak valid.',
         );
       }
     }

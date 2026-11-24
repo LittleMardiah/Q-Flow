@@ -65,16 +65,18 @@ class QuranMemorySummary {
   final int memorized;
   final int needsReview;
   final int notes;
+  final int focused;
 
   const QuranMemorySummary({
     this.memorized = 0,
     this.needsReview = 0,
     this.notes = 0,
+    this.focused = 0,
   });
 
   int get marked => memorized + needsReview;
 
-  bool get isEmpty => marked == 0 && notes == 0;
+  bool get isEmpty => marked == 0 && notes == 0 && focused == 0;
 }
 
 /// Penyimpanan status hafalan dan catatan singkat ayat di SQLite lokal.
@@ -87,6 +89,7 @@ class QuranMemorySummary {
 class QuranMemorizationStore {
   static const String tableName = 'quran_memorization';
   static const String notesTableName = 'quran_verse_notes';
+  static const String focusTableName = 'quran_focus_verses';
 
   /// Batas panjang catatan yang disarankan untuk UI; backup menerima lebih
   /// panjang selama masih wajar (lihat validasi backup).
@@ -114,6 +117,12 @@ class QuranMemorizationStore {
       CREATE TABLE IF NOT EXISTS $notesTableName (
         verse_id TEXT PRIMARY KEY,
         note TEXT NOT NULL,
+        updated_at_unix INTEGER NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $focusTableName (
+        verse_id TEXT PRIMARY KEY,
         updated_at_unix INTEGER NOT NULL
       )
     ''');
@@ -267,6 +276,60 @@ class QuranMemorizationStore {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  /// Kumpulan id ayat yang ditandai penting pada perangkat ini.
+  Future<Set<String>> focusVerseIds(Iterable<String> verseIds) async {
+    final Database? db = _db;
+    if (db == null) {
+      return <String>{};
+    }
+    final List<String> ids = verseIds.toSet().toList(growable: false);
+    if (ids.isEmpty) {
+      return <String>{};
+    }
+    await ensureSchema();
+    final Set<String> result = <String>{};
+    for (final List<String> chunk in _chunks(ids)) {
+      final String placeholders = List<String>.filled(
+        chunk.length,
+        '?',
+      ).join(',');
+      final List<Map<String, Object?>> rows = await db.query(
+        focusTableName,
+        columns: const <String>['verse_id'],
+        where: 'verse_id IN ($placeholders)',
+        whereArgs: chunk,
+      );
+      for (final Map<String, Object?> row in rows) {
+        final String id = row['verse_id'] as String? ?? '';
+        if (id.isNotEmpty) {
+          result.add(id);
+        }
+      }
+    }
+    return result;
+  }
+
+  /// Menambah/menghapus penanda penting untuk satu ayat.
+  Future<void> setFocused(String verseId, bool focused) async {
+    final Database? db = _db;
+    if (db == null) {
+      return;
+    }
+    await ensureSchema();
+    if (!focused) {
+      await db.delete(
+        focusTableName,
+        where: 'verse_id = ?',
+        whereArgs: <Object?>[verseId],
+      );
+      return;
+    }
+    await db.insert(focusTableName, <String, Object?>{
+      'verse_id': verseId,
+      'updated_at_unix': _nowUnix(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
   /// Penanda terbaru untuk melanjutkan sesi. Null bila belum ada penanda.
   Future<QuranMemoryMark?> latestMark() async {
     final Database? db = _db;
@@ -324,10 +387,16 @@ class QuranMemorizationStore {
           await db.rawQuery('SELECT COUNT(*) FROM $notesTableName'),
         ) ??
         0;
+    final int focused =
+        Sqflite.firstIntValue(
+          await db.rawQuery('SELECT COUNT(*) FROM $focusTableName'),
+        ) ??
+        0;
     return QuranMemorySummary(
       memorized: memorized,
       needsReview: needsReview,
       notes: notes,
+      focused: focused,
     );
   }
 

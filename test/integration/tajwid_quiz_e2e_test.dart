@@ -77,6 +77,8 @@ void main() {
       find.byKey(const ValueKey<String>('tajwid-quiz-feedback')),
     );
     expect(find.text('Belum tepat — ${first.law}'), findsOneWidget);
+    // Feedback tampil sebelum penulisan sesi selesai; beri waktu penyimpanan.
+    await wait(tester, 400);
 
     final List<Map<String, Object?>> rows = await realAsync(
       tester,
@@ -90,7 +92,15 @@ void main() {
     expect(rows.single['content_key'], 'tajwid:${first.verseId}');
     expect(rows.single['score'], 1);
 
-    await tester.tap(find.byTooltip('Kembali'));
+    // Layar kuis memakai ListView; setelah scroll ke opsi, header bisa keluar
+    // dari viewport. Gulir kembali sebelum menekan tombol kembali.
+    final Finder back = find.byTooltip('Kembali');
+    await tester.scrollUntilVisible(
+      back,
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(back);
     await waitFor(tester, find.text('Pilih Juz'));
     await tester.tap(find.byTooltip('Kembali'));
     await waitFor(tester, find.text('Mau latihan apa sekarang?'));

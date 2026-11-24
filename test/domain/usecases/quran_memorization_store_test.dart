@@ -32,6 +32,28 @@ void main() {
       hasLength(1),
       reason: 'tabel aditif dibuat saat pertama dipakai',
     );
+    final List<Map<String, Object?>> focusTables = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+      <Object?>[QuranMemorizationStore.focusTableName],
+    );
+    expect(focusTables, hasLength(1));
+  });
+
+  test('focus flags are additive, scoped, and included in summary', () async {
+    await store.setFocused('1:1', true);
+    await store.setFocused('1:2', true);
+    await store.setFocused('1:1', true);
+
+    expect(await store.focusVerseIds(<String>['1:1', '1:2', '1:3']), <String>{
+      '1:1',
+      '1:2',
+    });
+    expect((await store.summary()).focused, 2);
+    expect((await store.summary()).isEmpty, isFalse);
+
+    await store.setFocused('1:1', false);
+    expect(await store.focusVerseIds(<String>['1:1', '1:2']), <String>{'1:2'});
+    expect((await store.summary()).focused, 1);
   });
 
   test('status roundtrips per verse and does not leak to others', () async {
@@ -143,8 +165,10 @@ void main() {
       expect(offline.isAvailable, isFalse);
       await offline.setStatus('1:1', QuranMemoryStatus.memorized);
       await offline.setNote('1:1', 'x');
+      await offline.setFocused('1:1', true);
       expect(await offline.statusesFor(<String>['1:1']), isEmpty);
       expect(await offline.notesFor(<String>['1:1']), isEmpty);
+      expect(await offline.focusVerseIds(<String>['1:1']), isEmpty);
       expect(await offline.countNeedingReview(<String>['1:1']), 0);
       expect(await offline.latestMark(), isNull);
       expect((await offline.summary()).isEmpty, isTrue);

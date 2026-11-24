@@ -309,7 +309,8 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                       '${_restored!.reviews} review · '
                       '${_restored!.studySessions} sesi Study · '
                       '${_restored!.memoryMarks} penanda hafalan · '
-                      '${_restored!.verseNotes} catatan ayat.',
+                      '${_restored!.verseNotes} catatan ayat · '
+                      '${_restored!.focusVerses} ayat penting.',
                       style: TextStyle(
                         fontSize: 12,
                         color: scheme.onPrimaryContainer,

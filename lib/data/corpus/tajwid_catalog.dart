@@ -7,6 +7,7 @@ import 'tajwid_generated_batch_6.dart';
 import 'tajwid_generated_batch_7.dart';
 import 'tajwid_generated_batch_8.dart';
 import 'tajwid_generated_batch_9.dart';
+import 'tajwid_generated_batch_10.dart';
 
 /// Anotasi tajwid terkurasi untuk sebagian ayat korpus penuh.
 ///
@@ -24,9 +25,10 @@ import 'tajwid_generated_batch_9.dart';
 /// (36:54-87:10), batch audit 18 ayat (12 mad fatha + alef superscript,
 /// 6 izhar halqi, 1 ikhfa syafawi), batch jembatan tanwin-alif 4 ayat, dan
 /// batch audit manual 20 ayat (mad akhir kata, mad badal maddah hamza, serta
-/// qalqalah sughra sad bersukun). Total 6.218 ayat / 114 surah. Sisanya 18
-/// ayat tidak memuat pola 12 hukum yang dapat dianotasi tanpa ambiguitas.
-/// Ini bukan klaim anotasi seluruh 6.236 ayat.
+/// qalqalah sughra sad bersukun), serta batch audit akhir 1 ayat (qalqalah
+/// kubra pada qaf akhir 84:18). Total 6.219 ayat / 114 surah. Sisanya 17 ayat
+/// tidak memuat pola 12 hukum yang dapat dianotasi tanpa ambiguitas. Ini bukan
+/// klaim anotasi seluruh 6.236 ayat.
 class TajwidCatalog {
   TajwidCatalog._();
 
@@ -1898,6 +1900,14 @@ class TajwidCatalog {
         'Anotasi audit manual 38 ayat bersih (${entry.value}). '
         'Tinjau ulang sebelum rilis.',
       ),
+    for (final MapEntry<String, String> entry
+        in tajwidGeneratedBatch10PrimaryLaw.entries)
+      _lesson(
+        entry.key,
+        entry.value,
+        'Anotasi audit akhir ayat bersih (${entry.value}). '
+        'Tinjau ulang sebelum rilis.',
+      ),
   ];
 
   static const Map<String, String> _lawByTag = <String, String>{
@@ -1924,6 +1934,7 @@ class TajwidCatalog {
     ...tajwidGeneratedBatch7Markups,
     ...tajwidGeneratedBatch8Markups,
     ...tajwidGeneratedBatch9Markups,
+    ...tajwidGeneratedBatch10Markups,
   };
 
   /// Semua hukum yang muncul pada satu ayat, bukan hanya hukum utama.

@@ -205,6 +205,7 @@ void main() {
       await store.setStatus('1:1', QuranMemoryStatus.memorized);
       await store.setStatus('1:2', QuranMemoryStatus.needsReview);
       await store.setNote('1:1', 'perlu latihan mad');
+      await store.setFocused('1:2', true);
 
       final String json = await backup.exportBackupJson();
       final Map<String, dynamic> data =
@@ -212,13 +213,16 @@ void main() {
               as Map<String, dynamic>;
       expect(data['quran_memorization'], hasLength(2));
       expect(data['quran_verse_notes'], hasLength(1));
+      expect(data['quran_focus_verses'], hasLength(1));
 
       await store.setStatus('1:1', QuranMemoryStatus.needsReview);
       await store.setNote('1:1', 'catatan berubah');
+      await store.setFocused('1:2', false);
 
       final BackupRestoreResult result = await backup.restoreFromJson(json);
       expect(result.memoryMarks, 2);
       expect(result.verseNotes, 1);
+      expect(result.focusVerses, 1);
       expect(await store.statusesFor(<String>['1:1', '1:2']), <String, Object>{
         '1:1': QuranMemoryStatus.memorized,
         '1:2': QuranMemoryStatus.needsReview,
@@ -226,6 +230,7 @@ void main() {
       expect(await store.notesFor(<String>['1:1']), <String, String>{
         '1:1': 'perlu latihan mad',
       });
+      expect(await store.focusVerseIds(<String>['1:2']), <String>{'1:2'});
     },
   );
 
@@ -233,12 +238,14 @@ void main() {
     final QuranMemorizationStore store = QuranMemorizationStore(db);
     await store.setStatus('1:1', QuranMemoryStatus.memorized);
     await store.setNote('1:1', 'jangan hilang');
+    await store.setFocused('1:1', true);
     final String json = await backup.exportBackupJson();
     final Map<String, dynamic> payload =
         jsonDecode(json) as Map<String, dynamic>;
     final Map<String, dynamic> data = payload['data'] as Map<String, dynamic>;
     data.remove('quran_memorization');
     data.remove('quran_verse_notes');
+    data.remove('quran_focus_verses');
 
     await backup.restoreFromJson(jsonEncode(payload));
 
@@ -248,6 +255,7 @@ void main() {
     expect(await store.notesFor(<String>['1:1']), <String, String>{
       '1:1': 'jangan hilang',
     });
+    expect(await store.focusVerseIds(<String>['1:1']), <String>{'1:1'});
   });
 
   test(

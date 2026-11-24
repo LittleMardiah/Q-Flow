@@ -3,7 +3,7 @@ import 'tajwid_browse_index.dart';
 
 /// Data Deck Tajwid yang sudah difilter, diurutkan, dan diindeks.
 ///
-/// Pembentukan data ini membaca 6.218 anotasi dan seluruh baris ayat terkait,
+/// Pembentukan data ini membaca 6.219 anotasi dan seluruh baris ayat terkait,
 /// lalu memvalidasi markup. Karena hasilnya tidak bergantung pada state layar,
 /// repository dapat menyimpannya selama sesi Study agar perpindahan
 /// Quran <-> Tajwid atau buka-tutup deck tidak mengulang pekerjaan tersebut.
