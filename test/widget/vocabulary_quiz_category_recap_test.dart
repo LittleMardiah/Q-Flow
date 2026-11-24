@@ -89,6 +89,12 @@ void main() {
       );
     }
     expect(find.text('Semua kategori pada sesi ini benar.'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('vocab-retry-weak-category')),
+      findsNothing,
+      reason:
+          'aksi fokus hanya tersedia saat ada kategori yang perlu diperkuat',
+    );
 
     // Rekap tidak menggantikan ulang latihan dan daftar kata salah.
     await tester.scrollUntilVisible(
@@ -141,6 +147,11 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Kata yang salah (1)'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(ValueKey<String>('quiz-retry-missed')),
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.byKey(ValueKey<String>('quiz-retry-missed')), findsOneWidget);
   });
 }

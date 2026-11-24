@@ -1971,6 +1971,55 @@ class TajwidCatalog {
     return _lawsByVerse[verseId] ?? const <String>[];
   }
 
+  /// Jumlah segmen tiap hukum pada markup yang sudah lolos validasi teks.
+  ///
+  /// [primaryLaw] mengikuti hukum utama item katalog agar tag `mad` pada
+  /// contoh Mad Lazim tidak dilaporkan sebagai Mad Thabi'i. Hukum utama
+  /// ditempatkan lebih dulu, sisanya mengikuti urutan kemunculan tag.
+  static List<TajwidLawCount> lawCountsForMarkup({
+    required String markup,
+    required String arabic,
+    String? primaryLaw,
+  }) {
+    if (!QuranVerse.isValidTajwidMarkup(markup, arabic)) {
+      return const <TajwidLawCount>[];
+    }
+    final RegExp tags = RegExp(
+      r'\[(mad_badal|mad_munfasil|mad|ghunnah|ikhfa|izhar_halqi|ikhfa_syafawi|qalqalah|idgham|idgham_bighunnah|iqlab)\]',
+    );
+    final Map<String, int> counts = <String, int>{};
+    for (final RegExpMatch match in tags.allMatches(markup)) {
+      String? law = _lawByTag[match.group(1)];
+      if (law == null) {
+        continue;
+      }
+      if (law == 'Mad Thabi’i' && primaryLaw == 'Mad Lazim') {
+        law = 'Mad Lazim';
+      }
+      counts[law] = (counts[law] ?? 0) + 1;
+    }
+    final List<String> order = counts.keys.toList(growable: true);
+    if (primaryLaw != null && order.remove(primaryLaw)) {
+      order.insert(0, primaryLaw);
+    }
+    return List<TajwidLawCount>.unmodifiable(<TajwidLawCount>[
+      for (final String law in order)
+        TajwidLawCount(law: law, segments: counts[law]!),
+    ]);
+  }
+
+  static List<TajwidLawCount> lawCountsForVerse(
+    String verseId,
+    String arabic, {
+    String? primaryLaw,
+  }) {
+    return lawCountsForMarkup(
+      markup: markupFor(verseId, arabic),
+      arabic: arabic,
+      primaryLaw: primaryLaw,
+    );
+  }
+
   /// Hukum yang aman ditampilkan untuk teks Arab aktif. Markup harus lolos
   /// rekonstruksi persis terlebih dahulu; dengan begitu ringkasan tidak pernah
   /// memakai anotasi yang sudah bergeser dari korpus.

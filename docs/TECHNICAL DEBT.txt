@@ -593,6 +593,31 @@ TD-QF-034 | Navigasi cepat antar-ayat berhukum Tajwid dan rekap kategori
           Catatan: 17 ayat Tajwid bersih tetap menunggu keputusan kaidah; klaim
           perangkat T3 tetap ditunda bersama TD-QF-005.
 
+TD-QF-035 | Latihan ulang kategori terlemah Vocabulary dan ringkasan semua
+          hukum terdeteksi pada kartu ayat Tajwid ditambahkan pada 2026-11-24.
+          Layar hasil kuis menampilkan aksi “Latih ulang kategori <X>”
+          (vocab-retry-weak-category) bila rekap masih memiliki kategori
+          lemah; sumber kata tetap QFlowCorpus.vocabulary 200 entri, target
+          dibatasi kategori terlemah, mode aktif dipertahankan, dan builder
+          tetap membatasi maksimal 8 soal. Seed stabil dari nama kategori
+          membuat sesi fokus deterministik; jawaban tetap memakai jalur
+          penyimpanan study_sessions kind 'vocabulary' yang sama. Hanya satu
+          kategori terlemah yang ditawarkan (bukan pilihan multi-kategori),
+          rekap berbasis sesi berjalan (bukan tren lintas sesi), dan mode akar
+          melewatkan kata tanpa akar. Kartu ayat Tajwid merangkum seluruh hukum
+          yang memiliki segmen pada markup tervalidasi lewat
+          TajwidCatalog.lawCountsForVerse/lawCountsForMarkup, menampilkan
+          “<hukum> · N segmen” dan menempatkan hukum utama lebih dulu. Tag mad
+          generik pada pelajaran Mad Lazim diatribusikan ke Mad Lazim; markup
+          yang tidak lagi merekonstruksi teks Arab ditolak. Ringkasan tampil
+          dengan atau tanpa filter hukum, tetapi disembunyikan bersama warna
+          saat Mode Tes aktif. Korpus sampel memakai fallback markup ayat.
+          Status : CLOSED untuk cakupan retry fokus + ringkasan segmen
+          (2026-11-24).
+          Catatan: jumlah segmen mengikuti anotasi katalog, bukan audit kaidah
+          baru; 17 ayat Tajwid bersih dan klaim perangkat T3 tetap ditunda
+          bersama TD-QF-005.
+
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
 ==============================================================================
@@ -922,7 +947,7 @@ CHECKLIST RINGKAS UJI T3 (TD-QF-005) — BELUM DIJALANKAN
 ==============================================================================
   Prasyarat: build release WSL, perangkat T3 (Redmi 9 / setara), adb terhubung,
   data app direset hanya bila skenario fresh-install diperlukan.
-  1. Baseline: flutter analyze + flutter test (588/588) + benchmark host;
+  1. Baseline: flutter analyze + flutter test (600/600) + benchmark host;
      catat commit/versi Flutter. Angka host bukan angka perangkat.
   2. Install release, ukur cold start 3x (target <3 s), onboarding tanpa
      crash/ANR; cek log tier + PRAGMA integrity_check.

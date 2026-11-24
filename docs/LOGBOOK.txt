@@ -7283,3 +7283,112 @@ NAVIGASI AYAT HUKUM TAJWID + REKAP KATEGORI KUIS VOCABULARY — 2026-11-24
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+LATIH ULANG KATEGORI TERLEMAH + RINGKASAN SEGMEN HUKUM TAJWID — 2026-11-24
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Kartu “Rekap per kategori” pada hasil kuis Vocabulary kini memuat
+          aksi “Latih ulang kategori <X>” (vocab-retry-weak-category) bila ada
+          kategori dengan jawaban salah. Kategori diambil dari urutan
+          VocabularyQuizCategorySummary.weakest, sehingga aksi menargetkan
+          kategori terlemah yang sama dengan sorotan “Perlu diperkuat”.
+        - Target sesi fokus berasal dari QFlowCorpus.vocabulary kategori
+          tersebut (snapshot 200 entri), mode kuis aktif dipertahankan, dan
+          VocabularyQuizSession.build tetap membatasi maksimal 8 soal. Pada
+          mode Akar kata, kata tanpa akar dilewati; bila tidak ada target yang
+          dapat dipakai, tombol tidak ditampilkan.
+        - Seed sesi fokus diturunkan secara stabil dari nama kategori
+          (VocabularyWeakCategoryFocus.stableSeed), sehingga pengulangan pada
+          kategori yang sama menghasilkan urutan soal/opsi deterministik.
+          Setiap jawaban tetap disimpan lewat jalur yang sudah ada sebagai
+          study_sessions kind 'vocabulary', termasuk skor 3/1.
+        - Helper murni baru lib/domain/usecases/vocabulary_weak_category_quiz.dart
+          memisahkan pemilihan kategori, penyaringan target, dan seed dari UI.
+        - Kartu ayat Tajwid kini menampilkan “Hukum terdeteksi pada ayat ini”
+          (tajwid-law-counts-title) dengan chip per hukum berlabel
+          “<hukum> · N segmen” (tajwid-law-count-<hukum>). Ringkasan tampil
+          baik saat filter hukum aktif maupun tidak, dan menampilkan seluruh
+          hukum yang memiliki segmen pada markup tervalidasi, bukan hanya
+          hukum utama/aktif.
+        - Helper katalog baru TajwidCatalog.lawCountsForMarkup dan
+          lawCountsForVerse memvalidasi markup terhadap teks Arab, menghitung
+          kemunculan tag per hukum, menempatkan hukum utama lebih dulu, dan
+          mengatribusikan tag mad generik pada pelajaran Mad Lazim ke Mad
+          Lazim (bukan Mad Thabi’i). Model TajwidLawCount ditambahkan di
+          domain entity.
+        - UI memakai kunci kanonik audio ayat untuk katalog penuh dan fallback
+          markup QuranVerse untuk korpus sampel. Saat Mode Tes aktif, ringkasan
+          segmen tidak dihitung/ditampilkan agar tidak membocorkan jawaban;
+          warna dan penjelasan tetap tersembunyi seperti sebelumnya.
+
+2. BATAS YANG DIJAGA
+------------------------------------------------------------------------------
+        - TD-QF-005 tetap OPEN — GATE RELEASE dan ditunda ke tahap paling
+          akhir; tidak ada klaim uji perangkat fisik atau performa T3.
+        - Mode Tes Tajwid, kuis identifikasi hukum, handoff Quran<->Tajwid,
+          filter/navigasi hukum, progres sesi, murojaah fokus/global, dan
+          penghentian audio saat TickerMode nonaktif tidak diubah.
+        - Tidak ada test lama yang dihapus atau di-skip. Total suite naik dari
+          588 menjadi 600; satu test rekap lama hanya ditambah gulir eksplisit
+          dan assertion bahwa aksi fokus tidak muncul saat semua kategori benar.
+
+3. TEST BARU (+12, TOTAL 600)
+------------------------------------------------------------------------------
+        - vocabulary_weak_category_quiz_test.dart unit (+4): kategori terlemah,
+          determinisme seed/maksimal 8, tidak ada kategori lemah, target tidak
+          tersedia, dan filter akar.
+        - tajwid_law_counts_test.dart unit (+4): hitungan segmen single-law,
+          daftar multi-law dengan hukum utama lebih dulu, atribusi Mad Lazim,
+          dan markup tidak valid.
+        - vocabulary_weak_category_quiz_test.dart widget (+1): sesi normal
+          menghasilkan aksi fokus, tombol memulai kuis kategori terlemah,
+          jumlah soal <=8, dan rekap sesi fokus hanya berisi satu kategori.
+        - tajwid_law_counts_test.dart widget (+1): kartu ayat menampilkan
+          Mad Thabi’i 2 segmen tanpa filter, lalu Ikhfa/Ghunnah/Qalqalah saat
+          filter Ikhfa, dan menyembunyikan semuanya di Mode Tes.
+        - vocabulary_weak_category_retry_e2e_test.dart (+1): aksi fokus dari
+          hub Study menyimpan 8 + N jawaban sebagai study_sessions vocabulary.
+        - tajwid_law_counts_e2e_test.dart (+1): ringkasan segmen tampil dari
+          hub Study pada ayat berfilter dan hilang saat Mode Tes dinyalakan.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (463,8 detik).
+        - flutter test --no-pub --concurrency=4: 600/600 pass, exit 0
+          (6m29s pada percobaan final).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          212 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          14.724 baris kode, 15.103 baris snapshot, 503.650 byte;
+          26/26 blok terverifikasi verbatim.
+        - Status TD: TD-QF-035 CLOSED untuk cakupan fitur; TD-QF-034 CLOSED;
+          TD-QF-029 PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih);
+          TD-QF-025 PARTIAL (0 audio berlisensi); TD-QF-005 tetap OPEN dan
+          ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Aksi fokus hanya menawarkan satu kategori terlemah. Bila beberapa
+          kategori sama-sama lemah, pengguna harus mengulang sesi untuk
+          berpindah fokus; belum ada pilihan multi-kategori atau penggabungan
+          kata dari beberapa kategori.
+        - Sesi fokus tetap memakai mode yang sedang aktif. Pada mode Akar kata,
+          kategori yang seluruh katanya tidak memiliki akar tidak menghasilkan
+          tombol. Seed deterministik berarti pengulangan kategori yang sama
+          memakai set/urutan soal yang sama, bukan variasi acak baru.
+        - Rekap dan aksi fokus hanya memakai jawaban sesi berjalan di memori;
+          tidak ada riwayat lintas sesi, prioritas kategori all-time, atau
+          penyimpanan preferensi fokus.
+        - Jumlah segmen adalah jumlah potongan ber-tag pada markup katalog yang
+          lolos rekonstruksi teks, bukan audit menyeluruh setiap kemunculan
+          hukum di luar anotasi. Hukum diurutkan dengan hukum utama lebih dulu,
+          lalu urutan kemunculan tag; chip tidak menambah navigasi per hukum.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

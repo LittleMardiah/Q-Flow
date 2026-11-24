@@ -10,6 +10,7 @@ import '../../../domain/services/vocabulary_quiz.dart';
 import '../../../domain/usecases/vocabulary_deck_filter.dart';
 import '../../../domain/usecases/vocabulary_quiz_category_summary.dart';
 import '../../../domain/usecases/vocabulary_quiz_hint.dart';
+import '../../../domain/usecases/vocabulary_weak_category_quiz.dart';
 import '../../widgets/study_flow_header.dart';
 
 class VocabularyStudyFlow extends StatefulWidget {
@@ -120,7 +121,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     });
   }
 
-  void _startQuiz(List<VocabularyItem> targets) {
+  void _startQuiz(List<VocabularyItem> targets, {int? seed}) {
     if (targets.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -135,6 +136,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           targets: targets,
           pool: QFlowCorpus.vocabulary,
           mode: _mode,
+          seed: seed,
         );
         _feedback = null;
         _saving = false;
@@ -711,6 +713,12 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         : ((session.correctCount / session.total) * 100).round();
     final VocabularyQuizCategorySummary recap =
         VocabularyQuizCategorySummary.fromSession(session);
+    final VocabularyWeakCategoryFocus? weakFocus =
+        VocabularyWeakCategoryFocus.from(
+          summary: recap,
+          pool: QFlowCorpus.vocabulary,
+          mode: session.mode,
+        );
     return ListView(
       controller: _quizScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -814,6 +822,23 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
+                  if (weakFocus != null) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton.tonalIcon(
+                        key: const ValueKey<String>(
+                          'vocab-retry-weak-category',
+                        ),
+                        onPressed: () =>
+                            _startQuiz(weakFocus.targets, seed: weakFocus.seed),
+                        icon: const Icon(Icons.tune, size: 17),
+                        label: Text(
+                          'Latih ulang kategori ${weakFocus.category}',
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

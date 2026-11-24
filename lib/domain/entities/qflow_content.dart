@@ -27,6 +27,16 @@ class TajwidSegment {
   const TajwidSegment(this.text, this.rule);
 }
 
+/// Satu hukum yang terdeteksi pada ayat beserta jumlah segmen berwarnanya.
+class TajwidLawCount {
+  final String law;
+  final int segments;
+
+  const TajwidLawCount({required this.law, required this.segments});
+
+  String get label => '$law · $segments segmen';
+}
+
 class QuranVerse {
   final String id;
   final int juz;

@@ -3,7 +3,7 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-24, navigasi ayat hukum Tajwid + rekap kategori Vocabulary + lencana konteks Quran:
+Snapshot : 2026-11-24, latih ulang kategori Vocabulary + ringkasan hukum Tajwid + lencana konteks Quran:
            korpus 114 surah / 6.236 ayat / 30 juz,
            anotasi 6.219 ayat / 114 surah / 12 hukum (17 ayat bersih),
            200 kosakata pada 10 topik dengan akar kata, Mode Hafalan + catatan
@@ -31,7 +31,9 @@ Snapshot : 2026-11-24, navigasi ayat hukum Tajwid + rekap kategori Vocabulary + 
            penting + aksi murojaah cepat pada surah aktif dan seluruh korpus,
            toggle/intip terjemahan pada setup & sesi, navigasi ayat hukum
            Tajwid berikutnya/sebelumnya saat filter aktif, rekap benar/total
-           per kategori pada hasil kuis Vocabulary, lompat cepat ke ayat
+           per kategori pada hasil kuis Vocabulary + aksi latih ulang
+           kategori terlemah, ringkasan semua hukum terdeteksi + jumlah
+           segmen pada kartu ayat Tajwid, lompat cepat ke ayat
            fokus/perlu diulang berikutnya, ringkasan kata salah + ulang terarah
            pada Vocabulary, serta audio Qari
            yang berhenti saat tab nonaktif. Snapshot sumber verbatim, bukan
@@ -55,8 +57,8 @@ DAFTAR ISI (path + jumlah baris)
 11. lib/presentation/pages/study/general_search_flow.dart    682 baris
 12. lib/presentation/pages/study/quran_study_flow.dart       2497 baris
 13. lib/presentation/pages/study/study_screen.dart           734 baris
-14. lib/presentation/pages/study/tajwid_study_flow.dart      1357 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart  1351 baris
+14. lib/presentation/pages/study/tajwid_study_flow.dart      1417 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart  1376 baris
 16. lib/presentation/pages/tutorial_screen.dart              255 baris
 17. lib/presentation/pages/welcome_screen.dart               166 baris
 18. lib/presentation/theme/qflow_theme.dart                  257 baris
@@ -68,7 +70,7 @@ DAFTAR ISI (path + jumlah baris)
 24. lib/presentation/widgets/settings_tile.dart              41 baris
 25. lib/presentation/widgets/study_flow_header.dart          54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart 109 baris
-TOTAL: 26 file, 14639 baris kode; 15016 baris snapshot, 499892 byte.
+TOTAL: 26 file, 14724 baris kode; 15103 baris snapshot, 503650 byte.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -9868,7 +9870,7 @@ class _StudyCategoryCard extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/study/study_screen.dart =====
-===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (1357 baris) =====
+===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (1417 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -10133,6 +10135,24 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       return null;
     }
     return TajwidCatalog.summaryFor(law) ?? item.summary;
+  }
+
+  List<TajwidLawCount> _lawCountsFor(TajwidItem item, QuranVerse verse) {
+    final List<TajwidLawCount> canonical = TajwidCatalog.lawCountsForVerse(
+      verse.audioKey,
+      verse.arabic,
+      primaryLaw: item.law,
+    );
+    if (canonical.isNotEmpty) {
+      return canonical;
+    }
+    // Korpus sampel memakai id non-kanonik dan teks Arab versi ringkas;
+    // markup pada ayat itu tetap dapat diringkas setelah divalidasi.
+    return TajwidCatalog.lawCountsForMarkup(
+      markup: verse.tajwidMarkup,
+      arabic: verse.arabic,
+      primaryLaw: item.law,
+    );
   }
 
   String _noteFor(TajwidItem item) {
@@ -10692,6 +10712,10 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       index: _selectedIndex,
       total: _filterLaw == null ? 0 : navigationItems.length,
     );
+    final List<TajwidLawCount> lawCounts =
+        !_testMode && item != null && verse != null
+        ? _lawCountsFor(item, verse)
+        : const <TajwidLawCount>[];
 
     if (_quizStarted) {
       return _buildQuiz(scheme);
@@ -11009,6 +11033,44 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                         ),
                       ),
                     ],
+                    if (lawCounts.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 12),
+                      Text(
+                        'Hukum terdeteksi pada ayat ini',
+                        key: const ValueKey<String>('tajwid-law-counts-title'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        key: const ValueKey<String>('tajwid-law-counts'),
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: <Widget>[
+                          for (final TajwidLawCount count in lawCounts)
+                            Chip(
+                              key: ValueKey<String>(
+                                'tajwid-law-count-${count.law}',
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              backgroundColor:
+                                  count.law == (_activeLaw ?? item.law)
+                                  ? scheme.primaryContainer.withValues(
+                                      alpha: 0.55,
+                                    )
+                                  : scheme.surfaceContainerHighest.withValues(
+                                      alpha: 0.5,
+                                    ),
+                              label: Text(
+                                count.label,
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                   ] else ...<Widget>[
                     const SizedBox(height: 12),
                     Text(
@@ -11227,7 +11289,7 @@ class _TajwidLegend extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1351 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1376 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11240,6 +11302,7 @@ import '../../../domain/services/vocabulary_quiz.dart';
 import '../../../domain/usecases/vocabulary_deck_filter.dart';
 import '../../../domain/usecases/vocabulary_quiz_category_summary.dart';
 import '../../../domain/usecases/vocabulary_quiz_hint.dart';
+import '../../../domain/usecases/vocabulary_weak_category_quiz.dart';
 import '../../widgets/study_flow_header.dart';
 
 class VocabularyStudyFlow extends StatefulWidget {
@@ -11350,7 +11413,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     });
   }
 
-  void _startQuiz(List<VocabularyItem> targets) {
+  void _startQuiz(List<VocabularyItem> targets, {int? seed}) {
     if (targets.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -11365,6 +11428,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           targets: targets,
           pool: QFlowCorpus.vocabulary,
           mode: _mode,
+          seed: seed,
         );
         _feedback = null;
         _saving = false;
@@ -11941,6 +12005,12 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         : ((session.correctCount / session.total) * 100).round();
     final VocabularyQuizCategorySummary recap =
         VocabularyQuizCategorySummary.fromSession(session);
+    final VocabularyWeakCategoryFocus? weakFocus =
+        VocabularyWeakCategoryFocus.from(
+          summary: recap,
+          pool: QFlowCorpus.vocabulary,
+          mode: session.mode,
+        );
     return ListView(
       controller: _quizScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -12044,6 +12114,23 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
+                  if (weakFocus != null) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton.tonalIcon(
+                        key: const ValueKey<String>(
+                          'vocab-retry-weak-category',
+                        ),
+                        onPressed: () =>
+                            _startQuiz(weakFocus.targets, seed: weakFocus.seed),
+                        icon: const Icon(Icons.tune, size: 17),
+                        label: Text(
+                          'Latih ulang kategori ${weakFocus.category}',
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

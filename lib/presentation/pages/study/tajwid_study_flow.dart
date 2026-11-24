@@ -264,6 +264,24 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     return TajwidCatalog.summaryFor(law) ?? item.summary;
   }
 
+  List<TajwidLawCount> _lawCountsFor(TajwidItem item, QuranVerse verse) {
+    final List<TajwidLawCount> canonical = TajwidCatalog.lawCountsForVerse(
+      verse.audioKey,
+      verse.arabic,
+      primaryLaw: item.law,
+    );
+    if (canonical.isNotEmpty) {
+      return canonical;
+    }
+    // Korpus sampel memakai id non-kanonik dan teks Arab versi ringkas;
+    // markup pada ayat itu tetap dapat diringkas setelah divalidasi.
+    return TajwidCatalog.lawCountsForMarkup(
+      markup: verse.tajwidMarkup,
+      arabic: verse.arabic,
+      primaryLaw: item.law,
+    );
+  }
+
   String _noteFor(TajwidItem item) {
     final String? law = _activeLaw;
     if (!_byLaw || law == null || law == item.law) {
@@ -821,6 +839,10 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       index: _selectedIndex,
       total: _filterLaw == null ? 0 : navigationItems.length,
     );
+    final List<TajwidLawCount> lawCounts =
+        !_testMode && item != null && verse != null
+        ? _lawCountsFor(item, verse)
+        : const <TajwidLawCount>[];
 
     if (_quizStarted) {
       return _buildQuiz(scheme);
@@ -1136,6 +1158,44 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                             color: scheme.onSurfaceVariant,
                           ),
                         ),
+                      ),
+                    ],
+                    if (lawCounts.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 12),
+                      Text(
+                        'Hukum terdeteksi pada ayat ini',
+                        key: const ValueKey<String>('tajwid-law-counts-title'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        key: const ValueKey<String>('tajwid-law-counts'),
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: <Widget>[
+                          for (final TajwidLawCount count in lawCounts)
+                            Chip(
+                              key: ValueKey<String>(
+                                'tajwid-law-count-${count.law}',
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              backgroundColor:
+                                  count.law == (_activeLaw ?? item.law)
+                                  ? scheme.primaryContainer.withValues(
+                                      alpha: 0.55,
+                                    )
+                                  : scheme.surfaceContainerHighest.withValues(
+                                      alpha: 0.5,
+                                    ),
+                              label: Text(
+                                count.label,
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ] else ...<Widget>[
