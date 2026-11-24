@@ -6881,3 +6881,91 @@ LOMPAT PRIORITAS QURAN + RINGKASAN KATA SALAH VOCABULARY — 2026-11-24
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+FILTER HUKUM TAJWID + PROGRES SESI QURAN — 2026-11-24
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Deck Tajwid mendapat dropdown “Filter Hukum Tajwid” berisi 12 hukum
+          katalog. Filter berlaku pada Jalur A (ayat) dan Jalur B (hukum),
+          memakai lawsForVerse agar ayat multi-hukum tetap cocok dengan hukum
+          primer maupun sekunder.
+        - Di bawah filter tampil “N ayat cocok” (dan nama hukum aktif). Tombol
+          “Hapus filter” mengembalikan seluruh cakupan Juz/Surah. Setiap
+          perubahan filter, Juz, atau Surah menghentikan audio, mereset pilihan
+          ayat/hukum Jalur B, dan menjepit indeks agar tidak menunjuk hasil
+          lama. Filter kosong menampilkan empty state yang sudah ada, bukan
+          error.
+        - Filter tidak mengubah katalog, kuis identifikasi hukum, Mode Tes,
+          handoff Quran<->Tajwid, atau cache/indeks Tajwid. Kuis tetap memakai
+          seluruh item agar soal tidak menyempit diam-diam.
+        - Sesi Deck Quran kini menampilkan bar progres posisi di bawah header:
+          nilai “Ayat X / N” terhadap total ayat sesi. Indikator ini bukan
+          tingkat penguasaan, hanya posisi.
+        - Tombol “Kembali ke ayat pertama sesi” (ikon first_page) muncul hanya
+          saat index > 0. Aksi menghentikan audio Qari, mereset intipan Arab,
+          terjemahan, dan reveal recall, menyinkronkan catatan ke ayat 1, lalu
+          menggulir sesi ke atas. Skor/evaluasi yang sudah tersimpan tidak
+          dihapus.
+        - Logika filter dipisahkan ke lib/domain/usecases/tajwid_law_filter.dart
+          dan posisi sesi ke lib/domain/usecases/quran_session_position.dart
+          agar dapat diuji tanpa widget.
+
+2. BATAS YANG DIJAGA
+------------------------------------------------------------------------------
+        - TD-QF-005 tetap OPEN — GATE RELEASE dan ditunda ke tahap paling
+          akhir; tidak ada klaim uji perangkat fisik atau performa T3.
+        - Mode Tes Tajwid, kuis 4 opsi, stop audio saat TickerMode nonaktif,
+          prioritas fokus/ayat perlu diulang, ringkasan kata salah Vocabulary,
+          dan handoff Quran<->Tajwid tidak diubah alurnya.
+        - Tidak ada test lama yang dihapus, di-skip, atau assertion-nya
+          dilemahkan. Tiga test Tajwid lama disesuaikan agar menggulir ke
+          kontrol yang kini lebih rendah di viewport 800x600; kuis mendapat
+          PageStorageKey agar daftar soal baru tidak mewarisi offset deck.
+
+3. TEST BARU (+9, TOTAL 551)
+------------------------------------------------------------------------------
+        - tajwid_law_filter_test.dart (+3): filter kosong mempertahankan urutan;
+          hukum sekunder ikut cocok; filter tak dikenal menghasilkan list kosong.
+        - quran_session_position_test.dart (+2): label/progres/posisi awal dan
+          penjepitan indeks basi serta sesi kosong.
+        - tajwid_corpus_test.dart widget (+1): hitungan Ikhfa/Ghunnah berubah,
+          pilihan ayat direset, “Hapus filter” memulihkan cakupan.
+        - quran_memorization_test.dart widget (+1): bar 1/2 -> 2/2, tombol awal
+          muncul, lalu reset intipan Arab/terjemahan/recall saat kembali.
+        - tajwid_law_filter_e2e_test.dart (+1): pilih Al-Baqarah, filter Ikhfa,
+          lihat jumlah dan 2:3, lalu hapus filter.
+        - quran_session_progress_e2e_test.dart (+1): murojaah lintas surah,
+          lompat ke 2:255, intip terjemahan, kembali ke 1:1 dengan progress
+          0,5 dan intipan bersih.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, no issues (356,7 detik).
+        - flutter test --no-pub --concurrency=4: 551/551 pass, exit 0
+          (4m04s).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          181 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          14.151 baris kode, 14.501 baris snapshot, 480.032 byte;
+          26/26 blok terverifikasi verbatim.
+        - Status TD: TD-QF-030 CLOSED; TD-QF-029 PARTIAL (6.219/6.236,
+          99,73%, 17 ayat bersih); TD-QF-025 PARTIAL (0 audio berlisensi);
+          TD-QF-005 tetap OPEN dan ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Filter Tajwid hanya satu hukum dan hanya berlaku di Juz/Surah aktif;
+          tidak ada kombinasi dua hukum atau filter seluruh korpus sekaligus.
+        - Filter kosong tidak memutar audio; pengguna perlu memilih Juz/Surah
+          lain atau menghapus filter.
+        - Bar progres menunjukkan posisi ayat, bukan skor/retensi. Kembali ke
+          awal tidak mereset daftar sesi atau skor yang sudah tersimpan.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

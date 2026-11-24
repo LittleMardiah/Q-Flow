@@ -3,7 +3,7 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-24, lompat prioritas Quran + ringkasan salah Vocabulary:
+Snapshot : 2026-11-24, filter 12 hukum Tajwid + progres sesi Quran:
            korpus 114 surah / 6.236 ayat / 30 juz,
            anotasi 6.219 ayat / 114 surah / 12 hukum (17 ayat bersih),
            200 kosakata pada 10 topik dengan akar kata, Mode Hafalan + catatan
@@ -21,7 +21,9 @@ Snapshot : 2026-11-24, lompat prioritas Quran + ringkasan salah Vocabulary:
            filter + muat berikutnya, statistik all-time dengan jendela grafik
            500 yang tetap berlabel, kuis identifikasi hukum Tajwid
            deterministik 8 soal yang menyembunyikan warna sampai dijawab,
-           murojaah semua ayat “Perlu diulang” lintas surah, penanda ayat
+           murojaah semua ayat “Perlu diulang” lintas surah, filter satu dari
+           12 hukum Tajwid dengan jumlah ayat cocok, bar progres posisi sesi
+           Quran + aksi kembali ke awal, penanda ayat
            penting + aksi murojaah cepat pada surah aktif dan seluruh korpus,
            toggle/intip terjemahan pada setup & sesi, lompat cepat ke ayat
            fokus/perlu diulang berikutnya, ringkasan kata salah + ulang terarah
@@ -45,9 +47,9 @@ DAFTAR ISI (path + jumlah baris)
  9. lib/presentation/pages/splash_screen.dart               168 baris
 10. lib/presentation/pages/stats_screen.dart               1264 baris
 11. lib/presentation/pages/study/general_search_flow.dart   682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart     2203 baris
+12. lib/presentation/pages/study/quran_study_flow.dart     2256 baris
 13. lib/presentation/pages/study/study_screen.dart          734 baris
-14. lib/presentation/pages/study/tajwid_study_flow.dart    1232 baris
+14. lib/presentation/pages/study/tajwid_study_flow.dart    1291 baris
 15. lib/presentation/pages/study/vocabulary_study_flow.dart 1170 baris
 16. lib/presentation/pages/tutorial_screen.dart             255 baris
 17. lib/presentation/pages/welcome_screen.dart              166 baris
@@ -60,7 +62,7 @@ DAFTAR ISI (path + jumlah baris)
 24. lib/presentation/widgets/settings_tile.dart              41 baris
 25. lib/presentation/widgets/study_flow_header.dart          54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart  109 baris
-TOTAL: 26 file, 14039 baris kode; 14376 baris snapshot, 475058 byte.
+TOTAL: 26 file, 14151 baris kode; 14501 baris snapshot, 480032 byte.
 
 
 PETA NAVIGASI LAYAR
@@ -109,6 +111,9 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    │  lokal dan ikut Backup; ikon terisi saat ayat bertanda
   │     │    ├─ tombol lompat ke ayat berikutnya yang perlu diulang/fokus;
   │     │    │  hanya maju, audio berhenti, intipan direset
+  │     │    ├─ bar progres posisi “Ayat X / N” + tombol kembali ke
+  │     │    │  ayat pertama setelah bergeser; audio berhenti dan intipan
+  │     │    │  Arab/terjemahan/recall direset tanpa menghapus skor
   │     │    ├─ status hafalan per ayat (Hafal / Perlu diulang) tersimpan
   │     │    │  di tabel lokal quran_memorization, bukan hanya di memori
   │     │    ├─ audio Qari per ayat: Dengar Qari / Hentikan / Lanjutkan /
@@ -129,6 +134,8 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    └─ latih kata → skor 1/3 → study_sessions
   │     ├─ Tajwid (6.219 ayat / 114 surah / 12 hukum; 17 ayat tanpa pola)
   │     │    ├─ pilih Juz yang memiliki anotasi + Surah teranotasi
+  │     │    ├─ filter satu dari 12 hukum untuk kedua jalur + jumlah ayat
+  │     │    │  cocok; pilihan ayat/hukum aman direset saat filter berubah
   │     │    ├─ Jalur A pilih ayat / Jalur B pilih hukum lalu saring ayat
   │     │    ├─ ayat multi-hukum muncul di setiap hukum yang dimilikinya
   │     │    ├─ initialLaw/initialVerseId dari General memilih ayat tepat
@@ -184,6 +191,11 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   saat pindah ayat; pilihan setup tidak dipersist antar-kunjungan. Filter “Hanya ayat perlu diulang” dan “Hanya ayat bertanda penting”
   bekerja pada surah/rentang aktif. Tombol global memutar seluruh fokus
   lintas surah; aksi cepat fokus pada surah mematikan filter review.
+- Filter Tajwid hanya memilih satu hukum dalam Juz/Surah yang sedang aktif,
+  tidak menggabungkan beberapa hukum, dan tidak mengubah cakupan kuis.
+  Perubahan filter/Juz/Surah mereset posisi ayat, bukan katalog anotasi.
+- Progres sesi Quran menunjukkan posisi ayat, bukan tingkat penguasaan.
+  “Kembali ke awal” tidak menghapus skor/evaluasi yang sudah tersimpan.
 - Tombol lompat prioritas hanya bergerak maju di daftar sesi aktif dan hanya
   muncul bila ada target berikutnya. Ayat yang dilewati tidak dievaluasi;
   tombol tidak memutar ulang target yang sudah lewat.
@@ -266,6 +278,7 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   “Riwayat Belajar” baru menjalankan getSessionHistory saat dibuka, berganti
   filter, atau menekan “Muat sesi berikutnya”; maksimal 30 baris ditahan per
   halaman. Respons lama dibuang lewat token agar hasil filter tidak tercampur.
+
 
 
 
@@ -6593,7 +6606,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
   }
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (2203 baris) =====
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (2256 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6608,6 +6621,7 @@ import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/quran_priority_navigation.dart';
 import '../../../domain/usecases/quran_recall_exercise.dart';
+import '../../../domain/usecases/quran_session_position.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
 
@@ -7171,6 +7185,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _translationPeek = false;
       _resetRecallState();
       _syncNoteController(_verses[_index]);
+    });
+    _resetSessionScroll();
+  }
+
+  /// Kembali ke ayat pertama tanpa menghapus skor sesi. Semua state yang
+  /// bergantung pada ayat aktif direset agar tidak bocor ke ayat awal.
+  void _returnToSessionStart() {
+    if (_index <= 0) {
+      return;
+    }
+    unawaited(_qariAudio.stop());
+    setState(() {
+      _index = 0;
+      _peekArabic = false;
+      _translationPeek = false;
+      _resetRecallState();
+      _syncNoteController(_verses.first);
     });
     _resetSessionScroll();
   }
@@ -8209,6 +8240,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       marks: _marks,
       focusedIds: _sessionFocusIds,
     );
+    final QuranSessionPosition position = QuranSessionPosition(
+      index: _index,
+      total: _verses.length,
+    );
     return ListView(
       controller: _sessionScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -8230,7 +8265,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                'Ayat ${_index + 1} / ${_verses.length}',
+                position.label,
+                key: const ValueKey<String>('quran-session-position'),
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 12,
@@ -8238,6 +8274,22 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 ),
               ),
             ),
+            if (position.canReturnToStart) ...<Widget>[
+              const SizedBox(width: 4),
+              IconButton(
+                key: const ValueKey<String>('quran-session-start'),
+                onPressed: _returnToSessionStart,
+                tooltip: 'Kembali ke ayat pertama sesi',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                iconSize: 20,
+                icon: const Icon(Icons.first_page_rounded),
+              ),
+            ],
             if (nextPriority != null) ...<Widget>[
               const SizedBox(width: 4),
               IconButton(
@@ -8266,6 +8318,20 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
               label: Text('Warna Tajwid: ${_showTajwid ? 'ON' : 'OFF'}'),
             ),
           ],
+        ),
+        const SizedBox(height: 6),
+        Semantics(
+          label:
+              'Progres sesi: ayat ${position.current} dari ${position.total}',
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              key: const ValueKey<String>('quran-session-progress'),
+              value: position.progress,
+              minHeight: 5,
+              backgroundColor: scheme.surfaceContainerHighest,
+            ),
+          ),
         ),
         const SizedBox(height: 2),
         Wrap(
@@ -9534,7 +9600,7 @@ class _StudyCategoryCard extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/study/study_screen.dart =====
-===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (1232 baris) =====
+===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (1291 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9549,6 +9615,7 @@ import '../../../data/repositories/quran_corpus_repository.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
+import '../../../domain/usecases/tajwid_law_filter.dart';
 import '../../../domain/usecases/tajwid_quiz_builder.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
@@ -9612,6 +9679,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   bool _byLaw = false;
   bool _testMode = false;
   String? _selectedLaw;
+  String? _filterLaw;
   int _selectedIndex = 0;
   List<TajwidQuizQuestion> _quizQuestions = const <TajwidQuizQuestion>[];
   int _quizIndex = 0;
@@ -9726,6 +9794,10 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
 
   List<TajwidItem> get _scope => _browseIndex.itemsFor(_juz, _surah);
 
+  /// Filter berlaku untuk kedua jalur, bukan hanya pilihan hukum di Jalur B.
+  List<TajwidItem> get _filteredScope =>
+      filterTajwidItemsByLaw(items: _scope, law: _filterLaw, lawsFor: _lawsFor);
+
   List<String> _lawsFor(TajwidItem item) {
     if (!_fullCorpus) {
       return <String>[item.law];
@@ -9736,7 +9808,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
 
   List<String> get _laws {
     final List<String> laws = <String>[];
-    for (final TajwidItem item in _scope) {
+    for (final TajwidItem item in _filteredScope) {
       for (final String law in _lawsFor(item)) {
         if (!laws.contains(law)) {
           laws.add(law);
@@ -9759,13 +9831,13 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     if (law == null) {
       return const <TajwidItem>[];
     }
-    return _scope
+    return _filteredScope
         .where((TajwidItem item) => _lawsFor(item).contains(law))
         .toList();
   }
 
   TajwidItem? get _item {
-    final List<TajwidItem> items = _byLaw ? _lawItems : _scope;
+    final List<TajwidItem> items = _byLaw ? _lawItems : _filteredScope;
     if (items.isEmpty) {
       return null;
     }
@@ -9845,6 +9917,20 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     });
   }
 
+  /// Mengganti filter selalu mereset pilihan ayat dan hukum Jalur B agar tidak
+  /// ada indeks lama yang menunjuk ayat di luar hasil filter.
+  void _selectLawFilter(String? law) {
+    final String? normalized = law?.trim();
+    _stopAudio();
+    setState(() {
+      _filterLaw = (normalized == null || normalized.isEmpty)
+          ? null
+          : normalized;
+      _selectedLaw = null;
+      _selectedIndex = 0;
+    });
+  }
+
   void _selectIndex(int index) {
     _stopAudio();
     setState(() => _selectedIndex = index);
@@ -9866,6 +9952,9 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       _applyJuzValues(target.juz);
       _surah = target.surah;
       _byLaw = true;
+      // Tautan contoh menunjuk ayat konkret; filter lama tidak boleh
+      // menyembunyikan ayat tujuan.
+      _filterLaw = null;
       _selectedLaw = law;
       final int index = _lawItems.indexWhere(
         (TajwidItem candidate) => candidate.verseId == verseId,
@@ -10088,6 +10177,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     final bool answered = _quizChoice != null;
     final bool correct = _quizChoice == question.law;
     return ListView(
+      key: const PageStorageKey<String>('tajwid-quiz-list'),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         StudyFlowHeader(
@@ -10303,7 +10393,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     }
 
     final List<String> surahs = _surahs;
-    final List<TajwidItem> scope = _scope;
+    final List<TajwidItem> scope = _filteredScope;
     final TajwidItem? item = _item;
     final QuranVerse? verse = _verse;
     final Widget? exampleLinks = !_testMode && item != null && verse != null
@@ -10373,7 +10463,39 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
+        _TajwidDropdown<String>(
+          dropdownKey: const ValueKey<String>('tajwid-law-filter'),
+          label: 'Filter Hukum Tajwid',
+          value: _filterLaw ?? '',
+          items: <String>['', ...TajwidCatalog.laws],
+          labelFor: (String law) => law.isEmpty ? 'Semua hukum' : law,
+          onChanged: (String law) => _selectLawFilter(law),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                _filterLaw == null
+                    ? '${scope.length} ayat cocok'
+                    : '${scope.length} ayat cocok · $_filterLaw',
+                key: const ValueKey<String>('tajwid-law-filter-count'),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            if (_filterLaw != null)
+              TextButton(
+                key: const ValueKey<String>('tajwid-law-filter-clear'),
+                onPressed: () => _selectLawFilter(null),
+                child: const Text('Hapus filter'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
         SegmentedButton<bool>(
           segments: const <ButtonSegment<bool>>[
             ButtonSegment<bool>(value: false, label: Text('Jalur A · Ayat')),
@@ -10643,6 +10765,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
 }
 
 class _TajwidDropdown<T> extends StatelessWidget {
+  final Key? dropdownKey;
   final String label;
   final T value;
   final List<T> items;
@@ -10650,6 +10773,7 @@ class _TajwidDropdown<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
 
   const _TajwidDropdown({
+    this.dropdownKey,
     required this.label,
     required this.value,
     required this.items,
@@ -10663,6 +10787,7 @@ class _TajwidDropdown<T> extends StatelessWidget {
       decoration: InputDecoration(labelText: label),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
+          key: dropdownKey,
           isExpanded: true,
           value: items.contains(value) ? value : null,
           items: <DropdownMenuItem<T>>[

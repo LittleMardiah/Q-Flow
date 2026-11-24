@@ -12,6 +12,7 @@ import '../../../data/repositories/quran_corpus_repository.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
+import '../../../domain/usecases/tajwid_law_filter.dart';
 import '../../../domain/usecases/tajwid_quiz_builder.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
@@ -75,6 +76,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   bool _byLaw = false;
   bool _testMode = false;
   String? _selectedLaw;
+  String? _filterLaw;
   int _selectedIndex = 0;
   List<TajwidQuizQuestion> _quizQuestions = const <TajwidQuizQuestion>[];
   int _quizIndex = 0;
@@ -189,6 +191,10 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
 
   List<TajwidItem> get _scope => _browseIndex.itemsFor(_juz, _surah);
 
+  /// Filter berlaku untuk kedua jalur, bukan hanya pilihan hukum di Jalur B.
+  List<TajwidItem> get _filteredScope =>
+      filterTajwidItemsByLaw(items: _scope, law: _filterLaw, lawsFor: _lawsFor);
+
   List<String> _lawsFor(TajwidItem item) {
     if (!_fullCorpus) {
       return <String>[item.law];
@@ -199,7 +205,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
 
   List<String> get _laws {
     final List<String> laws = <String>[];
-    for (final TajwidItem item in _scope) {
+    for (final TajwidItem item in _filteredScope) {
       for (final String law in _lawsFor(item)) {
         if (!laws.contains(law)) {
           laws.add(law);
@@ -222,13 +228,13 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     if (law == null) {
       return const <TajwidItem>[];
     }
-    return _scope
+    return _filteredScope
         .where((TajwidItem item) => _lawsFor(item).contains(law))
         .toList();
   }
 
   TajwidItem? get _item {
-    final List<TajwidItem> items = _byLaw ? _lawItems : _scope;
+    final List<TajwidItem> items = _byLaw ? _lawItems : _filteredScope;
     if (items.isEmpty) {
       return null;
     }
@@ -308,6 +314,20 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     });
   }
 
+  /// Mengganti filter selalu mereset pilihan ayat dan hukum Jalur B agar tidak
+  /// ada indeks lama yang menunjuk ayat di luar hasil filter.
+  void _selectLawFilter(String? law) {
+    final String? normalized = law?.trim();
+    _stopAudio();
+    setState(() {
+      _filterLaw = (normalized == null || normalized.isEmpty)
+          ? null
+          : normalized;
+      _selectedLaw = null;
+      _selectedIndex = 0;
+    });
+  }
+
   void _selectIndex(int index) {
     _stopAudio();
     setState(() => _selectedIndex = index);
@@ -329,6 +349,9 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       _applyJuzValues(target.juz);
       _surah = target.surah;
       _byLaw = true;
+      // Tautan contoh menunjuk ayat konkret; filter lama tidak boleh
+      // menyembunyikan ayat tujuan.
+      _filterLaw = null;
       _selectedLaw = law;
       final int index = _lawItems.indexWhere(
         (TajwidItem candidate) => candidate.verseId == verseId,
@@ -551,6 +574,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     final bool answered = _quizChoice != null;
     final bool correct = _quizChoice == question.law;
     return ListView(
+      key: const PageStorageKey<String>('tajwid-quiz-list'),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         StudyFlowHeader(
@@ -766,7 +790,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     }
 
     final List<String> surahs = _surahs;
-    final List<TajwidItem> scope = _scope;
+    final List<TajwidItem> scope = _filteredScope;
     final TajwidItem? item = _item;
     final QuranVerse? verse = _verse;
     final Widget? exampleLinks = !_testMode && item != null && verse != null
@@ -836,7 +860,39 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
+        _TajwidDropdown<String>(
+          dropdownKey: const ValueKey<String>('tajwid-law-filter'),
+          label: 'Filter Hukum Tajwid',
+          value: _filterLaw ?? '',
+          items: <String>['', ...TajwidCatalog.laws],
+          labelFor: (String law) => law.isEmpty ? 'Semua hukum' : law,
+          onChanged: (String law) => _selectLawFilter(law),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                _filterLaw == null
+                    ? '${scope.length} ayat cocok'
+                    : '${scope.length} ayat cocok · $_filterLaw',
+                key: const ValueKey<String>('tajwid-law-filter-count'),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            if (_filterLaw != null)
+              TextButton(
+                key: const ValueKey<String>('tajwid-law-filter-clear'),
+                onPressed: () => _selectLawFilter(null),
+                child: const Text('Hapus filter'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
         SegmentedButton<bool>(
           segments: const <ButtonSegment<bool>>[
             ButtonSegment<bool>(value: false, label: Text('Jalur A · Ayat')),
@@ -1106,6 +1162,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
 }
 
 class _TajwidDropdown<T> extends StatelessWidget {
+  final Key? dropdownKey;
   final String label;
   final T value;
   final List<T> items;
@@ -1113,6 +1170,7 @@ class _TajwidDropdown<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
 
   const _TajwidDropdown({
+    this.dropdownKey,
     required this.label,
     required this.value,
     required this.items,
@@ -1126,6 +1184,7 @@ class _TajwidDropdown<T> extends StatelessWidget {
       decoration: InputDecoration(labelText: label),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
+          key: dropdownKey,
           isExpanded: true,
           value: items.contains(value) ? value : null,
           items: <DropdownMenuItem<T>>[

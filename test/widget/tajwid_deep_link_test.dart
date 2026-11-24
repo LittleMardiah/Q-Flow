@@ -57,6 +57,11 @@ void main() {
     await pumpTajwid(tester, law: 'Ikhfa Syafawi');
 
     expect(find.text('DECK TAJWID'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Ikhfa Syafawi'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Ikhfa Syafawi'), findsWidgets);
     await tester.scrollUntilVisible(
       find.textContaining('Al-Ghashiyah : 22'),

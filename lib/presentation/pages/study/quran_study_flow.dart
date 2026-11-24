@@ -12,6 +12,7 @@ import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/quran_priority_navigation.dart';
 import '../../../domain/usecases/quran_recall_exercise.dart';
+import '../../../domain/usecases/quran_session_position.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
 
@@ -575,6 +576,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _translationPeek = false;
       _resetRecallState();
       _syncNoteController(_verses[_index]);
+    });
+    _resetSessionScroll();
+  }
+
+  /// Kembali ke ayat pertama tanpa menghapus skor sesi. Semua state yang
+  /// bergantung pada ayat aktif direset agar tidak bocor ke ayat awal.
+  void _returnToSessionStart() {
+    if (_index <= 0) {
+      return;
+    }
+    unawaited(_qariAudio.stop());
+    setState(() {
+      _index = 0;
+      _peekArabic = false;
+      _translationPeek = false;
+      _resetRecallState();
+      _syncNoteController(_verses.first);
     });
     _resetSessionScroll();
   }
@@ -1613,6 +1631,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       marks: _marks,
       focusedIds: _sessionFocusIds,
     );
+    final QuranSessionPosition position = QuranSessionPosition(
+      index: _index,
+      total: _verses.length,
+    );
     return ListView(
       controller: _sessionScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -1634,7 +1656,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                'Ayat ${_index + 1} / ${_verses.length}',
+                position.label,
+                key: const ValueKey<String>('quran-session-position'),
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 12,
@@ -1642,6 +1665,22 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 ),
               ),
             ),
+            if (position.canReturnToStart) ...<Widget>[
+              const SizedBox(width: 4),
+              IconButton(
+                key: const ValueKey<String>('quran-session-start'),
+                onPressed: _returnToSessionStart,
+                tooltip: 'Kembali ke ayat pertama sesi',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                iconSize: 20,
+                icon: const Icon(Icons.first_page_rounded),
+              ),
+            ],
             if (nextPriority != null) ...<Widget>[
               const SizedBox(width: 4),
               IconButton(
@@ -1670,6 +1709,20 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
               label: Text('Warna Tajwid: ${_showTajwid ? 'ON' : 'OFF'}'),
             ),
           ],
+        ),
+        const SizedBox(height: 6),
+        Semantics(
+          label:
+              'Progres sesi: ayat ${position.current} dari ${position.total}',
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              key: const ValueKey<String>('quran-session-progress'),
+              value: position.progress,
+              minHeight: 5,
+              backgroundColor: scheme.surfaceContainerHighest,
+            ),
+          ),
         ),
         const SizedBox(height: 2),
         Wrap(

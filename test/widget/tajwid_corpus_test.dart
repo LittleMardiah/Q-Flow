@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:q_flow/data/corpus/tajwid_catalog.dart';
 import 'package:q_flow/data/repositories/quran_corpus_repository.dart';
+import 'package:q_flow/domain/entities/qflow_content.dart';
 import 'package:q_flow/domain/entities/settings_model.dart';
 import 'package:q_flow/presentation/pages/study/tajwid_study_flow.dart';
 import 'package:q_flow/presentation/theme/qflow_theme.dart';
@@ -48,12 +49,19 @@ void main() {
     expect(find.textContaining('Al-Fatihah : 1'), findsWidgets);
     expect(find.text('Pilih Ayat'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Jalur B · Hukum'));
     await tester.tap(find.text('Jalur B · Hukum'));
     await tester.pumpAndSettle();
     expect(find.text('Pilih Hukum Tajwid'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Pilih Ayat Terkait'),
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Pilih Ayat Terkait'), findsOneWidget);
     expect(find.text('Mad Thabi’i'), findsWidgets);
 
+    await tester.ensureVisible(find.byType(DropdownButton<String>).last);
     await tester.tap(find.byType(DropdownButton<String>).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mad Lazim').last);
@@ -94,6 +102,85 @@ void main() {
     expect(_arabicSpanCount(tester), 1);
   });
 
+  testWidgets('law filter narrows scope with safe count and reset', (
+    WidgetTester tester,
+  ) async {
+    final List<QuranVerse> surahVerses = (await tester.runAsync(
+      () => corpus.versesFor(juz: 1, surah: 'Al-Baqarah'),
+    ))!;
+    final Set<String> annotatedIds = TajwidCatalog.items
+        .map((TajwidItem item) => item.verseId)
+        .toSet();
+    final List<QuranVerse> annotatedVerses = surahVerses
+        .where((QuranVerse verse) => annotatedIds.contains(verse.id))
+        .toList();
+    int countFor(String law) => annotatedVerses
+        .where(
+          (QuranVerse verse) =>
+              TajwidCatalog.lawsForVerse(verse.id).contains(law),
+        )
+        .length;
+
+    await pumpAsync(
+      tester,
+      MaterialApp(
+        theme: QFlowTheme.light,
+        home: Scaffold(
+          body: TajwidStudyFlow(
+            db: db,
+            settings: const SettingsModel(),
+            corpus: corpus,
+            onBack: () {},
+          ),
+        ),
+      ),
+      dwell: const Duration(milliseconds: 1800),
+    );
+
+    await tester.tap(find.byType(DropdownButton<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Al-Baqarah').last);
+    await tester.pumpAndSettle();
+
+    final Finder filter = find.byKey(
+      const ValueKey<String>('tajwid-law-filter'),
+    );
+    await tester.ensureVisible(filter);
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ikhfa').last);
+    await tester.pumpAndSettle();
+
+    final int ikhfaCount = countFor('Ikhfa');
+    final QuranVerse firstIkhfa = annotatedVerses.firstWhere(
+      (QuranVerse verse) =>
+          TajwidCatalog.lawsForVerse(verse.id).contains('Ikhfa'),
+    );
+    expect(find.text('$ikhfaCount ayat cocok · Ikhfa'), findsOneWidget);
+    expect(find.text('${firstIkhfa.reference} · Ikhfa'), findsOneWidget);
+
+    await tester.ensureVisible(filter);
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ghunnah').last);
+    await tester.pumpAndSettle();
+
+    final int ghunnahCount = countFor('Ghunnah');
+    final QuranVerse firstGhunnah = annotatedVerses.firstWhere(
+      (QuranVerse verse) =>
+          TajwidCatalog.lawsForVerse(verse.id).contains('Ghunnah'),
+    );
+    expect(find.text('$ghunnahCount ayat cocok · Ghunnah'), findsOneWidget);
+    expect(find.textContaining('${firstGhunnah.reference} ·'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey<String>('tajwid-law-filter-clear')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('${annotatedVerses.length} ayat cocok'), findsOneWidget);
+    expect(find.textContaining('Al-Baqarah : 1 ·'), findsOneWidget);
+  });
+
   testWidgets('Jalur B finds verses through secondary laws', (
     WidgetTester tester,
   ) async {
@@ -118,8 +205,10 @@ void main() {
     await tester.tap(find.text('Al-Baqarah').last);
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Jalur B · Hukum'));
     await tester.tap(find.text('Jalur B · Hukum'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(DropdownButton<String>).last);
     await tester.tap(find.byType(DropdownButton<String>).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ghunnah').last);

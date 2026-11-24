@@ -290,6 +290,97 @@ void main() {
     expect(find.text('Status: Perlu diulang'), findsOneWidget);
   });
 
+  testWidgets('session progress and start action reset verse peek state', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(() async {
+      await store.setStatus('1:1', QuranMemoryStatus.needsReview);
+      await store.setStatus('1:2', QuranMemoryStatus.needsReview);
+    });
+
+    await pumpQuran(tester);
+    final Finder globalReview = find.byKey(
+      const ValueKey<String>('quran-start-global-review'),
+    );
+    await tester.ensureVisible(globalReview);
+    await settleAsync(tester);
+    await tester.tap(globalReview);
+    await settleAsync(tester, dwell: const Duration(milliseconds: 1200));
+
+    expect(find.text('Ayat 1 / 2'), findsOneWidget);
+    final Finder progress = find.byKey(
+      const ValueKey<String>('quran-session-progress'),
+    );
+    expect(
+      tester.widget<LinearProgressIndicator>(progress).value,
+      closeTo(0.5, 0.001),
+    );
+    expect(
+      find.byKey(const ValueKey<String>('quran-session-start')),
+      findsNothing,
+    );
+
+    await tester.tap(find.byKey(const ValueKey<String>('quran-jump-priority')));
+    await settleAsync(tester);
+    expect(find.text('Ayat 2 / 2'), findsOneWidget);
+    expect(
+      tester.widget<LinearProgressIndicator>(progress).value,
+      closeTo(1, 0.001),
+    );
+
+    // Siapkan state intipan pada ayat 2; aksi kembali harus membersihkannya.
+    await tester.tap(find.text('Mode Hafalan: OFF'));
+    await settleAsync(tester);
+    await tester.tap(find.textContaining('Ayat disembunyikan'));
+    await settleAsync(tester);
+    expect(
+      find.textContaining('Ayat disembunyikan · ketuk untuk mengintip'),
+      findsNothing,
+    );
+
+    await tester.tap(
+      find.byKey(const ValueKey<String>('quran-translation-toggle')),
+    );
+    await settleAsync(tester);
+    await tester.tap(find.text('Intip terjemahan'));
+    await settleAsync(tester);
+    expect(find.text('Sembunyikan terjemahan'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>('quran-recall-toggle')));
+    await settleAsync(tester);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey<String>('quran-recall-reveal-reset')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey<String>('quran-recall-reveal-reset')),
+    );
+    await settleAsync(tester);
+    expect(find.text('Sembunyikan lagi'), findsOneWidget);
+
+    await tester.drag(find.byType(ListView), const Offset(0, 1000));
+    await settleAsync(tester);
+    final Finder start = find.byKey(
+      const ValueKey<String>('quran-session-start'),
+    );
+    expect(start, findsOneWidget);
+    await tester.ensureVisible(start);
+    await tester.tap(start);
+    await settleAsync(tester);
+
+    expect(find.text('Ayat 1 / 2'), findsOneWidget);
+    expect(
+      tester.widget<LinearProgressIndicator>(progress).value,
+      closeTo(0.5, 0.001),
+    );
+    expect(start, findsNothing);
+    expect(
+      find.textContaining('Ayat disembunyikan · ketuk untuk mengintip'),
+      findsOneWidget,
+    );
+    expect(find.text('Intip terjemahan'), findsOneWidget);
+    expect(find.text('Sembunyikan lagi'), findsNothing);
+  });
+
   testWidgets('global focus review crosses surahs in canonical order', (
     WidgetTester tester,
   ) async {

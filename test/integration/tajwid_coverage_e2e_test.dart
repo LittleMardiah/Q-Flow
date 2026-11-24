@@ -51,7 +51,12 @@ void main() {
       ),
       dwell: const Duration(milliseconds: 1800),
     );
-    await waitFor(tester, find.textContaining('Al-Layl : 6'));
+    await waitFor(tester, find.text('Pilih Juz'));
+    await tester.scrollUntilVisible(
+      find.textContaining('Al-Layl : 6'),
+      220,
+      scrollable: find.byType(Scrollable).first,
+    );
 
     expect(TajwidCatalog.lawsForVerse('92:6'), <String>['Mad Thabi’i']);
     final Finder law = find.text('Mad Thabi’i');
