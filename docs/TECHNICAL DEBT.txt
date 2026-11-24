@@ -2,15 +2,15 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-23 (Deep-link, handoff, indeks + cache Tajwid per sesi,
-          statistik ringan Home/Study + riwayat belajar bertahap)
+Update  : 2026-11-24 (Latihan akar kata/makna kalimat Vocabulary + ringkasan
+          Tajwid pada ayat aktif dengan handoff cepat ke Deck Tajwid)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-11-23)
+RINGKASAN STATUS KANONIK (per 2026-11-24)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -464,6 +464,12 @@ TD-QF-029 | Markup tajwid korpus penuh mencakup 6.218 ayat unik (99,71%)
           ayat tanpa mad thabi'i, atau tanwin lintas ayat yang sengaja
           ditolak. Langkah berikutnya: 18 ayat memerlukan keputusan kaidah
           baru, bukan paksaan ke 12 hukum yang ada.
+          Sejak 2026-11-24 sesi Quran memakai
+          TajwidCatalog.verifiedLawsForVerse(id, arabic) untuk ringkasan satu
+          baris pada ayat aktif: markup wajib lolos rekonstruksi persis,
+          maksimal empat chip + +N, tooltip ringkasan, dan aksi “Latih” yang
+          memakai id ayat yang sama untuk handoff. Ringkasan disembunyikan saat
+          Mode Hafalan menutup seluruh ayat dan tidak mengubah teks Arab.
           Vocabulary 200 entri juga masih kurasi, bukan korpus leksikal
           (bukan bagian TD-QF-029). Panel “Contoh lain” memakai maksimal
           tiga ayat per hukum dari TajwidCatalog.examplesFor; daftar ini
@@ -502,10 +508,12 @@ TD-QF-031 | Akar kata (VocabularyItem.root) kini terisi untuk seluruh 200
           entri (vocab-1..200), masing-masing 3–4 huruf tanpa harakat. Pencarian
           Arab tanpa harakat ikut mencocokkan akar, dan test menuntut semua
           entri memiliki akar serta pencarian akar lintas batch.
-          Status : CLOSED (2026-11-22).
+          Status : CLOSED (2026-11-22; mode kuis akar ditambahkan 2026-11-24).
           Catatan: pemetaan akar adalah hasil tinjauan manual per entri (frasa
           fungsional memakai akar kata kepala), bukan derivasi morfologis
-          otomatis. UI belum punya filter akar khusus atau daftar kata
+          otomatis. Mode Akar kata memakai 167 akar unik dari 200 entri dan
+          menyediakan empat opsi akar unik; mode Makna kalimat memakai contoh
+          kalimat terkurasi. UI belum punya filter akar khusus atau daftar kata
           turunan, dan belum ada audio pelafalan/FSRS per kata.
 
 TD-QF-032 | StudyProgressStats mengambil maksimal 500 sesi terakhir dari
@@ -740,6 +748,18 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           snapshot 13.488 kode / 13.788 baris / 451.584 byte,
                           26/26 verbatim. 0 audio berlisensi (TD-QF-025
                           PARTIAL); TD-QF-005 tetap ditunda.
+  - Akar/kalimat        : flutter analyze = No issues found! (182,0 detik);
+     Vocabulary + ringkas flutter test = 528/528 pass (1m49s, concurrency=4);
+     Tajwid ayat          empat mode kuis (Arab→arti, arti→Arab, akar kata,
+                          makna kalimat), 4 opsi unik, seed deterministik,
+                          feedback lafaz/arti/akar/contoh, dan sesi tetap
+                          kind=vocabulary. Ringkasan Tajwid satu baris pada ayat
+                          terbuka, 4 chip + tooltip, handoff id ayat, dan
+                          tersembunyi saat Mode Hafalan menutup ayat. 11 test
+                          baru (6 unit + 3 widget + 2 E2E); snapshot 13.670
+                          kode / 13.977 baris / 459.744 byte, 26/26 verbatim.
+                          0 audio berlisensi (TD-QF-025 PARTIAL); TD-QF-005
+                          tetap ditunda.
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.
   - Perangkat T3      : BELUM diuji (TD-QF-005 tetap OPEN).
@@ -800,7 +820,7 @@ CHECKLIST RINGKAS UJI T3 (TD-QF-005) — BELUM DIJALANKAN
 ==============================================================================
   Prasyarat: build release WSL, perangkat T3 (Redmi 9 / setara), adb terhubung,
   data app direset hanya bila skenario fresh-install diperlukan.
-  1. Baseline: flutter analyze + flutter test (497/497) + benchmark host;
+  1. Baseline: flutter analyze + flutter test (528/528) + benchmark host;
      catat commit/versi Flutter. Angka host bukan angka perangkat.
   2. Install release, ukur cold start 3x (target <3 s), onboarding tanpa
      crash/ANR; cek log tier + PRAGMA integrity_check.

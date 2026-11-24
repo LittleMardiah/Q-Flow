@@ -224,6 +224,106 @@ void main() {
     expect(find.text('Benar — ${target.word}'), findsOneWidget);
   });
 
+  testWidgets('root mode shows full feedback and four unique roots', (
+    WidgetTester tester,
+  ) async {
+    await pumpFlow(tester);
+    await revealAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('quiz-mode-root')),
+    );
+    await startQuiz(tester);
+
+    expect(find.text('Tebak akar kata'), findsOneWidget);
+    expect(
+      find.text('Tentukan akar kata (3–4 huruf) dari kata berikut'),
+      findsOneWidget,
+    );
+    final Text prompt = tester.widget<Text>(
+      find.byKey(const ValueKey<String>('quiz-prompt')),
+    );
+    final VocabularyItem target = QFlowCorpus.vocabulary.firstWhere(
+      (VocabularyItem item) => item.arabic == prompt.data,
+    );
+    final Finder options = find.byWidgetPredicate(
+      (Widget widget) =>
+          widget is OutlinedButton &&
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith('quiz-option-'),
+    );
+    expect(options, findsNWidgets(4));
+    final Set<String> rootLabels = tester
+        .widgetList<Text>(
+          find.descendant(of: options, matching: find.byType(Text)),
+        )
+        .map((Text text) => text.data!)
+        .toSet();
+    expect(rootLabels, hasLength(4));
+    expect(rootLabels, contains(target.root));
+
+    await revealAndTap(
+      tester,
+      find.byKey(ValueKey<String>('quiz-option-${target.id}')),
+    );
+
+    expect(find.text('Benar — akar ${target.root}'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('quiz-feedback-arabic')),
+      findsOneWidget,
+    );
+    expect(find.text('Arti: ${target.word}'), findsOneWidget);
+    expect(find.text('Akar kata: ${target.root}'), findsOneWidget);
+    expect(find.text(target.exampleArabic), findsOneWidget);
+    expect(find.text(target.exampleTranslation), findsOneWidget);
+  });
+
+  testWidgets(
+    'sentence mode uses example context and records unique meanings',
+    (WidgetTester tester) async {
+      await pumpFlow(tester);
+      await revealAndTap(
+        tester,
+        find.byKey(const ValueKey<String>('quiz-mode-sentence')),
+      );
+      await startQuiz(tester);
+
+      expect(find.text('Makna dalam kalimat'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('quiz-sentence-target')),
+        findsOneWidget,
+      );
+      final Text prompt = tester.widget<Text>(
+        find.byKey(const ValueKey<String>('quiz-prompt')),
+      );
+      final VocabularyItem target = QFlowCorpus.vocabulary.firstWhere(
+        (VocabularyItem item) => item.exampleArabic == prompt.data,
+      );
+      final Finder options = find.byWidgetPredicate(
+        (Widget widget) =>
+            widget is OutlinedButton &&
+            widget.key is ValueKey<String> &&
+            (widget.key! as ValueKey<String>).value.startsWith('quiz-option-'),
+      );
+      expect(options, findsNWidgets(4));
+      final Set<String> meaningLabels = tester
+          .widgetList<Text>(
+            find.descendant(of: options, matching: find.byType(Text)),
+          )
+          .map((Text text) => text.data!)
+          .toSet();
+      expect(meaningLabels, hasLength(4));
+      expect(meaningLabels, contains(target.word));
+
+      await revealAndTap(
+        tester,
+        find.byKey(ValueKey<String>('quiz-option-${target.id}')),
+      );
+      expect(find.text('Benar — ${target.word}'), findsOneWidget);
+      expect(find.text('Arti: ${target.word}'), findsOneWidget);
+      expect(find.text(target.exampleArabic), findsWidgets);
+    },
+  );
+
   testWidgets('quiz obeys the active search filter', (
     WidgetTester tester,
   ) async {

@@ -1960,6 +1960,16 @@ class TajwidCatalog {
     return _lawsByVerse[verseId] ?? const <String>[];
   }
 
+  /// Hukum yang aman ditampilkan untuk teks Arab aktif. Markup harus lolos
+  /// rekonstruksi persis terlebih dahulu; dengan begitu ringkasan tidak pernah
+  /// memakai anotasi yang sudah bergeser dari korpus.
+  static List<String> verifiedLawsForVerse(String verseId, String arabic) {
+    if (markupFor(verseId, arabic).isEmpty) {
+      return const <String>[];
+    }
+    return lawsForVerse(verseId);
+  }
+
   /// Ayat contoh pertama untuk sebuah hukum, dipakai deep-link lintas deck.
   static final Map<String, String> _exampleVerseByLaw =
       _buildExampleVerseByLaw();

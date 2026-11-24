@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../../data/audio/qari_audio_service.dart';
+import '../../../data/corpus/tajwid_catalog.dart';
 import '../../../data/repositories/quran_corpus_repository.dart';
 import '../../../data/repositories/quran_memorization_store.dart';
 import '../../../data/repositories/study_repository_impl.dart';
@@ -1325,6 +1326,13 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       revealedAll: _recallRevealedAll,
       revealedWords: _recallRevealedWords,
     );
+    // Ringkasan hanya tampil saat teks ayat benar-benar terbuka. Saat Mode
+    // Hafalan menyembunyikan seluruh ayat, panel ini juga disembunyikan agar
+    // tidak membocorkan petunjuk sebelum pengguna mengintip.
+    final bool arabicVisible = !_hideArabic || _peekArabic;
+    final List<String> tajwidLaws = arabicVisible
+        ? TajwidCatalog.verifiedLawsForVerse(verse.audioKey, verse.arabic)
+        : const <String>[];
     return ListView(
       controller: _sessionScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -1496,6 +1504,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                           onRevealAll: _revealAllRecall,
                         ),
                 ),
+                if (tajwidLaws.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 10),
+                  _buildTajwidSummary(verse, tajwidLaws, scheme),
+                ],
                 if (_recallMode != QuranRecallMode.off) ...<Widget>[
                   const SizedBox(height: 8),
                   Text(
@@ -1574,6 +1586,108 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
           style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
         ),
       ],
+    );
+  }
+
+  Widget _buildTajwidSummary(
+    QuranVerse verse,
+    List<String> laws,
+    ColorScheme scheme,
+  ) {
+    const int maxChips = 4;
+    final List<String> visible = laws.take(maxChips).toList(growable: false);
+    final int remaining = laws.length - visible.length;
+    return Container(
+      key: ValueKey<String>('quran-tajwid-summary-${verse.id}'),
+      padding: const EdgeInsets.fromLTRB(10, 3, 4, 3),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.7)),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(Icons.auto_awesome_outlined, size: 15, color: scheme.primary),
+          const SizedBox(width: 5),
+          Text(
+            'Tajwid',
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              color: scheme.primary,
+            ),
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: <Widget>[
+                  for (final String law in visible)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 5),
+                      child: Tooltip(
+                        message: TajwidCatalog.summaryFor(law) ?? law,
+                        child: Container(
+                          key: ValueKey<String>('quran-tajwid-law-$law'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.surface,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: scheme.outlineVariant),
+                          ),
+                          child: Text(
+                            law,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (remaining > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '+$remaining',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (widget.onOpenTajwid != null)
+            TextButton.icon(
+              key: ValueKey<String>('quran-tajwid-jump-${verse.id}'),
+              onPressed: () => widget.onOpenTajwid!(verse.id),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                minimumSize: const Size(0, 34),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: const Icon(Icons.play_lesson_outlined, size: 15),
+              label: const Text('Latih', style: TextStyle(fontSize: 11.5)),
+            ),
+        ],
+      ),
     );
   }
 

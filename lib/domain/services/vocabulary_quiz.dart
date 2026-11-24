@@ -2,16 +2,77 @@ import 'dart:math';
 
 import '../entities/qflow_content.dart';
 
-/// Satu soal latihan: tampilkan kata Arab, pilih arti Indonesia yang tepat.
-///
-/// Opsi selalu berisi target dan tiga pengecoh unik. Pengecoh diambil dari
-/// kategori yang sama lebih dulu agar soal tetap menantang, lalu dari seluruh
-/// korpus bila kategori tidak cukup.
+/// Jenis soal pada Deck Vocabulary. Dua mode pertama mempertahankan alur
+/// arah Arab<->arti yang lama; mode akar dan makna kalimat menambah latihan
+/// konteks tanpa membuat sesi/penyimpanan baru.
+enum VocabularyQuizMode { wordToMeaning, meaningToWord, root, sentenceMeaning }
+
+extension VocabularyQuizModeCopy on VocabularyQuizMode {
+  String get label {
+    switch (this) {
+      case VocabularyQuizMode.wordToMeaning:
+        return 'Arab → arti';
+      case VocabularyQuizMode.meaningToWord:
+        return 'Arti → Arab';
+      case VocabularyQuizMode.root:
+        return 'Akar kata';
+      case VocabularyQuizMode.sentenceMeaning:
+        return 'Makna kalimat';
+    }
+  }
+
+  String get title {
+    switch (this) {
+      case VocabularyQuizMode.wordToMeaning:
+        return 'Uji ingatan arti';
+      case VocabularyQuizMode.meaningToWord:
+        return 'Uji ingatan kata';
+      case VocabularyQuizMode.root:
+        return 'Tebak akar kata';
+      case VocabularyQuizMode.sentenceMeaning:
+        return 'Makna dalam kalimat';
+    }
+  }
+
+  String get promptLabel {
+    switch (this) {
+      case VocabularyQuizMode.wordToMeaning:
+        return 'Apa arti kata Arab berikut?';
+      case VocabularyQuizMode.meaningToWord:
+        return 'Kata Arab apa untuk arti berikut?';
+      case VocabularyQuizMode.root:
+        return 'Tentukan akar kata (3–4 huruf) dari kata berikut';
+      case VocabularyQuizMode.sentenceMeaning:
+        return 'Apa makna kata yang disorot dalam kalimat berikut?';
+    }
+  }
+
+  String get startHint {
+    switch (this) {
+      case VocabularyQuizMode.wordToMeaning:
+      case VocabularyQuizMode.meaningToWord:
+        return 'Uji ingatan dengan pilihan ganda';
+      case VocabularyQuizMode.root:
+        return 'Latih akar kata 3–4 huruf';
+      case VocabularyQuizMode.sentenceMeaning:
+        return 'Latih makna kata dari contoh kalimat';
+    }
+  }
+}
+
+/// Satu soal latihan. [options] selalu berisi target dan tiga pengecoh unik.
+/// Pada mode akar, keunikan diukur dari akar kata sehingga empat opsi tidak
+/// pernah menampilkan akar yang sama.
 class VocabularyQuizQuestion {
+  final VocabularyQuizMode mode;
   final VocabularyItem target;
   final List<VocabularyItem> options;
 
-  const VocabularyQuizQuestion({required this.target, required this.options});
+  const VocabularyQuizQuestion({
+    required this.mode,
+    required this.target,
+    required this.options,
+  });
 
   int get correctIndex {
     final int index = options.indexWhere(
@@ -21,6 +82,47 @@ class VocabularyQuizQuestion {
       throw StateError('Target ${target.id} tidak ada pada opsi soal.');
     }
     return index;
+  }
+
+  String get promptText {
+    switch (mode) {
+      case VocabularyQuizMode.wordToMeaning:
+      case VocabularyQuizMode.root:
+        return target.arabic;
+      case VocabularyQuizMode.meaningToWord:
+        return target.word;
+      case VocabularyQuizMode.sentenceMeaning:
+        return target.exampleArabic;
+    }
+  }
+
+  bool get promptIsArabic => mode != VocabularyQuizMode.meaningToWord;
+
+  bool get optionsShowArabic => mode == VocabularyQuizMode.meaningToWord;
+
+  String optionLabel(VocabularyItem item) {
+    switch (mode) {
+      case VocabularyQuizMode.root:
+        return item.root;
+      case VocabularyQuizMode.meaningToWord:
+        return item.arabic;
+      case VocabularyQuizMode.wordToMeaning:
+      case VocabularyQuizMode.sentenceMeaning:
+        return item.word;
+    }
+  }
+
+  String get correctAnswerLabel => optionLabel(target);
+
+  bool isCorrectSelection(VocabularyItem item) {
+    if (mode == VocabularyQuizMode.root) {
+      return _rootKey(item.root) == _rootKey(target.root);
+    }
+    return item.id == target.id;
+  }
+
+  static String _rootKey(String root) {
+    return root.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 }
 
@@ -34,6 +136,8 @@ class VocabularyQuizAnswer {
     required this.selected,
     required this.isCorrect,
   });
+
+  String get selectedLabel => question.optionLabel(selected);
 }
 
 /// Sesi latihan ringan tanpa I/O. Seluruh state ada di memori; pemanggil yang
@@ -44,6 +148,11 @@ class VocabularyQuizSession {
 
   final List<VocabularyQuizQuestion> questions;
   final List<VocabularyItem> pool;
+  final VocabularyQuizMode mode;
+
+  /// Seed awal bila sesi dibangun dengan seed eksplisit. UI dapat memberikannya
+  /// agar urutan soal dan opsi dapat direproduksi di test/dukungan.
+  final int? seed;
   final Random _random;
 
   int _index = 0;
@@ -51,34 +160,59 @@ class VocabularyQuizSession {
   bool _answered = false;
   final List<VocabularyItem> _missed = <VocabularyItem>[];
 
-  VocabularyQuizSession._(this.questions, this.pool, this._random);
+  VocabularyQuizSession._(
+    this.questions,
+    this.pool,
+    this.mode,
+    this.seed,
+    this._random,
+  );
 
   factory VocabularyQuizSession.build({
     required List<VocabularyItem> targets,
     required List<VocabularyItem> pool,
+    VocabularyQuizMode mode = VocabularyQuizMode.wordToMeaning,
     int maxQuestions = defaultQuestionCount,
     Random? random,
+    int? seed,
   }) {
     if (maxQuestions < 1) {
       throw ArgumentError.value(maxQuestions, 'maxQuestions', 'Minimal 1.');
     }
-    final List<VocabularyItem> uniquePool = _uniqueById(pool);
-    if (uniquePool.length < optionCount) {
+    if (random != null && seed != null) {
+      throw ArgumentError(
+        'Pilih salah satu: random atau seed, bukan keduanya.',
+      );
+    }
+    final List<VocabularyItem> uniquePool = _uniqueById(
+      mode == VocabularyQuizMode.root
+          ? pool.where((VocabularyItem item) => item.hasRoot).toList()
+          : pool,
+    );
+    if (_uniqueOptionKeys(uniquePool, mode).length < optionCount) {
       throw ArgumentError.value(
         pool.length,
         'pool',
-        'Butuh minimal $optionCount kata unik untuk pilihan ganda.',
+        mode == VocabularyQuizMode.root
+            ? 'Butuh minimal $optionCount akar kata unik untuk pilihan ganda.'
+            : 'Butuh minimal $optionCount kata unik untuk pilihan ganda.',
       );
     }
-    final List<VocabularyItem> uniqueTargets = _uniqueById(targets);
+    final List<VocabularyItem> uniqueTargets = _uniqueById(
+      mode == VocabularyQuizMode.root
+          ? targets.where((VocabularyItem item) => item.hasRoot).toList()
+          : targets,
+    );
     if (uniqueTargets.isEmpty) {
       throw ArgumentError.value(
         targets,
         'targets',
-        'Target tidak boleh kosong.',
+        mode == VocabularyQuizMode.root
+            ? 'Target tidak memiliki akar kata.'
+            : 'Target tidak boleh kosong.',
       );
     }
-    final Random rng = random ?? Random();
+    final Random rng = random ?? (seed == null ? Random() : Random(seed));
     uniqueTargets.shuffle(rng);
     final List<VocabularyItem> selectedTargets = uniqueTargets
         .take(min(maxQuestions, uniqueTargets.length))
@@ -90,21 +224,34 @@ class VocabularyQuizSession {
           uniquePool
               .where(
                 (VocabularyItem item) =>
-                    item.id != target.id && item.category == target.category,
+                    !_sameOption(item, target, mode) &&
+                    item.category == target.category,
               )
               .toList()
             ..shuffle(rng);
-      final List<VocabularyItem> distractors = sameCategory
-          .take(optionCount - 1)
-          .toList();
+      final List<VocabularyItem> distractors = <VocabularyItem>[];
+      for (final VocabularyItem candidate in sameCategory) {
+        if (_optionKey(candidate, mode) == _optionKey(target, mode) ||
+            distractors.any(
+              (VocabularyItem chosen) =>
+                  _optionKey(chosen, mode) == _optionKey(candidate, mode),
+            )) {
+          continue;
+        }
+        distractors.add(candidate);
+        if (distractors.length == optionCount - 1) {
+          break;
+        }
+      }
       if (distractors.length < optionCount - 1) {
         final List<VocabularyItem> fallback =
             uniquePool
                 .where(
                   (VocabularyItem item) =>
-                      item.id != target.id &&
+                      _optionKey(item, mode) != _optionKey(target, mode) &&
                       !distractors.any(
-                        (VocabularyItem chosen) => chosen.id == item.id,
+                        (VocabularyItem chosen) =>
+                            _optionKey(chosen, mode) == _optionKey(item, mode),
                       ),
                 )
                 .toList()
@@ -115,12 +262,16 @@ class VocabularyQuizSession {
         target,
         ...distractors,
       ]..shuffle(rng);
-      questions.add(VocabularyQuizQuestion(target: target, options: options));
+      questions.add(
+        VocabularyQuizQuestion(mode: mode, target: target, options: options),
+      );
     }
 
     return VocabularyQuizSession._(
       List<VocabularyQuizQuestion>.unmodifiable(questions),
       List<VocabularyItem>.unmodifiable(uniquePool),
+      mode,
+      seed,
       rng,
     );
   }
@@ -150,7 +301,7 @@ class VocabularyQuizSession {
       return null;
     }
     final VocabularyItem selected = current.options[optionIndex];
-    final bool isCorrect = selected.id == current.target.id;
+    final bool isCorrect = current.isCorrectSelection(selected);
     _answered = true;
     if (isCorrect) {
       _correctCount++;
@@ -172,14 +323,17 @@ class VocabularyQuizSession {
     _answered = false;
   }
 
-  /// Sesi baru hanya berisi kata yang salah pada sesi ini. Pengecoh tetap
-  /// diambil dari pool yang sama agar opsi tidak berkurang.
+  /// Sesi baru hanya berisi kata yang salah pada sesi ini. Mode dan seed
+  /// diteruskan agar latihan ulang tetap memakai aturan soal yang sama.
   VocabularyQuizSession restartMissed() {
+    final int? nextSeed = seed == null ? null : seed! + 1;
     return VocabularyQuizSession.build(
       targets: _missed,
       pool: pool,
+      mode: mode,
       maxQuestions: max(1, _missed.length),
-      random: _random,
+      random: seed == null ? _random : null,
+      seed: nextSeed,
     );
   }
 
@@ -189,5 +343,36 @@ class VocabularyQuizSession {
       for (final VocabularyItem item in items)
         if (seen.add(item.id)) item,
     ];
+  }
+
+  static String _optionKey(VocabularyItem item, VocabularyQuizMode mode) {
+    return mode == VocabularyQuizMode.root
+        ? VocabularyQuizQuestion._rootKey(item.root)
+        : item.id;
+  }
+
+  static bool _sameOption(
+    VocabularyItem a,
+    VocabularyItem b,
+    VocabularyQuizMode mode,
+  ) {
+    if (a.id == b.id) {
+      return true;
+    }
+    if (mode == VocabularyQuizMode.root && a.hasRoot && b.hasRoot) {
+      return _optionKey(a, mode) == _optionKey(b, mode);
+    }
+    return false;
+  }
+
+  static Set<String> _uniqueOptionKeys(
+    List<VocabularyItem> items,
+    VocabularyQuizMode mode,
+  ) {
+    return <String>{
+      for (final VocabularyItem item in items)
+        if (mode != VocabularyQuizMode.root || item.hasRoot)
+          _optionKey(item, mode),
+    };
   }
 }

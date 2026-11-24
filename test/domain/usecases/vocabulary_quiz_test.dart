@@ -4,7 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:q_flow/domain/entities/qflow_content.dart';
 import 'package:q_flow/domain/services/vocabulary_quiz.dart';
 
-VocabularyItem _item(String id, String word, {String category = 'Ibadah'}) {
+VocabularyItem _item(
+  String id,
+  String word, {
+  String category = 'Ibadah',
+  String root = 'ك ل م',
+}) {
   return VocabularyItem(
     id: id,
     word: word,
@@ -12,7 +17,7 @@ VocabularyItem _item(String id, String word, {String category = 'Ibadah'}) {
     category: category,
     exampleArabic: 'هَذِهِ كَلِمَة$id',
     exampleTranslation: 'Ini adalah $word.',
-    root: 'ك ل م',
+    root: root,
   );
 }
 
@@ -20,6 +25,31 @@ List<VocabularyItem> _pool(int count) {
   return <VocabularyItem>[
     for (int i = 1; i <= count; i++)
       _item('quiz-$i', 'Kata $i', category: i.isEven ? 'Ibadah' : 'Waktu'),
+  ];
+}
+
+const List<String> _roots = <String>[
+  'ك ت ب',
+  'ع ل م',
+  'ق ر أ',
+  'س م ع',
+  'ن ص ر',
+  'ف ت ح',
+  'ج ل س',
+  'ذ ه ب',
+  'ش ر ب',
+  'خ ر ج',
+];
+
+List<VocabularyItem> _rootPool(int count) {
+  return <VocabularyItem>[
+    for (int i = 0; i < count; i++)
+      _item(
+        'root-$i',
+        'Kata akar $i',
+        category: i.isEven ? 'Ibadah' : 'Waktu',
+        root: _roots[i % _roots.length],
+      ),
   ];
 }
 
@@ -148,6 +178,108 @@ void main() {
       for (final VocabularyQuizQuestion question in retry.questions) {
         expect(question.options, hasLength(4));
       }
+    });
+
+    test('root mode uses four unique roots and scores by root', () {
+      final List<VocabularyItem> pool = _rootPool(12);
+      final VocabularyQuizSession session = VocabularyQuizSession.build(
+        targets: pool,
+        pool: pool,
+        mode: VocabularyQuizMode.root,
+        seed: 17,
+      );
+
+      expect(session.mode, VocabularyQuizMode.root);
+      for (final VocabularyQuizQuestion question in session.questions) {
+        expect(question.options, hasLength(4));
+        expect(question.optionsShowArabic, isFalse);
+        expect(
+          question.options.map((VocabularyItem item) => item.root).toSet(),
+          hasLength(4),
+        );
+        expect(question.optionLabel(question.target), question.target.root);
+        expect(question.isCorrectSelection(question.target), isTrue);
+      }
+
+      final VocabularyQuizAnswer? answer = session.answer(
+        session.current.correctIndex,
+      );
+      expect(answer, isNotNull);
+      expect(answer!.isCorrect, isTrue);
+      expect(answer.selectedLabel, session.current.target.root);
+    });
+
+    test('seed reproduces root question and option order', () {
+      final List<VocabularyItem> pool = _rootPool(20);
+      final VocabularyQuizSession first = VocabularyQuizSession.build(
+        targets: pool,
+        pool: pool,
+        mode: VocabularyQuizMode.root,
+        seed: 4242,
+      );
+      final VocabularyQuizSession second = VocabularyQuizSession.build(
+        targets: pool,
+        pool: pool,
+        mode: VocabularyQuizMode.root,
+        seed: 4242,
+      );
+
+      expect(
+        first.questions.map((VocabularyQuizQuestion q) => q.target.id),
+        second.questions.map((VocabularyQuizQuestion q) => q.target.id),
+      );
+      for (int i = 0; i < first.total; i++) {
+        expect(
+          first.questions[i].options.map(
+            (VocabularyItem item) => first.questions[i].optionLabel(item),
+          ),
+          second.questions[i].options.map(
+            (VocabularyItem item) => second.questions[i].optionLabel(item),
+          ),
+        );
+      }
+    });
+
+    test('sentence mode prompts with example and offers unique meanings', () {
+      final List<VocabularyItem> pool = _rootPool(12);
+      final VocabularyQuizSession session = VocabularyQuizSession.build(
+        targets: pool,
+        pool: pool,
+        mode: VocabularyQuizMode.sentenceMeaning,
+        seed: 9,
+      );
+
+      final VocabularyQuizQuestion question = session.current;
+      expect(question.promptText, question.target.exampleArabic);
+      expect(question.promptIsArabic, isTrue);
+      expect(question.optionsShowArabic, isFalse);
+      expect(
+        question.options.map((VocabularyItem item) => item.word).toSet(),
+        hasLength(4),
+      );
+      final VocabularyQuizAnswer? answer = session.answer(
+        question.correctIndex,
+      );
+      expect(answer!.isCorrect, isTrue);
+      expect(answer.selectedLabel, question.target.word);
+    });
+
+    test('root mode rejects a pool with fewer than four unique roots', () {
+      final List<VocabularyItem> repeated = <VocabularyItem>[
+        _item('a', 'Satu', root: 'ك ت ب'),
+        _item('b', 'Dua', root: 'ك ت ب'),
+        _item('c', 'Tiga', root: 'ع ل م'),
+        _item('d', 'Empat', root: 'ع ل م'),
+        _item('e', 'Lima', root: 'ق ر أ'),
+      ];
+      expect(
+        () => VocabularyQuizSession.build(
+          targets: repeated,
+          pool: repeated,
+          mode: VocabularyQuizMode.root,
+        ),
+        throwsArgumentError,
+      );
     });
 
     test('rejects pools that cannot supply four unique choices', () {

@@ -6516,3 +6516,107 @@ LATIHAN HAFALAN AKTIF + AUDIT MARKUP TAJWID 38 AYAT — 2026-11-23
           baru, bukan sekadar tag tambahan.
         - Memori, FPS, cold start, dan playback audio native tetap belum
           diukur di perangkat T3 (TD-QF-005).
+
+==============================================================================
+LATIHAN AKAR/KALIMAT VOCABULARY + RINGKASAN TAJWID AYAT — 2026-11-24
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Deck Vocabulary kini memiliki empat mode latihan: Arab→arti,
+          arti→Arab, Akar kata, dan Makna kalimat. Dua mode lama tidak
+          berubah perilakunya.
+        - Mode Akar kata menampilkan lafaz Arab target dan empat akar unik
+          sebagai opsi. Kunci jawaban dibandingkan pada akar kata, bukan id
+          entri, sehingga dua kata dengan akar sama tidak dapat muncul sebagai
+          pengecoh yang berbeda. Seluruh 200 entri memiliki akar 3–4 huruf;
+          korpus menyediakan 167 akar unik.
+        - Mode Makna kalimat menampilkan contoh kalimat Arab target, chip kata
+          yang dimaksud, lalu empat arti kata unik. Opsi tetap diambil dari
+          kategori yang sama lebih dulu agar soal menantang.
+        - Kedua mode memakai VocabularyQuizSession yang sama: maksimal 8 soal,
+          empat opsi unik, feedback lengkap (lafaz Arab, arti, akar kata, dan
+          contoh kalimat + terjemahannya), serta retry kata yang salah.
+        - Builder menerima seed eksplisit. Seed yang sama menghasilkan urutan
+          soal dan opsi yang sama; UI saat ini tidak menampilkan kontrol replay
+          seed, tetapi jalur model/tes sudah deterministik.
+        - Setiap jawaban tetap menulis satu baris study_sessions kind
+          'vocabulary' dengan contentKey id kata dan skor 3/1. Tidak ada jenis
+          sesi atau tabel baru.
+        - Sesi Deck Quran kini menampilkan ringkasan satu baris hukum Tajwid
+          ayat aktif dari katalog. Ringkasan hanya muncul bila teks Arab
+          terbuka dan markup lolos rekonstruksi persis; saat Mode Hafalan
+          menutup seluruh ayat, ringkasan ikut disembunyikan sampai pengguna
+          mengintip.
+        - Ringkasan menampilkan maksimal empat chip hukum (sisanya +N),
+          tooltip ringkasan tiap hukum, dan aksi “Latih” yang menyerahkan id
+          ayat aktif ke Deck Tajwid. Tidak ada perubahan pada teks Arab:
+          stripTags == arabic tetap 0 mismatch.
+        - Panel memakai satu baris agar tidak menggeser tombol evaluasi dan
+          tidak mengganggu latihan Sebagian/Sambung. Panel tidak muncul untuk
+          ayat tanpa anotasi tervalidasi.
+
+2. BATAS YANG DIJAGA
+------------------------------------------------------------------------------
+        - TD-QF-005 tetap OPEN — GATE RELEASE dan ditunda ke tahap paling
+          akhir; tidak ada klaim uji perangkat fisik atau performa T3.
+        - Mode Tes Tajwid, handoff Quran↔Tajwid, cache/indeks Tajwid, dan
+          penghentian audio saat TickerMode nonaktif tidak diubah.
+        - Latihan hafalan Sebagian/Sambung, batch 9, murojaah global, riwayat
+          Home/Study, dan cache Tajwid tidak diubah alurnya.
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan. Dua E2E
+          Quran lama sempat gagal karena panel awal terlalu tinggi; panel
+          dipadatkan menjadi satu baris dan kedua E2E lulus kembali tanpa
+          perubahan test.
+
+3. TEST BARU (+11, TOTAL 528)
+------------------------------------------------------------------------------
+        - vocabulary_quiz_test.dart (+4): empat opsi akar unik + skor per akar,
+          reproduksi seed yang sama, prompt contoh kalimat + empat makna unik,
+          dan penolakan pool dengan kurang dari empat akar unik.
+        - vocabulary_quiz_test.dart widget (+2): UI mode akar dengan feedback
+          lafaz/arti/akar/contoh, dan mode makna kalimat dengan chip target
+          serta empat arti unik.
+        - vocabulary_root_quiz_e2e_test.dart (+1): jawaban mode akar masuk
+          study_sessions kind=vocabulary, skor 3, contentKey dan title tepat.
+        - tajwid_verse_summary_test.dart (+2): lookup hukum hanya untuk markup
+          yang merekonstruksi ayat, serta penolakan markup basi/ayat tanpa
+          anotasi.
+        - quran_tajwid_summary_test.dart (+1): ringkasan tampil, hilang saat
+          Mode Hafalan menutup ayat, kembali setelah intip, dan aksi Latih
+          mengirim id ayat.
+        - quran_tajwid_summary_e2e_test.dart (+1): ayat 92:6 dimuat dari
+          korpus penuh, segmen merekonstruksi teks Arab persis, dan handoff
+          menerima id yang sama.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: No issues found!, exit 0 (182,0 detik).
+        - flutter test --no-pub --concurrency=4: 528/528 pass, exit 0
+          (1m49s).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          168 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan.
+        - git diff --check: bersih.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          13.670 baris kode, 13.977 baris snapshot, 459.744 byte; 26/26
+          blok terverifikasi verbatim.
+        - Status TD: TD-QF-025 PARTIAL (0 audio berlisensi); TD-QF-029
+          PARTIAL (6.218/6.236 ayat, 99,71%, 12 hukum, 18 ayat bersih);
+          TD-QF-030/031/032 CLOSED; TD-QF-005 tetap ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Mode akar dan makna kalimat memakai 200 entri kurasi, bukan korpus
+          leksikal besar. Akar adalah tinjauan manual, bukan derivasi
+          morfologis otomatis.
+        - Seed tersedia pada API model untuk reproduksi soal; belum ada kontrol
+          UI untuk memasukkan/mengulang seed tertentu.
+        - Ringkasan Tajwid dibatasi katalog 6.218 ayat. Ayat di luar katalog,
+          markup basi, atau teks yang tidak identik tetap tampil tanpa panel.
+        - Panel hanya menampilkan nama hukum + tooltip ringkasan; rincian
+          panduan baca tetap berada di Deck Tajwid melalui aksi Latih.
+        - Memori, FPS, cold start, dan playback audio native tetap belum
+          diukur di perangkat T3 (TD-QF-005).

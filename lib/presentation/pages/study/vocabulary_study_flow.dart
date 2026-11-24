@@ -9,8 +9,6 @@ import '../../../domain/entities/settings_model.dart';
 import '../../../domain/services/vocabulary_quiz.dart';
 import '../../widgets/study_flow_header.dart';
 
-enum VocabularyQuizDirection { wordToMeaning, meaningToWord }
-
 class VocabularyStudyFlow extends StatefulWidget {
   final SettingsModel settings;
   final StudyRepositoryImpl? repository;
@@ -48,7 +46,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   VocabularyQuizSession? _quiz;
   VocabularyQuizAnswer? _feedback;
   bool _saving = false;
-  VocabularyQuizDirection _direction = VocabularyQuizDirection.wordToMeaning;
+  VocabularyQuizMode _mode = VocabularyQuizMode.wordToMeaning;
   List<VocabularyItem> _weakWords = const <VocabularyItem>[];
 
   @override
@@ -125,6 +123,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         _quiz = VocabularyQuizSession.build(
           targets: targets,
           pool: QFlowCorpus.vocabulary,
+          mode: _mode,
         );
         _feedback = null;
         _saving = false;
@@ -132,9 +131,12 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
       _scrollQuizToTop();
     } on ArgumentError {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Latihan membutuhkan minimal empat kata. Pilih kategori lain.',
+            _mode == VocabularyQuizMode.root
+                ? 'Latihan akar membutuhkan minimal empat akar kata unik. '
+                      'Pilih filter lain.'
+                : 'Latihan membutuhkan minimal empat kata. Pilih kategori lain.',
           ),
         ),
       );
@@ -387,9 +389,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         children: <Widget>[
           StudyFlowHeader(
             eyebrow: 'LATIHAN KOSAKATA',
-            title: _direction == VocabularyQuizDirection.wordToMeaning
-                ? 'Uji ingatan arti'
-                : 'Uji ingatan kata',
+            title: question.mode.title,
             onBack: _exitQuiz,
           ),
           const SizedBox(height: 12),
@@ -426,9 +426,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Text(
-                    _direction == VocabularyQuizDirection.wordToMeaning
-                        ? 'Apa arti kata Arab berikut?'
-                        : 'Kata Arab apa untuk arti berikut?',
+                    question.mode.promptLabel,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 12.5,
@@ -436,21 +434,49 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
+                  if (question.mode ==
+                      VocabularyQuizMode.sentenceMeaning) ...<Widget>[
+                    const SizedBox(height: 10),
+                    Center(
+                      child: Container(
+                        key: const ValueKey<String>('quiz-sentence-target'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          question.target.arabic,
+                          textDirection: TextDirection.rtl,
+                          style: TextStyle(
+                            fontFamily: 'serif',
+                            fontSize: widget.settings.arabicFontSize - 1,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   Text(
-                    _direction == VocabularyQuizDirection.wordToMeaning
-                        ? question.target.arabic
-                        : question.target.word,
+                    question.promptText,
                     key: const ValueKey<String>('quiz-prompt'),
                     textAlign: TextAlign.center,
-                    textDirection:
-                        _direction == VocabularyQuizDirection.wordToMeaning
+                    textDirection: question.promptIsArabic
                         ? TextDirection.rtl
                         : null,
-                    style: _direction == VocabularyQuizDirection.wordToMeaning
+                    style: question.promptIsArabic
                         ? TextStyle(
                             fontFamily: 'serif',
-                            fontSize: widget.settings.arabicFontSize + 6,
+                            fontSize:
+                                question.mode ==
+                                    VocabularyQuizMode.sentenceMeaning
+                                ? widget.settings.arabicFontSize
+                                : widget.settings.arabicFontSize + 6,
                             height: 1.7,
                             color: scheme.primary,
                           )
@@ -479,10 +505,11 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           for (int i = 0; i < question.options.length; i++) ...<Widget>[
             _QuizOptionButton(
               item: question.options[i],
+              label: question.optionLabel(question.options[i]),
               answered: answered,
-              isTarget: question.options[i].id == question.target.id,
+              isTarget: question.isCorrectSelection(question.options[i]),
               isSelected: feedback?.selected.id == question.options[i].id,
-              showArabic: _direction == VocabularyQuizDirection.meaningToWord,
+              showArabic: question.optionsShowArabic,
               onPressed: answered ? null : () => _answerQuestion(i),
             ),
             const SizedBox(height: 8),
@@ -502,14 +529,43 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                 children: <Widget>[
                   Text(
                     feedback.isCorrect
-                        ? 'Benar — ${question.target.word}'
-                        : _direction == VocabularyQuizDirection.wordToMeaning
-                        ? 'Belum tepat — arti: ${question.target.word}'
-                        : 'Belum tepat — ${question.target.word} '
-                              '(${question.target.arabic})',
+                        ? question.mode == VocabularyQuizMode.root
+                              ? 'Benar — akar ${question.target.root}'
+                              : 'Benar — ${question.target.word}'
+                        : switch (question.mode) {
+                            VocabularyQuizMode.wordToMeaning =>
+                              'Belum tepat — arti: ${question.target.word}',
+                            VocabularyQuizMode.sentenceMeaning =>
+                              'Belum tepat — makna: ${question.target.word}',
+                            VocabularyQuizMode.meaningToWord =>
+                              'Belum tepat — ${question.target.word} '
+                                  '(${question.target.arabic})',
+                            VocabularyQuizMode.root =>
+                              'Belum tepat — akar: ${question.target.root}',
+                          },
                     style: const TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    question.target.arabic,
+                    key: const ValueKey<String>('quiz-feedback-arabic'),
+                    textAlign: TextAlign.right,
+                    textDirection: TextDirection.rtl,
+                    style: TextStyle(
+                      fontFamily: 'serif',
+                      fontSize: widget.settings.arabicFontSize - 1,
+                      height: 1.6,
+                      color: scheme.primary,
+                    ),
+                  ),
+                  Text(
+                    'Arti: ${question.target.word}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   if (question.target.hasRoot) ...<Widget>[
@@ -523,7 +579,16 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Contoh kalimat',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
                   Text(
                     question.target.exampleArabic,
                     textAlign: TextAlign.right,
@@ -534,17 +599,15 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       height: 1.6,
                     ),
                   ),
-                  if (widget.settings.showTranslation) ...<Widget>[
-                    const SizedBox(height: 2),
-                    Text(
-                      question.target.exampleTranslation,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: scheme.onSurfaceVariant,
-                        height: 1.4,
-                      ),
+                  const SizedBox(height: 2),
+                  Text(
+                    question.target.exampleTranslation,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: scheme.onSurfaceVariant,
+                      height: 1.4,
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),
@@ -736,7 +799,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         Row(
           children: <Widget>[
             Text(
-              'Arah latihan',
+              'Mode latihan',
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
@@ -745,28 +808,31 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: Wrap(
-                spacing: 8,
-                children: <Widget>[
-                  ChoiceChip(
-                    key: const ValueKey<String>('quiz-direction-word'),
-                    label: const Text('Arab → arti'),
-                    selected:
-                        _direction == VocabularyQuizDirection.wordToMeaning,
-                    onSelected: (_) => setState(
-                      () => _direction = VocabularyQuizDirection.wordToMeaning,
-                    ),
-                  ),
-                  ChoiceChip(
-                    key: const ValueKey<String>('quiz-direction-meaning'),
-                    label: const Text('Arti → Arab'),
-                    selected:
-                        _direction == VocabularyQuizDirection.meaningToWord,
-                    onSelected: (_) => setState(
-                      () => _direction = VocabularyQuizDirection.meaningToWord,
-                    ),
-                  ),
-                ],
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: <Widget>[
+                    for (final VocabularyQuizMode mode
+                        in VocabularyQuizMode.values)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          key: ValueKey<String>(switch (mode) {
+                            VocabularyQuizMode.wordToMeaning =>
+                              'quiz-direction-word',
+                            VocabularyQuizMode.meaningToWord =>
+                              'quiz-direction-meaning',
+                            VocabularyQuizMode.root => 'quiz-mode-root',
+                            VocabularyQuizMode.sentenceMeaning =>
+                              'quiz-mode-sentence',
+                          }),
+                          label: Text(mode.label),
+                          selected: _mode == mode,
+                          onSelected: (_) => setState(() => _mode = mode),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -835,10 +901,10 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   children: <Widget>[
                     Icon(Icons.quiz_outlined, size: 19, color: scheme.primary),
                     const SizedBox(width: 8),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Uji ingatan dengan pilihan ganda',
-                        style: TextStyle(
+                        _mode.startHint,
+                        style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w800,
                         ),
@@ -1013,6 +1079,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
 
 class _QuizOptionButton extends StatelessWidget {
   final VocabularyItem item;
+  final String label;
   final bool answered;
   final bool isTarget;
   final bool isSelected;
@@ -1021,6 +1088,7 @@ class _QuizOptionButton extends StatelessWidget {
 
   const _QuizOptionButton({
     required this.item,
+    required this.label,
     required this.answered,
     required this.isTarget,
     required this.isSelected,
@@ -1064,7 +1132,7 @@ class _QuizOptionButton extends StatelessWidget {
             Expanded(
               child: showArabic
                   ? Text(
-                      item.arabic,
+                      label,
                       textDirection: TextDirection.rtl,
                       textAlign: TextAlign.right,
                       style: const TextStyle(
@@ -1075,7 +1143,7 @@ class _QuizOptionButton extends StatelessWidget {
                       ),
                     )
                   : Text(
-                      item.word,
+                      label,
                       style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
