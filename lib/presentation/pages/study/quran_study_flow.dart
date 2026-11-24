@@ -13,6 +13,7 @@ import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/quran_priority_navigation.dart';
 import '../../../domain/usecases/quran_recall_exercise.dart';
 import '../../../domain/usecases/quran_session_position.dart';
+import '../../../domain/usecases/quran_surah_memory_summary.dart';
 import '../../../domain/usecases/quran_verse_badge.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
@@ -1009,6 +1010,14 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         )
         .length;
     final int focusCount = _selectionFocusIds.length;
+    final QuranSurahMemorySummary? surahSummary = _surah == null
+        ? null
+        : QuranSurahMemorySummary.from(
+            surah: _surah!,
+            verses: _surahVerses,
+            marks: _selectionMarks,
+            focusedIds: _selectionFocusIds,
+          );
     if (_initializing) {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -1059,6 +1068,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         if (_memorization.isAvailable) ...<Widget>[
           const SizedBox(height: 14),
           _buildMemoryOverview(scheme, reviewCount, focusCount),
+          if (surahSummary != null && _surahVerses.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 10),
+            _buildSurahSummary(scheme, surahSummary),
+          ],
         ],
         const SizedBox(height: 14),
         Card(
@@ -1523,6 +1536,91 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
             Text(
               'Penanda & catatan tersimpan lokal dan ikut serta dalam Backup.',
               style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Ringkasan surah aktif memakai penanda yang sudah dimuat untuk pilihan
+  /// ini, jadi tidak ada query tambahan saat juz/surah berganti.
+  Widget _buildSurahSummary(
+    ColorScheme scheme,
+    QuranSurahMemorySummary summary,
+  ) {
+    return Card(
+      key: const ValueKey<String>('quran-surah-summary'),
+      color: scheme.surfaceContainerHigh.withValues(alpha: 0.55),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(Icons.insights_outlined, size: 19, color: scheme.primary),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    'Ringkasan surah aktif',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+                Text(
+                  summary.headline,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 9),
+            Row(
+              key: const ValueKey<String>('quran-surah-summary-text'),
+              children: <Widget>[
+                _SurahSummaryStat(
+                  key: const ValueKey<String>('quran-surah-summary-memorized'),
+                  value: summary.memorized,
+                  label: 'Terhafal',
+                  color: scheme.primary,
+                ),
+                const SizedBox(width: 8),
+                _SurahSummaryStat(
+                  key: const ValueKey<String>('quran-surah-summary-review'),
+                  value: summary.needsReview,
+                  label: 'Perlu diulang',
+                  color: scheme.error,
+                ),
+                const SizedBox(width: 8),
+                _SurahSummaryStat(
+                  key: const ValueKey<String>('quran-surah-summary-focus'),
+                  value: summary.focused,
+                  label: 'Fokus',
+                  color: scheme.tertiary,
+                ),
+              ],
+            ),
+            const SizedBox(height: 9),
+            Text(
+              summary.planningHint,
+              key: const ValueKey<String>('quran-surah-summary-hint'),
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            Text(
+              summary.summaryLabel,
+              key: const ValueKey<String>('quran-surah-summary-label'),
+              style: TextStyle(
+                fontSize: 10.5,
+                height: 1.35,
+                color: scheme.onSurfaceVariant.withValues(alpha: 0.9),
+              ),
             ),
           ],
         ),
@@ -2213,6 +2311,53 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
 
 /// Lencana konteks pada kartu ayat aktif. Hanya metadata yang terlihat:
 /// label status dan keberadaan catatan, bukan isi catatan atau teks ayat.
+class _SurahSummaryStat extends StatelessWidget {
+  final int value;
+  final String label;
+  final Color color;
+
+  const _SurahSummaryStat({
+    super.key,
+    required this.value,
+    required this.label,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              '$value',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _QuranVerseBadges extends StatelessWidget {
   final QuranVerseBadge badge;
 

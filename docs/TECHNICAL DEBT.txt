@@ -553,6 +553,26 @@ TD-QF-032 | StudyProgressStats mengambil maksimal 500 sesi terakhir dari
           bertahap 30 sesi per halaman, bukan dengan memperbesar getStats atau
           memuat seluruh tabel ke widget. Paginasi masih berbasis offset.
 
+TD-QF-033 | Ringkasan hafalan surah aktif dan petunjuk akar/kategori kuis
+          Vocabulary ditambahkan tanpa query baru. Setup Quran menghitung
+          Terhafal / Perlu diulang / Fokus lewat QuranSurahMemorySummary dari
+          _selectionMarks dan _selectionFocusIds yang sudah dimuat untuk surah
+          terpilih; ayat dihitung unik, fokus boleh tumpang tindih, dan cakupan
+          adalah surah penuh (bukan rentang dari–sampai). Ringkasan hanya
+          tampil bila QuranMemorizationStore tersedia dan surah sudah dimuat;
+          belum ada tren historis, ekspor ringkasan, atau ringkasan per-deck.
+          Kuis Arab→arti dan Arti→Arab memakai VocabularyQuizHint dengan
+          tombol per soal yang tertutup default; state direset saat kuis
+          dimulai, pindah soal, ulangi kata salah, dan keluar. Petunjuk hanya
+          memuat akar + kategori, tidak menyertakan arti/teks Arab lengkap, dan
+          tidak tersedia pada mode Akar kata/Makna kalimat. Preferensi petunjuk
+          tidak dipersist dan kategori pada dua mode itu tidak lagi terlihat
+          tanpa membuka petunjuk.
+          Status : CLOSED untuk cakupan setup + kuis (2026-11-24).
+          Catatan: angka ringkasan baru berubah setelah penanda surah selesai
+          dimuat; tidak ada benchmark frame/memori baru. Pada mode akar,
+          petunjuk sengaja tidak ditampilkan agar tidak membocorkan jawaban.
+
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
 ==============================================================================
@@ -882,7 +902,7 @@ CHECKLIST RINGKAS UJI T3 (TD-QF-005) — BELUM DIJALANKAN
 ==============================================================================
   Prasyarat: build release WSL, perangkat T3 (Redmi 9 / setara), adb terhubung,
   data app direset hanya bila skenario fresh-install diperlukan.
-  1. Baseline: flutter analyze + flutter test (564/564) + benchmark host;
+  1. Baseline: flutter analyze + flutter test (577/577) + benchmark host;
      catat commit/versi Flutter. Angka host bukan angka perangkat.
   2. Install release, ukur cold start 3x (target <3 s), onboarding tanpa
      crash/ANR; cek log tier + PRAGMA integrity_check.

@@ -50,7 +50,10 @@ void main() {
     final Finder overview = find.byKey(
       const ValueKey<String>('quran-memory-overview-text'),
     );
-    await waitFor(tester, overview);
+    // Ringkasan perangkat dimuat paralel dengan pilihan surah; tunggu teks
+    // finalnya agar tidak membaca keadaan kosong di frame pertama.
+    await waitFor(tester, find.textContaining('2 ayat penting'));
+    expect(overview, findsOneWidget);
     expect(find.textContaining('2 ayat penting'), findsWidgets);
     final Finder globalFocus = find.byKey(
       const ValueKey<String>('quran-start-global-focus'),

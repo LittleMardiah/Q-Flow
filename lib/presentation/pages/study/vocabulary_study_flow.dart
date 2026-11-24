@@ -8,6 +8,7 @@ import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/services/vocabulary_quiz.dart';
 import '../../../domain/usecases/vocabulary_deck_filter.dart';
+import '../../../domain/usecases/vocabulary_quiz_hint.dart';
 import '../../widgets/study_flow_header.dart';
 
 class VocabularyStudyFlow extends StatefulWidget {
@@ -47,6 +48,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   VocabularyQuizSession? _quiz;
   VocabularyQuizAnswer? _feedback;
   bool _saving = false;
+  bool _hintVisible = false;
   VocabularyQuizMode _mode = VocabularyQuizMode.wordToMeaning;
   List<VocabularyItem> _weakWords = const <VocabularyItem>[];
 
@@ -135,6 +137,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         );
         _feedback = null;
         _saving = false;
+        _hintVisible = false;
       });
       _scrollQuizToTop();
     } on ArgumentError {
@@ -160,6 +163,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
       _quiz = null;
       _feedback = null;
       _saving = false;
+      _hintVisible = false;
     });
     widget.onProgressChanged();
     unawaited(_loadWeakWords());
@@ -210,6 +214,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     setState(() {
       session.next();
       _feedback = null;
+      // Petunjuk hanya berlaku untuk soal yang sedang tampil; soal berikutnya
+      // kembali menyembunyikan akar/kategori agar tidak membocorkan jawaban.
+      _hintVisible = false;
       finished = session.isFinished;
     });
     _scrollQuizToTop();
@@ -227,6 +234,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
       _quiz = session.restartMissed();
       _feedback = null;
       _saving = false;
+      _hintVisible = false;
     });
     _scrollQuizToTop();
   }
@@ -495,20 +503,71 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                             color: scheme.primary,
                           ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    question.target.category,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurfaceVariant,
+                  // Kategori dipindah ke petunjuk opsional pada dua mode arah
+                  // kata agar tidak membocorkan jawaban secara default.
+                  if (!VocabularyQuizHint.supportsMode(
+                    question.mode,
+                  )) ...<Widget>[
+                    const SizedBox(height: 4),
+                    Text(
+                      question.target.category,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
           ),
+          if (VocabularyQuizHint.supportsMode(question.mode)) ...<Widget>[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: const ValueKey<String>('quiz-root-hint-toggle'),
+                onPressed: () => setState(() => _hintVisible = !_hintVisible),
+                icon: Icon(
+                  _hintVisible ? Icons.lightbulb : Icons.lightbulb_outline,
+                  size: 17,
+                ),
+                label: Text(
+                  _hintVisible
+                      ? 'Sembunyikan petunjuk akar & kategori'
+                      : 'Petunjuk akar & kategori',
+                ),
+              ),
+            ),
+            if (_hintVisible)
+              Container(
+                key: const ValueKey<String>('quiz-root-hint'),
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                decoration: BoxDecoration(
+                  color: scheme.secondaryContainer.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    for (final String line in VocabularyQuizHint(
+                      item: question.target,
+                    ).lines)
+                      Text(
+                        line,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.45,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSecondaryContainer,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
           const SizedBox(height: 10),
           for (int i = 0; i < question.options.length; i++) ...<Widget>[
             _QuizOptionButton(

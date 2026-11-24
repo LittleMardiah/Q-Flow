@@ -52,12 +52,24 @@ void main() {
       const ValueKey<String>('quran-start-focus'),
     );
     await waitFor(tester, quick);
-    expect(
-      find.textContaining('1 ayat pada surah ini ditandai penting'),
-      findsOneWidget,
+    // Ringkasan surah menambah tinggi setup, jadi subjudul switch di bawah
+    // perlu digulir dulu sebelum diperiksa/dipakai.
+    final Finder focusSubtitle = find.textContaining(
+      '1 ayat pada surah ini ditandai penting',
     );
+    await tester.scrollUntilVisible(
+      focusSubtitle,
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(focusSubtitle, findsOneWidget);
     expect(find.text('Murojaah 1 ayat penting pada surah ini'), findsOneWidget);
 
+    await tester.scrollUntilVisible(
+      quick,
+      -240,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.ensureVisible(quick);
     await tester.tap(quick);
     await waitFor(tester, find.text('Ayat 1 / 1'));

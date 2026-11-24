@@ -7068,3 +7068,111 @@ FILTER KATEGORI/AKAR VOCABULARY + LENCANA KONTEKS AYAT — 2026-11-24
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+RINGKASAN HAFALAN SURAH AKTIF + PETUNJUK KUIS VOCABULARY — 2026-11-24
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Setup Deck Quran kini menampilkan kartu “Ringkasan surah aktif”
+          (quran-surah-summary) tepat di bawah ringkasan progres perangkat.
+          Kartu memuat nama surah + jumlah ayat, tiga angka terpisah
+          (Terhafal / Perlu diulang / Fokus), label satu baris, dan saran
+          murojaah singkat.
+        - Angka dihitung oleh helper murni baru
+          lib/domain/usecases/quran_surah_memory_summary.dart dari
+          _selectionMarks dan _selectionFocusIds yang sudah dimuat untuk surah
+          terpilih. Tidak ada query baru saat setup dibuka atau surah diganti;
+          data yang sama juga dipakai switch “Hanya ayat perlu diulang” dan
+          “Hanya ayat penting”.
+        - Ayat dihitung unik per id, sehingga daftar ganda tidak menggandakan
+          angka. Fokus adalah penanda independen: satu ayat dapat terhitung
+          sekaligus Terhafal dan Fokus. Ayat tanpa status masuk hitungan
+          “belum dinilai” yang dipakai saran murojaah.
+        - Saran murojaah berurutan: perlu diulang lebih dulu, lalu fokus, lalu
+          ayat belum dinilai. Bila belum ada penanda sama sekali, kartu
+          menjelaskan bahwa evaluasi sesi akan mengisi ringkasan.
+        - Kartu hanya tampil bila penyimpanan hafalan tersedia dan surah sudah
+          dimuat; selama pemuatan awal/korpus kosong kartu tidak dirender.
+        - Kuis Vocabulary mode Arab→arti dan Arti→Arab kini punya tombol
+          opsional “Petunjuk akar & kategori” (quiz-root-hint-toggle).
+          Petunjuk tertutup secara default sehingga akar dan kategori tidak
+          membocorkan jawaban.
+        - Petunjuk hanya memuat “Akar kata: …” dan “Kategori: …”; arti, teks
+          Arab lengkap, dan contoh kalimat tidak dimasukkan. Bila akar tidak
+          tersedia, teks menjelaskan bahwa akar belum ada.
+        - State petunjuk bersifat per soal: direset saat kuis dimulai, pindah
+          soal, ulangi kata salah, dan keluar kuis. Petunjuk tetap terbuka
+          selama umpan balik soal yang sama agar pengguna dapat membandingkan.
+        - Kategori yang sebelumnya selalu tampil di bawah prompt kini
+          disembunyikan untuk dua mode tersebut dan hanya muncul lewat
+          petunjuk. Mode Akar kata dan Makna kalimat tidak berubah dan tidak
+          menampilkan tombol petunjuk; pada mode akar, menampilkan akar akan
+          membocorkan jawaban.
+        - Helper murni baru: lib/domain/usecases/vocabulary_quiz_hint.dart.
+
+2. BATAS YANG DIJAGA
+------------------------------------------------------------------------------
+        - TD-QF-005 tetap OPEN — GATE RELEASE dan ditunda ke tahap paling
+          akhir; tidak ada klaim uji perangkat fisik atau performa T3.
+        - Mode Tes Tajwid, handoff Quran<->Tajwid, filter hukum Tajwid,
+          progres sesi, lompat prioritas, murojaah fokus/global, dan
+          penghentian audio saat TickerMode nonaktif tidak diubah.
+        - Tidak ada test lama yang dihapus, di-skip, atau assertion-nya
+          dikurangi. Dua E2E Quran hanya ditambah gulir/penantian teks karena
+          kartu ringkasan menambah tinggi setup dan ringkasan perangkat dimuat
+          paralel; seluruh assertion lama dipertahankan.
+
+3. TEST BARU (+13, TOTAL 577)
+------------------------------------------------------------------------------
+        - quran_surah_memory_summary_test.dart (+3): hitungan unik per ayat,
+          fokus independen dan di luar surah diabaikan, surah kosong, serta
+          prioritas saran murojaah.
+        - vocabulary_quiz_hint_test.dart (+3): hanya dua mode arah yang
+          didukung, isi baris tanpa arti/jawaban, dan akar kosong yang eksplisit.
+        - quran_surah_summary_test.dart widget (+2): ringkasan terisi dari
+          SQLite (2 terhafal · 1 perlu diulang · 2 fokus) tanpa mengganti
+          kontrol setup; surah tanpa penanda menampilkan angka nol + saran.
+        - vocabulary_quiz_hint_test.dart widget (+3): petunjuk tertutup
+          default lalu terbuka per soal dan reset saat soal berikutnya; mode
+          arti→Arab juga memakai gerbang yang sama; mode akar tidak punya
+          tombol petunjuk.
+        - quran_surah_summary_e2e_test.dart (+1): penanda dari SQLite tampil
+          sebagai ringkasan surah setelah masuk dari hub Study, dan sesi masih
+          dapat dimulai.
+        - vocabulary_quiz_hint_e2e_test.dart (+1): petunjuk dibuka dari kuis
+          nyata di hub Study, jawaban tetap disimpan, dan petunjuk tertutup
+          otomatis saat pindah soal.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, no issues (197,9 detik).
+        - flutter test --no-pub --concurrency=4: 577/577 pass, exit 0
+          (2m22s).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          197 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          14.501 baris kode, 14.877 baris snapshot, 494.289 byte;
+          26/26 blok terverifikasi verbatim.
+        - Status TD: TD-QF-030 CLOSED; TD-QF-029 PARTIAL (6.219/6.236,
+          99,73%, 17 ayat bersih); TD-QF-025 PARTIAL (0 audio berlisensi);
+          TD-QF-005 tetap OPEN dan ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Ringkasan surah memakai cakupan surah penuh (bukan hanya rentang
+          dari–sampai yang sedang dipilih), agar perencanaan tidak berubah saat
+          pengguna mengatur ulang rentang. Angka baru berubah setelah penanda
+          surah selesai dimuat; tidak ada query tambahan.
+        - Fokus dapat tumpang tindih dengan Terhafal/Perlu diulang; tiga angka
+          tidak dimaksudkan berjumlah sama dengan total ayat.
+        - Petunjuk akar/kategori bukan preferensi tersimpan dan selalu tertutup
+          saat soal baru. Pada mode Arab→arti, kategori tidak lagi terlihat
+          tanpa membuka petunjuk; ini perubahan UI yang disengaja.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).
