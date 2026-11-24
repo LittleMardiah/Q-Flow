@@ -32,6 +32,12 @@ void main() {
 
   Future<void> revealAndTap(WidgetTester tester, Finder target) async {
     if (target.evaluate().isEmpty) {
+      // Daftar kuis bersifat lazy; setelah pindah soal, pastikan posisi kembali
+      // ke atas sebelum mencari opsi yang belum dibangun.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 600));
+      await tester.pumpAndSettle();
+    }
+    if (target.evaluate().isEmpty) {
       await tester.scrollUntilVisible(
         target,
         260,
@@ -339,6 +345,11 @@ void main() {
     await pumpFlow(tester);
     await tester.enterText(find.byType(TextField), 'keluarga');
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.textContaining('Hal 1 / 1 · 1 kata'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.textContaining('Hal 1 / 1 · 1 kata'), findsOneWidget);
 
     await startQuiz(tester);

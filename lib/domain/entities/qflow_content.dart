@@ -184,6 +184,11 @@ class VocabularyItem {
     return value.replaceAll(RegExp(r'[\u064B-\u065F\u0670\u0640]'), '');
   }
 
+  /// Akar kata diketik bebas: `ك ت ب`, `ك-ت-ب`, dan `كتب` harus setara.
+  static String normalizeRoot(String value) {
+    return normalizeArabic(value).replaceAll(RegExp(r'[\s\-_·]'), '');
+  }
+
   bool matches(String query) {
     final String needle = query.trim().toLowerCase();
     if (needle.isEmpty) {
@@ -197,9 +202,13 @@ class VocabularyItem {
     if (arabicNeedle.isEmpty) {
       return false;
     }
+    final String rootNeedle = normalizeRoot(query.trim());
     return normalizeArabic(arabic).contains(arabicNeedle) ||
         normalizeArabic(exampleArabic).contains(arabicNeedle) ||
-        (hasRoot && normalizeArabic(root).contains(arabicNeedle));
+        (hasRoot &&
+            (normalizeArabic(root).contains(arabicNeedle) ||
+                (rootNeedle.isNotEmpty &&
+                    normalizeRoot(root).contains(rootNeedle))));
   }
 }
 

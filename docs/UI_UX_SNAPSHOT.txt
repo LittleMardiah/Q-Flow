@@ -3,7 +3,7 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-24, filter 12 hukum Tajwid + progres sesi Quran:
+Snapshot : 2026-11-24, filter kategori/akar Vocabulary + lencana konteks Quran:
            korpus 114 surah / 6.236 ayat / 30 juz,
            anotasi 6.219 ayat / 114 surah / 12 hukum (17 ayat bersih),
            200 kosakata pada 10 topik dengan akar kata, Mode Hafalan + catatan
@@ -23,7 +23,9 @@ Snapshot : 2026-11-24, filter 12 hukum Tajwid + progres sesi Quran:
            deterministik 8 soal yang menyembunyikan warna sampai dijawab,
            murojaah semua ayat “Perlu diulang” lintas surah, filter satu dari
            12 hukum Tajwid dengan jumlah ayat cocok, bar progres posisi sesi
-           Quran + aksi kembali ke awal, penanda ayat
+           Quran + aksi kembali ke awal, filter 10 kategori + pencarian akar
+           3–4 huruf dengan jumlah hasil dan reset pada Vocabulary, lencana
+           status hafalan + keberadaan catatan pada kartu ayat aktif, penanda ayat
            penting + aksi murojaah cepat pada surah aktif dan seluruh korpus,
            toggle/intip terjemahan pada setup & sesi, lompat cepat ke ayat
            fokus/perlu diulang berikutnya, ringkasan kata salah + ulang terarah
@@ -47,10 +49,10 @@ DAFTAR ISI (path + jumlah baris)
  9. lib/presentation/pages/splash_screen.dart               168 baris
 10. lib/presentation/pages/stats_screen.dart               1264 baris
 11. lib/presentation/pages/study/general_search_flow.dart   682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart     2256 baris
+12. lib/presentation/pages/study/quran_study_flow.dart     2352 baris
 13. lib/presentation/pages/study/study_screen.dart          734 baris
 14. lib/presentation/pages/study/tajwid_study_flow.dart    1291 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart 1170 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart 1220 baris
 16. lib/presentation/pages/tutorial_screen.dart             255 baris
 17. lib/presentation/pages/welcome_screen.dart              166 baris
 18. lib/presentation/theme/qflow_theme.dart                 257 baris
@@ -62,7 +64,7 @@ DAFTAR ISI (path + jumlah baris)
 24. lib/presentation/widgets/settings_tile.dart              41 baris
 25. lib/presentation/widgets/study_flow_header.dart          54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart  109 baris
-TOTAL: 26 file, 14151 baris kode; 14501 baris snapshot, 480032 byte.
+TOTAL: 26 file, 14297 baris kode; 14661 baris snapshot, 486146 byte.
 
 
 PETA NAVIGASI LAYAR
@@ -109,6 +111,9 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    ├─ intipan direset saat pindah ayat agar tidak bocor antar-ayat
   │     │    ├─ toggle ikon penanda ayat penting pada kartu sesi, tersimpan
   │     │    │  lokal dan ikut Backup; ikon terisi saat ayat bertanda
+  │     │    ├─ kartu ayat aktif: lencana “Status: Terhafal / Perlu diulang /
+  │     │    │  Belum dinilai” + “Catatan tersimpan”; metadata tetap saat
+  │     │    │  Mode Hafalan dan tidak mengubah kontrol evaluasi
   │     │    ├─ tombol lompat ke ayat berikutnya yang perlu diulang/fokus;
   │     │    │  hanya maju, audio berhenti, intipan direset
   │     │    ├─ bar progres posisi “Ayat X / N” + tombol kembali ke
@@ -121,7 +126,9 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    └─ evaluasi 1/2/3 → study_sessions + status hafalan lokal;
   │     │       selesai: “Ulangi N ayat perlu diulang” memutar ayat lemah saja
   │     ├─ Vocabulary (200 kata / 10 topik; initialQuery dari General)
-  │     │    ├─ filter topik + live search per huruf (Arab tanpa harakat)
+  │     │    ├─ filter 10 kategori + live search kata/arti/akar (3–4 huruf):
+  │     │    │  akar `ك ت ب`, `ك-ت-ب`, `كتب` setara; “N kata cocok” + reset
+  │     │    ├─ kuis memakai snapshot hasil filter; murojaah kata lemah tetap global
   │     │    ├─ paginasi 4 kartu, arti + contoh kalimat + akar kata
   │     │    ├─ empat mode: Arab→arti, arti→Arab, akar kata, makna kalimat
   │     │    │  (8 soal, opsi unik, deterministik per seed)
@@ -191,6 +198,13 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   saat pindah ayat; pilihan setup tidak dipersist antar-kunjungan. Filter “Hanya ayat perlu diulang” dan “Hanya ayat bertanda penting”
   bekerja pada surah/rentang aktif. Tombol global memutar seluruh fokus
   lintas surah; aksi cepat fokus pada surah mematikan filter review.
+- Filter Vocabulary hanya satu kategori dan bersifat per kunjungan; kartu
+  murojaah kata lemah tetap global, bukan hasil filter. Kuis memakai snapshot
+  target saat dimulai sehingga perubahan filter tidak terjadi di tengah sesi.
+  Query akar ringkas juga cocok dengan kata Arab yang memuat huruf akar itu.
+- Lencana Quran hanya menampilkan metadata status/keberadaan catatan, bukan
+  isi catatan. Status dan catatan lokal ikut Backup, bukan sinkron cloud;
+  lencana tidak menambah atau mengubah tombol evaluasi.
 - Filter Tajwid hanya memilih satu hukum dalam Juz/Surah yang sedang aktif,
   tidak menggabungkan beberapa hukum, dan tidak mengubah cakupan kuis.
   Perubahan filter/Juz/Surah mereset posisi ayat, bukan katalog anotasi.
@@ -6606,7 +6620,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
   }
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (2256 baris) =====
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (2352 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6622,6 +6636,7 @@ import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/quran_priority_navigation.dart';
 import '../../../domain/usecases/quran_recall_exercise.dart';
 import '../../../domain/usecases/quran_session_position.dart';
+import '../../../domain/usecases/quran_verse_badge.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
 
@@ -8244,6 +8259,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       index: _index,
       total: _verses.length,
     );
+    final QuranVerseBadge verseBadge = QuranVerseBadge.from(
+      status: _marks[verse.id],
+      note: _notes[verse.id],
+    );
     return ListView(
       controller: _sessionScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -8394,12 +8413,6 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                       : 'Intip $recallHidden kata',
                 ),
               ),
-            if (_marks[verse.id] != null)
-              Chip(
-                key: ValueKey<String>('quran-memory-${verse.id}'),
-                visualDensity: VisualDensity.compact,
-                label: Text('Status: ${_marks[verse.id]!.label}'),
-              ),
           ],
         ),
         const SizedBox(height: 6),
@@ -8453,6 +8466,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 7),
+                _QuranVerseBadges(badge: verseBadge),
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -8815,6 +8830,101 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Lencana konteks pada kartu ayat aktif. Hanya metadata yang terlihat:
+/// label status dan keberadaan catatan, bukan isi catatan atau teks ayat.
+class _QuranVerseBadges extends StatelessWidget {
+  final QuranVerseBadge badge;
+
+  const _QuranVerseBadges({required this.badge});
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final Color statusBackground;
+    final Color statusForeground;
+    final IconData statusIcon;
+    switch (badge.status) {
+      case QuranMemoryStatus.memorized:
+        statusBackground = scheme.primaryContainer;
+        statusForeground = scheme.onPrimaryContainer;
+        statusIcon = Icons.check_circle_rounded;
+        break;
+      case QuranMemoryStatus.needsReview:
+        statusBackground = scheme.errorContainer;
+        statusForeground = scheme.onErrorContainer;
+        statusIcon = Icons.replay_rounded;
+        break;
+      case QuranMemoryStatus.none:
+        statusBackground = scheme.surfaceContainerHighest;
+        statusForeground = scheme.onSurfaceVariant;
+        statusIcon = Icons.radio_button_unchecked;
+        break;
+    }
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        Container(
+          key: const ValueKey<String>('quran-memory-badge'),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: statusBackground,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(statusIcon, size: 13, color: statusForeground),
+              const SizedBox(width: 4),
+              Text(
+                badge.fullStatusLabel,
+                key: const ValueKey<String>('quran-memory-badge-text'),
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: statusForeground,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (badge.hasNote)
+          Tooltip(
+            message: 'Catatan tersimpan untuk ayat ini',
+            child: Container(
+              key: const ValueKey<String>('quran-note-badge'),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: scheme.tertiaryContainer,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(
+                    Icons.sticky_note_2_outlined,
+                    size: 13,
+                    color: scheme.onTertiaryContainer,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    badge.noteLabel,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onTertiaryContainer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -10893,7 +11003,7 @@ class _TajwidLegend extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1170 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1220 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -10903,6 +11013,7 @@ import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/services/vocabulary_quiz.dart';
+import '../../../domain/usecases/vocabulary_deck_filter.dart';
 import '../../widgets/study_flow_header.dart';
 
 class VocabularyStudyFlow extends StatefulWidget {
@@ -10997,12 +11108,19 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     });
   }
 
-  List<VocabularyItem> get _filtered {
-    return QFlowCorpus.vocabulary.where((VocabularyItem item) {
-      final bool categoryMatch =
-          _category == 'Semua' || item.category == _category;
-      return categoryMatch && item.matches(_query.text);
-    }).toList();
+  VocabularyDeckFilter get _deckFilter =>
+      VocabularyDeckFilter(category: _category, query: _query.text);
+
+  List<VocabularyItem> get _filtered =>
+      _deckFilter.apply(QFlowCorpus.vocabulary);
+
+  /// Reset gabungan agar kategori dan query tidak tertinggal setengah jalan.
+  void _resetDeckFilters() {
+    _query.clear();
+    setState(() {
+      _category = VocabularyDeckFilter.allCategories;
+      _page = 1;
+    });
   }
 
   void _startQuiz(List<VocabularyItem> targets) {
@@ -11640,7 +11758,10 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     if (quiz != null) {
       return _buildQuiz(context, quiz);
     }
-    final List<VocabularyItem> filtered = _filtered;
+    final VocabularyDeckFilter deckFilter = _deckFilter;
+    final List<VocabularyItem> filtered = deckFilter.apply(
+      QFlowCorpus.vocabulary,
+    );
     final int pageCount = filtered.isEmpty
         ? 1
         : ((filtered.length + _pageSize - 1) ~/ _pageSize);
@@ -11659,6 +11780,21 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           onBack: widget.onBack,
         ),
         const SizedBox(height: 14),
+        Row(
+          children: <Widget>[
+            Icon(Icons.filter_alt_outlined, size: 17, color: scheme.primary),
+            const SizedBox(width: 6),
+            Text(
+              'Filter kategori',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -11667,6 +11803,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                 Padding(
                   padding: const EdgeInsets.only(right: 7),
                   child: ChoiceChip(
+                    key: ValueKey<String>('vocab-category-$category'),
                     label: Text(category),
                     selected: _category == category,
                     onSelected: (_) {
@@ -11680,12 +11817,13 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         TextField(
+          key: const ValueKey<String>('vocab-search-field'),
           controller: _query,
           onChanged: (_) => setState(() => _page = 1),
           decoration: InputDecoration(
-            hintText: 'Ketik kata, arti, atau teks Arab…',
+            hintText: 'Kata, arti, akar (3–4 huruf), atau teks Arab…',
             prefixIcon: const Icon(Icons.search),
             suffixIcon: _query.text.isEmpty
                 ? null
@@ -11699,7 +11837,29 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 4),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                '${filtered.length} kata cocok',
+                key: const ValueKey<String>('vocab-result-count'),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            if (deckFilter.isActive)
+              TextButton(
+                key: const ValueKey<String>('vocab-filter-reset'),
+                onPressed: _resetDeckFilters,
+                child: const Text('Reset filter'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
         Row(
           children: <Widget>[
             Text(

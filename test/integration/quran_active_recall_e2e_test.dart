@@ -84,6 +84,10 @@ void main() {
       260,
       scrollable: find.byType(Scrollable).first,
     );
+    // Lencana konteks menambah tinggi kartu; pastikan tombol tidak tertinggal
+    // di tepi bawah viewport sebelum diketuk.
+    await tester.ensureVisible(strongScore);
+    await wait(tester, 150);
     await tester.tap(strongScore);
     await waitFor(tester, find.text('Al-Fatihah : 2'));
 

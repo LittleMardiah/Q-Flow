@@ -6969,3 +6969,102 @@ FILTER HUKUM TAJWID + PROGRES SESI QURAN — 2026-11-24
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+FILTER KATEGORI/AKAR VOCABULARY + LENCANA KONTEKS AYAT — 2026-11-24
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Deck Vocabulary kini menampilkan kontrol kategori eksplisit berisi
+          10 kategori korpus + “Semua”. Pilihan kategori dan query diterapkan
+          bersamaan lewat VocabularyDeckFilter, sehingga pencarian akar tidak
+          diam-diam keluar dari kategori aktif.
+        - Pencarian menerima kata Indonesia, arti, contoh terjemahan, teks Arab
+          tanpa harakat, dan akar kata 3–4 huruf. Akar dapat diketik terpisah
+          (`ك ت ب`), memakai tanda hubung (`ك-ت-ب`), atau ringkas (`كتب`).
+          Normalisasi akar membuang spasi/tanda hubung, sedangkan harakat sudah
+          dibuang oleh normalisasi Arab yang ada.
+        - “N kata cocok” selalu terlihat di bawah kolom pencarian. Tombol
+          “Reset filter” muncul bila kategori atau query aktif, lalu
+          mengosongkan keduanya sekaligus dan kembali ke halaman 1.
+        - Query yang lebih ringkas dapat mencocokkan kata Arab yang memuat
+          huruf akar (mis. `كتب` juga menemukan “مكتب”); ini perilaku pencarian
+          teks, bukan klaim bahwa kata tersebut berakar sama.
+        - Kuis memakai snapshot hasil filter saat tombol Mulai ditekan. Selama
+          kuis berjalan deck/filter tidak dapat diubah dari layar kuis, dan
+          setelah keluar filter tetap seperti semula. Kartu “Murojaah kata
+          lemah” tetap memakai seluruh riwayat kata lemah, bukan hasil filter.
+        - Kartu ayat aktif Deck Quran kini menampilkan lencana di bawah
+          referensi: “Status: Terhafal”, “Status: Perlu diulang”, atau
+          “Status: Belum dinilai”, selalu untuk ayat aktif. Bila ada catatan
+          tersimpan, lencana “Catatan tersimpan” muncul di sampingnya.
+        - Lencana hanya metadata: isi catatan tidak ditampilkan dan tidak
+          membocorkan teks ayat. Lencana tetap terlihat saat Mode Hafalan
+          menutup Arab, karena status/keberadaan catatan bukan isi ayat.
+        - Mode Hafalan, latihan Sebagian/Sambung, recall, penanda fokus, audio,
+          dan tombol evaluasi 1/2/3 tidak berubah. Chip status lama di baris
+          kontrol dipindahkan ke kartu agar tidak duplikatif.
+        - Helper murni baru: lib/domain/usecases/vocabulary_deck_filter.dart
+          dan lib/domain/usecases/quran_verse_badge.dart.
+
+2. BATAS YANG DIJAGA
+------------------------------------------------------------------------------
+        - TD-QF-005 tetap OPEN — GATE RELEASE dan ditunda ke tahap paling
+          akhir; tidak ada klaim uji perangkat fisik atau performa T3.
+        - Mode Tes Tajwid, handoff Quran<->Tajwid, filter hukum Tajwid,
+          progres sesi, lompat prioritas, dan penghentian audio saat TickerMode
+          nonaktif tidak diubah.
+        - Tidak ada test lama yang dihapus, di-skip, atau assertion-nya
+          dilemahkan. Empat test lama hanya ditambah gulir/ensureVisible karena
+          kontrol baru menambah tinggi halaman atau menempatkan tombol skor
+          lebih dekat tepi viewport; helper kuis mendapat fallback gulir untuk
+          daftar lazy yang sama.
+
+3. TEST BARU (+13, TOTAL 564)
+------------------------------------------------------------------------------
+        - vocabulary_deck_filter_test.dart (+4): deck utuh, filter kategori 17
+          kata Keluarga, akar terpisah/hubung/ringkas, serta komposisi kategori
+          + akar tanpa kebocoran kategori.
+        - quran_verse_badge_test.dart (+3): label belum dinilai, Terhafal +
+          catatan, dan Perlu diulang dengan catatan spasi.
+        - vocabulary_deck_filter_test.dart widget (+2): hitungan 200 -> 17 -> 1,
+          reset gabungan, dan akar ringkas vs terpisah.
+        - quran_verse_badges_test.dart widget (+2): lencana tersimpan + catatan
+          bertahan saat Mode Hafalan ON; ayat tanpa nilai berlabel “Belum
+          dinilai” dan tanpa lencana catatan.
+        - vocabulary_deck_filter_e2e_test.dart (+1): murojaah kata lemah tetap
+          global saat filter kategori/akar aktif, kuis hanya memakai target
+          kategori Ibadah, dan reset mengembalikan 200 kata.
+        - quran_verse_badges_e2e_test.dart (+1): status + catatan SQLite tampil
+          setelah masuk dari hub Study ke sesi dan tetap saat Mode Hafalan ON.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, no issues (329,3 detik).
+        - flutter test --no-pub --concurrency=4: 564/564 pass, exit 0
+          (4m02s).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          189 file, 0 berubah (23,44 detik).
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          14.297 baris kode, 14.661 baris snapshot, 486.146 byte;
+          26/26 blok terverifikasi verbatim.
+        - Status TD: TD-QF-030 CLOSED; TD-QF-029 PARTIAL (6.219/6.236,
+          99,73%, 17 ayat bersih); TD-QF-025 PARTIAL (0 audio berlisensi);
+          TD-QF-005 tetap OPEN dan ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Filter Vocabulary hanya satu kategori, bersifat per kunjungan, dan
+          tidak dipersist ke settings/backup. Pencarian tetap offline dan
+          memakai korpus 200 kata.
+        - “N kata cocok” menghitung seluruh hasil filter, bukan hanya empat
+          kartu pada halaman aktif.
+        - Lencana Quran membaca tabel lokal yang juga ikut Backup; tidak ada
+          sinkron cloud. Badge bukan kontrol baru dan tidak mengubah skor.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

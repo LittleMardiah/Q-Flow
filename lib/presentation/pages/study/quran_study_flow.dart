@@ -13,6 +13,7 @@ import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/quran_priority_navigation.dart';
 import '../../../domain/usecases/quran_recall_exercise.dart';
 import '../../../domain/usecases/quran_session_position.dart';
+import '../../../domain/usecases/quran_verse_badge.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
 
@@ -1635,6 +1636,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       index: _index,
       total: _verses.length,
     );
+    final QuranVerseBadge verseBadge = QuranVerseBadge.from(
+      status: _marks[verse.id],
+      note: _notes[verse.id],
+    );
     return ListView(
       controller: _sessionScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -1785,12 +1790,6 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                       : 'Intip $recallHidden kata',
                 ),
               ),
-            if (_marks[verse.id] != null)
-              Chip(
-                key: ValueKey<String>('quran-memory-${verse.id}'),
-                visualDensity: VisualDensity.compact,
-                label: Text('Status: ${_marks[verse.id]!.label}'),
-              ),
           ],
         ),
         const SizedBox(height: 6),
@@ -1844,6 +1843,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 7),
+                _QuranVerseBadges(badge: verseBadge),
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -2206,6 +2207,101 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Lencana konteks pada kartu ayat aktif. Hanya metadata yang terlihat:
+/// label status dan keberadaan catatan, bukan isi catatan atau teks ayat.
+class _QuranVerseBadges extends StatelessWidget {
+  final QuranVerseBadge badge;
+
+  const _QuranVerseBadges({required this.badge});
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final Color statusBackground;
+    final Color statusForeground;
+    final IconData statusIcon;
+    switch (badge.status) {
+      case QuranMemoryStatus.memorized:
+        statusBackground = scheme.primaryContainer;
+        statusForeground = scheme.onPrimaryContainer;
+        statusIcon = Icons.check_circle_rounded;
+        break;
+      case QuranMemoryStatus.needsReview:
+        statusBackground = scheme.errorContainer;
+        statusForeground = scheme.onErrorContainer;
+        statusIcon = Icons.replay_rounded;
+        break;
+      case QuranMemoryStatus.none:
+        statusBackground = scheme.surfaceContainerHighest;
+        statusForeground = scheme.onSurfaceVariant;
+        statusIcon = Icons.radio_button_unchecked;
+        break;
+    }
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        Container(
+          key: const ValueKey<String>('quran-memory-badge'),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: statusBackground,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(statusIcon, size: 13, color: statusForeground),
+              const SizedBox(width: 4),
+              Text(
+                badge.fullStatusLabel,
+                key: const ValueKey<String>('quran-memory-badge-text'),
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: statusForeground,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (badge.hasNote)
+          Tooltip(
+            message: 'Catatan tersimpan untuk ayat ini',
+            child: Container(
+              key: const ValueKey<String>('quran-note-badge'),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: scheme.tertiaryContainer,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(
+                    Icons.sticky_note_2_outlined,
+                    size: 13,
+                    color: scheme.onTertiaryContainer,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    badge.noteLabel,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onTertiaryContainer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

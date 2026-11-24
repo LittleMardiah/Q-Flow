@@ -91,6 +91,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Keluarga'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.textContaining('Hal 1 / 1 · 1 kata'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.textContaining('Hal 1 / 1 · 1 kata'), findsOneWidget);
     expect(find.text('Ayah'), findsNothing);
   });

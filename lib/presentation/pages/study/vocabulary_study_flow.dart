@@ -7,6 +7,7 @@ import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/services/vocabulary_quiz.dart';
+import '../../../domain/usecases/vocabulary_deck_filter.dart';
 import '../../widgets/study_flow_header.dart';
 
 class VocabularyStudyFlow extends StatefulWidget {
@@ -101,12 +102,19 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     });
   }
 
-  List<VocabularyItem> get _filtered {
-    return QFlowCorpus.vocabulary.where((VocabularyItem item) {
-      final bool categoryMatch =
-          _category == 'Semua' || item.category == _category;
-      return categoryMatch && item.matches(_query.text);
-    }).toList();
+  VocabularyDeckFilter get _deckFilter =>
+      VocabularyDeckFilter(category: _category, query: _query.text);
+
+  List<VocabularyItem> get _filtered =>
+      _deckFilter.apply(QFlowCorpus.vocabulary);
+
+  /// Reset gabungan agar kategori dan query tidak tertinggal setengah jalan.
+  void _resetDeckFilters() {
+    _query.clear();
+    setState(() {
+      _category = VocabularyDeckFilter.allCategories;
+      _page = 1;
+    });
   }
 
   void _startQuiz(List<VocabularyItem> targets) {
@@ -744,7 +752,10 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     if (quiz != null) {
       return _buildQuiz(context, quiz);
     }
-    final List<VocabularyItem> filtered = _filtered;
+    final VocabularyDeckFilter deckFilter = _deckFilter;
+    final List<VocabularyItem> filtered = deckFilter.apply(
+      QFlowCorpus.vocabulary,
+    );
     final int pageCount = filtered.isEmpty
         ? 1
         : ((filtered.length + _pageSize - 1) ~/ _pageSize);
@@ -763,6 +774,21 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           onBack: widget.onBack,
         ),
         const SizedBox(height: 14),
+        Row(
+          children: <Widget>[
+            Icon(Icons.filter_alt_outlined, size: 17, color: scheme.primary),
+            const SizedBox(width: 6),
+            Text(
+              'Filter kategori',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -771,6 +797,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                 Padding(
                   padding: const EdgeInsets.only(right: 7),
                   child: ChoiceChip(
+                    key: ValueKey<String>('vocab-category-$category'),
                     label: Text(category),
                     selected: _category == category,
                     onSelected: (_) {
@@ -784,12 +811,13 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         TextField(
+          key: const ValueKey<String>('vocab-search-field'),
           controller: _query,
           onChanged: (_) => setState(() => _page = 1),
           decoration: InputDecoration(
-            hintText: 'Ketik kata, arti, atau teks Arab…',
+            hintText: 'Kata, arti, akar (3–4 huruf), atau teks Arab…',
             prefixIcon: const Icon(Icons.search),
             suffixIcon: _query.text.isEmpty
                 ? null
@@ -803,7 +831,29 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 4),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                '${filtered.length} kata cocok',
+                key: const ValueKey<String>('vocab-result-count'),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            if (deckFilter.isActive)
+              TextButton(
+                key: const ValueKey<String>('vocab-filter-reset'),
+                onPressed: _resetDeckFilters,
+                child: const Text('Reset filter'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
         Row(
           children: <Widget>[
             Text(

@@ -2,8 +2,8 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-24 (Filter satu dari 12 hukum Tajwid + progres posisi dan
-          aksi kembali ke awal sesi Quran)
+Update  : 2026-11-24 (Filter 10 kategori + pencarian akar Vocabulary dan
+          lencana status hafalan/catatan pada kartu ayat aktif)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -808,6 +808,20 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           karena kontrol baru menambah tinggi halaman.
                           TD-QF-005 ditunda; 0 audio berlisensi
                           (TD-QF-025 PARTIAL).
+  - Filter Vocabulary : flutter analyze = exit 0, no issues (329,3 detik);
+     + lencana Quran       flutter test = 564/564 pass (4m02s, concurrency=4);
+                          kategori 10 topik +
+                          pencarian kata/arti/akar (terpisah, hubung, ringkas)
+                          menampilkan “N kata cocok” dan reset gabungan. Kuis
+                          memakai snapshot hasil filter; murojaah kata lemah
+                          tetap global. Kartu ayat aktif menampilkan status
+                          Terhafal/Perlu diulang/Belum dinilai + lencana
+                          “Catatan tersimpan”, tetap terlihat saat Mode Hafalan
+                          dan tanpa mengubah evaluasi. 13 test baru (7 unit +
+                          4 widget + 2 E2E); test lama hanya ditambah scroll/
+                          ensureVisible karena kontrol lebih tinggi.
+                          TD-QF-005 ditunda; 0 audio berlisensi
+                          (TD-QF-025 PARTIAL).
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.
   - Perangkat T3      : BELUM diuji (TD-QF-005 tetap OPEN).
@@ -868,7 +882,7 @@ CHECKLIST RINGKAS UJI T3 (TD-QF-005) — BELUM DIJALANKAN
 ==============================================================================
   Prasyarat: build release WSL, perangkat T3 (Redmi 9 / setara), adb terhubung,
   data app direset hanya bila skenario fresh-install diperlukan.
-  1. Baseline: flutter analyze + flutter test (551/551) + benchmark host;
+  1. Baseline: flutter analyze + flutter test (564/564) + benchmark host;
      catat commit/versi Flutter. Angka host bukan angka perangkat.
   2. Install release, ukur cold start 3x (target <3 s), onboarding tanpa
      crash/ANR; cek log tier + PRAGMA integrity_check.
