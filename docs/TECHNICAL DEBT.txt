@@ -2,8 +2,8 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-24 (Audit akhir 84:18 + penanda ayat penting/fokus murojaah
-          pada Deck Quran, tersimpan lokal dan ikut Backup)
+Update  : 2026-11-24 (Murojaah fokus lintas surah + kontrol sembunyikan/intip
+          terjemahan pada setup dan sesi Deck Quran)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -31,7 +31,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-24)
   027 OPEN (i18n UI)
   028 RESOLVED (2026-11-21, korpus penuh)
   029 PARTIAL (6.219/6.236 ayat, 12 hukum)
-  030 CLOSED (hafalan + catatan lokal)  031 CLOSED (200 akar kata)
+  030 CLOSED (hafalan + catatan + fokus lokal)  031 CLOSED (200 akar kata)
   032 CLOSED (statistik total/retensi all-time; chart 500 berlabel)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
@@ -494,14 +494,20 @@ TD-QF-030 | Penanda hafalan per ayat (quran_memorization), catatan singkat
           sampel/uji tetap dapat menyimpan status. Backup & Restore format 2
           menyertakan ketiga tabel sebagai optional list; file validasi
           menolak status di luar 0..2 atau catatan kosong/terlalu panjang.
-          Penanda fokus dapat difilter pada surah/rentang aktif dan dipakai
-          aksi cepat “Murojaah N ayat penting”; filter review otomatis mati
-          agar sesi fokus tidak kosong.
+          Penanda fokus dapat difilter pada surah/rentang aktif, dipakai aksi
+          cepat “Murojaah N ayat penting”, atau dimuat seluruhnya lintas surah
+          lewat tombol global berjumlah total; filter review otomatis mati agar
+          sesi fokus tidak kosong. Alur global melewati id yang tidak ditemukan
+          di korpus dan menampilkan pesan aman bila tidak ada ayat penting.
+          Sesi Quran juga punya toggle terjemahan lokal (setup + sesi) dengan
+          intip per ayat; nilai awal mengikuti settings tetapi tidak mengubah
+          Mode Hafalan, latihan Sebagian/Sambung, atau status global.
           Backup lama yang belum memuat kunci tersebut tidak menghapus data
           lokal (bagian itu dipertahankan), sedangkan backup yang memuatnya
           mengganti isi secara atomik.
-          Status : CLOSED untuk penanda + catatan + fokus lokal (2026-11-24);
-          sisa PARTIAL untuk sinkronisasi/filter fokus lintas surah.
+          Status : CLOSED untuk penanda + catatan + fokus lokal, termasuk
+          murojaah fokus lintas surah (2026-11-24); sisa PARTIAL untuk
+          sinkronisasi cloud dan pengingat murojaah.
           Catatan: hanya dua status (Hafal / Perlu diulang) yang diturunkan
           dari evaluasi 1/2/3. Import/Export kartu belum memuat data hafalan
           (hanya Backup & Restore). Belum ada filter lintas surah, pengingat
@@ -779,6 +785,16 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           14.135 baris / 465.816 byte, 26/26 verbatim.
                           0 audio berlisensi (TD-QF-025 PARTIAL); TD-QF-005
                           tetap ditunda.
+  - Fokus lintas surah : flutter analyze = exit 0, no issues; flutter test =
+     + kontrol terjemahan  537/537 pass (3m55s, concurrency=4); tombol global
+                          memuat 2 ayat fokus dari surah berbeda secara kanonik,
+                          melewati id korpus yang hilang dengan pesan aman, dan
+                          menampilkan jumlah fokus global. Toggle terjemahan
+                          ada di setup + sesi, dengan intip per ayat; nilai awal
+                          mengikuti settings. Mode Hafalan/recall dan audio
+                          TickerMode tidak berubah. 5 test baru (3 widget + 2
+                          E2E) dan unit allFocusVerseIds. TD-QF-005 tetap
+                          ditunda; 0 audio berlisensi (TD-QF-025 PARTIAL).
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.
   - Perangkat T3      : BELUM diuji (TD-QF-005 tetap OPEN).
@@ -839,7 +855,7 @@ CHECKLIST RINGKAS UJI T3 (TD-QF-005) — BELUM DIJALANKAN
 ==============================================================================
   Prasyarat: build release WSL, perangkat T3 (Redmi 9 / setara), adb terhubung,
   data app direset hanya bila skenario fresh-install diperlukan.
-  1. Baseline: flutter analyze + flutter test (528/528) + benchmark host;
+  1. Baseline: flutter analyze + flutter test (537/537) + benchmark host;
      catat commit/versi Flutter. Angka host bukan angka perangkat.
   2. Install release, ukur cold start 3x (target <3 s), onboarding tanpa
      crash/ANR; cek log tier + PRAGMA integrity_check.

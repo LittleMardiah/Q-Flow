@@ -309,6 +309,24 @@ class QuranMemorizationStore {
     return result;
   }
 
+  /// Seluruh id ayat bertanda penting lintas korpus, terurut id kanonik.
+  Future<List<String>> allFocusVerseIds() async {
+    final Database? db = _db;
+    if (db == null) {
+      return const <String>[];
+    }
+    await ensureSchema();
+    final List<Map<String, Object?>> rows = await db.query(
+      focusTableName,
+      columns: const <String>['verse_id'],
+      orderBy: 'verse_id',
+    );
+    return rows
+        .map((Map<String, Object?> row) => row['verse_id'] as String? ?? '')
+        .where((String id) => id.isNotEmpty)
+        .toList(growable: false);
+  }
+
   /// Menambah/menghapus penanda penting untuk satu ayat.
   Future<void> setFocused(String verseId, bool focused) async {
     final Database? db = _db;

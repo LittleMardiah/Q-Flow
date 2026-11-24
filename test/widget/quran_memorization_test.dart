@@ -147,6 +147,10 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('1 hafal · 0 perlu diulang · 1 catatan.'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('quran-start-global-focus')),
+      findsNothing,
+    );
     expect(find.textContaining('Terakhir: Al-Fatihah : 1'), findsOneWidget);
 
     await tester.ensureVisible(
@@ -248,6 +252,97 @@ void main() {
       await tester.runAsync(() => store.focusVerseIds(<String>[focusedId])),
       <String>{focusedId},
     );
+  });
+
+  testWidgets('global focus review crosses surahs in canonical order', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(() async {
+      await store.setFocused('2:255', true);
+      await store.setFocused('1:1', true);
+    });
+
+    await pumpQuran(tester);
+    final Finder globalFocus = find.byKey(
+      const ValueKey<String>('quran-start-global-focus'),
+    );
+    expect(globalFocus, findsOneWidget);
+    expect(find.text('Murojaah 2 ayat penting lintas surah'), findsOneWidget);
+    await tester.ensureVisible(globalFocus);
+    await settleAsync(tester);
+    await tester.tap(globalFocus);
+    await settleAsync(tester, dwell: const Duration(milliseconds: 1200));
+
+    expect(find.text('Ayat 1 / 2'), findsOneWidget);
+    expect(find.text('Al-Fatihah : 1'), findsOneWidget);
+  });
+
+  testWidgets('global focus review reports missing corpus ids safely', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(() => store.setFocused('99:99', true));
+
+    await pumpQuran(tester);
+    final Finder globalFocus = find.byKey(
+      const ValueKey<String>('quran-start-global-focus'),
+    );
+    expect(globalFocus, findsOneWidget);
+    await tester.ensureVisible(globalFocus);
+    await settleAsync(tester);
+    await tester.tap(globalFocus);
+    await settleAsync(tester);
+
+    expect(
+      find.text('Ayat penting tidak ditemukan di korpus.'),
+      findsOneWidget,
+    );
+    expect(find.text('Mulai Sesi Hafalan'), findsOneWidget);
+  });
+
+  testWidgets('translation can be hidden in setup and revealed per verse', (
+    WidgetTester tester,
+  ) async {
+    await pumpQuran(tester);
+    final Finder setupToggle = find.byKey(
+      const ValueKey<String>('quran-translation-setup'),
+    );
+    await tester.ensureVisible(setupToggle);
+    await settleAsync(tester);
+    await tester.tap(setupToggle);
+    await settleAsync(tester);
+
+    await startSession(tester);
+    const String translation =
+        'Dengan nama Allah Yang Maha Pengasih, Maha Penyayang';
+    expect(find.text('Terjemahan: OFF'), findsOneWidget);
+    expect(find.text(translation), findsNothing);
+    final Finder peek = find.text('Intip terjemahan');
+    expect(peek, findsOneWidget);
+    await tester.ensureVisible(peek);
+    await settleAsync(tester);
+    await tester.tap(peek);
+    await settleAsync(tester);
+    expect(find.text(translation), findsOneWidget);
+    final Finder hide = find.text('Sembunyikan terjemahan');
+    expect(hide, findsOneWidget);
+    await tester.ensureVisible(hide);
+    await settleAsync(tester);
+    await tester.tap(hide);
+    await settleAsync(tester);
+    expect(find.text(translation), findsNothing);
+
+    final Finder sessionToggle = find.byKey(
+      const ValueKey<String>('quran-translation-toggle'),
+    );
+    await tester.scrollUntilVisible(
+      sessionToggle,
+      -300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(sessionToggle);
+    await settleAsync(tester);
+    expect(find.text('Terjemahan: ON'), findsOneWidget);
+    expect(find.text(translation), findsOneWidget);
   });
 
   testWidgets('completion can replay only the verses needing review', (

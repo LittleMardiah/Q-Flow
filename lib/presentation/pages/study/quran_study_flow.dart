@@ -69,6 +69,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   bool _showTajwid = true;
   bool _hideArabic = false;
   bool _peekArabic = false;
+  bool _translationVisible = true;
+  bool _translationPeek = false;
   QuranRecallMode _recallMode = QuranRecallMode.off;
   bool _recallRevealedAll = false;
   final Set<int> _recallRevealedWords = <int>{};
@@ -106,6 +108,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     super.initState();
     _corpus = widget.corpus ?? QuranCorpusRepository(db: widget.db);
     _memorization = QuranMemorizationStore(widget.db);
+    _translationVisible = widget.settings.showTranslation;
     _ownsAudio = widget.audioService == null;
     _qariAudio = widget.audioService ?? QariAudioService();
     _initializeCorpus();
@@ -188,6 +191,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _sessionFocusIds = focused;
       _index = 0;
       _peekArabic = false;
+      _translationPeek = false;
       _resetRecallState();
       _scores.clear();
       _finished = false;
@@ -422,6 +426,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _sessionFocusIds = focused;
         _index = 0;
         _peekArabic = false;
+        _translationPeek = false;
         _resetRecallState();
         _scores.clear();
         _finished = false;
@@ -477,6 +482,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _sessionFocusIds = focused;
         _index = 0;
         _peekArabic = false;
+        _translationPeek = false;
         _resetRecallState();
         _scores.clear();
         _finished = false;
@@ -539,6 +545,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _marks[verse.id] = memoryStatus;
       setState(() {
         _resetRecallState();
+        _translationPeek = false;
         if (_index >= _verses.length - 1) {
           _finished = true;
         } else {
@@ -628,6 +635,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _notes = notes;
       _index = 0;
       _peekArabic = false;
+      _translationPeek = false;
       _resetRecallState();
       _scores.clear();
       _finished = false;
@@ -655,6 +663,99 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _reviewOnly = false;
     });
     await _start();
+  }
+
+  /// Memutar seluruh ayat bertanda penting lintas surah/korpus, terurut
+  /// kanonik. Penanda yang tidak lagi ada di korpus dilewati dengan aman.
+  Future<void> _startGlobalFocus() async {
+    if (_starting) {
+      return;
+    }
+    setState(() => _starting = true);
+    try {
+      final List<String> ids = await _memorization.allFocusVerseIds();
+      if (ids.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Belum ada ayat bertanda penting pada perangkat ini.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      final List<QuranVerse> loaded = await _corpus.versesByIds(ids);
+      if (!mounted) {
+        return;
+      }
+      final List<QuranVerse> verses = loaded.toList(growable: false)
+        ..sort(_compareVerses);
+      if (verses.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Ayat penting tidak ditemukan di korpus.'),
+          ),
+        );
+        return;
+      }
+      final int missing = ids.length - verses.length;
+      final Iterable<String> sessionIds = verses.map(
+        (QuranVerse verse) => verse.id,
+      );
+      final Map<String, QuranMemoryStatus> marks = await _memorization
+          .statusesFor(sessionIds);
+      final Set<String> focused = await _memorization.focusVerseIds(sessionIds);
+      Map<String, String> notes = <String, String>{};
+      try {
+        notes = await _memorization.notesFor(sessionIds);
+      } catch (_) {
+        // Catatan bersifat pelengkap; murojaah fokus tetap berjalan.
+      }
+      await _qariAudio.stop();
+      if (!mounted) {
+        return;
+      }
+      _deckName.text = 'Murojaah ${verses.length} ayat penting lintas surah';
+      setState(() {
+        _verses = verses;
+        _marks = marks;
+        _notes = notes;
+        _sessionFocusIds = focused;
+        _focusOnly = false;
+        _reviewOnly = false;
+        _index = 0;
+        _peekArabic = false;
+        _translationPeek = false;
+        _resetRecallState();
+        _scores.clear();
+        _finished = false;
+        _scoring = false;
+        _started = true;
+      });
+      _syncNoteController(verses.first);
+      _resetSessionScroll();
+      if (missing > 0 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '$missing ayat penting tidak ditemukan di korpus dan dilewati.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memuat murojaah fokus: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _starting = false);
+      }
+    }
   }
 
   /// Murojaah seluruh ayat berstatus perlu diulang lintas surah/korpus.
@@ -713,6 +814,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _sessionFocusIds = focused;
         _index = 0;
         _peekArabic = false;
+        _translationPeek = false;
         _resetRecallState();
         _scores.clear();
         _finished = false;
@@ -760,6 +862,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _sessionFocusIds = _sessionFocusIds.intersection(ids);
       _index = 0;
       _peekArabic = false;
+      _translationPeek = false;
       _resetRecallState();
       _scores.clear();
       _finished = false;
@@ -1172,6 +1275,24 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     color: scheme.primary,
                   ),
                 ),
+                SwitchListTile(
+                  key: const ValueKey<String>('quran-translation-setup'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _translationVisible,
+                  onChanged: (bool value) => setState(() {
+                    _translationVisible = value;
+                    _translationPeek = false;
+                  }),
+                  title: const Text('Tampilkan terjemahan saat sesi'),
+                  subtitle: const Text(
+                    'Bisa diubah lagi dari sesi; ayat tetap dapat diuji tanpa '
+                    'terjemahan.',
+                  ),
+                  secondary: Icon(
+                    Icons.translate_outlined,
+                    color: scheme.primary,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 FilledButton.icon(
                   onPressed:
@@ -1325,6 +1446,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 icon: const Icon(Icons.public, size: 18),
                 label: Text(
                   'Murojaah ${summary.needsReview} ayat lintas surah',
+                ),
+              ),
+            ],
+            if (summary.focused > 0) ...<Widget>[
+              const SizedBox(height: 8),
+              FilledButton.tonalIcon(
+                key: const ValueKey<String>('quran-start-global-focus'),
+                onPressed: _starting ? null : _startGlobalFocus,
+                icon: const Icon(Icons.bookmarks_outlined, size: 18),
+                label: Text(
+                  'Murojaah ${summary.focused} ayat penting lintas surah',
                 ),
               ),
             ],
@@ -1516,6 +1648,20 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
               label: Text('Mode Hafalan: ${_hideArabic ? 'ON' : 'OFF'}'),
             ),
             TextButton.icon(
+              key: const ValueKey<String>('quran-translation-toggle'),
+              onPressed: () => setState(() {
+                _translationVisible = !_translationVisible;
+                _translationPeek = false;
+              }),
+              icon: Icon(
+                _translationVisible
+                    ? Icons.translate
+                    : Icons.translate_outlined,
+                size: 18,
+              ),
+              label: Text('Terjemahan: ${_translationVisible ? 'ON' : 'OFF'}'),
+            ),
+            TextButton.icon(
               key: const ValueKey<String>('quran-recall-toggle'),
               onPressed: _cycleRecallMode,
               icon: Icon(
@@ -1671,14 +1817,38 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     ),
                   ),
                 ],
-                if (widget.settings.showTranslation) ...<Widget>[
+                if (_translationVisible || _translationPeek) ...<Widget>[
                   const SizedBox(height: 12),
                   Text(
                     verse.translation,
+                    key: ValueKey<String>('quran-translation-${verse.id}'),
                     style: TextStyle(
                       fontSize: widget.settings.translationFontSize,
                       height: 1.55,
                       color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                if (!_translationVisible) ...<Widget>[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: ValueKey<String>(
+                        'quran-translation-peek-${verse.id}',
+                      ),
+                      onPressed: () =>
+                          setState(() => _translationPeek = !_translationPeek),
+                      icon: Icon(
+                        _translationPeek
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        size: 18,
+                      ),
+                      label: Text(
+                        _translationPeek
+                            ? 'Sembunyikan terjemahan'
+                            : 'Intip terjemahan',
+                      ),
                     ),
                   ),
                 ],

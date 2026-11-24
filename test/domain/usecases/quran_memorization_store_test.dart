@@ -48,11 +48,13 @@ void main() {
       '1:1',
       '1:2',
     });
+    expect(await store.allFocusVerseIds(), <String>['1:1', '1:2']);
     expect((await store.summary()).focused, 2);
     expect((await store.summary()).isEmpty, isFalse);
 
     await store.setFocused('1:1', false);
     expect(await store.focusVerseIds(<String>['1:1', '1:2']), <String>{'1:2'});
+    expect(await store.allFocusVerseIds(), <String>['1:2']);
     expect((await store.summary()).focused, 1);
   });
 
@@ -169,6 +171,7 @@ void main() {
       expect(await offline.statusesFor(<String>['1:1']), isEmpty);
       expect(await offline.notesFor(<String>['1:1']), isEmpty);
       expect(await offline.focusVerseIds(<String>['1:1']), isEmpty);
+      expect(await offline.allFocusVerseIds(), isEmpty);
       expect(await offline.countNeedingReview(<String>['1:1']), 0);
       expect(await offline.latestMark(), isNull);
       expect((await offline.summary()).isEmpty, isTrue);

@@ -3,7 +3,7 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-24, audit akhir Tajwid + penanda fokus murojaah Quran:
+Snapshot : 2026-11-24, murojaah fokus lintas surah + kontrol terjemahan Quran:
            korpus 114 surah / 6.236 ayat / 30 juz,
            anotasi 6.219 ayat / 114 surah / 12 hukum (17 ayat bersih),
            200 kosakata pada 10 topik dengan akar kata, Mode Hafalan + catatan
@@ -22,7 +22,8 @@ Snapshot : 2026-11-24, audit akhir Tajwid + penanda fokus murojaah Quran:
            500 yang tetap berlabel, kuis identifikasi hukum Tajwid
            deterministik 8 soal yang menyembunyikan warna sampai dijawab,
            murojaah semua ayat “Perlu diulang” lintas surah, penanda ayat
-           penting + aksi murojaah cepat pada surah aktif, serta audio Qari
+           penting + aksi murojaah cepat pada surah aktif dan seluruh korpus,
+           toggle/intip terjemahan pada setup & sesi, serta audio Qari
            yang berhenti saat tab nonaktif. Snapshot sumber verbatim, bukan
            screenshot.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
@@ -42,7 +43,7 @@ DAFTAR ISI (path + jumlah baris)
  9. lib/presentation/pages/splash_screen.dart               168 baris
 10. lib/presentation/pages/stats_screen.dart               1264 baris
 11. lib/presentation/pages/study/general_search_flow.dart   682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart     1991 baris
+12. lib/presentation/pages/study/quran_study_flow.dart     2161 baris
 13. lib/presentation/pages/study/study_screen.dart          734 baris
 14. lib/presentation/pages/study/tajwid_study_flow.dart    1232 baris
 15. lib/presentation/pages/study/vocabulary_study_flow.dart 1162 baris
@@ -57,7 +58,7 @@ DAFTAR ISI (path + jumlah baris)
 24. lib/presentation/widgets/settings_tile.dart              41 baris
 25. lib/presentation/widgets/study_flow_header.dart          54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart  109 baris
-TOTAL: 26 file, 13819 baris kode; 14135 baris snapshot, 465816 byte.
+TOTAL: 26 file, 13989 baris kode; 14313 baris snapshot, 472456 byte.
 
 
 PETA NAVIGASI LAYAR
@@ -80,13 +81,13 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     ├─ kartu “Lanjutkan <sesi>” → ayat Quran / deck Vocabulary terakhir
   │     ├─ Deck Quran · 114 surah / 6.236 ayat / 30 juz
   │     │    ├─ setup: nama deck, Juz 1–30, Surah dari database, rentang ayat
-  │     │    ├─ setup: Mode Hafalan (sembunyikan Arab) + filter perlu diulang/fokus
+  │     │    ├─ setup: Mode Hafalan + filter perlu diulang/fokus + toggle terjemahan
   │     │    ├─ setup: Latihan Hafalan Aktif — Mati / Sebagian / Sambung
   │     │    ├─ ringkasan progres: hafal/perlu diulang/catatan/fokus + titik lanjut
   │     │    ├─ “Murojaah N ayat lintas surah” memutar semua ayat perlu diulang
   │     │    │  dari seluruh korpus, diurutkan kanonik surah/ayah
-  │     │    ├─ “Murojaah N ayat penting” hanya memutar ayat bertanda fokus
-  │     │    │  pada surah aktif; filter review otomatis dimatikan
+  │     │    ├─ “Murojaah N ayat penting” memutar fokus surah aktif; tombol
+  │     │    │  global memuat semua fokus lintas surah secara kanonik
   │     │    ├─ “Lanjutkan” membuka ayat terakhir; “Ulangi N ayat” murojaah
   │     │    ├─ kartu item lemah Quran langsung membuka ayat terkait
   │     │    ├─ selesai evaluasi → “Latih Tajwid ayat ini” (lintas deck)
@@ -95,8 +96,10 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    ├─ sesi: teks Arab max-height + scroll internal
   │     │    ├─ ringkasan satu baris hukum Tajwid ayat terbuka + chip tooltip
   │     │    │  dan aksi “Latih” ke Deck Tajwid; ikut tersembunyi saat ayat ditutup
-  │     │    ├─ toggle terjemahan, ukuran font, toggle warna Tajwid
+  │     │    ├─ toggle sesi Terjemahan ON/OFF + intip per ayat; ukuran font
+  │     │    │  dan toggle warna Tajwid tetap terpisah
   │     │    ├─ toggle Mode Hafalan; ketuk panel untuk mengintip ayat
+  │     │    ├─ terjemahan tersembunyi tidak mengubah Mode Hafalan/recall
   │     │    ├─ sesi: kata bergantian / kelanjutan ayat disembunyikan;
   │     │    │  Intip N kata, intip per kata, dan Sembunyikan lagi
   │     │    ├─ intipan direset saat pindah ayat agar tidak bocor antar-ayat
@@ -172,9 +175,13 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
 - Mode Hafalan menyembunyikan seluruh teks Arab pada sesi berjalan. Latihan
   Hafalan Aktif menambahkan mode Sebagian (kata bergantian) dan Sambung
   (kelanjutan ayat), dengan intip per kata/semua lalu reset. Intipan dibersihkan
-  saat pindah ayat; pilihan setup tidak dipersist antar-kunjungan. Filter
-  “Hanya ayat perlu diulang” dan “Hanya ayat bertanda penting” bekerja pada
-  surah/rentang yang sedang dipilih; aksi cepat fokus mematikan filter review.
+  saat pindah ayat; pilihan setup tidak dipersist antar-kunjungan. Filter “Hanya ayat perlu diulang” dan “Hanya ayat bertanda penting”
+  bekerja pada surah/rentang aktif. Tombol global memutar seluruh fokus
+  lintas surah; aksi cepat fokus pada surah mematikan filter review.
+- Terjemahan dapat disembunyikan dari setup atau sesi. Toggle sesi
+  menampilkan/menyembunyikan seluruh terjemahan; saat OFF tersedia tombol
+  intip per ayat. Nilai awal mengikuti settings, tetapi perubahan sesi tidak
+  menulis settings dan tidak mengubah Mode Hafalan atau latihan recall.
 - Statistik Study kini all-time untuk total, retensi, distribusi, hari
   aktif, dan item lemah. Hanya grafik frekuensi 7 hari yang memakai 500
   sesi terbaru; kartu grafik menjelaskan jendela itu saat total lebih besar.
@@ -247,6 +254,7 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   “Riwayat Belajar” baru menjalankan getSessionHistory saat dibuka, berganti
   filter, atau menekan “Muat sesi berikutnya”; maksimal 30 baris ditahan per
   halaman. Respons lama dibuang lewat token agar hasil filter tidak tercampur.
+
 
 
 CATATAN PEMBACAAN
@@ -6572,7 +6580,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
   }
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (1991 baris) =====
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (2161 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6644,6 +6652,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   bool _showTajwid = true;
   bool _hideArabic = false;
   bool _peekArabic = false;
+  bool _translationVisible = true;
+  bool _translationPeek = false;
   QuranRecallMode _recallMode = QuranRecallMode.off;
   bool _recallRevealedAll = false;
   final Set<int> _recallRevealedWords = <int>{};
@@ -6681,6 +6691,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     super.initState();
     _corpus = widget.corpus ?? QuranCorpusRepository(db: widget.db);
     _memorization = QuranMemorizationStore(widget.db);
+    _translationVisible = widget.settings.showTranslation;
     _ownsAudio = widget.audioService == null;
     _qariAudio = widget.audioService ?? QariAudioService();
     _initializeCorpus();
@@ -6763,6 +6774,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _sessionFocusIds = focused;
       _index = 0;
       _peekArabic = false;
+      _translationPeek = false;
       _resetRecallState();
       _scores.clear();
       _finished = false;
@@ -6997,6 +7009,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _sessionFocusIds = focused;
         _index = 0;
         _peekArabic = false;
+        _translationPeek = false;
         _resetRecallState();
         _scores.clear();
         _finished = false;
@@ -7052,6 +7065,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _sessionFocusIds = focused;
         _index = 0;
         _peekArabic = false;
+        _translationPeek = false;
         _resetRecallState();
         _scores.clear();
         _finished = false;
@@ -7114,6 +7128,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _marks[verse.id] = memoryStatus;
       setState(() {
         _resetRecallState();
+        _translationPeek = false;
         if (_index >= _verses.length - 1) {
           _finished = true;
         } else {
@@ -7203,6 +7218,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _notes = notes;
       _index = 0;
       _peekArabic = false;
+      _translationPeek = false;
       _resetRecallState();
       _scores.clear();
       _finished = false;
@@ -7230,6 +7246,99 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _reviewOnly = false;
     });
     await _start();
+  }
+
+  /// Memutar seluruh ayat bertanda penting lintas surah/korpus, terurut
+  /// kanonik. Penanda yang tidak lagi ada di korpus dilewati dengan aman.
+  Future<void> _startGlobalFocus() async {
+    if (_starting) {
+      return;
+    }
+    setState(() => _starting = true);
+    try {
+      final List<String> ids = await _memorization.allFocusVerseIds();
+      if (ids.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Belum ada ayat bertanda penting pada perangkat ini.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      final List<QuranVerse> loaded = await _corpus.versesByIds(ids);
+      if (!mounted) {
+        return;
+      }
+      final List<QuranVerse> verses = loaded.toList(growable: false)
+        ..sort(_compareVerses);
+      if (verses.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Ayat penting tidak ditemukan di korpus.'),
+          ),
+        );
+        return;
+      }
+      final int missing = ids.length - verses.length;
+      final Iterable<String> sessionIds = verses.map(
+        (QuranVerse verse) => verse.id,
+      );
+      final Map<String, QuranMemoryStatus> marks = await _memorization
+          .statusesFor(sessionIds);
+      final Set<String> focused = await _memorization.focusVerseIds(sessionIds);
+      Map<String, String> notes = <String, String>{};
+      try {
+        notes = await _memorization.notesFor(sessionIds);
+      } catch (_) {
+        // Catatan bersifat pelengkap; murojaah fokus tetap berjalan.
+      }
+      await _qariAudio.stop();
+      if (!mounted) {
+        return;
+      }
+      _deckName.text = 'Murojaah ${verses.length} ayat penting lintas surah';
+      setState(() {
+        _verses = verses;
+        _marks = marks;
+        _notes = notes;
+        _sessionFocusIds = focused;
+        _focusOnly = false;
+        _reviewOnly = false;
+        _index = 0;
+        _peekArabic = false;
+        _translationPeek = false;
+        _resetRecallState();
+        _scores.clear();
+        _finished = false;
+        _scoring = false;
+        _started = true;
+      });
+      _syncNoteController(verses.first);
+      _resetSessionScroll();
+      if (missing > 0 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '$missing ayat penting tidak ditemukan di korpus dan dilewati.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memuat murojaah fokus: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _starting = false);
+      }
+    }
   }
 
   /// Murojaah seluruh ayat berstatus perlu diulang lintas surah/korpus.
@@ -7288,6 +7397,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _sessionFocusIds = focused;
         _index = 0;
         _peekArabic = false;
+        _translationPeek = false;
         _resetRecallState();
         _scores.clear();
         _finished = false;
@@ -7335,6 +7445,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _sessionFocusIds = _sessionFocusIds.intersection(ids);
       _index = 0;
       _peekArabic = false;
+      _translationPeek = false;
       _resetRecallState();
       _scores.clear();
       _finished = false;
@@ -7747,6 +7858,24 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     color: scheme.primary,
                   ),
                 ),
+                SwitchListTile(
+                  key: const ValueKey<String>('quran-translation-setup'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _translationVisible,
+                  onChanged: (bool value) => setState(() {
+                    _translationVisible = value;
+                    _translationPeek = false;
+                  }),
+                  title: const Text('Tampilkan terjemahan saat sesi'),
+                  subtitle: const Text(
+                    'Bisa diubah lagi dari sesi; ayat tetap dapat diuji tanpa '
+                    'terjemahan.',
+                  ),
+                  secondary: Icon(
+                    Icons.translate_outlined,
+                    color: scheme.primary,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 FilledButton.icon(
                   onPressed:
@@ -7900,6 +8029,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 icon: const Icon(Icons.public, size: 18),
                 label: Text(
                   'Murojaah ${summary.needsReview} ayat lintas surah',
+                ),
+              ),
+            ],
+            if (summary.focused > 0) ...<Widget>[
+              const SizedBox(height: 8),
+              FilledButton.tonalIcon(
+                key: const ValueKey<String>('quran-start-global-focus'),
+                onPressed: _starting ? null : _startGlobalFocus,
+                icon: const Icon(Icons.bookmarks_outlined, size: 18),
+                label: Text(
+                  'Murojaah ${summary.focused} ayat penting lintas surah',
                 ),
               ),
             ],
@@ -8091,6 +8231,20 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
               label: Text('Mode Hafalan: ${_hideArabic ? 'ON' : 'OFF'}'),
             ),
             TextButton.icon(
+              key: const ValueKey<String>('quran-translation-toggle'),
+              onPressed: () => setState(() {
+                _translationVisible = !_translationVisible;
+                _translationPeek = false;
+              }),
+              icon: Icon(
+                _translationVisible
+                    ? Icons.translate
+                    : Icons.translate_outlined,
+                size: 18,
+              ),
+              label: Text('Terjemahan: ${_translationVisible ? 'ON' : 'OFF'}'),
+            ),
+            TextButton.icon(
               key: const ValueKey<String>('quran-recall-toggle'),
               onPressed: _cycleRecallMode,
               icon: Icon(
@@ -8246,14 +8400,38 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     ),
                   ),
                 ],
-                if (widget.settings.showTranslation) ...<Widget>[
+                if (_translationVisible || _translationPeek) ...<Widget>[
                   const SizedBox(height: 12),
                   Text(
                     verse.translation,
+                    key: ValueKey<String>('quran-translation-${verse.id}'),
                     style: TextStyle(
                       fontSize: widget.settings.translationFontSize,
                       height: 1.55,
                       color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                if (!_translationVisible) ...<Widget>[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: ValueKey<String>(
+                        'quran-translation-peek-${verse.id}',
+                      ),
+                      onPressed: () =>
+                          setState(() => _translationPeek = !_translationPeek),
+                      icon: Icon(
+                        _translationPeek
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        size: 18,
+                      ),
+                      label: Text(
+                        _translationPeek
+                            ? 'Sembunyikan terjemahan'
+                            : 'Intip terjemahan',
+                      ),
                     ),
                   ),
                 ],

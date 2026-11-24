@@ -78,6 +78,8 @@ void main() {
     );
     expect(remaining, <String>{'2:255'});
 
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
     await realAsync(tester, db.close);
   });
 }

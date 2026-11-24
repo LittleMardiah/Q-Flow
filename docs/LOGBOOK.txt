@@ -6716,3 +6716,86 @@ AUDIT AKHIR 18 AYAT TAJWID + PENANDA FOKUS MUROJAAH — 2026-11-24
           muttasil atau tanwin lintas ayat) agar tidak menjadi false positive.
         - Memori, FPS, cold start, dan playback audio native tetap belum
           diukur di perangkat T3 (TD-QF-005).
+
+==============================================================================
+MUROJAAH FOKUS LINTAS SURAH + KONTROL TERJEMAHAN — 2026-11-24
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Deck Quran kini punya aksi global “Murojaah N ayat penting lintas
+          surah” yang memuat seluruh id dari quran_focus_verses, bukan hanya
+          surah/rentang aktif. Jumlah N berasal dari ringkasan global
+          QuranMemorySummary.focused.
+        - Ayat dimuat lewat lookup massal repository, diurutkan kanonik
+          surah/ayah, lalu sesi memakai mekanisme evaluasi, catatan, audio,
+          dan fokus yang sudah ada.
+        - Bila tabel fokus kosong, alur menampilkan pesan “Belum ada ayat
+          bertanda penting pada perangkat ini.” Bila id penanda tidak ada di
+          korpus, id itu dilewati; bila semuanya hilang, muncul pesan “Ayat
+          penting tidak ditemukan di korpus.” Sebagian id hilang dilaporkan
+          lewat SnackBar jumlah ayat yang dilewati.
+        - QuranMemorizationStore mendapat allFocusVerseIds() yang membaca
+          seluruh fokus terurut id dan tetap no-op aman tanpa database.
+        - Setup/sesi Quran mendapat kontrol terjemahan terpisah dari Mode
+          Hafalan. Setup memiliki switch “Tampilkan terjemahan saat sesi”;
+          sesi memiliki toggle “Terjemahan: ON/OFF” dan tombol “Intip
+          terjemahan”/“Sembunyikan terjemahan” per ayat.
+        - Nilai awal terjemahan mengikuti settings.showTranslation, tetapi
+          perubahan di sesi tidak menulis settings. Saat terjemahan OFF, teks
+          Arab, Mode Hafalan, Sebagian/Sambung, warna Tajwid, audio Qari, dan
+          status fokus tetap berjalan independen. Intipan terjemahan direset
+          saat pindah ayat/restart.
+
+2. BATAS YANG DIJAGA
+------------------------------------------------------------------------------
+        - TD-QF-005 tetap OPEN — GATE RELEASE dan ditunda ke tahap paling
+          akhir; tidak ada klaim uji perangkat fisik atau performa T3.
+        - Mode Tes Tajwid, handoff Quran↔Tajwid, cache/indeks Tajwid, dan
+          penghentian audio saat TickerMode nonaktif tidak diubah.
+        - Audit 18 ayat, katalog 6.219 ayat, fokus surah aktif, murojaah
+          global “perlu diulang”, Vocabulary 4 mode, dan latihan recall tidak
+          diubah alurnya.
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+
+3. TEST BARU (+5, TOTAL 537)
+------------------------------------------------------------------------------
+        - quran_memorization_store_test.dart: allFocusVerseIds ikut diuji
+          untuk daftar terurut, penghapusan fokus, dan store offline.
+        - quran_memorization_test.dart widget (+3): murojaah global fokus
+          lintas surah, penanganan id korpus hilang, serta sembunyikan/intip/
+          tampilkan terjemahan dari setup dan sesi.
+        - quran_global_focus_e2e_test.dart (+1): dua ayat fokus dari surah
+          berbeda dimuat kanonik, dievaluasi, lalu berpindah ke ayat kedua.
+        - quran_translation_e2e_test.dart (+1): setup menyembunyikan
+          terjemahan, intip per ayat menampilkannya, toggle sesi
+          mengembalikan ON.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, no issues.
+        - flutter test --no-pub --concurrency=4: 537/537 pass, exit 0
+          (3m55s).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          172 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          13.989 baris kode, 14.313 baris snapshot, 472.456 byte;
+          26/26 blok terverifikasi verbatim.
+        - Status TD: TD-QF-030 CLOSED untuk hafalan/catatan/fokus lokal +
+          murojaah fokus lintas surah; TD-QF-029 PARTIAL (6.219/6.236,
+          99,73%, 17 ayat bersih); TD-QF-025 PARTIAL (0 audio berlisensi);
+          TD-QF-005 tetap OPEN dan ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Murojaah fokus global memuat seluruh id fokus sekaligus; belum ada
+          paginasi atau daftar pratinjau per surah. Id yang sudah tidak ada di
+          korpus dilewati, bukan diperbaiki otomatis.
+        - Toggle terjemahan bersifat per sesi dan tidak mempersist preferensi.
+          Untuk mengubah default aplikasi, pengguna tetap memakai Settings.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).
