@@ -13,6 +13,7 @@ import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/tajwid_law_filter.dart';
+import '../../../domain/usecases/tajwid_law_navigation.dart';
 import '../../../domain/usecases/tajwid_quiz_builder.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
@@ -331,6 +332,25 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   void _selectIndex(int index) {
     _stopAudio();
     setState(() => _selectedIndex = index);
+  }
+
+  /// Berpindah ke ayat berikutnya/sebelumnya yang masih cocok dengan filter
+  /// hukum aktif. Audio selalu berhenti lebih dulu agar tidak ada murottal
+  /// ayat lama yang berlanjut di ayat baru.
+  void _navigateLawVerse(int delta) {
+    if (_filterLaw == null) {
+      return;
+    }
+    final List<TajwidItem> items = _byLaw ? _lawItems : _filteredScope;
+    final int? target = TajwidLawNavigation(
+      index: _selectedIndex,
+      total: items.length,
+    ).target(delta);
+    if (target == null) {
+      return;
+    }
+    _stopAudio();
+    setState(() => _selectedIndex = target);
   }
 
   void _setTestMode(bool value) {
@@ -796,6 +816,11 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     final Widget? exampleLinks = !_testMode && item != null && verse != null
         ? _buildExampleLinks(item, verse)
         : null;
+    final List<TajwidItem> navigationItems = _byLaw ? _lawItems : scope;
+    final TajwidLawNavigation lawNavigation = TajwidLawNavigation(
+      index: _selectedIndex,
+      total: _filterLaw == null ? 0 : navigationItems.length,
+    );
 
     if (_quizStarted) {
       return _buildQuiz(scheme);
@@ -892,6 +917,44 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
               ),
           ],
         ),
+        if (_filterLaw != null && lawNavigation.isActive) ...<Widget>[
+          const SizedBox(height: 4),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const ValueKey<String>('tajwid-law-previous'),
+                  onPressed: lawNavigation.canPrevious
+                      ? () => _navigateLawVerse(-1)
+                      : null,
+                  icon: const Icon(Icons.arrow_back, size: 17),
+                  label: const Text('Ayat sebelumnya'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const ValueKey<String>('tajwid-law-next'),
+                  onPressed: lawNavigation.canNext
+                      ? () => _navigateLawVerse(1)
+                      : null,
+                  icon: const Icon(Icons.arrow_forward, size: 17),
+                  label: const Text('Ayat berikutnya'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${lawNavigation.positionLabel} · $_filterLaw',
+            key: const ValueKey<String>('tajwid-law-position'),
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
         const SizedBox(height: 6),
         SegmentedButton<bool>(
           segments: const <ButtonSegment<bool>>[
@@ -978,6 +1041,9 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                       Expanded(
                         child: Text(
                           verse.reference,
+                          key: const ValueKey<String>(
+                            'tajwid-active-reference',
+                          ),
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,

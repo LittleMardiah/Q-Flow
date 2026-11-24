@@ -8,6 +8,7 @@ import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/services/vocabulary_quiz.dart';
 import '../../../domain/usecases/vocabulary_deck_filter.dart';
+import '../../../domain/usecases/vocabulary_quiz_category_summary.dart';
 import '../../../domain/usecases/vocabulary_quiz_hint.dart';
 import '../../widgets/study_flow_header.dart';
 
@@ -708,6 +709,8 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     final int percent = session.total == 0
         ? 0
         : ((session.correctCount / session.total) * 100).round();
+    final VocabularyQuizCategorySummary recap =
+        VocabularyQuizCategorySummary.fromSession(session);
     return ListView(
       controller: _quizScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -747,6 +750,75 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             ),
           ),
         ),
+        if (!recap.isEmpty) ...<Widget>[
+          const SizedBox(height: 10),
+          Card(
+            key: const ValueKey<String>('vocab-recap-card'),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(15, 13, 15, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Icon(
+                        Icons.category_outlined,
+                        size: 18,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          'Rekap per kategori',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ),
+                      Text(
+                        'Jenis latihan: ${recap.modeLabel}',
+                        key: const ValueKey<String>('vocab-recap-mode'),
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 6,
+                    children: <Widget>[
+                      for (final VocabularyCategoryResult row
+                          in recap.categories)
+                        Chip(
+                          key: ValueKey<String>('vocab-recap-${row.category}'),
+                          visualDensity: VisualDensity.compact,
+                          backgroundColor: row.isWeak
+                              ? scheme.errorContainer.withValues(alpha: 0.45)
+                              : scheme.primaryContainer.withValues(alpha: 0.4),
+                          label: Text(
+                            '${row.category} · ${row.countLabel}',
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    recap.focusHint,
+                    key: const ValueKey<String>('vocab-recap-hint'),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.4,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         if (session.missed.isNotEmpty) ...<Widget>[
           const SizedBox(height: 10),
           Text(

@@ -159,6 +159,7 @@ class VocabularyQuizSession {
   int _correctCount = 0;
   bool _answered = false;
   final List<VocabularyItem> _missed = <VocabularyItem>[];
+  final List<VocabularyQuizAnswer> _answers = <VocabularyQuizAnswer>[];
 
   VocabularyQuizSession._(
     this.questions,
@@ -284,6 +285,10 @@ class VocabularyQuizSession {
   bool get hasAnsweredCurrent => _answered;
   List<VocabularyItem> get missed => List<VocabularyItem>.unmodifiable(_missed);
 
+  /// Riwayat jawaban sesi berjalan, dipakai rekap per kategori di layar hasil.
+  List<VocabularyQuizAnswer> get answers =>
+      List<VocabularyQuizAnswer>.unmodifiable(_answers);
+
   VocabularyQuizQuestion get current {
     if (isFinished) {
       throw StateError('Sesi sudah selesai.');
@@ -308,11 +313,13 @@ class VocabularyQuizSession {
     } else {
       _missed.add(current.target);
     }
-    return VocabularyQuizAnswer(
+    final VocabularyQuizAnswer result = VocabularyQuizAnswer(
       question: current,
       selected: selected,
       isCorrect: isCorrect,
     );
+    _answers.add(result);
+    return result;
   }
 
   void next() {

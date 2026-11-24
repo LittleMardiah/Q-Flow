@@ -7176,3 +7176,110 @@ RINGKASAN HAFALAN SURAH AKTIF + PETUNJUK KUIS VOCABULARY — 2026-11-24
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+NAVIGASI AYAT HUKUM TAJWID + REKAP KATEGORI KUIS VOCABULARY — 2026-11-24
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Deck Tajwid kini menampilkan aksi cepat “Ayat sebelumnya” dan
+          “Ayat berikutnya” (tajwid-law-previous / tajwid-law-next) beserta
+          posisi “Ayat N / total · <hukum>” (tajwid-law-position) saat filter
+          satu hukum aktif dan ada lebih dari satu ayat yang cocok.
+        - Navigasi mengikuti urutan scope filter yang sedang terlihat: daftar
+          ayat pada Jalur A atau daftar ayat hukum efektif pada Jalur B. Tombol
+          dinonaktifkan di ujung daftar; tidak ada loop dan tidak ada
+          perpindahan ke luar surah/juz yang sedang dipilih.
+        - Setiap perpindahan menghentikan audio Qari lebih dulu, lalu mengganti
+          indeks ayat aktif. Filter hukum, mode Jalur A/B, dan Mode Tes Tajwid
+          tetap dipertahankan; tidak ada state pilihan lain yang bocor ke ayat
+          baru. Bila hanya satu ayat cocok, kontrol navigasi tidak dirender.
+        - Helper murni baru lib/domain/usecases/tajwid_law_navigation.dart
+          menjepit indeks ke rentang aman, menghitung tombol aktif, dan menjadi
+          satu sumber label posisi untuk UI.
+        - Layar hasil kuis Vocabulary kini menampilkan kartu “Rekap per
+          kategori” (vocab-recap-card) di antara ringkasan skor dan daftar kata
+          salah. Kartu memuat jenis latihan sesi, chip per kategori berisi
+          “benar/total benar”, dan satu baris sorotan kategori terlemah.
+        - Rekap dihitung oleh helper murni baru
+          lib/domain/usecases/vocabulary_quiz_category_summary.dart dari
+          riwayat jawaban sesi berjalan. VocabularyQuizSession sekarang
+          menyimpan VocabularyQuizAnswer per soal di memori; skor, daftar kata
+          salah, dan penyimpanan study_sessions tidak berubah.
+        - Kategori diurutkan sesuai kemunculan pertama pada sesi. Kategori tanpa
+          jawaban tidak ditampilkan; kategori dengan jawaban salah disorot dan
+          diurutkan berdasarkan jumlah salah lalu rasio benar. Bila semua benar,
+          kartu menyatakan seluruh kategori sudah benar. Mengulang kata salah
+          memulai sesi baru sehingga rekap hanya mencerminkan sesi tersebut.
+
+2. BATAS YANG DIJAGA
+------------------------------------------------------------------------------
+        - TD-QF-005 tetap OPEN — GATE RELEASE dan ditunda ke tahap paling
+          akhir; tidak ada klaim uji perangkat fisik atau performa T3.
+        - Mode Tes Tajwid, kuis identifikasi hukum, handoff Quran<->Tajwid,
+          filter hukum, progres sesi, lompat ayat prioritas, murojaah
+          fokus/global, dan penghentian audio saat TickerMode nonaktif tidak
+          diubah.
+        - Tidak ada test lama yang dihapus, di-skip, atau assertion-nya
+          dikurangi. Total suite naik dari 577 menjadi 588.
+
+3. TEST BARU (+11, TOTAL 588)
+------------------------------------------------------------------------------
+        - tajwid_law_navigation_test.dart unit (+3): batas awal/akhir,
+          pencocokan tunggal tidak navigable, daftar kosong/indeks di luar
+          batas dijepit aman.
+        - vocabulary_quiz_category_summary_test.dart unit (+3): pengelompokan
+          benar/total per kategori, urutan kategori terlemah, sesi kosong dan
+          sesi sempurna.
+        - tajwid_law_navigation_test.dart widget (+1): filter Ikhfa pada
+          Al-Baqarah menampilkan posisi 1/N, tombol sebelumnya nonaktif,
+          perpindahan ke ayat 2/N menghentikan audio, dan kembali ke ayat 1.
+        - vocabulary_quiz_category_recap_test.dart widget (+2): kuis 8 soal
+          sempurna menampilkan chip semua kategori + hint semua benar;
+          satu jawaban salah menandai kategori terkait dan daftar kata salah
+          tetap tersedia.
+        - tajwid_law_navigation_e2e_test.dart (+1): dari hub Study, filter
+          Ikhfa nyata menelusuri ayat berikutnya/sebelumnya lewat SQLite.
+        - vocabulary_quiz_category_recap_e2e_test.dart (+1): sesi kuis nyata
+          dengan satu jawaban salah menampilkan rekap kategori dan sorotan
+          “Perlu diperkuat”.
+        - Test penghentian audio melakukan subclass QariAudioService untuk
+          menghitung panggilan stop, sehingga perilaku audio tetap teruji
+          tanpa klaim playback perangkat.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (164,9 detik).
+        - flutter test --no-pub --concurrency=4: 588/588 pass, exit 0
+          (2m24s).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          205 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          14.639 baris kode, 15.016 baris snapshot, 499.892 byte;
+          26/26 blok terverifikasi verbatim.
+        - Status TD: TD-QF-034 CLOSED untuk cakupan fitur; TD-QF-029 PARTIAL
+          (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025 PARTIAL
+          (0 audio berlisensi); TD-QF-005 tetap OPEN dan ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Navigasi Tajwid hanya menelusuri ayat yang sudah lolos filter pada
+          cakupan surah/juz aktif. Filter dengan satu kecocokan tidak
+          menampilkan tombol; pengguna tetap dapat memilih ayat lewat dropdown.
+        - Posisi “Ayat N / total” memakai urutan hasil filter, bukan nomor ayat
+          Al-Qur'an. Di Jalur B, urutan mengikuti daftar ayat untuk hukum
+          efektif sehingga bisa berbeda dari urutan Jalur A.
+        - Audio dihentikan pada setiap perpindahan, termasuk bila tidak ada
+          audio yang sedang diputar; ini sengaja agar state pemutar lama tidak
+          tertinggal di ayat baru.
+        - Rekap kategori bersifat per sesi dan hanya di memori. Riwayat jawaban
+          tidak dipersist, tidak ikut backup, dan hilang saat sesi diulang atau
+          layar ditutup. Rekap belum dikelompokkan per akar dan belum
+          menampilkan tren lintas sesi.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

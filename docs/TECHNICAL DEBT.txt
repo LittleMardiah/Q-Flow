@@ -573,6 +573,26 @@ TD-QF-033 | Ringkasan hafalan surah aktif dan petunjuk akar/kategori kuis
           dimuat; tidak ada benchmark frame/memori baru. Pada mode akar,
           petunjuk sengaja tidak ditampilkan agar tidak membocorkan jawaban.
 
+TD-QF-034 | Navigasi cepat antar-ayat berhukum Tajwid dan rekap kategori
+          kuis Vocabulary ditambahkan pada 2026-11-24. Saat filter hukum aktif
+          dan cakupan memiliki lebih dari satu ayat, Deck Tajwid menampilkan
+          tombol “Ayat sebelumnya/berikutnya” + posisi (mis. Ayat 2 / 5).
+          Navigasi memakai urutan scope Jalur A atau daftar ayat hukum Jalur B,
+          menghentikan audio lebih dulu, dan memperbarui indeks tanpa mengubah
+          filter. Bila hanya satu ayat cocok, kontrol tidak ditampilkan; tidak
+          ada loop, pemilihan acak, atau navigasi lintas surah/juz. Layar hasil
+          kuis Vocabulary menampilkan kartu rekap per kategori berisi
+          benar/total jawaban sesi berjalan, jenis latihan, dan sorotan
+          kategori terlemah. Rekap memakai riwayat jawaban sesi di memori
+          (VocabularyQuizSession.answers), bukan data tersimpan; memulai ulang
+          atau mengulang kata salah membentuk sesi/rekap baru. Rekap belum
+          dikelompokkan per akar, belum memiliki tren historis, dan tidak
+          menambah query atau tabel baru.
+          Status : CLOSED untuk cakupan navigasi filter + hasil kuis
+          (2026-11-24).
+          Catatan: 17 ayat Tajwid bersih tetap menunggu keputusan kaidah; klaim
+          perangkat T3 tetap ditunda bersama TD-QF-005.
+
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
 ==============================================================================
@@ -902,7 +922,7 @@ CHECKLIST RINGKAS UJI T3 (TD-QF-005) — BELUM DIJALANKAN
 ==============================================================================
   Prasyarat: build release WSL, perangkat T3 (Redmi 9 / setara), adb terhubung,
   data app direset hanya bila skenario fresh-install diperlukan.
-  1. Baseline: flutter analyze + flutter test (577/577) + benchmark host;
+  1. Baseline: flutter analyze + flutter test (588/588) + benchmark host;
      catat commit/versi Flutter. Angka host bukan angka perangkat.
   2. Install release, ukur cold start 3x (target <3 s), onboarding tanpa
      crash/ANR; cek log tier + PRAGMA integrity_check.
