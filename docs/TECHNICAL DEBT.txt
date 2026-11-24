@@ -2,8 +2,8 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-24 (Murojaah fokus lintas surah + kontrol sembunyikan/intip
-          terjemahan pada setup dan sesi Deck Quran)
+Update  : 2026-11-24 (Lompat prioritas dalam sesi Quran + ringkasan kata salah
+          dan ulang terarah pada sesi Vocabulary)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -795,6 +795,16 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           TickerMode tidak berubah. 5 test baru (3 widget + 2
                           E2E) dan unit allFocusVerseIds. TD-QF-005 tetap
                           ditunda; 0 audio berlisensi (TD-QF-025 PARTIAL).
+  - Lompat prioritas   : flutter analyze = exit 0, no issues; flutter test =
+     + ringkasan salah     542/542 pass (3m35s, concurrency=4); sesi Quran
+                          memiliki aksi maju ke ayat berikutnya yang perlu
+                          diulang/fokus (tooltip alasan, audio berhenti, intip
+                          direset), tanpa memutar ulang target lama. Ringkasan
+                          Vocabulary menampilkan Arab + arti + akar kata salah
+                          dan tombol ulang khusus kata tersebut. 5 test baru
+                          (3 unit helper + 1 widget + 1 E2E) serta assertion
+                          ringkasan yang diperluas. TD-QF-005 ditunda;
+                          0 audio berlisensi (TD-QF-025 PARTIAL).
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.
   - Perangkat T3      : BELUM diuji (TD-QF-005 tetap OPEN).
@@ -855,7 +865,7 @@ CHECKLIST RINGKAS UJI T3 (TD-QF-005) — BELUM DIJALANKAN
 ==============================================================================
   Prasyarat: build release WSL, perangkat T3 (Redmi 9 / setara), adb terhubung,
   data app direset hanya bila skenario fresh-install diperlukan.
-  1. Baseline: flutter analyze + flutter test (537/537) + benchmark host;
+  1. Baseline: flutter analyze + flutter test (542/542) + benchmark host;
      catat commit/versi Flutter. Angka host bukan angka perangkat.
   2. Install release, ukur cold start 3x (target <3 s), onboarding tanpa
      crash/ANR; cek log tier + PRAGMA integrity_check.

@@ -129,6 +129,15 @@ void main() {
 
     expect(find.text('7 dari 8 benar'), findsOneWidget);
     expect(find.textContaining('1 kata perlu diulang'), findsOneWidget);
+    expect(find.text('Kata yang salah (1)'), findsOneWidget);
+    expect(
+      find.byKey(ValueKey<String>('vocab-missed-${missed.id}')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Arti: ${missed.word}'), findsOneWidget);
+    if (missed.hasRoot) {
+      expect(find.textContaining('Akar: ${missed.root}'), findsOneWidget);
+    }
     await revealAndTap(
       tester,
       find.byKey(const ValueKey<String>('quiz-retry-missed')),

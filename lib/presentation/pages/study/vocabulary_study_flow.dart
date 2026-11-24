@@ -682,23 +682,31 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         ),
         if (session.missed.isNotEmpty) ...<Widget>[
           const SizedBox(height: 10),
-          Text('Fokus ulang', style: Theme.of(context).textTheme.titleSmall),
+          Text(
+            'Kata yang salah (${session.missed.length})',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
           const SizedBox(height: 6),
           for (final VocabularyItem item in session.missed) ...<Widget>[
             Card(
+              key: ValueKey<String>('vocab-missed-${item.id}'),
               margin: const EdgeInsets.only(bottom: 7),
               child: ListTile(
                 dense: true,
                 title: Text(
-                  item.word,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  item.arabic,
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    fontFamily: 'serif',
+                    fontWeight: FontWeight.w700,
+                    color: scheme.primary,
+                  ),
                 ),
                 subtitle: Text(
                   item.hasRoot
-                      ? '${item.arabic} · akar ${item.root}'
-                      : item.arabic,
-                  textDirection: TextDirection.rtl,
-                  textAlign: TextAlign.right,
+                      ? 'Arti: ${item.word} · Akar: ${item.root}'
+                      : 'Arti: ${item.word}',
                 ),
               ),
             ),

@@ -3,7 +3,7 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-24, murojaah fokus lintas surah + kontrol terjemahan Quran:
+Snapshot : 2026-11-24, lompat prioritas Quran + ringkasan salah Vocabulary:
            korpus 114 surah / 6.236 ayat / 30 juz,
            anotasi 6.219 ayat / 114 surah / 12 hukum (17 ayat bersih),
            200 kosakata pada 10 topik dengan akar kata, Mode Hafalan + catatan
@@ -23,7 +23,9 @@ Snapshot : 2026-11-24, murojaah fokus lintas surah + kontrol terjemahan Quran:
            deterministik 8 soal yang menyembunyikan warna sampai dijawab,
            murojaah semua ayat “Perlu diulang” lintas surah, penanda ayat
            penting + aksi murojaah cepat pada surah aktif dan seluruh korpus,
-           toggle/intip terjemahan pada setup & sesi, serta audio Qari
+           toggle/intip terjemahan pada setup & sesi, lompat cepat ke ayat
+           fokus/perlu diulang berikutnya, ringkasan kata salah + ulang terarah
+           pada Vocabulary, serta audio Qari
            yang berhenti saat tab nonaktif. Snapshot sumber verbatim, bukan
            screenshot.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
@@ -43,10 +45,10 @@ DAFTAR ISI (path + jumlah baris)
  9. lib/presentation/pages/splash_screen.dart               168 baris
 10. lib/presentation/pages/stats_screen.dart               1264 baris
 11. lib/presentation/pages/study/general_search_flow.dart   682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart     2161 baris
+12. lib/presentation/pages/study/quran_study_flow.dart     2203 baris
 13. lib/presentation/pages/study/study_screen.dart          734 baris
 14. lib/presentation/pages/study/tajwid_study_flow.dart    1232 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart 1162 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart 1170 baris
 16. lib/presentation/pages/tutorial_screen.dart             255 baris
 17. lib/presentation/pages/welcome_screen.dart              166 baris
 18. lib/presentation/theme/qflow_theme.dart                 257 baris
@@ -58,7 +60,7 @@ DAFTAR ISI (path + jumlah baris)
 24. lib/presentation/widgets/settings_tile.dart              41 baris
 25. lib/presentation/widgets/study_flow_header.dart          54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart  109 baris
-TOTAL: 26 file, 13989 baris kode; 14313 baris snapshot, 472456 byte.
+TOTAL: 26 file, 14039 baris kode; 14376 baris snapshot, 475058 byte.
 
 
 PETA NAVIGASI LAYAR
@@ -105,6 +107,8 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    ├─ intipan direset saat pindah ayat agar tidak bocor antar-ayat
   │     │    ├─ toggle ikon penanda ayat penting pada kartu sesi, tersimpan
   │     │    │  lokal dan ikut Backup; ikon terisi saat ayat bertanda
+  │     │    ├─ tombol lompat ke ayat berikutnya yang perlu diulang/fokus;
+  │     │    │  hanya maju, audio berhenti, intipan direset
   │     │    ├─ status hafalan per ayat (Hafal / Perlu diulang) tersimpan
   │     │    │  di tabel lokal quran_memorization, bukan hanya di memori
   │     │    ├─ audio Qari per ayat: Dengar Qari / Hentikan / Lanjutkan /
@@ -118,6 +122,8 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    │  (8 soal, opsi unik, deterministik per seed)
   │     │    ├─ “Mulai latihan”: skor, feedback lafaz/arti/akar/contoh, ulangi kata
   │     │    │  salah, dan hasil masuk study_sessions
+  │     │    ├─ ringkasan “Kata yang salah”: Arab + arti + akar, lalu
+  │     │    │  “Ulangi N kata ini” tanpa mengulang seluruh sesi
   │     │    ├─ “Murojaah kata lemah”: kata dengan evaluasi terakhir 1
   │     │    │  dari seluruh riwayat, maksimal 8 soal per sesi
   │     │    └─ latih kata → skor 1/3 → study_sessions
@@ -178,6 +184,12 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   saat pindah ayat; pilihan setup tidak dipersist antar-kunjungan. Filter “Hanya ayat perlu diulang” dan “Hanya ayat bertanda penting”
   bekerja pada surah/rentang aktif. Tombol global memutar seluruh fokus
   lintas surah; aksi cepat fokus pada surah mematikan filter review.
+- Tombol lompat prioritas hanya bergerak maju di daftar sesi aktif dan hanya
+  muncul bila ada target berikutnya. Ayat yang dilewati tidak dievaluasi;
+  tombol tidak memutar ulang target yang sudah lewat.
+- Ringkasan Vocabulary hanya memuat kata salah pada sesi berjalan. Ulang
+  terarah memakai soal baru dengan opsi pengecoh yang tetap unik, bukan
+  mengulang delapan soal awal.
 - Terjemahan dapat disembunyikan dari setup atau sesi. Toggle sesi
   menampilkan/menyembunyikan seluruh terjemahan; saat OFF tersedia tombol
   intip per ayat. Nilai awal mengikuti settings, tetapi perubahan sesi tidak
@@ -254,6 +266,7 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   “Riwayat Belajar” baru menjalankan getSessionHistory saat dibuka, berganti
   filter, atau menekan “Muat sesi berikutnya”; maksimal 30 baris ditahan per
   halaman. Respons lama dibuang lewat token agar hasil filter tidak tercampur.
+
 
 
 
@@ -6580,7 +6593,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
   }
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (2161 baris) =====
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (2203 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6593,6 +6606,7 @@ import '../../../data/repositories/quran_memorization_store.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
+import '../../../domain/usecases/quran_priority_navigation.dart';
 import '../../../domain/usecases/quran_recall_exercise.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
@@ -7142,6 +7156,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         setState(() => _scoring = false);
       }
     }
+  }
+
+  /// Melompat ke ayat berikutnya yang perlu diulang/bertanda fokus tanpa
+  /// mengevaluasi ayat saat ini. Urutan sesi tidak berubah.
+  void _jumpToNextPriority(QuranPriorityJump target) {
+    if (target.index <= _index || target.index >= _verses.length) {
+      return;
+    }
+    unawaited(_qariAudio.stop());
+    setState(() {
+      _index = target.index;
+      _peekArabic = false;
+      _translationPeek = false;
+      _resetRecallState();
+      _syncNoteController(_verses[_index]);
+    });
+    _resetSessionScroll();
   }
 
   void _syncNoteController(QuranVerse verse) {
@@ -8172,6 +8203,12 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     final List<String> tajwidLaws = arabicVisible
         ? TajwidCatalog.verifiedLawsForVerse(verse.audioKey, verse.arabic)
         : const <String>[];
+    final QuranPriorityJump? nextPriority = nextQuranPriorityJump(
+      currentIndex: _index,
+      verses: _verses,
+      marks: _marks,
+      focusedIds: _sessionFocusIds,
+    );
     return ListView(
       controller: _sessionScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -8201,6 +8238,24 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 ),
               ),
             ),
+            if (nextPriority != null) ...<Widget>[
+              const SizedBox(width: 4),
+              IconButton(
+                key: const ValueKey<String>('quran-jump-priority'),
+                onPressed: () => _jumpToNextPriority(nextPriority),
+                tooltip:
+                    'Lompat ke ayat ${nextPriority.index + 1}: '
+                    '${nextPriority.reason}',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                iconSize: 20,
+                icon: const Icon(Icons.skip_next_rounded),
+              ),
+            ],
             const Spacer(),
             TextButton.icon(
               onPressed: () => setState(() => _showTajwid = !_showTajwid),
@@ -10713,7 +10768,7 @@ class _TajwidLegend extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1162 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1170 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11398,23 +11453,31 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         ),
         if (session.missed.isNotEmpty) ...<Widget>[
           const SizedBox(height: 10),
-          Text('Fokus ulang', style: Theme.of(context).textTheme.titleSmall),
+          Text(
+            'Kata yang salah (${session.missed.length})',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
           const SizedBox(height: 6),
           for (final VocabularyItem item in session.missed) ...<Widget>[
             Card(
+              key: ValueKey<String>('vocab-missed-${item.id}'),
               margin: const EdgeInsets.only(bottom: 7),
               child: ListTile(
                 dense: true,
                 title: Text(
-                  item.word,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  item.arabic,
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    fontFamily: 'serif',
+                    fontWeight: FontWeight.w700,
+                    color: scheme.primary,
+                  ),
                 ),
                 subtitle: Text(
                   item.hasRoot
-                      ? '${item.arabic} · akar ${item.root}'
-                      : item.arabic,
-                  textDirection: TextDirection.rtl,
-                  textAlign: TextAlign.right,
+                      ? 'Arti: ${item.word} · Akar: ${item.root}'
+                      : 'Arti: ${item.word}',
                 ),
               ),
             ),

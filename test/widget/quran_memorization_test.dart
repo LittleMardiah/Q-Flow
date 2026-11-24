@@ -254,6 +254,42 @@ void main() {
     );
   });
 
+  testWidgets('session can jump to the next priority verse', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(() async {
+      await store.setStatus('1:1', QuranMemoryStatus.needsReview);
+      await store.setStatus('1:2', QuranMemoryStatus.needsReview);
+      await store.setFocused('1:2', true);
+    });
+
+    await pumpQuran(tester);
+    final Finder globalReview = find.byKey(
+      const ValueKey<String>('quran-start-global-review'),
+    );
+    await tester.ensureVisible(globalReview);
+    await settleAsync(tester);
+    await tester.tap(globalReview);
+    await settleAsync(tester, dwell: const Duration(milliseconds: 1200));
+
+    expect(find.text('Ayat 1 / 2'), findsOneWidget);
+    expect(find.text('Al-Fatihah : 1'), findsOneWidget);
+    final Finder jump = find.byKey(
+      const ValueKey<String>('quran-jump-priority'),
+    );
+    expect(jump, findsOneWidget);
+    expect(
+      find.byTooltip('Lompat ke ayat 2: Perlu diulang + fokus'),
+      findsOneWidget,
+    );
+    await tester.tap(jump);
+    await settleAsync(tester);
+
+    expect(find.text('Ayat 2 / 2'), findsOneWidget);
+    expect(find.text('Al-Fatihah : 2'), findsOneWidget);
+    expect(find.text('Status: Perlu diulang'), findsOneWidget);
+  });
+
   testWidgets('global focus review crosses surahs in canonical order', (
     WidgetTester tester,
   ) async {

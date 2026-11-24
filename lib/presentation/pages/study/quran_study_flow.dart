@@ -10,6 +10,7 @@ import '../../../data/repositories/quran_memorization_store.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
+import '../../../domain/usecases/quran_priority_navigation.dart';
 import '../../../domain/usecases/quran_recall_exercise.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
@@ -559,6 +560,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         setState(() => _scoring = false);
       }
     }
+  }
+
+  /// Melompat ke ayat berikutnya yang perlu diulang/bertanda fokus tanpa
+  /// mengevaluasi ayat saat ini. Urutan sesi tidak berubah.
+  void _jumpToNextPriority(QuranPriorityJump target) {
+    if (target.index <= _index || target.index >= _verses.length) {
+      return;
+    }
+    unawaited(_qariAudio.stop());
+    setState(() {
+      _index = target.index;
+      _peekArabic = false;
+      _translationPeek = false;
+      _resetRecallState();
+      _syncNoteController(_verses[_index]);
+    });
+    _resetSessionScroll();
   }
 
   void _syncNoteController(QuranVerse verse) {
@@ -1589,6 +1607,12 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     final List<String> tajwidLaws = arabicVisible
         ? TajwidCatalog.verifiedLawsForVerse(verse.audioKey, verse.arabic)
         : const <String>[];
+    final QuranPriorityJump? nextPriority = nextQuranPriorityJump(
+      currentIndex: _index,
+      verses: _verses,
+      marks: _marks,
+      focusedIds: _sessionFocusIds,
+    );
     return ListView(
       controller: _sessionScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -1618,6 +1642,24 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 ),
               ),
             ),
+            if (nextPriority != null) ...<Widget>[
+              const SizedBox(width: 4),
+              IconButton(
+                key: const ValueKey<String>('quran-jump-priority'),
+                onPressed: () => _jumpToNextPriority(nextPriority),
+                tooltip:
+                    'Lompat ke ayat ${nextPriority.index + 1}: '
+                    '${nextPriority.reason}',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                iconSize: 20,
+                icon: const Icon(Icons.skip_next_rounded),
+              ),
+            ],
             const Spacer(),
             TextButton.icon(
               onPressed: () => setState(() => _showTajwid = !_showTajwid),
