@@ -597,6 +597,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     _resetSessionScroll();
   }
 
+  /// Kembali ke ayat prioritas pertama yang sudah dilewati tanpa mengevaluasi
+  /// ayat mana pun. Audio dan state intipan/recall ikut direset.
+  void _jumpToFirstPriority(QuranPriorityJump target) {
+    if (target.index >= _index || target.index >= _verses.length) {
+      return;
+    }
+    unawaited(_qariAudio.stop());
+    setState(() {
+      _index = target.index;
+      _peekArabic = false;
+      _translationPeek = false;
+      _resetRecallState();
+      _syncNoteController(_verses[_index]);
+    });
+    _resetSessionScroll();
+  }
+
   /// Melompat khusus ke ayat perlu diulang berikutnya, tanpa mengevaluasi
   /// ayat yang dilewati. Ayat fokus tanpa status review tidak menjadi target.
   void _jumpToNextReview(QuranPriorityJump target) {
@@ -2244,6 +2261,13 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       marks: _marks,
       focusedIds: _sessionFocusIds,
     );
+    final QuranPriorityJump? firstPriority = firstQuranPriorityJump(
+      verses: _verses,
+      marks: _marks,
+      focusedIds: _sessionFocusIds,
+    );
+    final bool showFirstPriorityJump =
+        firstPriority != null && firstPriority.index < _index;
     final QuranPriorityJump? nextReview = nextQuranReviewJump(
       currentIndex: _index,
       verses: _verses,
@@ -2331,6 +2355,24 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 padding: EdgeInsets.zero,
                 iconSize: 20,
                 icon: const Icon(Icons.first_page_rounded),
+              ),
+            ],
+            if (showFirstPriorityJump) ...<Widget>[
+              const SizedBox(width: 4),
+              IconButton(
+                key: const ValueKey<String>('quran-jump-first-priority'),
+                onPressed: () => _jumpToFirstPriority(firstPriority),
+                tooltip:
+                    'Lompat ke ayat ${firstPriority.index + 1}: '
+                    '${firstPriority.reason} (prioritas pertama)',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                iconSize: 20,
+                icon: const Icon(Icons.vertical_align_top_rounded),
               ),
             ],
             if (nextPriority != null) ...<Widget>[

@@ -15,6 +15,7 @@ import '../../../domain/usecases/vocabulary_quiz_mode_summary.dart';
 import '../../../domain/usecases/vocabulary_quiz_root_summary.dart';
 import '../../../domain/usecases/vocabulary_root_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_category_quiz.dart';
+import '../../../domain/usecases/vocabulary_weak_mode_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_review.dart';
 import '../../widgets/study_flow_header.dart';
 
@@ -154,7 +155,12 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
       );
   }
 
-  void _startQuiz(List<VocabularyItem> targets, {int? seed}) {
+  void _startQuiz(
+    List<VocabularyItem> targets, {
+    int? seed,
+    VocabularyQuizMode? mode,
+  }) {
+    final VocabularyQuizMode quizMode = mode ?? _mode;
     if (targets.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -165,10 +171,11 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     }
     try {
       setState(() {
+        _mode = quizMode;
         _quiz = VocabularyQuizSession.build(
           targets: targets,
           pool: QFlowCorpus.vocabulary,
-          mode: _mode,
+          mode: quizMode,
           seed: seed,
         );
         _feedback = null;
@@ -180,7 +187,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            _mode == VocabularyQuizMode.root
+            quizMode == VocabularyQuizMode.root
                 ? 'Latihan akar membutuhkan minimal empat akar kata unik. '
                       'Pilih filter lain.'
                 : 'Latihan membutuhkan minimal empat kata. Pilih kategori lain.',
@@ -763,6 +770,10 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         VocabularyQuizCategorySummary.fromSession(session);
     final VocabularyQuizModeSummary modeRecap =
         VocabularyQuizModeSummary.fromSession(session);
+    final VocabularyWeakModeFocus? weakModeFocus = VocabularyWeakModeFocus.from(
+      summary: modeRecap,
+      pool: QFlowCorpus.vocabulary,
+    );
     final VocabularyQuizRootSummary rootRecap =
         VocabularyQuizRootSummary.fromSession(session);
     final VocabularyWeakCategoryFocus? weakFocus =
@@ -899,6 +910,24 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                         ),
                     ],
                   ),
+                  if (weakModeFocus != null) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton.tonalIcon(
+                        key: const ValueKey<String>('vocab-retry-weak-mode'),
+                        onPressed: () => _startQuiz(
+                          weakModeFocus.targets,
+                          seed: weakModeFocus.seed,
+                          mode: weakModeFocus.mode,
+                        ),
+                        icon: const Icon(Icons.repeat_rounded, size: 17),
+                        label: Text(
+                          'Latih ulang mode ${weakModeFocus.mode.label}',
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -85,4 +85,22 @@ class VocabularyQuizModeSummary {
       modes.fold<int>(0, (int sum, VocabularyModeResult item) {
         return sum + item.wrong;
       });
+
+  /// Mode yang masih memiliki jawaban salah, paling lemah lebih dulu.
+  List<VocabularyModeResult> get weakest {
+    final List<VocabularyModeResult> weak =
+        modes.where((VocabularyModeResult item) => item.isWeak).toList()
+          ..sort((VocabularyModeResult a, VocabularyModeResult b) {
+            final int byWrong = b.wrong.compareTo(a.wrong);
+            if (byWrong != 0) {
+              return byWrong;
+            }
+            final int byRatio = a.ratio.compareTo(b.ratio);
+            if (byRatio != 0) {
+              return byRatio;
+            }
+            return a.mode.name.compareTo(b.mode.name);
+          });
+    return List<VocabularyModeResult>.unmodifiable(weak);
+  }
 }

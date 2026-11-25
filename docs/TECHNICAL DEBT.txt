@@ -921,6 +921,41 @@ TD-QF-045 | Lompat khusus ke ayat Terhafal berikutnya dalam sesi Quran dan
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
 
+TD-QF-046 | Latihan ulang cepat berdasarkan mode latihan terlemah pada hasil
+          kuis Vocabulary dan lompat kembali ke ayat prioritas pertama (Perlu
+          diulang/Fokus) dalam sesi Quran ditambahkan 2026-11-26.
+          VocabularyQuizModeSummary.weakest hanya memuat mode yang masih
+          memiliki jawaban salah, diurutkan salah terbanyak, rasio terendah,
+          lalu nama mode. VocabularyWeakModeFocus.from mengambil mode teratas,
+          memakai seluruh korpus valid untuk mode itu (bukan hanya kata salah),
+          mendeduplikasi id, mengurutkan id, dan memakai seed stabil dari nama
+          mode. Tombol vocab-retry-weak-mode memanggil `_startQuiz(mode:)`
+          sehingga chip mode aktif ikut berubah; builder tetap membatasi
+          maksimal 8 soal, memilih pengecoh dari korpus penuh, dan menyimpan
+          jawaban ke study_sessions kind 'vocabulary' seperti kuis biasa.
+          firstQuranPriorityJump membungkus nextQuranPriorityJump dari indeks -1
+          untuk mencari Perlu diulang/Fokus paling awal. Tombol
+          quran-jump-first-priority hanya tampil bila target.index < _index,
+          termasuk target indeks 0. Aksi _jumpToFirstPriority menghentikan audio
+          Qari, mereset intipan Arab/terjemahan/recall, menyinkronkan editor
+          catatan ayat tujuan, menggulir sesi ke atas, dan tidak memberi skor
+          atau menulis study_sessions untuk ayat yang dilewati.
+          Batas: rekap mode dan pemilihan mode terlemah hanya memakai jawaban
+          sesi berjalan; target retry memakai seluruh korpus mode sehingga tidak
+          mempertahankan komposisi soal salah sebelumnya; seed bergantung pada
+          mode, bukan waktu; tombol retry tetap mengandalkan validasi builder
+          bila korpus mode tidak cukup. Lompat prioritas pertama memakai snapshot
+          _marks/_sessionFocusIds yang sudah dimuat, hanya bergerak mundur, dan
+          tidak menyegarkan status di luar sesi. Dua harness kuis lama diperkuat
+          agar memakai mode arti→Arab (prompt unik) dan memilih opsi akar
+          berdasarkan label, menghindari ambiguitas dua kata Arab homograf;
+          tidak ada assertion yang dihapus/dilemahkan dan seluruh 679 test lama
+          tetap lulus. Sembilan test baru ditambahkan (unit, widget, E2E).
+          Status : CLOSED untuk cakupan retry mode terlemah + lompat prioritas
+          pertama (2026-11-26).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
 ==============================================================================

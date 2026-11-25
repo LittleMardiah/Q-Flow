@@ -20,6 +20,9 @@ void main() {
 
   Future<void> revealAndTap(WidgetTester tester, Finder target) async {
     if (target.evaluate().isEmpty) {
+      await tester.pumpAndSettle();
+    }
+    if (target.evaluate().isEmpty) {
       await tester.scrollUntilVisible(
         target,
         240,
@@ -67,10 +70,7 @@ void main() {
       (VocabularyItem item) => item.arabic == prompt.data,
     );
 
-    await revealAndTap(
-      tester,
-      find.byKey(ValueKey<String>('quiz-option-${target.id}')),
-    );
+    await revealAndTap(tester, find.text(target.root));
     await wait(tester, 600);
     expect(find.text('Benar — akar ${target.root}'), findsOneWidget);
 

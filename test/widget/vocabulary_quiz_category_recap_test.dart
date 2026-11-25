@@ -41,6 +41,10 @@ void main() {
   Future<void> startQuiz(WidgetTester tester) async {
     await revealAndTap(
       tester,
+      find.byKey(const ValueKey<String>('quiz-direction-meaning')),
+    );
+    await revealAndTap(
+      tester,
       find.byKey(const ValueKey<String>('quiz-start')),
     );
   }
@@ -50,7 +54,7 @@ void main() {
       find.byKey(const ValueKey<String>('quiz-prompt')),
     );
     return QFlowCorpus.vocabulary.firstWhere(
-      (VocabularyItem item) => item.arabic == prompt.data,
+      (VocabularyItem item) => item.word == prompt.data,
     );
   }
 
@@ -80,7 +84,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Rekap per kategori'), findsOneWidget);
-    expect(find.text('Jenis latihan: Arab → arti'), findsOneWidget);
+    expect(find.text('Jenis latihan: Arti → Arab'), findsOneWidget);
     for (final String category in categories) {
       expect(
         find.byKey(ValueKey<String>('vocab-recap-$category')),
@@ -174,6 +178,11 @@ void main() {
       );
     }
 
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey<String>('vocab-recap-hint')),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(
       find.byKey(ValueKey<String>('vocab-recap-${missed.category}')),
       findsOneWidget,

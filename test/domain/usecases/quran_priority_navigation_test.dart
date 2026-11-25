@@ -152,6 +152,51 @@ void main() {
     );
   });
 
+  test('first priority jump finds the earliest review or focus verse', () {
+    final QuranPriorityJump? first = firstQuranPriorityJump(
+      verses: verses,
+      marks: const <String, QuranMemoryStatus>{
+        '1:2': QuranMemoryStatus.needsReview,
+        '1:4': QuranMemoryStatus.needsReview,
+      },
+      focusedIds: const <String>{'1:3'},
+    );
+
+    expect(first?.index, 1);
+    expect(first?.reason, 'Perlu diulang');
+
+    final QuranPriorityJump? fromStart = firstQuranPriorityJump(
+      verses: verses,
+      marks: const <String, QuranMemoryStatus>{
+        '1:1': QuranMemoryStatus.needsReview,
+      },
+      focusedIds: const <String>{'1:4'},
+    );
+    expect(fromStart?.index, 0);
+    expect(fromStart?.reason, 'Perlu diulang');
+  });
+
+  test('first priority jump is null without priorities', () {
+    expect(
+      firstQuranPriorityJump(
+        verses: verses,
+        marks: const <String, QuranMemoryStatus>{},
+        focusedIds: const <String>{},
+      ),
+      isNull,
+    );
+    expect(
+      firstQuranPriorityJump(
+        verses: const <QuranVerse>[],
+        marks: const <String, QuranMemoryStatus>{
+          '1:1': QuranMemoryStatus.needsReview,
+        },
+        focusedIds: const <String>{},
+      ),
+      isNull,
+    );
+  });
+
   test('does not move backward and returns null at the end', () {
     expect(
       nextQuranPriorityJump(

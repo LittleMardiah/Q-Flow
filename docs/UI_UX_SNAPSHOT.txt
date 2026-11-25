@@ -44,7 +44,9 @@ Snapshot : 2026-11-26, murojaah Terhafal lintas surah + detail kategori:
            Terhafal pada surah aktif, detail soal/salah/akurasi per akar pada
            hasil Vocabulary, lompat khusus ke ayat Terhafal berikutnya dalam
            sesi Quran, rekap soal/salah/akurasi per mode latihan pada hasil
-           Vocabulary, serta audio Qari yang berhenti saat tab nonaktif.
+           Vocabulary + aksi latih ulang cepat mode terlemah, lompat kembali
+           ke ayat prioritas pertama yang sudah dilewati, serta audio Qari
+           yang berhenti saat tab nonaktif.
            Snapshot sumber verbatim, bukan screenshot.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
            tanpa ringkasan dan tanpa perubahan kode. File hanya dipisahkan
@@ -63,10 +65,10 @@ DAFTAR ISI (path + jumlah baris)
 9. lib/presentation/pages/splash_screen.dart                168 baris
 10. lib/presentation/pages/stats_screen.dart                 1264 baris
 11. lib/presentation/pages/study/general_search_flow.dart    682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart       3113 baris
+12. lib/presentation/pages/study/quran_study_flow.dart       3155 baris
 13. lib/presentation/pages/study/study_screen.dart           734 baris
 14. lib/presentation/pages/study/tajwid_study_flow.dart      1534 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart  1810 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart  1839 baris
 16. lib/presentation/pages/tutorial_screen.dart              255 baris
 17. lib/presentation/pages/welcome_screen.dart               166 baris
 18. lib/presentation/theme/qflow_theme.dart                  257 baris
@@ -78,7 +80,7 @@ DAFTAR ISI (path + jumlah baris)
 24. lib/presentation/widgets/settings_tile.dart              41 baris
 25. lib/presentation/widgets/study_flow_header.dart          54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart 109 baris
-TOTAL: 26 file, 15891 baris kode; 16394 baris snapshot, 556122 byte.
+TOTAL: 26 file, 15962 baris kode; 16488 baris snapshot, 560466 byte.
 
 
 PETA NAVIGASI LAYAR
@@ -150,6 +152,10 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    │  berbeda dari lompat prioritas/review/fokus/catatan; reset sama
   │     │    ├─ tombol lompat ke ayat bercatatan berikutnya dalam urutan
   │     │    │  sesi; hanya maju, audio berhenti, terjemahan/recall direset
+  │     │    ├─ tombol lompat kembali ke ayat prioritas pertama (Perlu
+  │     │    │  diulang/Fokus) bila posisi sudah melewatinya, termasuk
+  │     │    │  ayat indeks 0; audio berhenti, intipan/recall direset,
+  │     │    │  catatan disinkronkan, dan tidak memberi skor
   │     │    ├─ bar progres posisi “Ayat X / N” + tombol kembali ke
   │     │    │  ayat pertama setelah bergeser; audio berhenti dan intipan
   │     │    │  Arab/terjemahan/recall direset tanpa menghapus skor
@@ -180,6 +186,10 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    │  rekap benar/total per akar kata untuk
   │     │    │  entri berakar, header total salah, hint urutan, chip lemah +
   │     │    │  hint penguatan, dan aksi “Latih ulang akar X” untuk akar terlemah
+  │     │    ├─ “Latih ulang mode X” tampil bila ada mode dengan jawaban
+  │     │    │  salah; memakai seluruh korpus mode itu, maksimal 8 soal,
+  │     │    │  seed deterministik mode, pengecoh korpus penuh, dan hasil
+  │     │    │  tetap tersimpan ke study_sessions vocabulary
   │     │    ├─ filter satu kategori aktif menampilkan “Kuis cepat kategori X”:
   │     │    │  seluruh kata kategori itu, maksimal 8 soal, seed kategori+mode,
   │     │    │  pengecoh korpus penuh, hasil masuk study_sessions vocabulary
@@ -401,6 +411,19 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   question.mode tanpa query baru; setiap baris menampilkan soal, salah, dan
   akurasi dari sesi berjalan, melengkapi rekap kategori/akar dan tidak mengubah
   format study_sessions kind vocabulary.
+- Audit 2026-11-26: tombol “Latih ulang mode X” memakai
+  VocabularyQuizModeSummary.weakest (salah terbanyak, rasio terendah,
+  lalu nama mode) dan VocabularyWeakModeFocus. Target adalah seluruh
+  korpus valid untuk mode itu, unik dan urut id, dengan seed stabil
+  dari nama mode; builder tetap membatasi 8 soal dan memakai pengecoh
+  korpus penuh. `_startQuiz(mode:)` ikut memperbarui mode aktif dan
+  hasil tetap disimpan sebagai study_sessions kind vocabulary.
+- Audit 2026-11-26: firstQuranPriorityJump memindai prioritas dari
+  awal sesi. Tombol lompat kembali hanya tampil bila indeks target <
+  indeks aktif (termasuk target indeks 0). Aksi menghentikan audio
+  Qari, mereset intipan Arab/terjemahan/recall, menyinkronkan editor
+  catatan, menggulir ke atas, dan tidak memberi skor atau menulis
+  study_sessions untuk ayat yang dilewati.
 - Audit 2026-11-23: Home memakai getStats(recentLimit: 3, includeWeakItems:
   false), hub Study memakai recentLimit: 1, dan Stats tetap 500. Sheet
   “Riwayat Belajar” baru menjalankan getSessionHistory saat dibuka, berganti
@@ -6745,7 +6768,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3113 baris) =====
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3155 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7332,6 +7355,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   /// mengevaluasi ayat saat ini. Urutan sesi tidak berubah.
   void _jumpToNextPriority(QuranPriorityJump target) {
     if (target.index <= _index || target.index >= _verses.length) {
+      return;
+    }
+    unawaited(_qariAudio.stop());
+    setState(() {
+      _index = target.index;
+      _peekArabic = false;
+      _translationPeek = false;
+      _resetRecallState();
+      _syncNoteController(_verses[_index]);
+    });
+    _resetSessionScroll();
+  }
+
+  /// Kembali ke ayat prioritas pertama yang sudah dilewati tanpa mengevaluasi
+  /// ayat mana pun. Audio dan state intipan/recall ikut direset.
+  void _jumpToFirstPriority(QuranPriorityJump target) {
+    if (target.index >= _index || target.index >= _verses.length) {
       return;
     }
     unawaited(_qariAudio.stop());
@@ -8992,6 +9032,13 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       marks: _marks,
       focusedIds: _sessionFocusIds,
     );
+    final QuranPriorityJump? firstPriority = firstQuranPriorityJump(
+      verses: _verses,
+      marks: _marks,
+      focusedIds: _sessionFocusIds,
+    );
+    final bool showFirstPriorityJump =
+        firstPriority != null && firstPriority.index < _index;
     final QuranPriorityJump? nextReview = nextQuranReviewJump(
       currentIndex: _index,
       verses: _verses,
@@ -9079,6 +9126,24 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 padding: EdgeInsets.zero,
                 iconSize: 20,
                 icon: const Icon(Icons.first_page_rounded),
+              ),
+            ],
+            if (showFirstPriorityJump) ...<Widget>[
+              const SizedBox(width: 4),
+              IconButton(
+                key: const ValueKey<String>('quran-jump-first-priority'),
+                onPressed: () => _jumpToFirstPriority(firstPriority),
+                tooltip:
+                    'Lompat ke ayat ${firstPriority.index + 1}: '
+                    '${firstPriority.reason} (prioritas pertama)',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                iconSize: 20,
+                icon: const Icon(Icons.vertical_align_top_rounded),
               ),
             ],
             if (nextPriority != null) ...<Widget>[
@@ -12135,7 +12200,7 @@ class _TajwidLegend extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1810 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1839 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12153,6 +12218,7 @@ import '../../../domain/usecases/vocabulary_quiz_mode_summary.dart';
 import '../../../domain/usecases/vocabulary_quiz_root_summary.dart';
 import '../../../domain/usecases/vocabulary_root_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_category_quiz.dart';
+import '../../../domain/usecases/vocabulary_weak_mode_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_review.dart';
 import '../../widgets/study_flow_header.dart';
 
@@ -12292,7 +12358,12 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
       );
   }
 
-  void _startQuiz(List<VocabularyItem> targets, {int? seed}) {
+  void _startQuiz(
+    List<VocabularyItem> targets, {
+    int? seed,
+    VocabularyQuizMode? mode,
+  }) {
+    final VocabularyQuizMode quizMode = mode ?? _mode;
     if (targets.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -12303,10 +12374,11 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     }
     try {
       setState(() {
+        _mode = quizMode;
         _quiz = VocabularyQuizSession.build(
           targets: targets,
           pool: QFlowCorpus.vocabulary,
-          mode: _mode,
+          mode: quizMode,
           seed: seed,
         );
         _feedback = null;
@@ -12318,7 +12390,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            _mode == VocabularyQuizMode.root
+            quizMode == VocabularyQuizMode.root
                 ? 'Latihan akar membutuhkan minimal empat akar kata unik. '
                       'Pilih filter lain.'
                 : 'Latihan membutuhkan minimal empat kata. Pilih kategori lain.',
@@ -12901,6 +12973,10 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         VocabularyQuizCategorySummary.fromSession(session);
     final VocabularyQuizModeSummary modeRecap =
         VocabularyQuizModeSummary.fromSession(session);
+    final VocabularyWeakModeFocus? weakModeFocus = VocabularyWeakModeFocus.from(
+      summary: modeRecap,
+      pool: QFlowCorpus.vocabulary,
+    );
     final VocabularyQuizRootSummary rootRecap =
         VocabularyQuizRootSummary.fromSession(session);
     final VocabularyWeakCategoryFocus? weakFocus =
@@ -13037,6 +13113,24 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                         ),
                     ],
                   ),
+                  if (weakModeFocus != null) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton.tonalIcon(
+                        key: const ValueKey<String>('vocab-retry-weak-mode'),
+                        onPressed: () => _startQuiz(
+                          weakModeFocus.targets,
+                          seed: weakModeFocus.seed,
+                          mode: weakModeFocus.mode,
+                        ),
+                        icon: const Icon(Icons.repeat_rounded, size: 17),
+                        label: Text(
+                          'Latih ulang mode ${weakModeFocus.mode.label}',
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -51,6 +51,21 @@ QuranPriorityJump? nextQuranPriorityJump({
   return null;
 }
 
+/// Mencari ayat prioritas pertama dari awal sesi. Dipakai untuk kembali ke
+/// ayat perlu diulang/fokus paling awal setelah pengguna melewatinya.
+QuranPriorityJump? firstQuranPriorityJump({
+  required List<QuranVerse> verses,
+  required Map<String, QuranMemoryStatus> marks,
+  required Set<String> focusedIds,
+}) {
+  return nextQuranPriorityJump(
+    currentIndex: -1,
+    verses: verses,
+    marks: marks,
+    focusedIds: focusedIds,
+  );
+}
+
 /// Mencari ayat berikutnya yang berstatus perlu diulang saja. Ayat fokus
 /// tanpa status review dilewati agar aksi ini tetap spesifik.
 QuranPriorityJump? nextQuranReviewJump({

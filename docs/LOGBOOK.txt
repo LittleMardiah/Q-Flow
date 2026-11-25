@@ -8439,3 +8439,101 @@ LABOR   :
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+RETRY MODE TERLEMAH + LOMPAT AYAT PRIORITAS PERTAMA — 2026-11-26
+==============================================================================
+
+TASK 46.1: Latihan ulang cepat berdasarkan mode latihan terlemah
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - VocabularyQuizModeSummary.weakest menyaring mode yang masih
+          memiliki jawaban salah, lalu mengurutkan salah terbanyak, rasio
+          terendah, dan nama mode. Mode tanpa jawaban/salah tidak masuk.
+        - VocabularyWeakModeFocus.from mengambil mode teratas dan memakai
+          seluruh korpus valid untuk mode itu, bukan hanya kata yang salah.
+          Target dideduplikasi berdasarkan id, diurutkan id, dan memakai seed
+          stabil dari nama mode agar hasil deterministik tanpa waktu/acak.
+        - Tombol vocab-retry-weak-mode "Latih ulang mode X" hanya tampil bila
+          ada mode lemah. Aksi memanggil _startQuiz dengan mode tersebut
+          sehingga chip mode aktif ikut berubah; builder tetap membatasi
+          maksimal 8 soal dan memilih pengecoh dari korpus penuh.
+        - Jawaban sesi retry tetap disimpan melalui alur kuis biasa ke
+          study_sessions kind 'vocabulary'. Rekap mode/kategori/akar, retry
+          kata salah, kategori terlemah, dan akar terlemah tidak berubah.
+
+TASK 46.2: Lompat kembali ke ayat prioritas pertama dalam sesi Quran
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - firstQuranPriorityJump membungkus nextQuranPriorityJump dari indeks
+          -1 untuk menemukan ayat Perlu diulang/Fokus paling awal pada sesi.
+        - Tombol quran-jump-first-priority hanya tampil bila target.index <
+          indeks aktif, termasuk saat target berada di indeks 0. Tooltip
+          menyebut nomor ayat dan alasan prioritas.
+        - _jumpToFirstPriority menghentikan audio Qari, memindahkan indeks,
+          mereset intipan Arab/terjemahan/recall, menyinkronkan editor catatan
+          ayat tujuan, dan menggulir sesi ke atas. Tidak ada skor atau tulisan
+          study_sessions untuk ayat yang dilewati.
+        - Tombol prioritas/review/fokus/Terhafal/catatan berikutnya, kembali ke
+          awal, Mode Tes Tajwid, kuis Tajwid, handoff Quran<->Tajwid, dan stop
+          audio saat TickerMode nonaktif tetap berjalan.
+
+TASK 46.3: Test unit, widget, dan E2E
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - quran_priority_navigation_test.dart (+2 unit): prioritas pertama di
+          indeks 0, serta kombinasi Perlu diulang + Fokus dan sesi kosong.
+        - vocabulary_weak_mode_quiz_test.dart (+3 unit): mode terlemah,
+          target seluruh korpus unik/urut, seed stabil, dan ketersediaan mode.
+        - vocabulary_mode_recap_test.dart (+1 widget): aksi retry mode terlemah
+          memulai sesi 8 soal dengan mode yang dipilih dan deterministik.
+        - quran_first_priority_jump_test.dart (+1 widget): lompat mundur,
+          reset intipan/recall, sinkron catatan, stop audio, tanpa skor.
+        - vocabulary_weak_mode_retry_e2e_test.dart (+1 E2E): DB nyata, retry
+          mode terlemah, 9 jawaban tersimpan sebagai study_sessions vocabulary.
+        - quran_first_priority_jump_e2e_test.dart (+1 E2E): sesi Quran nyata,
+          tombol prioritas pertama, lompat ke indeks 0, study_sessions kosong.
+        - Total 9 test baru; dua harness kuis lama diperkuat agar memakai mode
+          arti->Arab dengan prompt unik dan memilih opsi akar berdasarkan label
+          untuk menghindari ambiguitas kata Arab homograf. Tidak ada assertion
+          yang dihapus/dilemahkan; seluruh 679 test lama tetap lulus.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (185,3 dtk).
+        - flutter test --no-pub --concurrency=4: 688/688 pass, exit 0 (7m07s).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          271 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          15.962 baris kode, 16.488 baris snapshot, 560.466 byte; seluruh blok
+          diverifikasi verbatim.
+        - Status TD: TD-QF-046 CLOSED untuk retry mode terlemah + lompat
+          prioritas pertama; TD-QF-045 s/d 043 CLOSED; TD-QF-029 PARTIAL
+          (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025 PARTIAL (0 audio
+          berlisensi); TD-QF-005 tetap OPEN dan ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Mode terlemah dihitung dari jawaban sesi berjalan. Bila beberapa mode
+          memiliki salah dan rasio sama, nama mode menjadi tie-breaker.
+        - Retry memakai seluruh korpus valid mode, bukan hanya kata salah, agar
+          sesi baru tetap seimbang; determinisme berasal dari seed mode, bukan
+          dari urutan soal sesi sebelumnya.
+        - Bila builder tidak dapat membentuk kuis (mis. korpus mode kurang),
+          alur aman menampilkan pesan dan tidak menyimpan sesi.
+        - Lompat prioritas pertama hanya bergerak mundur dan memakai snapshot
+          _marks serta _sessionFocusIds yang sudah dimuat; status yang berubah
+          di luar sesi tidak memicu query atau penyegaran diam-diam.
+        - Aksi lompat tidak memberi skor dan tidak menulis study_sessions;
+          ayat yang dilewati tetap belum dievaluasi.
+        - Kuis tetap satu mode per sesi. Rekap kategori/akar, retry kata salah,
+          dan alur Tajwid tidak berubah.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).
