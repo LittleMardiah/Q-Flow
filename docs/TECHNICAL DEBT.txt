@@ -672,6 +672,36 @@ TD-QF-037 | Metrik catatan surah aktif dan sesi kata lemah deterministik
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
 
+TD-QF-038 | Lompat cepat ayat bercatatan pada surah aktif dan kuis cepat
+          kategori Vocabulary aktif ditambahkan pada 2026-11-25. Kartu
+          ringkasan surah aktif sekarang menampilkan “Murojaah N ayat
+          bercatatan” (quran-start-notes) saat surah memiliki catatan. Aksi
+          memuat ulang notesFor untuk ayat surah, memilih ayat unik bercatatan
+          lewat QuranNoteReviewFocus (urut nomor ayat), memuat status/fokus,
+          menghentikan audio Qari, lalu memulai sesi dengan seluruh state
+          intipan/recall, skor, dan hasil sesi sebelumnya direset. Catatan surah
+          lain tidak ikut karena hanya id pada surah aktif yang dipertimbangkan.
+          Pada Deck Vocabulary, filter satu kategori spesifik menampilkan kartu
+          “Kuis cepat kategori X” (vocab-category-quick-start).
+          VocabularyCategoryQuizFocus mengumpulkan seluruh kata kategori itu
+          (bukan hanya hasil pencarian teks), membuang duplikat, mengurutkan id,
+          menyaring kata tanpa akar pada mode Akar, dan menurunkan seed stabil
+          dari kategori + mode. Tombol memakai mode latihan aktif, builder kuis
+          membatasi maksimal 8 soal, pengecoh tetap diambil dari korpus penuh,
+          dan jawaban disimpan sebagai study_sessions kind 'vocabulary'.
+          Batas: aksi catatan membutuhkan setidaknya satu catatan tersimpan dan
+          memakai seluruh surah aktif, bukan hanya rentang from/to pada setup;
+          urutan selalu kanonik (tidak mengikuti toggle acak); kegagalan baca
+          catatan ditampilkan sebagai belum ada catatan; kuis cepat kategori
+          mengabaikan query/filter akar pada deck dan tidak menambah variasi
+          acak baru—seed sama menghasilkan urutan sama; kategori tanpa kata
+          berakar pada mode Akar tidak menampilkan aksi; tidak ada perubahan
+          skema DB, query baru, benchmark perangkat, atau klaim audio.
+          Status : CLOSED untuk cakupan lompat ayat bercatatan + kuis cepat
+          kategori (2026-11-25).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
 ==============================================================================
@@ -962,6 +992,17 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           (4 unit + 2 widget + 2 E2E); 608 test lama tetap
                           lulus tanpa dihapus/di-skip. Snapshot 14.949 kode /
                           15.341 baris / 513.693 byte, 26/26 verbatim.
+                          TD-QF-005 ditunda; 0 audio berlisensi
+                          (TD-QF-025 PARTIAL).
+  - Catatan & kategori: flutter analyze = exit 0, no issues (310,0 detik);
+     + kuis cepat        flutter test = 625/625 pass (5m01s, concurrency=4);
+                          ringkasan surah aktif menawarkan murojaah hanya ayat
+                          bercatatan (audio berhenti, intip/recall reset);
+                          kategori Vocabulary aktif menawarkan kuis cepat maksimal
+                          8 soal deterministik dan menyimpan kind vocabulary.
+                          9 test baru (5 unit + 2 widget + 2 E2E); 616 test lama
+                          tetap lulus tanpa dihapus/di-skip. Snapshot 15.108 kode /
+                          15.509 baris / 520.091 byte, 26/26 verbatim.
                           TD-QF-005 ditunda; 0 audio berlisensi
                           (TD-QF-025 PARTIAL).
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter

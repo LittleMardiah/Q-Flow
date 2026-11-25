@@ -3,7 +3,7 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-25, metrik catatan surah aktif + sesi kata lemah deterministik + rekap kuis Tajwid:
+Snapshot : 2026-11-25, lompat ayat bercatatan + kuis cepat kategori Vocabulary + rekap Tajwid:
            korpus 114 surah / 6.236 ayat / 30 juz,
            anotasi 6.219 ayat / 114 surah / 12 hukum (17 ayat bersih),
            200 kosakata pada 10 topik dengan akar kata, Mode Hafalan + catatan
@@ -55,10 +55,10 @@ DAFTAR ISI (path + jumlah baris)
  9. lib/presentation/pages/splash_screen.dart                168 baris
 10. lib/presentation/pages/stats_screen.dart                 1264 baris
 11. lib/presentation/pages/study/general_search_flow.dart    682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart       2518 baris
+12. lib/presentation/pages/study/quran_study_flow.dart       2613 baris
 13. lib/presentation/pages/study/study_screen.dart           734 baris
 14. lib/presentation/pages/study/tajwid_study_flow.dart      1534 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart  1463 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart  1527 baris
 16. lib/presentation/pages/tutorial_screen.dart              255 baris
 17. lib/presentation/pages/welcome_screen.dart               166 baris
 18. lib/presentation/theme/qflow_theme.dart                  257 baris
@@ -70,7 +70,7 @@ DAFTAR ISI (path + jumlah baris)
 24. lib/presentation/widgets/settings_tile.dart              41 baris
 25. lib/presentation/widgets/study_flow_header.dart          54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart 109 baris
-TOTAL: 26 file, 14949 baris kode; 15341 baris snapshot, 513693 byte.
+TOTAL: 26 file, 15108 baris kode; 15509 baris snapshot, 520091 byte.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -95,6 +95,8 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    ├─ setup: ringkasan surah aktif — jumlah terhafal / perlu diulang /
   │     │    │  fokus + jumlah ayat bercatatan + saran murojaah, dihitung dari
   │     │    │  penanda dan catatan yang sudah dimuat untuk surah aktif
+  │     │    ├─ “Murojaah N ayat bercatatan”: sesi hanya ayat bercatatan pada
+  │     │    │  surah aktif, audio Qari berhenti + intipan/recall direset
   │     │    ├─ setup: Mode Hafalan + filter perlu diulang/fokus + toggle terjemahan
   │     │    ├─ setup: Latihan Hafalan Aktif — Mati / Sebagian / Sambung
   │     │    ├─ ringkasan progres: hafal/perlu diulang/catatan/fokus + titik lanjut
@@ -148,6 +150,9 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    │  salah, dan hasil masuk study_sessions
   │     │    ├─ ringkasan “Kata yang salah”: Arab + arti + akar, lalu
   │     │    │  “Ulangi N kata ini” tanpa mengulang seluruh sesi
+  │     │    ├─ filter satu kategori aktif menampilkan “Kuis cepat kategori X”:
+  │     │    │  seluruh kata kategori itu, maksimal 8 soal, seed kategori+mode,
+  │     │    │  pengecoh korpus penuh, hasil masuk study_sessions vocabulary
   │     │    ├─ “Murojaah kata lemah”: kata dengan evaluasi terakhir 1
   │     │    │  dari seluruh riwayat + aksi “Latih N kata lemah” langsung ke kuis
   │     │    │  maksimal 8 soal, deterministik per daftar kata + mode aktif
@@ -315,6 +320,10 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
 - Audit 2026-11-25: ringkasan surah aktif menghitung catatan lewat query
   notesFor untuk id ayat surah yang sudah dimuat (tanpa skema baru); aksi kata
   lemah memakai seed stabil dari id kata + mode agar urutan soal dapat diulang.
+- Audit 2026-11-25: aksi catatan memuat ulang notesFor lalu memilih ayat unik
+  bercatatan pada surah aktif (urut ayat) sebelum menghentikan audio dan
+  mereset intipan/recall; kuis cepat kategori memakai target kategori terurut
+  + seed kategori/mode, sedangkan pencarian teks tidak mempersempit target.
 - Audit 2026-11-23: Home memakai getStats(recentLimit: 3, includeWeakItems:
   false), hub Study memakai recentLimit: 1, dan Stats tetap 500. Sheet
   “Riwayat Belajar” baru menjalankan getSessionHistory saat dibuka, berganti
@@ -6648,7 +6657,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
   }
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (2518 baris) =====
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (2613 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6661,6 +6670,7 @@ import '../../../data/repositories/quran_memorization_store.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
+import '../../../domain/usecases/quran_note_review.dart';
 import '../../../domain/usecases/quran_priority_navigation.dart';
 import '../../../domain/usecases/quran_recall_exercise.dart';
 import '../../../domain/usecases/quran_session_position.dart';
@@ -7362,6 +7372,89 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _reviewOnly = false;
     });
     await _start();
+  }
+
+  /// Lompat langsung ke seluruh ayat bercatatan pada surah aktif.
+  ///
+  /// Catatan dimuat ulang agar ayat yang baru disimpan tidak tertinggal. Sesi
+  /// selalu memakai urutan ayat kanonik, menghentikan audio Qari, dan mereset
+  /// intipan/recall sebelum ayat pertama ditampilkan.
+  Future<void> _startNotesQuick() async {
+    final String? surah = _surah;
+    if (surah == null || _starting) {
+      return;
+    }
+    setState(() => _starting = true);
+    try {
+      final List<QuranVerse> verses = await _corpus.versesFor(
+        juz: _juz,
+        surah: surah,
+      );
+      if (!mounted) {
+        return;
+      }
+      Map<String, String> notes = <String, String>{};
+      try {
+        notes = await _memorization.notesFor(
+          verses.map((QuranVerse verse) => verse.id),
+        );
+      } catch (_) {
+        // Pesan di bawah menjelaskan bahwa catatan tidak dapat dimuat.
+      }
+      final QuranNoteReviewFocus? focus = QuranNoteReviewFocus.from(
+        verses: verses,
+        notes: notes,
+      );
+      if (focus == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Belum ada ayat bercatatan pada surah ini.'),
+            ),
+          );
+        }
+        return;
+      }
+      final Iterable<String> sessionIds = focus.verses.map(
+        (QuranVerse verse) => verse.id,
+      );
+      final Map<String, QuranMemoryStatus> marks = await _memorization
+          .statusesFor(sessionIds);
+      final Set<String> focused = await _memorization.focusVerseIds(sessionIds);
+      await _qariAudio.stop();
+      if (!mounted) {
+        return;
+      }
+      _deckName.text = 'Murojaah ${focus.verses.length} ayat bercatatan';
+      setState(() {
+        _verses = focus.verses;
+        _marks = marks;
+        _notes = focus.notes;
+        _sessionFocusIds = focused;
+        _reviewOnly = false;
+        _focusOnly = false;
+        _index = 0;
+        _peekArabic = false;
+        _translationPeek = false;
+        _resetRecallState();
+        _scores.clear();
+        _finished = false;
+        _scoring = false;
+        _started = true;
+      });
+      _syncNoteController(focus.verses.first);
+      _resetSessionScroll();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memuat ayat bercatatan: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _starting = false);
+      }
+    }
   }
 
   /// Memutar seluruh ayat bertanda penting lintas surah/korpus, terurut
@@ -8275,6 +8368,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 color: scheme.primary,
               ),
             ),
+            if (summary.notes > 0) ...<Widget>[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const ValueKey<String>('quran-start-notes'),
+                onPressed: _starting || _loadingSelection
+                    ? null
+                    : _startNotesQuick,
+                icon: const Icon(Icons.sticky_note_2_outlined, size: 18),
+                label: Text('Murojaah ${summary.notes} ayat bercatatan'),
+              ),
+            ],
             const SizedBox(height: 7),
             Text(
               summary.planningHint,
@@ -11440,7 +11544,7 @@ class _TajwidLegend extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1463 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1527 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11450,6 +11554,7 @@ import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/services/vocabulary_quiz.dart';
+import '../../../domain/usecases/vocabulary_category_quiz.dart';
 import '../../../domain/usecases/vocabulary_deck_filter.dart';
 import '../../../domain/usecases/vocabulary_quiz_category_summary.dart';
 import '../../../domain/usecases/vocabulary_quiz_hint.dart';
@@ -12398,6 +12503,13 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     final VocabularyWeakReviewFocus? weakReview =
         VocabularyWeakReviewFocus.from(weakWords: _weakWords, mode: _mode);
     final VocabularyDeckFilter deckFilter = _deckFilter;
+    final VocabularyCategoryQuizFocus? categoryFocus = deckFilter.hasCategory
+        ? VocabularyCategoryQuizFocus.from(
+            category: _category,
+            pool: QFlowCorpus.vocabulary,
+            mode: _mode,
+          )
+        : null;
     final List<VocabularyItem> filtered = deckFilter.apply(
       QFlowCorpus.vocabulary,
     );
@@ -12549,6 +12661,62 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           ],
         ),
         const SizedBox(height: 10),
+        if (categoryFocus != null) ...<Widget>[
+          Card(
+            key: const ValueKey<String>('vocab-category-quick'),
+            margin: const EdgeInsets.only(bottom: 12),
+            color: scheme.primaryContainer.withValues(alpha: 0.38),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(15, 14, 15, 13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Icon(
+                        Icons.bolt_outlined,
+                        size: 19,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Kuis cepat kategori ${categoryFocus.category}',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${categoryFocus.targets.length} kata kategori ini · '
+                    'mode ${_mode.label}. Pencarian deck tidak membatasi sesi '
+                    'cepat; maksimal '
+                    '${VocabularyQuizSession.defaultQuestionCount} soal.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.4,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 9),
+                  FilledButton.icon(
+                    key: const ValueKey<String>('vocab-category-quick-start'),
+                    onPressed: () => _startQuiz(
+                      categoryFocus.targets,
+                      seed: categoryFocus.seed,
+                    ),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('Mulai kuis cepat'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         if (_weakWords.isNotEmpty) ...<Widget>[
           Card(
             key: const ValueKey<String>('weak-words-card'),

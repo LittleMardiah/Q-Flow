@@ -10,6 +10,7 @@ import '../../../data/repositories/quran_memorization_store.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
+import '../../../domain/usecases/quran_note_review.dart';
 import '../../../domain/usecases/quran_priority_navigation.dart';
 import '../../../domain/usecases/quran_recall_exercise.dart';
 import '../../../domain/usecases/quran_session_position.dart';
@@ -711,6 +712,89 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _reviewOnly = false;
     });
     await _start();
+  }
+
+  /// Lompat langsung ke seluruh ayat bercatatan pada surah aktif.
+  ///
+  /// Catatan dimuat ulang agar ayat yang baru disimpan tidak tertinggal. Sesi
+  /// selalu memakai urutan ayat kanonik, menghentikan audio Qari, dan mereset
+  /// intipan/recall sebelum ayat pertama ditampilkan.
+  Future<void> _startNotesQuick() async {
+    final String? surah = _surah;
+    if (surah == null || _starting) {
+      return;
+    }
+    setState(() => _starting = true);
+    try {
+      final List<QuranVerse> verses = await _corpus.versesFor(
+        juz: _juz,
+        surah: surah,
+      );
+      if (!mounted) {
+        return;
+      }
+      Map<String, String> notes = <String, String>{};
+      try {
+        notes = await _memorization.notesFor(
+          verses.map((QuranVerse verse) => verse.id),
+        );
+      } catch (_) {
+        // Pesan di bawah menjelaskan bahwa catatan tidak dapat dimuat.
+      }
+      final QuranNoteReviewFocus? focus = QuranNoteReviewFocus.from(
+        verses: verses,
+        notes: notes,
+      );
+      if (focus == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Belum ada ayat bercatatan pada surah ini.'),
+            ),
+          );
+        }
+        return;
+      }
+      final Iterable<String> sessionIds = focus.verses.map(
+        (QuranVerse verse) => verse.id,
+      );
+      final Map<String, QuranMemoryStatus> marks = await _memorization
+          .statusesFor(sessionIds);
+      final Set<String> focused = await _memorization.focusVerseIds(sessionIds);
+      await _qariAudio.stop();
+      if (!mounted) {
+        return;
+      }
+      _deckName.text = 'Murojaah ${focus.verses.length} ayat bercatatan';
+      setState(() {
+        _verses = focus.verses;
+        _marks = marks;
+        _notes = focus.notes;
+        _sessionFocusIds = focused;
+        _reviewOnly = false;
+        _focusOnly = false;
+        _index = 0;
+        _peekArabic = false;
+        _translationPeek = false;
+        _resetRecallState();
+        _scores.clear();
+        _finished = false;
+        _scoring = false;
+        _started = true;
+      });
+      _syncNoteController(focus.verses.first);
+      _resetSessionScroll();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memuat ayat bercatatan: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _starting = false);
+      }
+    }
   }
 
   /// Memutar seluruh ayat bertanda penting lintas surah/korpus, terurut
@@ -1624,6 +1708,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 color: scheme.primary,
               ),
             ),
+            if (summary.notes > 0) ...<Widget>[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const ValueKey<String>('quran-start-notes'),
+                onPressed: _starting || _loadingSelection
+                    ? null
+                    : _startNotesQuick,
+                icon: const Icon(Icons.sticky_note_2_outlined, size: 18),
+                label: Text('Murojaah ${summary.notes} ayat bercatatan'),
+              ),
+            ],
             const SizedBox(height: 7),
             Text(
               summary.planningHint,

@@ -7,6 +7,7 @@ import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/services/vocabulary_quiz.dart';
+import '../../../domain/usecases/vocabulary_category_quiz.dart';
 import '../../../domain/usecases/vocabulary_deck_filter.dart';
 import '../../../domain/usecases/vocabulary_quiz_category_summary.dart';
 import '../../../domain/usecases/vocabulary_quiz_hint.dart';
@@ -955,6 +956,13 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     final VocabularyWeakReviewFocus? weakReview =
         VocabularyWeakReviewFocus.from(weakWords: _weakWords, mode: _mode);
     final VocabularyDeckFilter deckFilter = _deckFilter;
+    final VocabularyCategoryQuizFocus? categoryFocus = deckFilter.hasCategory
+        ? VocabularyCategoryQuizFocus.from(
+            category: _category,
+            pool: QFlowCorpus.vocabulary,
+            mode: _mode,
+          )
+        : null;
     final List<VocabularyItem> filtered = deckFilter.apply(
       QFlowCorpus.vocabulary,
     );
@@ -1106,6 +1114,62 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           ],
         ),
         const SizedBox(height: 10),
+        if (categoryFocus != null) ...<Widget>[
+          Card(
+            key: const ValueKey<String>('vocab-category-quick'),
+            margin: const EdgeInsets.only(bottom: 12),
+            color: scheme.primaryContainer.withValues(alpha: 0.38),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(15, 14, 15, 13),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Icon(
+                        Icons.bolt_outlined,
+                        size: 19,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Kuis cepat kategori ${categoryFocus.category}',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${categoryFocus.targets.length} kata kategori ini · '
+                    'mode ${_mode.label}. Pencarian deck tidak membatasi sesi '
+                    'cepat; maksimal '
+                    '${VocabularyQuizSession.defaultQuestionCount} soal.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.4,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 9),
+                  FilledButton.icon(
+                    key: const ValueKey<String>('vocab-category-quick-start'),
+                    onPressed: () => _startQuiz(
+                      categoryFocus.targets,
+                      seed: categoryFocus.seed,
+                    ),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('Mulai kuis cepat'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         if (_weakWords.isNotEmpty) ...<Widget>[
           Card(
             key: const ValueKey<String>('weak-words-card'),

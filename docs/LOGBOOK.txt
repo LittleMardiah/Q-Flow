@@ -7597,3 +7597,107 @@ METRIK CATATAN SURAH AKTIF + SESI KATA LEMAH DETERMINISTIK — 2026-11-25
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+Lompat Ayat Bercatatan + Kuis Cepat Kategori Vocabulary — 2026-11-25
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Kartu “Ringkasan surah aktif” di Deck Quran menampilkan aksi
+          “Murojaah N ayat bercatatan” (quran-start-notes) saat surah aktif
+          memiliki catatan tersimpan.
+        - Aksi memuat ulang notesFor untuk ayat surah, memilih ayat unik
+          bercatatan lewat helper QuranNoteReviewFocus dalam urutan nomor ayat,
+          memuat status/fokus, lalu memulai sesi hanya dari ayat tersebut.
+        - Sebelum sesi ditampilkan, audio Qari dihentikan dan state intipan
+          Arab/terjemahan, recall, skor, serta status selesai sesi sebelumnya
+          direset. Catatan dari surah lain tidak masuk karena pemilihan dibatasi
+          pada daftar ayat surah aktif.
+        - Deck Vocabulary menampilkan kartu “Kuis cepat kategori X” ketika satu
+          kategori spesifik sedang aktif (bukan “Semua”). Aksi memakai
+          VocabularyCategoryQuizFocus: seluruh kata kategori, tanpa duplikat,
+          terurut id, dan pada mode Akar hanya kata berakar.
+        - Kuis cepat memakai mode latihan yang sedang aktif, seed stabil dari
+          kategori + mode, maksimal 8 soal, pengecoh dari korpus penuh, dan
+          menyimpan jawaban sebagai study_sessions kind 'vocabulary' melalui
+          alur kuis yang sudah ada.
+
+2. BATAS YANG DIJAGA
+------------------------------------------------------------------------------
+        - TD-QF-005 tetap OPEN — GATE RELEASE dan ditunda ke tahap paling
+          akhir; tidak ada klaim uji perangkat fisik, memori, FPS, atau playback
+          audio native.
+        - Mode Tes Tajwid, kuis identifikasi hukum Tajwid, handoff
+          Quran<->Tajwid, filter/navigasi Tajwid, murojaah fokus/global,
+          latihan kata lemah, dan penghentian audio saat TickerMode nonaktif
+          tidak diubah.
+        - Tidak ada test lama yang dihapus, di-skip, atau assertion-nya
+          dikurangi. Suite naik dari 616 menjadi 625; 616 test lama tetap
+          dipertahankan.
+        - Tidak ada perubahan skema DB, tabel baru, atau query baru; aksi
+          catatan memakai QuranMemorizationStore.notesFor/statusesFor/focusVerseIds
+          yang sudah ada.
+
+3. TEST BARU (+9, TOTAL 625)
+------------------------------------------------------------------------------
+        - quran_note_review_test.dart (+2 unit): ayat bercatatan unik diurutkan
+          sesuai nomor ayat, catatan surah lain/duplikat/spasi diabaikan, dan
+          hasil null saat tidak ada catatan pada surah aktif.
+        - vocabulary_category_quiz_test.dart (+3 unit): target kategori terurut
+          dan seed kategori+mode konsisten, sesi 8 soal deterministik, filter
+          “Semua”/kategori kosong ditolak, serta mode Akar menyaring kata tanpa
+          akar.
+        - quran_note_review_action_test.dart (+1 widget): aksi catatan memulai
+          sesi 1/2 ayat pada ayat bercatatan pertama, audio Qari dihentikan, dan
+          state recall/Mode Hafalan bersih.
+        - vocabulary_category_quick_quiz_test.dart (+1 widget): kartu kategori
+          menampilkan jumlah kata, tombol membuka kuis 8 soal dari kategori
+          aktif, dan soal pertama identik setelah flow dipasang ulang.
+        - quran_note_review_action_e2e_test.dart (+1 E2E): catatan SQLite surah
+          aktif menghasilkan sesi 2 ayat yang melewati ayat tanpa catatan,
+          menilai ayat 1:1, lalu menampilkan ayat 1:3 dan menyimpan progres.
+        - vocabulary_category_quick_quiz_e2e_test.dart (+1 E2E): kategori Ibadah
+          dari hub Study membuka kuis cepat 8 soal, target pertama berkategori
+          Ibadah, dan jawaban tersimpan sebagai study_sessions vocabulary.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (310,0 detik).
+        - flutter test --no-pub --concurrency=4: 625/625 pass, exit 0 (5m01s).
+          Satu run sebelumnya mengalami flake pada E2E rekap kuis Tajwid lama;
+          test itu lulus saat dijalankan sendiri dan seluruh suite lulus pada
+          run final. Tidak ada test yang dilemahkan.
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          232 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - git diff --check: bersih.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          15.108 baris kode, 15.509 baris snapshot, 520.091 byte;
+          26/26 blok terverifikasi verbatim.
+        - Status TD: TD-QF-038 CLOSED untuk cakupan fitur; TD-QF-037 CLOSED;
+          TD-QF-036 CLOSED; TD-QF-035 CLOSED; TD-QF-034 CLOSED; TD-QF-029
+          PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025 PARTIAL
+          (0 audio berlisensi); TD-QF-005 tetap OPEN dan ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Aksi catatan memakai seluruh surah aktif, bukan hanya rentang from/to
+          yang terlihat di setup. Ini menjaga tombol “N ayat bercatatan” tetap
+          konsisten dengan ringkasan surah, tetapi pengguna yang ingin rentang
+          lebih sempit tetap memakai filter/rentang manual.
+        - Urutan sesi catatan selalu kanonik; toggle urutan acak tidak diterapkan
+          pada aksi langsung ini agar murojaah catatan dapat diprediksi.
+        - Jika pembacaan catatan gagal, sesi tidak dimulai dan pesan “belum ada
+          ayat bercatatan” ditampilkan; status/fokus tidak terpengaruh.
+        - Kuis cepat kategori sengaja mengabaikan query pencarian dan filter akar
+          pada deck: target selalu seluruh kategori aktif. Pengguna yang ingin
+          mempersempit target tetap memakai tombol “Mulai latihan” biasa.
+        - Seed stabil hanya menjamin urutan yang dapat direproduksi untuk
+          kategori+mode yang sama, bukan variasi soal baru. Mode Akar dapat
+          menyembunyikan aksi bila tidak ada kata berakar pada kategori itu.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).
