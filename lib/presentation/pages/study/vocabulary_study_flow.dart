@@ -11,6 +11,7 @@ import '../../../domain/usecases/vocabulary_category_quiz.dart';
 import '../../../domain/usecases/vocabulary_deck_filter.dart';
 import '../../../domain/usecases/vocabulary_quiz_category_summary.dart';
 import '../../../domain/usecases/vocabulary_quiz_hint.dart';
+import '../../../domain/usecases/vocabulary_root_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_category_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_review.dart';
 import '../../widgets/study_flow_header.dart';
@@ -956,6 +957,11 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     final VocabularyWeakReviewFocus? weakReview =
         VocabularyWeakReviewFocus.from(weakWords: _weakWords, mode: _mode);
     final VocabularyDeckFilter deckFilter = _deckFilter;
+    final VocabularyRootQuizFocus? rootFocus = VocabularyRootQuizFocus.from(
+      filter: deckFilter,
+      pool: QFlowCorpus.vocabulary,
+      mode: _mode,
+    );
     final VocabularyCategoryQuizFocus? categoryFocus = deckFilter.hasCategory
         ? VocabularyCategoryQuizFocus.from(
             category: _category,
@@ -1114,7 +1120,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           ],
         ),
         const SizedBox(height: 10),
-        if (categoryFocus != null) ...<Widget>[
+        if (categoryFocus != null && rootFocus == null) ...<Widget>[
           Card(
             key: const ValueKey<String>('vocab-category-quick'),
             margin: const EdgeInsets.only(bottom: 12),
@@ -1246,7 +1252,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        _mode.startHint,
+                        rootFocus == null
+                            ? _mode.startHint
+                            : 'Kuis cepat rumpun akar ${rootFocus.root}',
                         style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w800,
@@ -1257,9 +1265,15 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Maksimal ${VocabularyQuizSession.defaultQuestionCount} soal '
-                  'dari ${filtered.length} kata pada filter ini. Hasil langsung '
-                  'masuk ke progres Study.',
+                  rootFocus == null
+                      ? 'Maksimal '
+                            '${VocabularyQuizSession.defaultQuestionCount} '
+                            'soal dari ${filtered.length} kata pada filter ini. '
+                            'Hasil langsung masuk ke progres Study.'
+                      : '${rootFocus.targets.length} kata rumpun akar '
+                            '${rootFocus.root} · maksimal '
+                            '${VocabularyQuizSession.defaultQuestionCount} '
+                            'soal; hasil langsung masuk ke progres Study.',
                   style: TextStyle(
                     fontSize: 11.5,
                     height: 1.4,
@@ -1268,12 +1282,21 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                 ),
                 const SizedBox(height: 9),
                 FilledButton.icon(
-                  key: const ValueKey<String>('quiz-start'),
-                  onPressed: filtered.isEmpty
+                  key: ValueKey<String>(
+                    rootFocus == null ? 'quiz-start' : 'vocab-root-quick-start',
+                  ),
+                  onPressed: rootFocus != null
+                      ? () =>
+                            _startQuiz(rootFocus.targets, seed: rootFocus.seed)
+                      : filtered.isEmpty
                       ? null
                       : () => _startQuiz(filtered),
                   icon: const Icon(Icons.play_arrow_rounded),
-                  label: const Text('Mulai latihan'),
+                  label: Text(
+                    rootFocus == null
+                        ? 'Mulai latihan'
+                        : 'Mulai kuis rumpun akar',
+                  ),
                 ),
               ],
             ),

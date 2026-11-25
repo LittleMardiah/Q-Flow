@@ -702,6 +702,39 @@ TD-QF-038 | Lompat cepat ayat bercatatan pada surah aktif dan kuis cepat
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
 
+TD-QF-039 | Murojaah catatan lintas surah dan kuis cepat rumpun akar aktif
+          ditambahkan pada 2026-11-25. Kartu progres Deck Quran menampilkan
+          tombol “Murojaah N ayat bercatatan lintas surah”
+          (quran-start-global-notes) berdasarkan jumlah catatan global pada
+          QuranMemorySummary. Saat ditekan, allNoteVerseIds membaca seluruh id
+          pada quran_verse_notes, versesByIds memetakan id ke korpus, dan
+          QuranGlobalNoteReview memilih ayat bercatatan unik yang terurut
+          kanonik (nomor surah, nama surah, nomor ayat). Id yang sudah tidak ada
+          di korpus dihitung sebagai missing, dilewati, dan dilaporkan lewat
+          SnackBar tanpa menggagalkan sesi. Audio Qari dihentikan dan state
+          intipan/recall, skor, serta hasil sesi sebelumnya direset sebelum
+          sesi lintas surah dimulai. Pada Deck Vocabulary, filter akar eksplisit
+          atau query yang sama persis dengan akar korpus mengubah kartu latihan
+          menjadi “Kuis cepat rumpun akar X”
+          (vocab-root-quick-start). VocabularyRootQuizFocus memakai seluruh
+          anggota rumpun lintas kategori, membuang duplikat, mengurutkan id, dan
+          menurunkan seed stabil dari akar + mode. Tombol memakai mode aktif,
+          builder kuis membatasi maksimal 8 soal, pengecoh dari korpus penuh,
+          dan jawaban disimpan sebagai study_sessions kind 'vocabulary'.
+          Batas: jumlah pada tombol mengikuti seluruh baris catatan, sehingga
+          dapat lebih besar dari jumlah ayat yang berhasil ditemukan; catatan
+          kosong diabaikan; urutan sesi selalu kanonik; kegagalan baca catatan
+          menampilkan pesan aman; deteksi akar dari query hanya berlaku untuk
+          kecocokan normalisasi persis, bukan pencarian substring atau arti;
+          rumpun dapat berisi kurang dari 8 kata sehingga sesi lebih pendek;
+          kategori aktif tidak lagi menampilkan kuis kategori saat kuis rumpun
+          aktif karena rumpun diprioritaskan; tidak ada perubahan skema DB,
+          benchmark perangkat, atau klaim audio.
+          Status : CLOSED untuk cakupan catatan lintas surah + kuis rumpun akar
+          (2026-11-25).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
 ==============================================================================
@@ -1004,6 +1037,16 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           tetap lulus tanpa dihapus/di-skip. Snapshot 15.108 kode /
                           15.509 baris / 520.091 byte, 26/26 verbatim.
                           TD-QF-005 ditunda; 0 audio berlisensi
+                          (TD-QF-025 PARTIAL).
+  - Catatan global     : flutter analyze = exit 0, no issues (368,4 detik);
+     + rumpun akar       flutter test = 634/634 pass (3m16s, concurrency=4);
+                          Deck Quran memurojaah seluruh catatan lintas korpus
+                          secara kanonik dan melaporkan id hilang; filter akar
+                          Vocabulary memulai kuis rumpun deterministik maksimal
+                          8 soal. 9 test baru (5 unit + 2 widget + 2 E2E); 625
+                          test lama tetap lulus tanpa dihapus/di-skip. Snapshot
+                          15.248 kode / 15.658 baris / 525.711 byte, 26/26
+                          verbatim. TD-QF-005 ditunda; 0 audio berlisensi
                           (TD-QF-025 PARTIAL).
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.

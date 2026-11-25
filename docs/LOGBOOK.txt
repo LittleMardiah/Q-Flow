@@ -7701,3 +7701,111 @@ Lompat Ayat Bercatatan + Kuis Cepat Kategori Vocabulary — 2026-11-25
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+Murojaah Catatan Lintas Surah + Kuis Rumpun Akar — 2026-11-25
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Kartu progres Deck Quran menampilkan tombol “Murojaah N ayat
+          bercatatan lintas surah” (quran-start-global-notes) berdasarkan total
+          catatan global pada QuranMemorySummary.
+        - Aksi global membaca seluruh id catatan lewat allNoteVerseIds,
+          memetakan id ke korpus lewat versesByIds, lalu memakai
+          QuranGlobalNoteReview untuk memilih ayat bercatatan unik dan
+          mengurutkannya secara kanonik: nomor surah, nama surah, nomor ayat.
+        - Id catatan yang tidak lagi ditemukan di korpus dihitung, dilewati, dan
+          dilaporkan lewat SnackBar tanpa menggagalkan sesi. Bila tidak ada
+          catatan atau tidak ada ayat yang dapat dimuat, aksi berhenti dengan
+          pesan aman.
+        - Sebelum sesi lintas surah dibuka, audio Qari dihentikan dan state
+          intipan Arab/terjemahan, recall, skor, serta status selesai sesi
+          sebelumnya direset.
+        - Pada Deck Vocabulary, filter akar eksplisit atau query yang setelah
+          normalisasi sama persis dengan akar korpus mengubah kartu latihan
+          menjadi “Kuis cepat rumpun akar X” (vocab-root-quick-start).
+        - VocabularyRootQuizFocus memakai seluruh anggota rumpun lintas
+          kategori, membuang duplikat, mengurutkan id, dan menurunkan seed
+          stabil dari akar + mode. Kuis memakai mode aktif, maksimal 8 soal,
+          pengecoh dari korpus penuh, dan menyimpan jawaban sebagai
+          study_sessions kind 'vocabulary' melalui alur yang sudah ada.
+
+2. BATAS YANG DIJAGA
+------------------------------------------------------------------------------
+        - TD-QF-005 tetap OPEN — GATE RELEASE dan ditunda ke tahap paling
+          akhir; tidak ada klaim uji perangkat fisik, memori, FPS, atau playback
+          audio native.
+        - Mode Tes Tajwid, kuis identifikasi hukum Tajwid, handoff
+          Quran<->Tajwid, filter/navigasi Tajwid, murojaah fokus/global, dan
+          penghentian audio saat TickerMode nonaktif tidak diubah.
+        - Tidak ada test lama yang dihapus, di-skip, atau assertion-nya
+          dikurangi. Suite naik dari 625 menjadi 634; seluruh 625 test lama
+          tetap dipertahankan.
+        - Tidak ada perubahan skema DB. allNoteVerseIds hanya membaca tabel
+          quran_verse_notes yang sudah ada.
+
+3. TEST BARU (+9, TOTAL 634)
+------------------------------------------------------------------------------
+        - quran_global_note_review_test.dart (+2 unit): ayat bercatatan lintas
+          surah diurutkan kanonik, duplikat dibuang, id korpus hilang dihitung,
+          dan hasil null saat catatan kosong/semua id hilang.
+        - vocabulary_root_quiz_test.dart (+3 unit): target rumpun memakai akar
+          ternormalisasi dan seed akar+mode, query akar eksak terdeteksi tanpa
+          filter.root, serta query non-akar/akar tanpa anggota menghasilkan null.
+        - quran_global_note_review_test.dart widget (+1): tombol global
+          menampilkan total catatan, memulai sesi 1/2 pada ayat pertama,
+          menghentikan audio, dan melaporkan satu id hilang.
+        - vocabulary_root_quick_quiz_test.dart widget (+1): aksi rumpun dari
+          kartu “Cari kata seakar” membuka kuis deterministik dengan jumlah soal
+          sesuai ukuran rumpun (maksimal 8), bukan selalu 8.
+        - quran_global_note_review_e2e_test.dart (+1): catatan SQLite lintas
+          surah dimuat kanonik, id lama dilewati, ayat 1:1 dinilai, lalu ayat
+          2:255 tampil dan progres tersimpan.
+        - vocabulary_root_quick_quiz_e2e_test.dart (+1): query akar eksak dari
+          hub Study membuka kuis rumpun, target pertama berasal dari akar yang
+          sama, dan jawaban tersimpan sebagai study_sessions vocabulary.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (368,4 detik).
+        - flutter test --no-pub --concurrency=4: 634/634 pass, exit 0 (3m16s).
+          Run pertama setelah penambahan kartu rumpun menemukan empat regresi
+          layout pada test Vocabulary lama. Kartu aksi rumpun kemudian
+          diintegrasikan ke kartu latihan yang sudah ada tanpa menambah blok
+          baru, keempat test terkait lulus, dan suite final lulus penuh.
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          240 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - git diff --check: bersih.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          15.248 baris kode, 15.658 baris snapshot, 525.711 byte;
+          26/26 blok terverifikasi verbatim.
+        - Status TD: TD-QF-039 CLOSED untuk cakupan fitur; TD-QF-038 CLOSED;
+          TD-QF-037 CLOSED; TD-QF-036 CLOSED; TD-QF-035 CLOSED; TD-QF-034
+          CLOSED; TD-QF-029 PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih);
+          TD-QF-025 PARTIAL (0 audio berlisensi); TD-QF-005 tetap OPEN dan
+          ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Label jumlah catatan global berasal dari seluruh baris catatan,
+          termasuk id yang mungkin sudah tidak ada di korpus. Jumlah ayat yang
+          benar-benar dimurojaah dapat lebih kecil; selisihnya dilaporkan.
+        - Sesi catatan lintas surah selalu kanonik dan tidak mengikuti toggle
+          urutan acak. Ini menjaga urutan murojaah dapat diprediksi.
+        - Bila pembacaan catatan gagal atau tidak ada id yang dapat dipetakan,
+          sesi tidak dimulai. Status/fokus hafalan tidak terpengaruh.
+        - Deteksi rumpun dari query memakai normalisasi akar yang sama persis,
+          bukan substring atau pencocokan arti. Query kata/arti biasa tetap
+          memakai kartu latihan dan tombol “Mulai latihan” lama.
+        - Saat filter kategori dan rumpun sama-sama aktif, kuis rumpun
+          diprioritaskan dan kartu kuis kategori disembunyikan agar aksi tidak
+          ambigu. Target rumpun tetap mencakup seluruh kategori.
+        - Rumpun dapat berisi kurang dari delapan kata, sehingga jumlah soal
+          mengikuti ukuran rumpun dan hanya dibatasi maksimal 8.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

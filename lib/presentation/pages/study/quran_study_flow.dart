@@ -10,6 +10,7 @@ import '../../../data/repositories/quran_memorization_store.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
+import '../../../domain/usecases/quran_global_note_review.dart';
 import '../../../domain/usecases/quran_note_review.dart';
 import '../../../domain/usecases/quran_priority_navigation.dart';
 import '../../../domain/usecases/quran_recall_exercise.dart';
@@ -788,6 +789,111 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Gagal memuat ayat bercatatan: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _starting = false);
+      }
+    }
+  }
+
+  /// Memuat seluruh catatan lintas korpus, lalu memurojaah ayat-ayatnya dalam
+  /// urutan kanonik surah/ayat. Id yang tidak ditemukan di korpus dilewati dan
+  /// dilaporkan tanpa menggagalkan sesi.
+  Future<void> _startGlobalNotes() async {
+    if (_starting) {
+      return;
+    }
+    setState(() => _starting = true);
+    try {
+      final List<String> ids = await _memorization.allNoteVerseIds();
+      if (ids.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Belum ada catatan ayat pada perangkat ini.'),
+            ),
+          );
+        }
+        return;
+      }
+      final List<QuranVerse> loaded = await _corpus.versesByIds(ids);
+      if (loaded.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Ayat bercatatan tidak ditemukan di korpus.'),
+            ),
+          );
+        }
+        return;
+      }
+      Map<String, String> notes = <String, String>{};
+      try {
+        notes = await _memorization.notesFor(ids);
+      } catch (_) {
+        // Pesan di bawah menjelaskan bahwa catatan tidak dapat dimuat.
+      }
+      final QuranGlobalNoteReview? focus = QuranGlobalNoteReview.from(
+        verseIds: ids,
+        loadedVerses: loaded,
+        notes: notes,
+      );
+      if (focus == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Catatan ayat tidak dapat dimuat untuk sesi ini.'),
+            ),
+          );
+        }
+        return;
+      }
+      final Iterable<String> sessionIds = focus.verses.map(
+        (QuranVerse verse) => verse.id,
+      );
+      final Map<String, QuranMemoryStatus> marks = await _memorization
+          .statusesFor(sessionIds);
+      final Set<String> focused = await _memorization.focusVerseIds(sessionIds);
+      await _qariAudio.stop();
+      if (!mounted) {
+        return;
+      }
+      _deckName.text =
+          'Murojaah ${focus.verses.length} ayat bercatatan lintas surah';
+      setState(() {
+        _verses = focus.verses;
+        _marks = marks;
+        _notes = focus.notes;
+        _sessionFocusIds = focused;
+        _reviewOnly = false;
+        _focusOnly = false;
+        _index = 0;
+        _peekArabic = false;
+        _translationPeek = false;
+        _resetRecallState();
+        _scores.clear();
+        _finished = false;
+        _scoring = false;
+        _started = true;
+      });
+      _syncNoteController(focus.verses.first);
+      _resetSessionScroll();
+      if (focus.missing > 0 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${focus.missing} catatan tidak ditemukan di korpus dan '
+              'dilewati.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memuat catatan lintas surah: $e')),
         );
       }
     } finally {
@@ -1591,6 +1697,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 icon: const Icon(Icons.public, size: 18),
                 label: Text(
                   'Murojaah ${summary.needsReview} ayat lintas surah',
+                ),
+              ),
+            ],
+            if (summary.notes > 0) ...<Widget>[
+              const SizedBox(height: 8),
+              FilledButton.tonalIcon(
+                key: const ValueKey<String>('quran-start-global-notes'),
+                onPressed: _starting ? null : _startGlobalNotes,
+                icon: const Icon(Icons.sticky_note_2_outlined, size: 18),
+                label: Text(
+                  'Murojaah ${summary.notes} ayat bercatatan lintas surah',
                 ),
               ),
             ],

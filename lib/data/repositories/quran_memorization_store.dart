@@ -327,6 +327,31 @@ class QuranMemorizationStore {
         .toList(growable: false);
   }
 
+  /// Seluruh id ayat yang memiliki catatan tidak kosong, terurut id.
+  ///
+  /// Pemanggil tetap harus memetakan id ke korpus aktif; id lama yang tidak
+  /// ditemukan tidak boleh menggagalkan sesi.
+  Future<List<String>> allNoteVerseIds() async {
+    final Database? db = _db;
+    if (db == null) {
+      return const <String>[];
+    }
+    await ensureSchema();
+    final List<Map<String, Object?>> rows = await db.query(
+      notesTableName,
+      columns: const <String>['verse_id', 'note'],
+      orderBy: 'verse_id',
+    );
+    return rows
+        .where(
+          (Map<String, Object?> row) =>
+              (row['note'] as String? ?? '').trim().isNotEmpty,
+        )
+        .map((Map<String, Object?> row) => row['verse_id'] as String? ?? '')
+        .where((String id) => id.isNotEmpty)
+        .toList(growable: false);
+  }
+
   /// Menambah/menghapus penanda penting untuk satu ayat.
   Future<void> setFocused(String verseId, bool focused) async {
     final Database? db = _db;
