@@ -48,6 +48,31 @@ void main() {
       expect(summary.summaryLabel, '2 terhafal · 1 perlu diulang · 2 fokus');
     });
 
+    test('counts saved notes for unique verses in the active surah', () {
+      final List<QuranVerse> verses = <QuranVerse>[
+        verse('1:1', ayah: 1),
+        verse('1:2', ayah: 2),
+        verse('1:1', ayah: 1),
+      ];
+      final QuranSurahMemorySummary summary = QuranSurahMemorySummary.from(
+        surah: 'Al-Fatihah',
+        verses: verses,
+        notes: <String, String>{
+          '1:1': 'perhatikan mad',
+          '1:2': '  ',
+          '9:1': 'di luar surah',
+        },
+      );
+
+      expect(summary.notes, 1);
+      expect(summary.isEmpty, isFalse);
+      expect(summary.notesLabel, '1 ayat memiliki catatan tersimpan');
+      expect(
+        summary.planningHint,
+        'Belum ada status baru; 1 catatan tersimpan siap ditinjau.',
+      );
+    });
+
     test('an empty surah reports zero counts without negative values', () {
       final QuranSurahMemorySummary summary = QuranSurahMemorySummary.from(
         surah: 'Al-Fatihah',

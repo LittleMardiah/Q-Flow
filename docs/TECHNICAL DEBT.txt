@@ -644,6 +644,34 @@ TD-QF-036 | Rekap soal salah + ulang cepat kuis Tajwid dan filter rumpun akar
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
 
+TD-QF-037 | Metrik catatan surah aktif dan sesi kata lemah deterministik
+          ditambahkan pada 2026-11-25. Kartu ringkasan surah aktif sekarang
+          menampilkan jumlah ayat unik pada surah terpilih yang memiliki
+          catatan tersimpan, dihitung oleh QuranSurahMemorySummary.from dari
+          catatan yang dimuat lewat notesFor untuk id ayat surah tersebut.
+          Tidak ada tabel/kolom baru; query memakai indeks ayat yang sudah
+          dimuat bersama status/fokus dan kegagalannya tidak memblokir setup.
+          Metrik tampil sebagai “N ayat memiliki catatan tersimpan” dan
+          memengaruhi isEmpty/planningHint saat surah hanya punya catatan.
+          Kartu murojaah kata lemah kini mengubah aksi “Latih N kata lemah”
+          menjadi sesi kuis yang selalu deterministik: helper
+          VocabularyWeakReviewFocus membersihkan duplikat, mengurutkan id,
+          menyaring kata tanpa akar pada mode Akar, dan menurunkan seed stabil
+          dari id + mode. Builder kuis tetap membatasi maksimal 8 soal dan
+          memakai korpus penuh untuk opsi; jawaban tetap disimpan sebagai
+          study_sessions kind 'vocabulary'.
+          Batas: hitungan catatan mengikuti id ayat yang dimuat untuk surah dan
+          tidak menghitung surah lain; catatan kosong diabaikan; aksi lemah
+          hanya menawarkan kata yang masih berstatus lemah pada statistik,
+          bukan riwayat lengkap; mode Akar dapat menyembunyikan aksi bila tidak
+          ada kata berakar; seed stabil berarti urutan sama untuk daftar+mode
+          yang sama, bukan variasi acak baru; tidak ada benchmark baru atau
+          perubahan skema/query di luar notesFor yang sudah ada.
+          Status : CLOSED untuk cakupan metrik catatan + sesi lemah deterministik
+          (2026-11-25).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
 ==============================================================================
@@ -923,6 +951,17 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           (3 unit + 3 widget + 2 E2E); 600 test lama tetap
                           lulus tanpa dihapus/di-skip. Snapshot 14.914 kode /
                           15.301 baris / 511.807 byte, 26/26 verbatim.
+                          TD-QF-005 ditunda; 0 audio berlisensi
+                          (TD-QF-025 PARTIAL).
+  - Catatan surah     : flutter analyze = exit 0, no issues (161,0 detik);
+     + kata lemah deterministik flutter test = 616/616 pass (2m37s, concurrency=4);
+                          ringkasan surah aktif menampilkan jumlah ayat
+                          bercatatan dari notesFor tanpa skema baru; aksi kata
+                          lemah memakai seed stabil dari id + mode, maksimal 8
+                          soal, dan tetap menyimpan kind vocabulary. 8 test baru
+                          (4 unit + 2 widget + 2 E2E); 608 test lama tetap
+                          lulus tanpa dihapus/di-skip. Snapshot 14.949 kode /
+                          15.341 baris / 513.693 byte, 26/26 verbatim.
                           TD-QF-005 ditunda; 0 audio berlisensi
                           (TD-QF-025 PARTIAL).
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter

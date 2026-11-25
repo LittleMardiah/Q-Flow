@@ -86,6 +86,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   Map<String, QuranMemoryStatus> _marks = <String, QuranMemoryStatus>{};
   Map<String, QuranMemoryStatus> _selectionMarks =
       <String, QuranMemoryStatus>{};
+  Map<String, String> _selectionNotes = <String, String>{};
   Map<String, String> _notes = <String, String>{};
   QuranMemorySummary _memorySummary = const QuranMemorySummary();
   QuranMemoryMark? _latestMark;
@@ -213,6 +214,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _surah = null;
       _surahs = <String>[];
       _surahVerses = <QuranVerse>[];
+      _selectionNotes = <String, String>{};
       _loadingSelection = true;
     });
     try {
@@ -259,12 +261,19 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     final Map<String, QuranMemoryStatus> marks = await _memorization
         .statusesFor(ids);
     final Set<String> focused = await _memorization.focusVerseIds(ids);
+    Map<String, String> notes = <String, String>{};
+    try {
+      notes = await _memorization.notesFor(ids);
+    } catch (_) {
+      // Metrik catatan bersifat pelengkap; status dan fokus tetap tampil.
+    }
     if (!mounted) {
       return;
     }
     setState(() {
       _selectionMarks = marks;
       _selectionFocusIds = focused;
+      _selectionNotes = notes;
     });
   }
 
@@ -300,6 +309,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     setState(() {
       _surah = surah;
       _surahVerses = <QuranVerse>[];
+      _selectionNotes = <String, String>{};
       _loadingSelection = true;
     });
     try {
@@ -1017,6 +1027,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
             verses: _surahVerses,
             marks: _selectionMarks,
             focusedIds: _selectionFocusIds,
+            notes: _selectionNotes,
           );
     if (_initializing) {
       return ListView(
@@ -1603,7 +1614,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 ),
               ],
             ),
-            const SizedBox(height: 9),
+            const SizedBox(height: 7),
+            Text(
+              summary.notesLabel,
+              key: const ValueKey<String>('quran-surah-summary-notes'),
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: scheme.primary,
+              ),
+            ),
+            const SizedBox(height: 7),
             Text(
               summary.planningHint,
               key: const ValueKey<String>('quran-surah-summary-hint'),

@@ -7497,3 +7497,103 @@ REKAP SOAL SALAH + ULANG CEPAT TAJWID & FILTER RUMPUN AKAR VOCABULARY — 2026-1
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+METRIK CATATAN SURAH AKTIF + SESI KATA LEMAH DETERMINISTIK — 2026-11-25
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Kartu “Ringkasan surah aktif” pada setup Deck Quran kini menampilkan
+          jumlah ayat unik pada surah terpilih yang memiliki catatan tersimpan
+          sebagai “N ayat memiliki catatan tersimpan”
+          (quran-surah-summary-notes). Angka berasal dari catatan yang sudah
+          dimuat untuk surah aktif, bukan dari surah/juz lain.
+        - QuranSurahMemorySummary mendapat field notes, parameter notes pada
+          factory from, getter notesLabel, serta isEmpty/planningHint yang
+          memperhitungkan catatan. Catatan kosong/spasi diabaikan dan id di
+          luar daftar ayat surah tidak dihitung.
+        - _refreshSelectionMarks kini memuat notesFor(ids) bersama status dan
+          fokus untuk surah yang baru dipilih. Metrik direset saat juz/surah
+          berganti, memakai tabel quran_verse_notes yang sudah ada, dan
+          kegagalan baca catatan tidak memblokir setup.
+        - Tombol “Latih N kata lemah” pada kartu murojaah kata lemah kini
+          memakai VocabularyWeakReviewFocus. Helper membersihkan duplikat,
+          mengurutkan id, menyaring kata tanpa akar pada mode Akar, dan
+          menurunkan seed stabil dari id kata + mode kuis aktif.
+        - Sesi tetap dibangun lewat VocabularyQuizSession.build sehingga
+          maksimal 8 soal, opsi dari korpus penuh, dan penyimpanan
+          study_sessions kind 'vocabulary' tidak berubah. Bila mode Akar tidak
+          memiliki kata lemah berakar, kartu menampilkan pesan aman dan tidak
+          menawarkan tombol.
+
+2. BATAS YANG DIJAGA
+------------------------------------------------------------------------------
+        - TD-QF-005 tetap OPEN — GATE RELEASE dan ditunda ke tahap paling
+          akhir; tidak ada klaim uji perangkat fisik, memori, FPS, atau
+          playback audio native.
+        - Mode Tes Tajwid, kuis identifikasi hukum Tajwid, handoff
+          Quran<->Tajwid, filter/navigasi Tajwid, murojaah fokus/global, dan
+          penghentian audio saat TickerMode nonaktif tidak diubah.
+        - Tidak ada test lama yang dihapus, di-skip, atau assertion-nya
+          dikurangi. Total suite naik dari 608 menjadi 616; 608 test lama tetap
+          lulus.
+        - Tidak ada perubahan skema DB atau query baru di luar notesFor yang
+          sudah tersedia; snapshot UI tetap memuat 26 file presentasi.
+
+3. TEST BARU (+8, TOTAL 616)
+------------------------------------------------------------------------------
+        - quran_surah_memory_summary_test.dart unit (+1): catatan hanya
+          dihitung untuk ayat unik dalam surah, catatan kosong/di luar surah
+          diabaikan, notesLabel dan planningHint catatan-saja benar.
+        - vocabulary_weak_review_test.dart unit (+3): target unik dan urut,
+          seed sama untuk daftar sama tanpa bergantung urutan input, seed
+          berbeda per mode, mode Akar menyaring kata tanpa akar, focus kosong
+          null, dan builder tetap membatasi 8 soal.
+        - quran_surah_note_summary_test.dart widget (+1): dua catatan pada
+          Al-Fatihah tampil sebagai “2 ayat memiliki catatan tersimpan” tanpa
+          mengubah statistik hafalan.
+        - vocabulary_weak_review_action_test.dart widget (+1): 10 kata lemah
+          menampilkan aksi “Latih 8 kata lemah”; sesi dibangun ulang dengan
+          daftar+mode yang sama dan memulai soal pertama yang identik.
+        - quran_surah_note_summary_e2e_test.dart (+1): catatan dari SQLite
+          terbaca pada ringkasan surah aktif lewat hub Study.
+        - vocabulary_weak_review_action_e2e_test.dart (+1): 10 kata lemah
+          dari riwayat memulai kuis 8 soal dan satu jawaban tersimpan sebagai
+          study_sessions kind 'vocabulary'.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (161,0 detik).
+        - flutter test --no-pub --concurrency=4: 616/616 pass, exit 0 (2m37s).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          224 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - git diff --check: bersih.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          14.949 baris kode, 15.341 baris snapshot, 513.693 byte;
+          26/26 blok terverifikasi verbatim.
+        - Status TD: TD-QF-037 CLOSED untuk cakupan fitur; TD-QF-036 CLOSED;
+          TD-QF-035 CLOSED; TD-QF-034 CLOSED; TD-QF-029 PARTIAL
+          (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025 PARTIAL (0 audio
+          berlisensi); TD-QF-005 tetap OPEN dan ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Jumlah catatan hanya mencakup ayat pada surah aktif yang id-nya
+          dimuat untuk pilihan juz/surah saat ini. Catatan pada surah lain
+          tidak digabung dan tidak ada ringkasan lintas surah.
+        - Metrik catatan bergantung pada pembacaan lokal yang berhasil.
+          Kegagalan notesFor ditelan agar setup tetap jalan, sehingga angka
+          dapat tampil 0 sementara data lama masih ada jika storage bermasalah.
+        - Aksi kata lemah hanya menawarkan kata yang masih muncul sebagai item
+          lemah pada statistik induk. Daftar dapat berubah setelah jawaban
+          disimpan/muat ulang; seed deterministik tidak menjamin variasi soal
+          baru, hanya urutan yang dapat direproduksi.
+        - Pada mode Akar, kata tanpa akar dilewati; bila semua kata lemah tidak
+          berakar, aksi diganti pesan dan pengguna harus memilih mode lain.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

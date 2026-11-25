@@ -11,6 +11,7 @@ import '../../../domain/usecases/vocabulary_deck_filter.dart';
 import '../../../domain/usecases/vocabulary_quiz_category_summary.dart';
 import '../../../domain/usecases/vocabulary_quiz_hint.dart';
 import '../../../domain/usecases/vocabulary_weak_category_quiz.dart';
+import '../../../domain/usecases/vocabulary_weak_review.dart';
 import '../../widgets/study_flow_header.dart';
 
 class VocabularyStudyFlow extends StatefulWidget {
@@ -951,6 +952,8 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     if (quiz != null) {
       return _buildQuiz(context, quiz);
     }
+    final VocabularyWeakReviewFocus? weakReview =
+        VocabularyWeakReviewFocus.from(weakWords: _weakWords, mode: _mode);
     final VocabularyDeckFilter deckFilter = _deckFilter;
     final List<VocabularyItem> filtered = deckFilter.apply(
       QFlowCorpus.vocabulary,
@@ -1141,15 +1144,26 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                     ),
                   ),
                   const SizedBox(height: 9),
-                  FilledButton.icon(
-                    key: const ValueKey<String>('quiz-start-weak'),
-                    onPressed: () => _startQuiz(_weakWords),
-                    icon: const Icon(Icons.fitness_center_rounded),
-                    label: Text(
-                      'Latih ${_weakWords.length < VocabularyQuizSession.defaultQuestionCount ? _weakWords.length : VocabularyQuizSession.defaultQuestionCount} '
-                      'kata lemah',
+                  if (weakReview != null)
+                    FilledButton.icon(
+                      key: const ValueKey<String>('quiz-start-weak'),
+                      onPressed: () =>
+                          _startQuiz(weakReview.targets, seed: weakReview.seed),
+                      icon: const Icon(Icons.fitness_center_rounded),
+                      label: Text(
+                        'Latih ${weakReview.targets.length < VocabularyQuizSession.defaultQuestionCount ? weakReview.targets.length : VocabularyQuizSession.defaultQuestionCount} '
+                        'kata lemah',
+                      ),
+                    )
+                  else
+                    Text(
+                      'Belum ada kata lemah berakar untuk mode ini.',
+                      key: const ValueKey<String>('quiz-start-weak-empty'),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
