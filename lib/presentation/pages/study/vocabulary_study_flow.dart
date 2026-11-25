@@ -46,6 +46,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   late final TextEditingController _query;
   final ScrollController _quizScroll = ScrollController();
   String _category = 'Semua';
+  String _rootFilter = '';
   int _page = 1;
   VocabularyQuizSession? _quiz;
   VocabularyQuizAnswer? _feedback;
@@ -106,8 +107,11 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     });
   }
 
-  VocabularyDeckFilter get _deckFilter =>
-      VocabularyDeckFilter(category: _category, query: _query.text);
+  VocabularyDeckFilter get _deckFilter => VocabularyDeckFilter(
+    category: _category,
+    query: _query.text,
+    root: _rootFilter,
+  );
 
   List<VocabularyItem> get _filtered =>
       _deckFilter.apply(QFlowCorpus.vocabulary);
@@ -117,8 +121,32 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     _query.clear();
     setState(() {
       _category = VocabularyDeckFilter.allCategories;
+      _rootFilter = '';
       _page = 1;
     });
+  }
+
+  /// Isi filter dengan akar kata persis, lepas kategori yang mungkin
+  /// menyembunyikan anggota rumpun dari kategori lain, lalu tampilkan hasilnya.
+  void _searchRoot(VocabularyItem item) {
+    if (!item.hasRoot) {
+      return;
+    }
+    final VocabularyDeckFilter filter = VocabularyDeckFilter.forRoot(item.root);
+    final int count = filter.apply(QFlowCorpus.vocabulary).length;
+    _query.text = filter.query;
+    _query.selection = TextSelection.collapsed(offset: filter.query.length);
+    setState(() {
+      _category = filter.category;
+      _rootFilter = filter.root;
+      _page = 1;
+    });
+    FocusScope.of(context).unfocus();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('$count kata seakar akar ${item.root}.')),
+      );
   }
 
   void _startQuiz(List<VocabularyItem> targets, {int? seed}) {
@@ -290,6 +318,17 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: ValueKey<String>(
+                        'vocab-root-search-detail-${item.id}',
+                      ),
+                      onPressed: () => Navigator.of(context).pop(-1),
+                      icon: const Icon(Icons.account_tree_outlined, size: 16),
+                      label: const Text('Cari kata seakar'),
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 14),
                 Container(
@@ -354,7 +393,11 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         );
       },
     );
-    if (score == null || !mounted) {
+    if (!mounted || score == null) {
+      return;
+    }
+    if (score == -1) {
+      _searchRoot(item);
       return;
     }
     try {
@@ -971,7 +1014,12 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         TextField(
           key: const ValueKey<String>('vocab-search-field'),
           controller: _query,
-          onChanged: (_) => setState(() => _page = 1),
+          onChanged: (_) => setState(() {
+            _page = 1;
+            // Ketikan manual membatalkan filter akar eksak agar pengguna tetap
+            // mendapat hasil pencarian bebas.
+            _rootFilter = '';
+          }),
           decoration: InputDecoration(
             hintText: 'Kata, arti, akar (3–4 huruf), atau teks Arab…',
             prefixIcon: const Icon(Icons.search),
@@ -981,7 +1029,10 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                     tooltip: 'Hapus pencarian',
                     onPressed: () {
                       _query.clear();
-                      setState(() => _page = 1);
+                      setState(() {
+                        _page = 1;
+                        _rootFilter = '';
+                      });
                     },
                     icon: const Icon(Icons.close),
                   ),
@@ -1239,16 +1290,38 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                         ),
                       ],
                       const SizedBox(height: 6),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          'Latih kata ini →',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.primary,
+                      Row(
+                        children: <Widget>[
+                          if (item.hasRoot)
+                            TextButton.icon(
+                              key: ValueKey<String>(
+                                'vocab-root-search-${item.id}',
+                              ),
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(0, 32),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              onPressed: () => _searchRoot(item),
+                              icon: const Icon(
+                                Icons.account_tree_outlined,
+                                size: 15,
+                              ),
+                              label: const Text(
+                                'Cari kata seakar',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                          const Spacer(),
+                          Text(
+                            'Latih kata ini →',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.primary,
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ],
                   ),

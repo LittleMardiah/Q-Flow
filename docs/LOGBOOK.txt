@@ -7392,3 +7392,108 @@ LATIH ULANG KATEGORI TERLEMAH + RINGKASAN SEGMEN HUKUM TAJWID — 2026-11-24
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+REKAP SOAL SALAH + ULANG CEPAT TAJWID & FILTER RUMPUN AKAR VOCABULARY — 2026-11-25
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Hasil kuis identifikasi hukum Tajwid kini menampilkan rekap soal
+          salah: nomor soal + referensi ayat, “Target: <hukum> · Jawabanmu:
+          <pilihan>”, dan “Cara baca: <petunjuk>”. Daftar mempertahankan urutan
+          jawaban sesi dan hanya memuat soal yang salah.
+        - Tombol “Ulangi N soal salah” (tajwid-quiz-retry-wrong) memakai
+          kembali objek TajwidQuizQuestion asli yang dijawab salah, sehingga
+          nomor, urutan, dan opsi tidak diacak ulang. Sesi retry menghentikan
+          audio, mereset indeks/skor/rekap, dan menggulir daftar ke soal
+          pertama. Jawaban retry tetap disimpan sebagai study_sessions
+          kind 'tajwid' lewat jalur skor 3/1 yang sama.
+        - Model murni baru lib/domain/usecases/tajwid_quiz_review.dart
+          memisahkan TajwidQuizWrongAnswer/TajwidQuizReview (target, label cara
+          baca, jumlah salah, retryQuestions) dari widget.
+        - Kartu kata Vocabulary yang memiliki akar menampilkan aksi “Cari kata
+          seakar” (vocab-root-search-<id>) tanpa membuka modal kartu. Detail
+          kata juga menyediakan aksi yang sama
+          (vocab-root-search-detail-<id>); hasil sentinel -1 menutup modal lalu
+          menerapkan filter tanpa mencatat sesi latihan.
+        - Aksi akar mengisi query dengan akar, melepas kategori ke “Semua”,
+          menerapkan VocabularyDeckFilter.forRoot, dan menampilkan SnackBar
+          “N kata seakar akar <akar>.”. Mengosongkan kolom pencarian, menekan
+          hapus, Reset, atau mengetik manual membatalkan filter akar eksak.
+        - VocabularyDeckFilter mendapat field root, konstruktor forRoot,
+          getter hasRoot, dan penyaringan akar ternormalisasi persis. Ini
+          mencegah kata yang hanya memiliki potongan huruf serupa ikut terpilih
+          seperti pada pencarian substring matches().
+
+2. BATAS YANG DIJAGA
+------------------------------------------------------------------------------
+        - TD-QF-005 tetap OPEN — GATE RELEASE dan ditunda ke tahap paling
+          akhir; tidak ada klaim uji perangkat fisik, memori, FPS, atau
+          playback audio native.
+        - Mode Tes Tajwid, warna/penjelasan yang disembunyikan saat menjawab,
+          penyimpanan study_sessions kind 'tajwid', kuis 4 mode Vocabulary,
+          filter kategori/akar yang sudah ada, murojaah fokus/global, dan
+          penghentian audio saat TickerMode nonaktif tidak diubah.
+        - Tidak ada test lama yang dihapus, di-skip, atau assertion-nya
+          dikurangi. Total suite naik dari 600 menjadi 608; 600 test lama tetap
+          lulus.
+        - Perubahan retry hanya menambah ScrollController untuk memastikan
+          daftar soal kembali ke atas; tidak mengubah isi soal atau skor.
+
+3. TEST BARU (+8, TOTAL 608)
+------------------------------------------------------------------------------
+        - tajwid_quiz_review_test.dart unit (+2): hanya jawaban salah yang
+          masuk rekap, target/pilihan/cara baca benar, retry mempertahankan
+          urutan + objek opsi asli, dan review kosong tidak dapat diulang.
+        - vocabulary_deck_filter_test.dart unit (+1): filter akar eksak hanya
+          mengembalikan 4 kata berakar sama dan tidak memakai substring.
+        - tajwid_quiz_wrong_recap_test.dart widget (+1): dua jawaban salah dari
+          8 soal menampilkan rekap nomor/ayat, target vs pilihan, cara baca,
+          lalu retry hanya 2 soal; setelah benar semua menjadi 2/2 dan 10 baris
+          study_sessions kind 'tajwid' tersimpan.
+        - vocabulary_root_family_test.dart widget (+2): aksi kartu menerapkan
+          filter akar eksak, melepas kategori Kegiatan, menampilkan “4 kata
+          cocok” + SnackBar, dan aksi detail menerapkan filter yang sama.
+        - tajwid_quiz_wrong_recap_e2e_test.dart (+1): dari hub Study, rekap
+          satu jawaban salah tampil, retry hanya soal itu, dan total
+          study_sessions kind 'tajwid' menjadi 9.
+        - vocabulary_root_family_e2e_test.dart (+1): dari hub Study, aksi akar
+          pada kata berakar mengisi query, melepas kategori, dan menampilkan
+          jumlah rumpun yang benar.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (182,5 detik).
+        - flutter test --no-pub --concurrency=4: 608/608 pass, exit 0 (2m42s).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          218 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          14.914 baris kode, 15.301 baris snapshot, 511.807 byte;
+          26/26 blok terverifikasi verbatim.
+        - Status TD: TD-QF-036 CLOSED untuk cakupan fitur; TD-QF-035 CLOSED;
+          TD-QF-034 CLOSED; TD-QF-029 PARTIAL (6.219/6.236, 99,73%, 17 ayat
+          bersih); TD-QF-025 PARTIAL (0 audio berlisensi); TD-QF-005 tetap
+          OPEN dan ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Rekap dan retry Tajwid hanya memakai jawaban sesi berjalan di memori;
+          tidak ada riwayat salah lintas sesi, prioritas hukum all-time, atau
+          penyimpanan daftar soal salah.
+        - Retry sengaja deterministik: soal, opsi, dan urutan sama dengan
+          kemunculan pertama. Pengguna yang menginginkan variasi baru harus
+          memulai kuis penuh dari Deck Tajwid.
+        - Filter akar hanya tersedia untuk kata yang memiliki field root dan
+          membandingkan akar ternormalisasi persis; kata turunan di luar field
+          root tidak ditemukan. Aksi ini juga melepas kategori aktif agar
+          seluruh rumpun lintas kategori terlihat.
+        - Karena query diisi dengan akar, pengguna yang kemudian mengetik
+          manual akan keluar dari mode akar eksak dan kembali ke pencarian
+          bebas; ini disengaja agar tidak mengunci hasil.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

@@ -15,6 +15,7 @@ import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/tajwid_law_filter.dart';
 import '../../../domain/usecases/tajwid_law_navigation.dart';
 import '../../../domain/usecases/tajwid_quiz_builder.dart';
+import '../../../domain/usecases/tajwid_quiz_review.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
 
@@ -83,6 +84,8 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   int _quizIndex = 0;
   String? _quizChoice;
   int _quizCorrect = 0;
+  List<TajwidQuizWrongAnswer> _quizWrong = <TajwidQuizWrongAnswer>[];
+  final ScrollController _quizScroll = ScrollController();
   bool _quizStarted = false;
   bool _quizFinished = false;
   bool _quizSaving = false;
@@ -293,10 +296,19 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
 
   @override
   void dispose() {
+    _quizScroll.dispose();
     if (_ownsAudio) {
       _qariAudio.dispose();
     }
     super.dispose();
+  }
+
+  void _scrollQuizToTop() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_quizScroll.hasClients) {
+        _quizScroll.jumpTo(0);
+      }
+    });
   }
 
   void _stopAudio() {
@@ -472,10 +484,12 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       _quizIndex = 0;
       _quizChoice = null;
       _quizCorrect = 0;
+      _quizWrong = <TajwidQuizWrongAnswer>[];
       _quizFinished = false;
       _quizStarted = true;
       _quizSaving = false;
     });
+    _scrollQuizToTop();
   }
 
   void _exitQuiz() {
@@ -484,6 +498,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       _quizStarted = false;
       _quizFinished = false;
       _quizChoice = null;
+      _quizWrong = <TajwidQuizWrongAnswer>[];
       _quizQuestions = const <TajwidQuizQuestion>[];
     });
   }
@@ -502,6 +517,15 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       _quizSaving = true;
       if (correct) {
         _quizCorrect++;
+      } else {
+        _quizWrong = <TajwidQuizWrongAnswer>[
+          ..._quizWrong,
+          TajwidQuizWrongAnswer(
+            questionNumber: _quizIndex + 1,
+            question: question,
+            selectedLaw: choice,
+          ),
+        ];
       }
     });
     try {
@@ -530,6 +554,25 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     }
   }
 
+  void _retryWrongQuiz() {
+    final TajwidQuizReview review = TajwidQuizReview(wrongAnswers: _quizWrong);
+    if (review.isEmpty) {
+      return;
+    }
+    _stopAudio();
+    setState(() {
+      _quizQuestions = review.retryQuestions;
+      _quizIndex = 0;
+      _quizChoice = null;
+      _quizCorrect = 0;
+      _quizWrong = <TajwidQuizWrongAnswer>[];
+      _quizFinished = false;
+      _quizStarted = true;
+      _quizSaving = false;
+    });
+    _scrollQuizToTop();
+  }
+
   void _nextQuizQuestion() {
     if (_quizChoice == null || _quizSaving) {
       return;
@@ -546,7 +589,10 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
 
   Widget _buildQuiz(ColorScheme scheme) {
     if (_quizFinished) {
-      final int wrong = _quizQuestions.length - _quizCorrect;
+      final TajwidQuizReview review = TajwidQuizReview(
+        wrongAnswers: _quizWrong,
+      );
+      final int wrong = review.wrongCount;
       return Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -581,7 +627,77 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                       height: 1.5,
                     ),
                   ),
+                  if (!review.isEmpty) ...<Widget>[
+                    const SizedBox(height: 16),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Soal yang perlu diulang (${review.wrongCount})',
+                        key: const ValueKey<String>('tajwid-quiz-wrong-title'),
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final TajwidQuizWrongAnswer answer
+                        in review.wrongAnswers)
+                      Container(
+                        key: ValueKey<String>(
+                          'tajwid-quiz-wrong-${answer.questionNumber}',
+                        ),
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: scheme.errorContainer.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              'Soal ${answer.questionNumber} · '
+                              '${_versesById[answer.question.verseId]?.reference ?? answer.question.verseId}',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Target: ${answer.targetLaw} · '
+                              'Jawabanmu: ${answer.selectedLaw}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              answer.readingTipLabel,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                height: 1.45,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                   const SizedBox(height: 18),
+                  if (!review.isEmpty) ...<Widget>[
+                    FilledButton.tonalIcon(
+                      key: const ValueKey<String>('tajwid-quiz-retry-wrong'),
+                      onPressed: _retryWrongQuiz,
+                      icon: const Icon(Icons.replay),
+                      label: Text('Ulangi $wrong soal salah'),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   FilledButton.icon(
                     key: const ValueKey<String>('tajwid-quiz-restart'),
                     onPressed: _startQuiz,
@@ -613,6 +729,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     final bool correct = _quizChoice == question.law;
     return ListView(
       key: const PageStorageKey<String>('tajwid-quiz-list'),
+      controller: _quizScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         StudyFlowHeader(

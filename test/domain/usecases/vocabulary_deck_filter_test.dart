@@ -53,6 +53,39 @@ void main() {
     expect(results[2].length, greaterThan(rootIds.length));
   });
 
+  test('exact root family ignores words with merely similar root text', () {
+    const VocabularyDeckFilter filter = VocabularyDeckFilter.forRoot('ك ت ب');
+    const VocabularyItem nearRoot = VocabularyItem(
+      id: 'test-near-root',
+      word: 'Uji',
+      arabic: 'كِتَابَةٌ',
+      category: 'Kegiatan',
+      exampleArabic: 'كِتَابَةٌ',
+      exampleTranslation: 'tulisan',
+      root: 'ك ت ب ة',
+    );
+    final List<VocabularyItem> items = filter.apply(<VocabularyItem>[
+      ...QFlowCorpus.vocabulary,
+      nearRoot,
+    ]);
+    final String normalized = VocabularyItem.normalizeRoot('ك ت ب');
+
+    expect(filter.hasRoot, isTrue);
+    expect(filter.hasQuery, isTrue);
+    expect(filter.category, VocabularyDeckFilter.allCategories);
+    expect(items, hasLength(4));
+    expect(
+      items.every(
+        (VocabularyItem item) =>
+            VocabularyItem.normalizeRoot(item.root) == normalized,
+      ),
+      isTrue,
+    );
+    expect(items.any((VocabularyItem item) => item.id == nearRoot.id), isFalse);
+    // Pencarian query biasa memang menjangkau akar mirip; filter eksak tidak.
+    expect(nearRoot.matches('ك ت ب'), isTrue);
+  });
+
   test('category and root search compose without leaking other categories', () {
     const VocabularyDeckFilter filter = VocabularyDeckFilter(
       category: 'Keluarga',

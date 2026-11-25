@@ -11,21 +11,42 @@ class VocabularyDeckFilter {
   final String category;
   final String query;
 
-  const VocabularyDeckFilter({this.category = allCategories, this.query = ''});
+  /// Filter akar eksak, terpisah dari [query] yang juga mencocokkan teks Arab
+  /// dan arti. Dipakai aksi “Cari kata seakar” agar kata dengan akar yang
+  /// hanya memuat potongan huruf serupa tidak ikut masuk.
+  final String root;
+
+  const VocabularyDeckFilter({
+    this.category = allCategories,
+    this.query = '',
+    this.root = '',
+  });
+
+  const VocabularyDeckFilter.forRoot(String root)
+    : category = allCategories,
+      query = root,
+      root = root;
 
   bool get hasCategory =>
       category.trim().isNotEmpty && category != allCategories;
 
   bool get hasQuery => query.trim().isNotEmpty;
 
-  bool get isActive => hasCategory || hasQuery;
+  bool get hasRoot => root.trim().isNotEmpty;
+
+  bool get isActive => hasCategory || hasQuery || hasRoot;
 
   List<VocabularyItem> apply(Iterable<VocabularyItem> items) {
+    final String normalizedRoot = VocabularyItem.normalizeRoot(root);
     return items
         .where(
           (VocabularyItem item) =>
               (!hasCategory || item.category == category) &&
-              item.matches(query),
+              item.matches(query) &&
+              (!hasRoot ||
+                  (item.hasRoot &&
+                      VocabularyItem.normalizeRoot(item.root) ==
+                          normalizedRoot)),
         )
         .toList(growable: false);
   }

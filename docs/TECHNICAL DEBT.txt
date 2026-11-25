@@ -618,6 +618,32 @@ TD-QF-035 | Latihan ulang kategori terlemah Vocabulary dan ringkasan semua
           baru; 17 ayat Tajwid bersih dan klaim perangkat T3 tetap ditunda
           bersama TD-QF-005.
 
+TD-QF-036 | Rekap soal salah + ulang cepat kuis Tajwid dan filter rumpun akar
+          Vocabulary ditambahkan pada 2026-11-25. Hasil kuis Tajwid kini
+          menampilkan setiap jawaban salah sebagai nomor soal + referensi ayat,
+          “Target: <hukum> · Jawabanmu: <pilihan>”, dan “Cara baca: ...”, lalu
+          tombol “Ulangi N soal salah” (tajwid-quiz-retry-wrong). Sumber retry
+          adalah objek TajwidQuizQuestion asli yang salah, sehingga urutan,
+          nomor, dan opsi pertanyaan tidak diacak ulang; sesi retry menghentikan
+          audio, mereset indeks/skor/daftar salah, dan tetap menyimpan jawaban
+          lewat study_sessions kind 'tajwid'. Kartu dan detail kata Vocabulary
+          yang memiliki akar menampilkan aksi “Cari kata seakar”
+          (vocab-root-search-<id> / vocab-root-search-detail-<id>) yang mengisi
+          query akar, melepas kategori ke “Semua”, menerapkan
+          VocabularyDeckFilter.forRoot, dan menampilkan jumlah kata rumpun.
+          Filter akar memakai perbandingan akar ternormalisasi persis, bukan
+          substring matches(), agar kata dengan potongan huruf serupa tidak ikut.
+          Batas: rekap/retry hanya memakai jawaban sesi berjalan di memori dan
+          tidak menyimpan riwayat salah lintas sesi; retry mempertahankan opsi
+          dan urutan soal asli (tidak membuat variasi baru); filter akar
+          mengganti pencarian manual dan hanya tersedia untuk kata berakar;
+          akar tidak menjangkau derivasi di luar field root korpus; tidak ada
+          perubahan skema/query atau klaim performa perangkat.
+          Status : CLOSED untuk cakupan rekap/retry + filter rumpun akar
+          (2026-11-25).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
 ==============================================================================
@@ -885,6 +911,18 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           dan tanpa mengubah evaluasi. 13 test baru (7 unit +
                           4 widget + 2 E2E); test lama hanya ditambah scroll/
                           ensureVisible karena kontrol lebih tinggi.
+                          TD-QF-005 ditunda; 0 audio berlisensi
+                          (TD-QF-025 PARTIAL).
+  - Rekap Tajwid      : flutter analyze = exit 0, no issues (182,5 detik);
+     + rumpun akar Vocab   flutter test = 608/608 pass (2m42s, concurrency=4);
+                          hasil kuis Tajwid menampilkan rekap soal salah
+                          (nomor/ayat, target vs jawaban, cara baca) dan ulang
+                          cepat deterministik; kartu/detail Vocabulary berakar
+                          menawarkan “Cari kata seakar” dengan filter akar
+                          eksak, kategori dilepas, dan jumlah hasil. 8 test baru
+                          (3 unit + 3 widget + 2 E2E); 600 test lama tetap
+                          lulus tanpa dihapus/di-skip. Snapshot 14.914 kode /
+                          15.301 baris / 511.807 byte, 26/26 verbatim.
                           TD-QF-005 ditunda; 0 audio berlisensi
                           (TD-QF-025 PARTIAL).
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter

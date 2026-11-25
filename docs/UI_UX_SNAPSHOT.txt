@@ -3,7 +3,7 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-24, latih ulang kategori Vocabulary + ringkasan hukum Tajwid + lencana konteks Quran:
+Snapshot : 2026-11-25, rekap soal salah + ulang cepat kuis Tajwid + filter rumpun akar Vocabulary:
            korpus 114 surah / 6.236 ayat / 30 juz,
            anotasi 6.219 ayat / 114 surah / 12 hukum (17 ayat bersih),
            200 kosakata pada 10 topik dengan akar kata, Mode Hafalan + catatan
@@ -57,8 +57,8 @@ DAFTAR ISI (path + jumlah baris)
 11. lib/presentation/pages/study/general_search_flow.dart    682 baris
 12. lib/presentation/pages/study/quran_study_flow.dart       2497 baris
 13. lib/presentation/pages/study/study_screen.dart           734 baris
-14. lib/presentation/pages/study/tajwid_study_flow.dart      1417 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart  1376 baris
+14. lib/presentation/pages/study/tajwid_study_flow.dart      1534 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart  1449 baris
 16. lib/presentation/pages/tutorial_screen.dart              255 baris
 17. lib/presentation/pages/welcome_screen.dart               166 baris
 18. lib/presentation/theme/qflow_theme.dart                  257 baris
@@ -70,7 +70,7 @@ DAFTAR ISI (path + jumlah baris)
 24. lib/presentation/widgets/settings_tile.dart              41 baris
 25. lib/presentation/widgets/study_flow_header.dart          54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart 109 baris
-TOTAL: 26 file, 14724 baris kode; 15103 baris snapshot, 503650 byte.
+TOTAL: 26 file, 14914 baris kode; 15301 baris snapshot, 511807 byte.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -135,6 +135,8 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     ├─ Vocabulary (200 kata / 10 topik; initialQuery dari General)
   │     │    ├─ filter 10 kategori + live search kata/arti/akar (3–4 huruf):
   │     │    │  akar `ك ت ب`, `ك-ت-ب`, `كتب` setara; “N kata cocok” + reset
+  │     │    ├─ “Cari kata seakar” pada kartu/detail kata berakar → filter akar
+  │     │    │  eksak, kategori dilepas, dan jumlah kata rumpun ditampilkan
   │     │    ├─ kuis memakai snapshot hasil filter; murojaah kata lemah tetap global
   │     │    ├─ kuis Arab↔arti: tombol “Petunjuk akar & kategori” per soal,
   │     │    │  tertutup default dan direset saat pindah soal; mode akar tanpa petunjuk
@@ -163,6 +165,8 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    │  disembunyikan saat soal, warna + “Cara baca” tampil setelah jawab
   │     │    ├─ jawaban kuis tersimpan ke study_sessions kind=tajwid dan masuk
   │     │    │  statistik all-time, item lemah, serta alur murojaah
+  │     │    ├─ hasil kuis: rekap soal salah (nomor/ayat, target vs jawaban,
+  │     │    │  “Cara baca”) + “Ulangi N soal salah” deterministik
   │     │    ├─ ringkasan + panduan “Cara baca” per hukum (ikut tes disembunyikan)
   │     │    ├─ “Contoh lain · <hukum>” sampai 3 ayat, ketuk untuk pindah ayat
   │     │    ├─ warna langsung pada huruf/potongan, bukan kotak latar
@@ -302,6 +306,10 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   mengirim StudyRouteRequest ke MainScaffold, lalu tab Study langsung membuka
   ayat Quran atau kata Vocabulary dari riwayat itu. Tidak ada query baru;
   data berasal dari getStats yang sudah dipakai ringkasan Home.
+- Audit 2026-11-25: rekap kuis Tajwid menyimpan soal asli yang dijawab salah
+  (urutan, opsi, nomor) di memori sesi dan memakainya ulang untuk ulang cepat;
+  filter “Cari kata seakar” memakai akar ternormalisasi persis, bukan
+  pencarian substring, dan melepas kategori aktif agar seluruh rumpun tampil.
 - Audit 2026-11-23: Home memakai getStats(recentLimit: 3, includeWeakItems:
   false), hub Study memakai recentLimit: 1, dan Stats tetap 500. Sheet
   “Riwayat Belajar” baru menjalankan getSessionHistory saat dibuka, berganti
@@ -9870,7 +9878,7 @@ class _StudyCategoryCard extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/study/study_screen.dart =====
-===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (1417 baris) =====
+===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (1534 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9888,6 +9896,7 @@ import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/tajwid_law_filter.dart';
 import '../../../domain/usecases/tajwid_law_navigation.dart';
 import '../../../domain/usecases/tajwid_quiz_builder.dart';
+import '../../../domain/usecases/tajwid_quiz_review.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
 
@@ -9956,6 +9965,8 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   int _quizIndex = 0;
   String? _quizChoice;
   int _quizCorrect = 0;
+  List<TajwidQuizWrongAnswer> _quizWrong = <TajwidQuizWrongAnswer>[];
+  final ScrollController _quizScroll = ScrollController();
   bool _quizStarted = false;
   bool _quizFinished = false;
   bool _quizSaving = false;
@@ -10166,10 +10177,19 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
 
   @override
   void dispose() {
+    _quizScroll.dispose();
     if (_ownsAudio) {
       _qariAudio.dispose();
     }
     super.dispose();
+  }
+
+  void _scrollQuizToTop() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_quizScroll.hasClients) {
+        _quizScroll.jumpTo(0);
+      }
+    });
   }
 
   void _stopAudio() {
@@ -10345,10 +10365,12 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       _quizIndex = 0;
       _quizChoice = null;
       _quizCorrect = 0;
+      _quizWrong = <TajwidQuizWrongAnswer>[];
       _quizFinished = false;
       _quizStarted = true;
       _quizSaving = false;
     });
+    _scrollQuizToTop();
   }
 
   void _exitQuiz() {
@@ -10357,6 +10379,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       _quizStarted = false;
       _quizFinished = false;
       _quizChoice = null;
+      _quizWrong = <TajwidQuizWrongAnswer>[];
       _quizQuestions = const <TajwidQuizQuestion>[];
     });
   }
@@ -10375,6 +10398,15 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       _quizSaving = true;
       if (correct) {
         _quizCorrect++;
+      } else {
+        _quizWrong = <TajwidQuizWrongAnswer>[
+          ..._quizWrong,
+          TajwidQuizWrongAnswer(
+            questionNumber: _quizIndex + 1,
+            question: question,
+            selectedLaw: choice,
+          ),
+        ];
       }
     });
     try {
@@ -10403,6 +10435,25 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     }
   }
 
+  void _retryWrongQuiz() {
+    final TajwidQuizReview review = TajwidQuizReview(wrongAnswers: _quizWrong);
+    if (review.isEmpty) {
+      return;
+    }
+    _stopAudio();
+    setState(() {
+      _quizQuestions = review.retryQuestions;
+      _quizIndex = 0;
+      _quizChoice = null;
+      _quizCorrect = 0;
+      _quizWrong = <TajwidQuizWrongAnswer>[];
+      _quizFinished = false;
+      _quizStarted = true;
+      _quizSaving = false;
+    });
+    _scrollQuizToTop();
+  }
+
   void _nextQuizQuestion() {
     if (_quizChoice == null || _quizSaving) {
       return;
@@ -10419,7 +10470,10 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
 
   Widget _buildQuiz(ColorScheme scheme) {
     if (_quizFinished) {
-      final int wrong = _quizQuestions.length - _quizCorrect;
+      final TajwidQuizReview review = TajwidQuizReview(
+        wrongAnswers: _quizWrong,
+      );
+      final int wrong = review.wrongCount;
       return Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -10454,7 +10508,77 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                       height: 1.5,
                     ),
                   ),
+                  if (!review.isEmpty) ...<Widget>[
+                    const SizedBox(height: 16),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Soal yang perlu diulang (${review.wrongCount})',
+                        key: const ValueKey<String>('tajwid-quiz-wrong-title'),
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final TajwidQuizWrongAnswer answer
+                        in review.wrongAnswers)
+                      Container(
+                        key: ValueKey<String>(
+                          'tajwid-quiz-wrong-${answer.questionNumber}',
+                        ),
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: scheme.errorContainer.withValues(alpha: 0.35),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              'Soal ${answer.questionNumber} · '
+                              '${_versesById[answer.question.verseId]?.reference ?? answer.question.verseId}',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Target: ${answer.targetLaw} · '
+                              'Jawabanmu: ${answer.selectedLaw}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              answer.readingTipLabel,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                height: 1.45,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                   const SizedBox(height: 18),
+                  if (!review.isEmpty) ...<Widget>[
+                    FilledButton.tonalIcon(
+                      key: const ValueKey<String>('tajwid-quiz-retry-wrong'),
+                      onPressed: _retryWrongQuiz,
+                      icon: const Icon(Icons.replay),
+                      label: Text('Ulangi $wrong soal salah'),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   FilledButton.icon(
                     key: const ValueKey<String>('tajwid-quiz-restart'),
                     onPressed: _startQuiz,
@@ -10486,6 +10610,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     final bool correct = _quizChoice == question.law;
     return ListView(
       key: const PageStorageKey<String>('tajwid-quiz-list'),
+      controller: _quizScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         StudyFlowHeader(
@@ -11289,7 +11414,7 @@ class _TajwidLegend extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1376 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1449 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11338,6 +11463,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   late final TextEditingController _query;
   final ScrollController _quizScroll = ScrollController();
   String _category = 'Semua';
+  String _rootFilter = '';
   int _page = 1;
   VocabularyQuizSession? _quiz;
   VocabularyQuizAnswer? _feedback;
@@ -11398,8 +11524,11 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     });
   }
 
-  VocabularyDeckFilter get _deckFilter =>
-      VocabularyDeckFilter(category: _category, query: _query.text);
+  VocabularyDeckFilter get _deckFilter => VocabularyDeckFilter(
+    category: _category,
+    query: _query.text,
+    root: _rootFilter,
+  );
 
   List<VocabularyItem> get _filtered =>
       _deckFilter.apply(QFlowCorpus.vocabulary);
@@ -11409,8 +11538,32 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     _query.clear();
     setState(() {
       _category = VocabularyDeckFilter.allCategories;
+      _rootFilter = '';
       _page = 1;
     });
+  }
+
+  /// Isi filter dengan akar kata persis, lepas kategori yang mungkin
+  /// menyembunyikan anggota rumpun dari kategori lain, lalu tampilkan hasilnya.
+  void _searchRoot(VocabularyItem item) {
+    if (!item.hasRoot) {
+      return;
+    }
+    final VocabularyDeckFilter filter = VocabularyDeckFilter.forRoot(item.root);
+    final int count = filter.apply(QFlowCorpus.vocabulary).length;
+    _query.text = filter.query;
+    _query.selection = TextSelection.collapsed(offset: filter.query.length);
+    setState(() {
+      _category = filter.category;
+      _rootFilter = filter.root;
+      _page = 1;
+    });
+    FocusScope.of(context).unfocus();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('$count kata seakar akar ${item.root}.')),
+      );
   }
 
   void _startQuiz(List<VocabularyItem> targets, {int? seed}) {
@@ -11582,6 +11735,17 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: ValueKey<String>(
+                        'vocab-root-search-detail-${item.id}',
+                      ),
+                      onPressed: () => Navigator.of(context).pop(-1),
+                      icon: const Icon(Icons.account_tree_outlined, size: 16),
+                      label: const Text('Cari kata seakar'),
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 14),
                 Container(
@@ -11646,7 +11810,11 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         );
       },
     );
-    if (score == null || !mounted) {
+    if (!mounted || score == null) {
+      return;
+    }
+    if (score == -1) {
+      _searchRoot(item);
       return;
     }
     try {
@@ -12263,7 +12431,12 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         TextField(
           key: const ValueKey<String>('vocab-search-field'),
           controller: _query,
-          onChanged: (_) => setState(() => _page = 1),
+          onChanged: (_) => setState(() {
+            _page = 1;
+            // Ketikan manual membatalkan filter akar eksak agar pengguna tetap
+            // mendapat hasil pencarian bebas.
+            _rootFilter = '';
+          }),
           decoration: InputDecoration(
             hintText: 'Kata, arti, akar (3–4 huruf), atau teks Arab…',
             prefixIcon: const Icon(Icons.search),
@@ -12273,7 +12446,10 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                     tooltip: 'Hapus pencarian',
                     onPressed: () {
                       _query.clear();
-                      setState(() => _page = 1);
+                      setState(() {
+                        _page = 1;
+                        _rootFilter = '';
+                      });
                     },
                     icon: const Icon(Icons.close),
                   ),
@@ -12531,16 +12707,38 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                         ),
                       ],
                       const SizedBox(height: 6),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          'Latih kata ini →',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.primary,
+                      Row(
+                        children: <Widget>[
+                          if (item.hasRoot)
+                            TextButton.icon(
+                              key: ValueKey<String>(
+                                'vocab-root-search-${item.id}',
+                              ),
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(0, 32),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              onPressed: () => _searchRoot(item),
+                              icon: const Icon(
+                                Icons.account_tree_outlined,
+                                size: 15,
+                              ),
+                              label: const Text(
+                                'Cari kata seakar',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                          const Spacer(),
+                          Text(
+                            'Latih kata ini →',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.primary,
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ],
                   ),
