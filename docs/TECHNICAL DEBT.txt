@@ -956,6 +956,39 @@ TD-QF-046 | Latihan ulang cepat berdasarkan mode latihan terlemah pada hasil
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
 
+TD-QF-047 | Lompat kembali ke ayat bercatatan pertama dalam sesi Quran dan
+          indikator persentase akurasi + rekap sesi pada akhir kuis identifikasi
+          hukum Tajwid ditambahkan 2026-11-26. firstQuranNoteJump membungkus
+          nextQuranNoteJump dari indeks -1, mengabaikan catatan kosong/spasi, dan
+          mengembalikan null bila tidak ada catatan. Tombol
+          quran-jump-first-note hanya tampil bila target.index < _index dan
+          indeksnya berbeda dari tombol prioritas/review/fokus/Terhafal/catatan
+          berikutnya yang ada, sehingga tidak ada kontrol dengan target ganda.
+          Aksi _jumpToFirstNote menghentikan audio Qari, mereset intipan
+          Arab/terjemahan/recall, menyinkronkan editor catatan ayat tujuan,
+          menggulir sesi ke atas, dan tidak memberi skor atau menulis
+          study_sessions untuk ayat yang dilewati. TajwidQuizOutcome menghitung
+          persentase akurasi dari benar/total (dibulatkan) dan menyediakan label
+          “P%”, “benar / total”, serta “N soal salah”. Ringkasan kuis menampilkan
+          metrik ini di atas daftar soal salah dan tombol ulangi; teks hasil lama
+          tetap dipertahankan. Penyimpanan study_sessions kind 'tajwid', Mode Tes
+          Tajwid, handoff Quran<->Tajwid, dan penghentian audio saat TickerMode
+          nonaktif tidak berubah.
+          Batas: lompat catatan pertama memakai snapshot _notes sesi, hanya
+          bergerak mundur, dan tidak memuat ulang catatan di luar sesi; bila
+          target sama dengan tombol lompat lain, tombol baru disembunyikan.
+          Akurasi memakai jawaban sesi berjalan, total 0 menghasilkan 0%, dan
+          retry soal salah menghitung ulang dari sesi retry. Sembilan test baru
+          ditambahkan (2 unit catatan, 2 unit outcome, 2 widget catatan, 1 widget
+          Tajwid, 1 E2E catatan, 1 E2E Tajwid). Satu harness E2E lompat prioritas
+          lama diperkuat agar menggulir scrollable yang memuat ringkasan sesi;
+          tidak ada assertion yang dihapus/dilemahkan dan 688 test lama tetap
+          lulus.
+          Status : CLOSED untuk cakupan lompat catatan pertama + metrik akurasi
+          kuis Tajwid (2026-11-26).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
 ==============================================================================

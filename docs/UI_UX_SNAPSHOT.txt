@@ -45,8 +45,9 @@ Snapshot : 2026-11-26, murojaah Terhafal lintas surah + detail kategori:
            hasil Vocabulary, lompat khusus ke ayat Terhafal berikutnya dalam
            sesi Quran, rekap soal/salah/akurasi per mode latihan pada hasil
            Vocabulary + aksi latih ulang cepat mode terlemah, lompat kembali
-           ke ayat prioritas pertama yang sudah dilewati, serta audio Qari
-           yang berhenti saat tab nonaktif.
+           ke ayat prioritas pertama/catatan pertama yang sudah dilewati,
+           metrik akurasi + jumlah soal salah pada hasil kuis Tajwid, serta
+           audio Qari yang berhenti saat tab nonaktif.
            Snapshot sumber verbatim, bukan screenshot.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
            tanpa ringkasan dan tanpa perubahan kode. File hanya dipisahkan
@@ -65,9 +66,9 @@ DAFTAR ISI (path + jumlah baris)
 9. lib/presentation/pages/splash_screen.dart                168 baris
 10. lib/presentation/pages/stats_screen.dart                 1264 baris
 11. lib/presentation/pages/study/general_search_flow.dart    682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart       3155 baris
+12. lib/presentation/pages/study/quran_study_flow.dart       3203 baris
 13. lib/presentation/pages/study/study_screen.dart           734 baris
-14. lib/presentation/pages/study/tajwid_study_flow.dart      1534 baris
+14. lib/presentation/pages/study/tajwid_study_flow.dart      1632 baris
 15. lib/presentation/pages/study/vocabulary_study_flow.dart  1839 baris
 16. lib/presentation/pages/tutorial_screen.dart              255 baris
 17. lib/presentation/pages/welcome_screen.dart               166 baris
@@ -80,7 +81,7 @@ DAFTAR ISI (path + jumlah baris)
 24. lib/presentation/widgets/settings_tile.dart              41 baris
 25. lib/presentation/widgets/study_flow_header.dart          54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart 109 baris
-TOTAL: 26 file, 15962 baris kode; 16488 baris snapshot, 560466 byte.
+TOTAL: 26 file, 16108 baris kode; 16650 baris snapshot, 567788 byte.
 
 
 PETA NAVIGASI LAYAR
@@ -152,6 +153,9 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    │  berbeda dari lompat prioritas/review/fokus/catatan; reset sama
   │     │    ├─ tombol lompat ke ayat bercatatan berikutnya dalam urutan
   │     │    │  sesi; hanya maju, audio berhenti, terjemahan/recall direset
+  │     │    ├─ tombol lompat kembali ke ayat bercatatan pertama bila
+  │     │    │  posisi sudah melewatinya; disembunyikan bila targetnya
+  │     │    │  sama dengan tombol lompat lain; reset state dan tanpa skor
   │     │    ├─ tombol lompat kembali ke ayat prioritas pertama (Perlu
   │     │    │  diulang/Fokus) bila posisi sudah melewatinya, termasuk
   │     │    │  ayat indeks 0; audio berhenti, intipan/recall direset,
@@ -215,8 +219,9 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    │  disembunyikan saat soal, warna + “Cara baca” tampil setelah jawab
   │     │    ├─ jawaban kuis tersimpan ke study_sessions kind=tajwid dan masuk
   │     │    │  statistik all-time, item lemah, serta alur murojaah
-  │     │    ├─ hasil kuis: rekap soal salah (nomor/ayat, target vs jawaban,
-  │     │    │  “Cara baca”) + “Ulangi N soal salah” deterministik
+  │     │    ├─ hasil kuis: metrik akurasi “P%” + “benar / total” dan
+  │     │    │  jumlah soal salah; rekap soal salah (nomor/ayat, target
+  │     │    │  vs jawaban, “Cara baca”) + “Ulangi N soal salah”
   │     │    ├─ ringkasan + panduan “Cara baca” per hukum (ikut tes disembunyikan)
   │     │    ├─ “Contoh lain · <hukum>” sampai 3 ayat, ketuk untuk pindah ayat
   │     │    ├─ warna langsung pada huruf/potongan, bukan kotak latar
@@ -424,6 +429,17 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   Qari, mereset intipan Arab/terjemahan/recall, menyinkronkan editor
   catatan, menggulir ke atas, dan tidak memberi skor atau menulis
   study_sessions untuk ayat yang dilewati.
+- Audit 2026-11-26: firstQuranNoteJump mencari catatan non-kosong dari
+  awal sesi. Tombol lompat kembali hanya tampil bila target < indeks
+  aktif dan indeksnya berbeda dari tombol prioritas/review/fokus/
+  Terhafal/catatan berikutnya. Aksi menghentikan audio Qari, mereset
+  intipan Arab/terjemahan/recall, menyinkronkan editor catatan,
+  menggulir ke atas, dan tidak memberi skor.
+- Audit 2026-11-26: TajwidQuizOutcome menghitung persentase akurasi
+  dari benar/total dan menyediakan label “P%”, “benar / total”, serta
+  “N soal salah”. Ringkasan kuis menampilkan metrik ini di atas daftar
+  soal salah dan tombol ulangi; penyimpanan study_sessions kind tajwid,
+  Mode Tes, dan penghentian audio TickerMode tidak berubah.
 - Audit 2026-11-23: Home memakai getStats(recentLimit: 3, includeWeakItems:
   false), hub Study memakai recentLimit: 1, dan Stats tetap 500. Sheet
   “Riwayat Belajar” baru menjalankan getSessionHistory saat dibuka, berganti
@@ -6768,7 +6784,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3155 baris) =====
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3203 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7423,6 +7439,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   /// dilewati. Audio dihentikan dan seluruh state intipan/recall direset.
   void _jumpToNextMemorized(QuranMemorizedJump target) {
     if (target.index <= _index || target.index >= _verses.length) {
+      return;
+    }
+    unawaited(_qariAudio.stop());
+    setState(() {
+      _index = target.index;
+      _peekArabic = false;
+      _translationPeek = false;
+      _resetRecallState();
+      _syncNoteController(_verses[_index]);
+    });
+    _resetSessionScroll();
+  }
+
+  /// Kembali ke ayat bercatatan pertama yang sudah dilewati tanpa mengevaluasi
+  /// ayat mana pun. Audio dan state intipan/recall ikut direset.
+  void _jumpToFirstNote(QuranNoteJump target) {
+    if (target.index >= _index || target.index >= _verses.length) {
       return;
     }
     unawaited(_qariAudio.stop());
@@ -9074,6 +9107,19 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     final bool showNoteJump =
         nextNote != null &&
         (nextMemorized == null || nextMemorized.index != nextNote.index);
+    final QuranNoteJump? firstNote = firstQuranNoteJump(
+      verses: _verses,
+      notes: _notes,
+    );
+    final bool showFirstNoteJump =
+        firstNote != null &&
+        firstNote.index < _index &&
+        (firstPriority == null || firstPriority.index != firstNote.index) &&
+        (nextPriority == null || nextPriority.index != firstNote.index) &&
+        (nextReview == null || nextReview.index != firstNote.index) &&
+        (nextFocus == null || nextFocus.index != firstNote.index) &&
+        (nextMemorized == null || nextMemorized.index != firstNote.index) &&
+        (nextNote == null || nextNote.index != firstNote.index);
     final QuranSessionPosition position = QuranSessionPosition(
       index: _index,
       total: _verses.length,
@@ -9144,6 +9190,24 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 padding: EdgeInsets.zero,
                 iconSize: 20,
                 icon: const Icon(Icons.vertical_align_top_rounded),
+              ),
+            ],
+            if (showFirstNoteJump) ...<Widget>[
+              const SizedBox(width: 4),
+              IconButton(
+                key: const ValueKey<String>('quran-jump-first-note'),
+                onPressed: () => _jumpToFirstNote(firstNote),
+                tooltip:
+                    'Lompat ke ayat ${firstNote.index + 1}: '
+                    'catatan pertama',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                iconSize: 20,
+                icon: const Icon(Icons.sticky_note_2),
               ),
             ],
             if (nextPriority != null) ...<Widget>[
@@ -10663,7 +10727,7 @@ class _StudyCategoryCard extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/study_screen.dart =====
 
-===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (1534 baris) =====
+===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (1632 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -10681,6 +10745,7 @@ import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/tajwid_law_filter.dart';
 import '../../../domain/usecases/tajwid_law_navigation.dart';
 import '../../../domain/usecases/tajwid_quiz_builder.dart';
+import '../../../domain/usecases/tajwid_quiz_outcome.dart';
 import '../../../domain/usecases/tajwid_quiz_review.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
@@ -11258,7 +11323,12 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       final TajwidQuizReview review = TajwidQuizReview(
         wrongAnswers: _quizWrong,
       );
-      final int wrong = review.wrongCount;
+      final TajwidQuizOutcome outcome = TajwidQuizOutcome(
+        correct: _quizCorrect,
+        total: _quizQuestions.length,
+        wrong: review.wrongCount,
+      );
+      final int wrong = outcome.wrong;
       return Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -11284,13 +11354,105 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '$_quizCorrect dari ${_quizQuestions.length} benar · '
-                    '$wrong perlu diulang.',
+                    outcome.summaryLabel,
                     key: const ValueKey<String>('tajwid-quiz-result'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: scheme.onSurfaceVariant,
                       height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    key: const ValueKey<String>('tajwid-quiz-summary-metrics'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Column(
+                            children: <Widget>[
+                              Text(
+                                outcome.accuracyLabel,
+                                key: const ValueKey<String>(
+                                  'tajwid-quiz-accuracy',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 23,
+                                  fontWeight: FontWeight.w900,
+                                  color: scheme.primary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              const Text(
+                                'Akurasi',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                outcome.correctLabel,
+                                key: const ValueKey<String>(
+                                  'tajwid-quiz-correct-count',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          width: 1,
+                          height: 48,
+                          color: scheme.outlineVariant,
+                        ),
+                        Expanded(
+                          child: Column(
+                            children: <Widget>[
+                              Text(
+                                '$wrong',
+                                key: const ValueKey<String>(
+                                  'tajwid-quiz-wrong-summary',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 23,
+                                  fontWeight: FontWeight.w900,
+                                  color: wrong == 0
+                                      ? scheme.primary
+                                      : scheme.error,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              const Text(
+                                'Soal salah',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                outcome.wrongLabel,
+                                key: const ValueKey<String>(
+                                  'tajwid-quiz-wrong-count',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   if (!review.isEmpty) ...<Widget>[

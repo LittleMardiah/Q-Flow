@@ -120,6 +120,17 @@ void main() {
     }
 
     expect(find.text('6 dari 8 benar · 2 perlu diulang.'), findsOneWidget);
+    expect(find.text('75%'), findsOneWidget);
+    expect(find.text('6 / 8 benar'), findsOneWidget);
+    expect(find.text('2 soal salah'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(
+            find.byKey(const ValueKey<String>('tajwid-quiz-wrong-summary')),
+          )
+          .data,
+      '2',
+    );
     final Finder wrongTitle = find.byKey(
       const ValueKey<String>('tajwid-quiz-wrong-title'),
     );
@@ -171,6 +182,9 @@ void main() {
     }
 
     expect(find.text('2 dari 2 benar · 0 perlu diulang.'), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
+    expect(find.text('2 / 2 benar'), findsOneWidget);
+    expect(find.text('0 soal salah'), findsOneWidget);
     expect(
       find.byKey(const ValueKey<String>('tajwid-quiz-retry-wrong')),
       findsNothing,
@@ -188,6 +202,77 @@ void main() {
     expect(
       rows.every((Map<String, Object?> row) => row['kind'] == 'tajwid'),
       isTrue,
+    );
+  });
+
+  testWidgets('summary shows accuracy and wrong count for a perfect quiz', (
+    WidgetTester tester,
+  ) async {
+    final List<TajwidQuizQuestion> expected = TajwidQuizBuilder.build(
+      items: TajwidCatalog.items,
+      availableVerseIds: TajwidCatalog.items
+          .map((TajwidItem item) => item.verseId)
+          .toSet(),
+    );
+
+    await pumpAsync(
+      tester,
+      MaterialApp(
+        theme: QFlowTheme.light,
+        home: Scaffold(
+          body: TajwidStudyFlow(
+            db: db,
+            settings: const SettingsModel(),
+            corpus: corpus,
+            repository: repository,
+            onBack: () {},
+            onProgressChanged: () {},
+          ),
+        ),
+      ),
+      dwell: const Duration(milliseconds: 1800),
+    );
+
+    final Finder start = find.byKey(
+      const ValueKey<String>('tajwid-quiz-start'),
+    );
+    await tester.scrollUntilVisible(
+      start,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+
+    for (final TajwidQuizQuestion question in expected) {
+      final Finder option = find.byKey(
+        ValueKey<String>('tajwid-quiz-option-${question.law}'),
+      );
+      await tester.ensureVisible(option);
+      await tester.tap(option);
+      await settleAsync(tester, dwell: const Duration(milliseconds: 400));
+      await next(tester);
+    }
+
+    expect(find.text('8 dari 8 benar · 0 perlu diulang.'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('tajwid-quiz-summary-metrics')),
+      findsOneWidget,
+    );
+    expect(find.text('100%'), findsOneWidget);
+    expect(find.text('8 / 8 benar'), findsOneWidget);
+    expect(find.text('0 soal salah'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(
+            find.byKey(const ValueKey<String>('tajwid-quiz-wrong-summary')),
+          )
+          .data,
+      '0',
+    );
+    expect(
+      find.byKey(const ValueKey<String>('tajwid-quiz-retry-wrong')),
+      findsNothing,
     );
   });
 }

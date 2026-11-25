@@ -665,6 +665,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     _resetSessionScroll();
   }
 
+  /// Kembali ke ayat bercatatan pertama yang sudah dilewati tanpa mengevaluasi
+  /// ayat mana pun. Audio dan state intipan/recall ikut direset.
+  void _jumpToFirstNote(QuranNoteJump target) {
+    if (target.index >= _index || target.index >= _verses.length) {
+      return;
+    }
+    unawaited(_qariAudio.stop());
+    setState(() {
+      _index = target.index;
+      _peekArabic = false;
+      _translationPeek = false;
+      _resetRecallState();
+      _syncNoteController(_verses[_index]);
+    });
+    _resetSessionScroll();
+  }
+
   /// Melompat ke ayat bercatatan berikutnya tanpa mengevaluasi ayat yang
   /// dilewati. Audio dihentikan dan seluruh state intipan/recall direset.
   void _jumpToNextNote(QuranNoteJump target) {
@@ -2303,6 +2320,19 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     final bool showNoteJump =
         nextNote != null &&
         (nextMemorized == null || nextMemorized.index != nextNote.index);
+    final QuranNoteJump? firstNote = firstQuranNoteJump(
+      verses: _verses,
+      notes: _notes,
+    );
+    final bool showFirstNoteJump =
+        firstNote != null &&
+        firstNote.index < _index &&
+        (firstPriority == null || firstPriority.index != firstNote.index) &&
+        (nextPriority == null || nextPriority.index != firstNote.index) &&
+        (nextReview == null || nextReview.index != firstNote.index) &&
+        (nextFocus == null || nextFocus.index != firstNote.index) &&
+        (nextMemorized == null || nextMemorized.index != firstNote.index) &&
+        (nextNote == null || nextNote.index != firstNote.index);
     final QuranSessionPosition position = QuranSessionPosition(
       index: _index,
       total: _verses.length,
@@ -2373,6 +2403,24 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 padding: EdgeInsets.zero,
                 iconSize: 20,
                 icon: const Icon(Icons.vertical_align_top_rounded),
+              ),
+            ],
+            if (showFirstNoteJump) ...<Widget>[
+              const SizedBox(width: 4),
+              IconButton(
+                key: const ValueKey<String>('quran-jump-first-note'),
+                onPressed: () => _jumpToFirstNote(firstNote),
+                tooltip:
+                    'Lompat ke ayat ${firstNote.index + 1}: '
+                    'catatan pertama',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                iconSize: 20,
+                icon: const Icon(Icons.sticky_note_2),
               ),
             ],
             if (nextPriority != null) ...<Widget>[

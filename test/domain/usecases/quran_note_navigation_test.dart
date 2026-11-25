@@ -15,6 +15,43 @@ QuranVerse verse(int ayah) {
 }
 
 void main() {
+  group('firstQuranNoteJump', () {
+    test('finds the earliest noted verse including index zero', () {
+      final List<QuranVerse> verses = <QuranVerse>[
+        verse(1),
+        verse(2),
+        verse(3),
+      ];
+      final QuranNoteJump? jump = firstQuranNoteJump(
+        verses: verses,
+        notes: <String, String>{
+          '1:1': 'catatan pertama',
+          '1:2': '   ',
+          '1:3': 'catatan ketiga',
+        },
+      );
+
+      expect(jump, isNotNull);
+      expect(jump!.index, 0);
+      expect(jump.verse.id, '1:1');
+    });
+
+    test('returns null when no non-blank note exists', () {
+      final List<QuranVerse> verses = <QuranVerse>[verse(1), verse(2)];
+      expect(
+        firstQuranNoteJump(verses: verses, notes: const <String, String>{}),
+        isNull,
+      );
+      expect(
+        firstQuranNoteJump(
+          verses: verses,
+          notes: <String, String>{'1:1': '  ', '1:2': '\n'},
+        ),
+        isNull,
+      );
+    });
+  });
+
   group('nextQuranNoteJump', () {
     test('finds the next noted verse and ignores blank notes', () {
       final List<QuranVerse> verses = <QuranVerse>[

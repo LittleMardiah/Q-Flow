@@ -28,3 +28,12 @@ QuranNoteJump? nextQuranNoteJump({
   }
   return null;
 }
+
+/// Mencari ayat bercatatan pertama dari awal sesi. Dipakai untuk kembali ke
+/// ayat bercatatan paling awal setelah pengguna melewatinya.
+QuranNoteJump? firstQuranNoteJump({
+  required List<QuranVerse> verses,
+  required Map<String, String> notes,
+}) {
+  return nextQuranNoteJump(currentIndex: -1, verses: verses, notes: notes);
+}

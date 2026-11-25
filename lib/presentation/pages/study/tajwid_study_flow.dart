@@ -15,6 +15,7 @@ import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/tajwid_law_filter.dart';
 import '../../../domain/usecases/tajwid_law_navigation.dart';
 import '../../../domain/usecases/tajwid_quiz_builder.dart';
+import '../../../domain/usecases/tajwid_quiz_outcome.dart';
 import '../../../domain/usecases/tajwid_quiz_review.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
@@ -592,7 +593,12 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       final TajwidQuizReview review = TajwidQuizReview(
         wrongAnswers: _quizWrong,
       );
-      final int wrong = review.wrongCount;
+      final TajwidQuizOutcome outcome = TajwidQuizOutcome(
+        correct: _quizCorrect,
+        total: _quizQuestions.length,
+        wrong: review.wrongCount,
+      );
+      final int wrong = outcome.wrong;
       return Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -618,13 +624,105 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '$_quizCorrect dari ${_quizQuestions.length} benar · '
-                    '$wrong perlu diulang.',
+                    outcome.summaryLabel,
                     key: const ValueKey<String>('tajwid-quiz-result'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: scheme.onSurfaceVariant,
                       height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    key: const ValueKey<String>('tajwid-quiz-summary-metrics'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Column(
+                            children: <Widget>[
+                              Text(
+                                outcome.accuracyLabel,
+                                key: const ValueKey<String>(
+                                  'tajwid-quiz-accuracy',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 23,
+                                  fontWeight: FontWeight.w900,
+                                  color: scheme.primary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              const Text(
+                                'Akurasi',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                outcome.correctLabel,
+                                key: const ValueKey<String>(
+                                  'tajwid-quiz-correct-count',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          width: 1,
+                          height: 48,
+                          color: scheme.outlineVariant,
+                        ),
+                        Expanded(
+                          child: Column(
+                            children: <Widget>[
+                              Text(
+                                '$wrong',
+                                key: const ValueKey<String>(
+                                  'tajwid-quiz-wrong-summary',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 23,
+                                  fontWeight: FontWeight.w900,
+                                  color: wrong == 0
+                                      ? scheme.primary
+                                      : scheme.error,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              const Text(
+                                'Soal salah',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                outcome.wrongLabel,
+                                key: const ValueKey<String>(
+                                  'tajwid-quiz-wrong-count',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   if (!review.isEmpty) ...<Widget>[

@@ -53,11 +53,13 @@ void main() {
 
     final Finder start = find.text('Mulai Sesi Hafalan');
     if (start.evaluate().isEmpty) {
-      await tester.scrollUntilVisible(
-        start,
-        280,
-        scrollable: find.byType(Scrollable).first,
-      );
+      final Finder setupScroll = find
+          .ancestor(
+            of: find.byKey(const ValueKey<String>('quran-memory-overview')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(start, 280, scrollable: setupScroll);
     }
     await tester.ensureVisible(start);
     await wait(tester, 350);
