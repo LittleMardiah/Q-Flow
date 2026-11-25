@@ -768,6 +768,16 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           pool: QFlowCorpus.vocabulary,
           mode: session.mode,
         );
+    final VocabularyRootResult? weakestRoot = rootRecap.weakest.isEmpty
+        ? null
+        : rootRecap.weakest.first;
+    final VocabularyRootQuizFocus? weakRootFocus = weakestRoot == null
+        ? null
+        : VocabularyRootQuizFocus.fromRoot(
+            root: weakestRoot.root,
+            pool: QFlowCorpus.vocabulary,
+            mode: session.mode,
+          );
     return ListView(
       controller: _quizScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -1003,6 +1013,21 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
+                  if (weakRootFocus != null) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton.tonalIcon(
+                        key: const ValueKey<String>('vocab-retry-weak-root'),
+                        onPressed: () => _startQuiz(
+                          weakRootFocus.targets,
+                          seed: weakRootFocus.seed,
+                        ),
+                        icon: const Icon(Icons.account_tree_outlined, size: 17),
+                        label: Text('Latih ulang akar ${weakRootFocus.root}'),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

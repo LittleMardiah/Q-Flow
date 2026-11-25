@@ -34,6 +34,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-25)
   030 CLOSED (hafalan + catatan + fokus lokal)  031 CLOSED (200 akar kata)
   032 CLOSED (statistik total/retensi all-time; chart 500 berlabel)
   040 CLOSED (lompat catatan berikutnya + rekap per akar)
+  041 CLOSED (retry akar terlemah + fokus global Quran)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -764,6 +765,39 @@ TD-QF-040 | Lompat cepat ke ayat bercatatan berikutnya dan rekap per akar kata
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
 
+TD-QF-041 | Aksi cepat dari akar terlemah pada hasil kuis Vocabulary dan
+          akses fokus global pada Deck Quran ditambahkan 2026-11-25. Kartu
+          vocab-root-recap-card memakai VocabularyQuizRootSummary.weakest
+          (salah terbanyak, lalu rasio terendah, lalu nama akar) dan hanya
+          menampilkan tombol vocab-retry-weak-root bila ada akar salah. Aksi
+          memakai VocabularyRootQuizFocus.fromRoot untuk menormalkan akar,
+          mengambil seluruh anggota rumpun dari korpus 200 kata, dan menurunkan
+          seed stabil dari akar + mode sesi. Kuis baru tetap memakai mode aktif,
+          maksimal 8 soal dari VocabularyQuizSession.build, pengecoh korpus
+          penuh, dan setiap jawaban disimpan lewat jalur study_sessions kind
+          'vocabulary' yang sudah ada. Pada setup Quran, kartu
+          quran-global-focus-count menampilkan summary.focused yang sudah dimuat
+          tanpa query baru; tombol murojaah fokus lintas surah tetap memakai
+          allFocusVerseIds + versesByIds. Sesi mendapat tombol
+          quran-jump-next-focus dari helper nextQuranFocusJump ketika ayat fokus
+          berikutnya berbeda dari target prioritas terdekat. Aksi hanya maju,
+          menghentikan audio, mereset intipan Arab/terjemahan/recall, menggulir
+          ke atas, dan tidak menilai ayat yang dilewati.
+          Batas: retry hanya untuk akar yang muncul dan salah pada sesi berjalan;
+          akar tanpa anggota korpus tidak menghasilkan tombol; rumpun dapat
+          berisi kurang dari 8 kata; seed bergantung pada mode aktif sehingga
+          pergantian mode menghasilkan urutan berbeda; tombol lompat fokus tidak
+          ditampilkan bila targetnya sama dengan lompat prioritas untuk
+          menghindari kontrol ganda; tidak ada lompat fokus mundur, query berat,
+          perubahan skema DB, benchmark perangkat, atau klaim audio. Uji perangkat
+          T3 tetap ditunda. Harness test lama vocabulary_quiz_test juga dibaca
+          ulang agar target diambil dari opsi ber-isTarget, bukan firstWhere
+          teks Arab kembar; assertion tidak berubah dan jumlah test tetap.
+          Status : CLOSED untuk cakupan retry akar terlemah + fokus global
+          (2026-11-25).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
 ==============================================================================
@@ -1089,6 +1123,17 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           Snapshot 15.359 kode / 15.781 baris / 530.955 byte,
                           26/26 verbatim. TD-QF-005 ditunda; 0 audio berlisensi
                           (TD-QF-025 PARTIAL).
+  - Retry akar         : flutter analyze = exit 0, no issues (374,5 detik);
+     + fokus global       flutter test = 649/649 pass
+                          (5m54s, concurrency=4); hasil kuis Vocabulary
+                          menawarkan retry akar terlemah dengan mode/seed aktif,
+                          maksimal 8 soal, dan penyimpanan vocabulary; setup
+                          Quran menampilkan jumlah fokus global dan sesi punya
+                          lompat khusus ke ayat fokus berikutnya. 7 test baru
+                          (3 unit + 2 widget + 2 E2E); 642 test lama tetap lulus
+                          tanpa dihapus/di-skip. Snapshot 15.466 kode / 15.902
+                          baris / 536.098 byte, 26/26 verbatim. TD-QF-005
+                          ditunda; 0 audio berlisensi (TD-QF-025 PARTIAL).
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.
   - Perangkat T3      : BELUM diuji (TD-QF-005 tetap OPEN).

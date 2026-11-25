@@ -51,9 +51,17 @@ void main() {
   }
 
   Future<void> startSession(WidgetTester tester) async {
-    await tester.ensureVisible(find.text('Mulai Sesi Hafalan'));
+    final Finder start = find.text('Mulai Sesi Hafalan');
+    if (start.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        start,
+        280,
+        scrollable: find.byType(Scrollable).first,
+      );
+    }
+    await tester.ensureVisible(start);
     await settleAsync(tester);
-    await tester.tap(find.text('Mulai Sesi Hafalan'));
+    await tester.tap(start);
     await settleAsync(tester, dwell: const Duration(milliseconds: 1200));
   }
 
@@ -289,6 +297,47 @@ void main() {
     expect(find.text('Al-Fatihah : 2'), findsOneWidget);
     expect(find.text('Status: Perlu diulang'), findsOneWidget);
   });
+
+  testWidgets(
+    'global focus count is visible and focus jump skips review-only',
+    (WidgetTester tester) async {
+      await tester.runAsync(() async {
+        await store.setStatus('1:2', QuranMemoryStatus.needsReview);
+        await store.setFocused('1:3', true);
+      });
+
+      await pumpQuran(tester);
+      final Finder focusCount = find.byKey(
+        const ValueKey<String>('quran-global-focus-count'),
+      );
+      expect(focusCount, findsOneWidget);
+      expect(
+        find.descendant(of: focusCount, matching: find.text('1 ayat penting')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('quran-start-global-focus')),
+        findsOneWidget,
+      );
+
+      await startSession(tester);
+      expect(find.text('Ayat 1 / 7'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('quran-jump-priority')),
+        findsOneWidget,
+      );
+      final Finder focusJump = find.byKey(
+        const ValueKey<String>('quran-jump-next-focus'),
+      );
+      expect(focusJump, findsOneWidget);
+      expect(find.byTooltip('Lompat ke ayat 3: ayat fokus'), findsOneWidget);
+
+      await tester.tap(focusJump);
+      await settleAsync(tester);
+      expect(find.text('Ayat 3 / 7'), findsOneWidget);
+      expect(find.text('Al-Fatihah : 3'), findsOneWidget);
+    },
+  );
 
   testWidgets('session progress and start action reset verse peek state', (
     WidgetTester tester,

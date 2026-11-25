@@ -69,6 +69,56 @@ void main() {
       );
     });
 
+    test('builds a focused retry from a known normalized weak root', () {
+      final VocabularyItem seed = QFlowCorpus.vocabulary.firstWhere(
+        (VocabularyItem item) => item.id == 'vocab-9',
+      );
+      final String familyRoot = VocabularyItem.normalizeRoot(seed.root);
+      final VocabularyRootQuizFocus? focus = VocabularyRootQuizFocus.fromRoot(
+        root: '  $familyRoot  ',
+        pool: QFlowCorpus.vocabulary,
+        mode: VocabularyQuizMode.root,
+      );
+
+      expect(focus, isNotNull);
+      expect(focus!.root, familyRoot);
+      expect(focus.targets.length, greaterThanOrEqualTo(2));
+      expect(
+        focus.targets.every(
+          (VocabularyItem item) =>
+              VocabularyItem.normalizeRoot(item.root) == familyRoot,
+        ),
+        isTrue,
+      );
+      expect(
+        focus.seed,
+        VocabularyRootQuizFocus.stableSeed(familyRoot, VocabularyQuizMode.root),
+      );
+
+      final VocabularyQuizSession session = VocabularyQuizSession.build(
+        targets: focus.targets,
+        pool: QFlowCorpus.vocabulary,
+        mode: VocabularyQuizMode.root,
+        seed: focus.seed,
+      );
+      expect(session.total, lessThanOrEqualTo(8));
+      expect(
+        session.questions.every(
+          (VocabularyQuizQuestion question) =>
+              VocabularyItem.normalizeRoot(question.target.root) == familyRoot,
+        ),
+        isTrue,
+      );
+      expect(
+        VocabularyRootQuizFocus.fromRoot(
+          root: '   ',
+          pool: QFlowCorpus.vocabulary,
+          mode: VocabularyQuizMode.root,
+        ),
+        isNull,
+      );
+    });
+
     test('recognizes an exact root query without an explicit root filter', () {
       final VocabularyItem seed = QFlowCorpus.vocabulary.firstWhere(
         (VocabularyItem item) => item.hasRoot,

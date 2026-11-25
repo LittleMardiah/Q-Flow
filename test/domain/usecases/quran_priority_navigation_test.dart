@@ -79,6 +79,39 @@ void main() {
     expect(both?.reason, 'Perlu diulang + fokus');
   });
 
+  test('focus-only jump skips nearer review verses', () {
+    final QuranPriorityJump? focus = nextQuranFocusJump(
+      currentIndex: 0,
+      verses: verses,
+      focusedIds: const <String>{'1:4'},
+    );
+
+    expect(focus, isNotNull);
+    expect(focus!.index, 3);
+    expect(focus.needsReview, isFalse);
+    expect(focus.focused, isTrue);
+    expect(focus.reason, 'Fokus');
+  });
+
+  test('focus-only jump ignores review-only verses and does not look back', () {
+    expect(
+      nextQuranFocusJump(
+        currentIndex: 0,
+        verses: verses,
+        focusedIds: const <String>{'1:1'},
+      ),
+      isNull,
+    );
+    expect(
+      nextQuranFocusJump(
+        currentIndex: 2,
+        verses: verses,
+        focusedIds: const <String>{'1:2'},
+      ),
+      isNull,
+    );
+  });
+
   test('does not move backward and returns null at the end', () {
     expect(
       nextQuranPriorityJump(

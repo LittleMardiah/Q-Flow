@@ -595,6 +595,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     _resetSessionScroll();
   }
 
+  /// Melompat khusus ke ayat fokus berikutnya, tanpa mengevaluasi ayat yang
+  /// dilewati. Berguna saat prioritas terdekat hanya perlu diulang.
+  void _jumpToNextFocus(QuranPriorityJump target) {
+    if (target.index <= _index || target.index >= _verses.length) {
+      return;
+    }
+    unawaited(_qariAudio.stop());
+    setState(() {
+      _index = target.index;
+      _peekArabic = false;
+      _translationPeek = false;
+      _resetRecallState();
+      _syncNoteController(_verses[_index]);
+    });
+    _resetSessionScroll();
+  }
+
   /// Melompat ke ayat bercatatan berikutnya tanpa mengevaluasi ayat yang
   /// dilewati. Audio dihentikan dan seluruh state intipan/recall direset.
   void _jumpToNextNote(QuranNoteJump target) {
@@ -1676,6 +1693,47 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 color: scheme.onSurfaceVariant,
               ),
             ),
+            if (summary.focused > 0) ...<Widget>[
+              const SizedBox(height: 8),
+              Container(
+                key: const ValueKey<String>('quran-global-focus-count'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.surface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Icon(
+                      Icons.bookmarks_outlined,
+                      size: 16,
+                      color: scheme.tertiary,
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      'Fokus global',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${summary.focused} ayat penting',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: scheme.tertiary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if (latest != null) ...<Widget>[
               const SizedBox(height: 10),
               Wrap(
@@ -1981,6 +2039,14 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       marks: _marks,
       focusedIds: _sessionFocusIds,
     );
+    final QuranPriorityJump? nextFocus = nextQuranFocusJump(
+      currentIndex: _index,
+      verses: _verses,
+      focusedIds: _sessionFocusIds,
+    );
+    final bool showFocusJump =
+        nextFocus != null &&
+        (nextPriority == null || nextPriority.index != nextFocus.index);
     final QuranNoteJump? nextNote = nextQuranNoteJump(
       currentIndex: _index,
       verses: _verses,
@@ -2056,6 +2122,22 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 padding: EdgeInsets.zero,
                 iconSize: 20,
                 icon: const Icon(Icons.skip_next_rounded),
+              ),
+            ],
+            if (showFocusJump) ...<Widget>[
+              const SizedBox(width: 4),
+              IconButton(
+                key: const ValueKey<String>('quran-jump-next-focus'),
+                onPressed: () => _jumpToNextFocus(nextFocus),
+                tooltip: 'Lompat ke ayat ${nextFocus.index + 1}: ayat fokus',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                iconSize: 20,
+                icon: const Icon(Icons.bookmark_added_outlined),
               ),
             ],
             if (nextNote != null) ...<Widget>[

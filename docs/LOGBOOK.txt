@@ -7915,3 +7915,119 @@ Lompat Ayat Bercatatan Berikutnya + Rekap Per Akar Kata — 2026-11-25
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+Retry Akar Terlemah + Fokus Global Quran — 2026-11-25
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Hasil kuis Vocabulary sudah memiliki rekap benar/total per akar.
+          Putaran ini menambahkan aksi “Latih ulang akar X” dari akar terlemah
+          pada rekap tersebut. Aksi hanya muncul bila ada akar yang masih
+          memiliki jawaban salah.
+        - Akar terlemah dipilih dari VocabularyQuizRootSummary.weakest:
+          jumlah salah terbanyak, lalu rasio benar terendah, lalu nama akar.
+          VocabularyRootQuizFocus.fromRoot menormalkan akar dan mengambil
+          seluruh anggota rumpun dari korpus 200 kata, lintas kategori.
+        - Kuis retry memakai mode sesi yang sedang aktif, seed stabil dari
+          akar + mode, maksimal 8 soal, dan pengecoh dari korpus penuh. Setiap
+          jawaban disimpan ke study_sessions dengan kind 'vocabulary' melalui
+          jalur yang sudah dipakai kuis Vocabulary lain.
+        - Pada setup Deck Quran, kartu “Fokus global” menampilkan jumlah ayat
+          bertanda penting dari summary.focused yang sudah dimuat. Tidak ada
+          query baru dan tidak ada perubahan skema DB.
+        - Sesi Quran mendapat tombol lompat khusus ke ayat fokus berikutnya
+          (quran-jump-next-focus). Tombol ini membantu ketika ayat prioritas
+          terdekat hanya berstatus perlu diulang, sehingga lompat prioritas
+          tidak membawa pembelajar ke ayat fokus.
+        - Lompat fokus hanya bergerak maju, menghentikan audio Qari, mereset
+          intipan Arab/terjemahan/recall, menyinkronkan editor catatan, dan
+          menggulir sesi ke atas. Ayat yang dilewati tidak dievaluasi.
+        - Tombol fokus tidak ditampilkan bila targetnya sama persis dengan
+          target lompat prioritas, agar tidak ada dua kontrol untuk tujuan yang
+          sama. Aksi murojaah fokus lintas surah yang sudah ada tidak diubah.
+
+2. BATAS YANG DIJAGA
+------------------------------------------------------------------------------
+        - TD-QF-005 tetap OPEN — GATE RELEASE dan ditunda ke tahap paling
+          akhir; tidak ada klaim uji perangkat fisik, memori, FPS, atau playback
+          audio native.
+        - Mode Tes Tajwid, kuis identifikasi hukum Tajwid, handoff
+          Quran<->Tajwid, filter/navigasi Tajwid, dan penghentian audio saat
+          TickerMode nonaktif tidak diubah.
+        - Tidak ada test lama yang dihapus, di-skip, atau assertion-nya
+          dikurangi. Suite naik dari 642 menjadi 649; seluruh 642 test lama
+          tetap dipertahankan.
+        - Tidak ada query baru untuk menghitung fokus global. Ringkasan Quran
+          tetap memakai summary() yang sudah dipanggil saat setup dibuka.
+        - Tidak ada perubahan schema, migrasi, atau penulisan data baru pada
+          fitur fokus global.
+
+3. TEST BARU (+7, TOTAL 649)
+------------------------------------------------------------------------------
+        - vocabulary_root_quiz_test.dart (+1 unit): VocabularyRootQuizFocus
+          .fromRoot menormalkan akar lemah, mengambil minimal dua anggota
+          rumpun, mempertahankan seed akar+mode, membatasi sesi maksimal 8
+          soal, dan menolak akar kosong.
+        - quran_priority_navigation_test.dart (+2 unit): nextQuranFocusJump
+          melewati ayat review-only yang lebih dekat, hanya mencari maju, dan
+          mengembalikan null saat tidak ada fokus berikutnya.
+        - vocabulary_root_recap_test.dart (+1 widget): seluruh soal dijawab
+          salah secara sengaja, tombol retry akar terlemah muncul, kuis baru
+          memakai mode akar, maksimal 8 soal, dan target tetap berasal dari akar
+          yang sama setelah normalisasi.
+        - quran_memorization_test.dart (+1 widget): kartu jumlah fokus global
+          terlihat, tombol murojaah fokus tetap ada, dan lompat fokus melewati
+          ayat perlu diulang yang lebih dekat.
+        - vocabulary_weak_root_retry_e2e_test.dart (+1 E2E): kuis nyata dari
+          Study menghasilkan akar lemah, retry fokus berjalan, dan 9 jawaban
+          tersimpan sebagai study_sessions vocabulary.
+        - quran_global_focus_jump_e2e_test.dart (+1 E2E): setup menampilkan
+          jumlah fokus global dari DB nyata dan sesi melompat dari ayat 1 ke
+          ayat fokus 3 tanpa menilai ayat 2.
+        - Pemilihan jawaban salah pada widget/E2E memakai properti isTarget
+          dari widget opsi yang sedang tampil, bukan menebak ID dari teks Arab
+          yang duplikat. Ini membuat test deterministik tanpa melonggarkan
+          assertion.
+        - Dua helper lama pada vocabulary_quiz_test.dart juga diperbaiki dengan
+          membaca item target dari opsi ber-isTarget. Sebelumnya firstWhere
+          berdasarkan teks Arab dapat memilih id kembar yang salah sehingga
+          test benar/salah menjadi flaky; assertion tetap sama dan jumlah test
+          tidak berubah.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (374,5 dtk).
+        - flutter test --no-pub --concurrency=4: 649/649 pass, exit 0 (5m54s).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          250 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - git diff --check: bersih.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          15.466 baris kode, 15.902 baris snapshot, 536.098 byte;
+          26/26 blok terverifikasi verbatim.
+        - Status TD: TD-QF-041 CLOSED untuk retry akar terlemah + fokus global;
+          TD-QF-040 CLOSED; TD-QF-039 CLOSED; TD-QF-038 CLOSED; TD-QF-037
+          CLOSED; TD-QF-036 CLOSED; TD-QF-035 CLOSED; TD-QF-034 CLOSED;
+          TD-QF-029 PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025
+          PARTIAL (0 audio berlisensi); TD-QF-005 tetap OPEN dan ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Tombol retry hanya tersedia pada sesi yang sudah selesai dan memiliki
+          akar salah. Sesi tanpa akar atau sesi sempurna tidak menampilkan
+          tombol tersebut.
+        - Rumpun akar dapat berisi kurang dari 8 kata, sehingga sesi lebih
+          pendek. Jumlah soal tidak pernah melebihi 8.
+        - Pergantian mode sebelum memulai kuis mengubah seed retry. Urutan
+          tetap deterministik untuk pasangan akar+mode yang sama.
+        - Tombol lompat fokus dapat tidak muncul ketika target fokus sama
+          dengan target prioritas; lompat prioritas sudah menuju ayat tersebut.
+        - Ayat fokus yang terlewati tetap tidak mendapat skor. Status hafalan
+          dan catatan yang sudah tersimpan tidak diubah oleh aksi lompat.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

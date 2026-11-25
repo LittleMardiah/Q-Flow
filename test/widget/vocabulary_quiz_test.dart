@@ -59,12 +59,18 @@ void main() {
   }
 
   VocabularyItem currentTarget(WidgetTester tester) {
-    final Text prompt = tester.widget<Text>(
-      find.byKey(const ValueKey<String>('quiz-prompt')),
+    // Dua pasangan korpus memiliki teks Arab sama dengan id/arti berbeda.
+    // Baca item dari opsi yang ditandai benar agar target tidak ambigu.
+    final dynamic correct = tester.widget(
+      find
+          .byWidgetPredicate(
+            (Widget widget) =>
+                widget.runtimeType.toString() == '_QuizOptionButton' &&
+                (widget as dynamic).isTarget == true,
+          )
+          .first,
     );
-    return QFlowCorpus.vocabulary.firstWhere(
-      (VocabularyItem item) => item.arabic == prompt.data,
-    );
+    return correct.item as VocabularyItem;
   }
 
   Future<void> answerCorrect(WidgetTester tester) async {
@@ -254,12 +260,7 @@ void main() {
       find.text('Tentukan akar kata (3–4 huruf) dari kata berikut'),
       findsOneWidget,
     );
-    final Text prompt = tester.widget<Text>(
-      find.byKey(const ValueKey<String>('quiz-prompt')),
-    );
-    final VocabularyItem target = QFlowCorpus.vocabulary.firstWhere(
-      (VocabularyItem item) => item.arabic == prompt.data,
-    );
+    final VocabularyItem target = currentTarget(tester);
     final Finder options = find.byWidgetPredicate(
       (Widget widget) =>
           widget is OutlinedButton &&

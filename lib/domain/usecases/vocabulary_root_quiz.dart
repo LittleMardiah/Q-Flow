@@ -42,8 +42,23 @@ class VocabularyRootQuizFocus {
     if (normalized.isEmpty) {
       return null;
     }
+    return fromRoot(root: normalized, pool: items, mode: mode);
+  }
+
+  /// Membangun fokus dari akar yang sudah diketahui, misalnya akar terlemah
+  /// pada rekap hasil kuis. Normalisasi tetap dilakukan agar bentuk berspasi
+  /// dan rapat menghasilkan rumpun yang sama.
+  static VocabularyRootQuizFocus? fromRoot({
+    required String root,
+    required Iterable<VocabularyItem> pool,
+    required VocabularyQuizMode mode,
+  }) {
+    final String normalized = VocabularyItem.normalizeRoot(root);
+    if (normalized.isEmpty) {
+      return null;
+    }
     final Map<String, VocabularyItem> unique = <String, VocabularyItem>{};
-    for (final VocabularyItem item in items) {
+    for (final VocabularyItem item in pool) {
       if (!item.hasRoot ||
           VocabularyItem.normalizeRoot(item.root) != normalized) {
         continue;

@@ -50,3 +50,22 @@ QuranPriorityJump? nextQuranPriorityJump({
   }
   return null;
 }
+
+/// Mencari ayat bertanda fokus berikutnya tanpa memperhatikan status perlu
+/// diulang. Aksi ini melengkapi lompatan prioritas ketika ayat prioritas
+/// terdekat bukan ayat fokus.
+QuranPriorityJump? nextQuranFocusJump({
+  required int currentIndex,
+  required List<QuranVerse> verses,
+  required Set<String> focusedIds,
+}) {
+  if (currentIndex < -1 || currentIndex >= verses.length) {
+    return null;
+  }
+  for (int index = currentIndex + 1; index < verses.length; index++) {
+    if (focusedIds.contains(verses[index].id)) {
+      return QuranPriorityJump(index: index, needsReview: false, focused: true);
+    }
+  }
+  return null;
+}

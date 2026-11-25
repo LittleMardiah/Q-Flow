@@ -60,6 +60,15 @@ void main() {
         .first;
   }
 
+  Finder wrongOption() {
+    return find.byWidgetPredicate((Widget widget) {
+      if (widget.runtimeType.toString() != '_QuizOptionButton') {
+        return false;
+      }
+      return (widget as dynamic).isTarget == false;
+    }).first;
+  }
+
   testWidgets('results show correct/total per normalized root family', (
     WidgetTester tester,
   ) async {
@@ -113,5 +122,71 @@ void main() {
         reason: 'rekap ${entry.key} harus memakai benar/total sesi nyata',
       );
     }
+  });
+
+  testWidgets('weakest root starts a focused retry with the active mode', (
+    WidgetTester tester,
+  ) async {
+    await pumpFlow(tester);
+    await revealAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('quiz-mode-root')),
+    );
+    await revealAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('quiz-start')),
+    );
+
+    // Sengaja salah pada seluruh soal agar setiap akar pada sesi menjadi
+    // kandidat lemah tanpa bergantung pada undian teks Arab duplikat.
+    for (int i = 1; i <= 8; i++) {
+      await revealAndTap(tester, wrongOption());
+      expect(find.textContaining('Belum tepat — akar: '), findsOneWidget);
+      await revealAndTap(
+        tester,
+        find.byKey(const ValueKey<String>('quiz-next')),
+      );
+    }
+
+    expect(find.text('Hasil latihan'), findsOneWidget);
+    final Finder retry = find.byKey(
+      const ValueKey<String>('vocab-retry-weak-root'),
+    );
+    await tester.scrollUntilVisible(
+      retry,
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(retry, findsOneWidget);
+    final String label = tester
+        .widget<Text>(
+          find.descendant(
+            of: retry,
+            matching: find.textContaining('Latih ulang akar '),
+          ),
+        )
+        .data!;
+    const String prefix = 'Latih ulang akar ';
+    final String root = label.substring(prefix.length);
+    expect(root, isNotEmpty);
+
+    await revealAndTap(tester, retry);
+    final Text progress = tester.widget<Text>(find.textContaining('Soal 1 / '));
+    final int total = int.parse(
+      RegExp(r'Soal 1 / (\d+)').firstMatch(progress.data!)!.group(1)!,
+    );
+    expect(total, greaterThan(0));
+    expect(total, lessThanOrEqualTo(8));
+
+    await revealAndTap(tester, wrongOption());
+    final String feedback = tester
+        .widget<Text>(find.textContaining('Belum tepat — akar: '))
+        .data!;
+    const String feedbackPrefix = 'Belum tepat — akar: ';
+    expect(
+      VocabularyItem.normalizeRoot(feedback.substring(feedbackPrefix.length)),
+      root,
+      reason: 'kuis ulang harus fokus pada akar terlemah yang sama',
+    );
   });
 }
