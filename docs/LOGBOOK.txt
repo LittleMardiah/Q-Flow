@@ -8236,3 +8236,107 @@ Murojaah Ayat Terhafal + Detail Rekap Akar — 2026-11-25
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+MUROJAAH TERHAFAL LINTAS SURAH + DETAIL KATEGORI VOCABULARY — 2026-11-26
+==============================================================================
+
+TASK 44.1: Murojaah seluruh ayat berstatus Terhafal lintas korpus
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - QuranMemorizationStore.memorizedVerseIds() membaca seluruh verse_id
+          berstatus memorized dari tabel quran_memorization, terurut id, tanpa
+          migrasi atau perubahan skema. Store null mengembalikan daftar kosong.
+        - Helper domain baru QuranGlobalMemorizedReview.from mempertahankan
+          hanya id yang diminta, mendeduplikasi ayat korpus, menghitung id yang
+          hilang sebagai missing, dan mengurutkan kanonik surah -> nama surah ->
+          ayat. Hasil null bila tidak ada ayat yang dapat dimuat.
+        - Deck Quran mendapat tombol quran-start-global-memorized
+          "Murojaah N ayat terhafal lintas surah" yang hanya tampil saat
+          summary.memorized > 0. Aksi _startGlobalMemorized memuat id dari
+          store, memetakan lewat lookup massal korpus, memuat status/fokus/
+          catatan yang sudah tersedia, lalu menghentikan audio Qari.
+        - Sesi mereset indeks, intipan Arab/terjemahan, recall, skor, flag
+          penilaian, dan status selesai, menyinkronkan editor catatan dan posisi
+          gulir, serta tidak menilai ayat atau menulis study_sessions.
+        - Bila store kosong, korpus tidak memuat satu pun id, atau sebagian id
+          hilang, UI menampilkan pesan aman; id yang hilang dilewati tanpa
+          menggagalkan sesi.
+
+TASK 44.2: Detail akurasi dan jumlah salah per kategori Vocabulary
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - VocabularyCategoryResult mendapat accuracyLabel
+          "P% akurasi" (dibulatkan) dan detailLabel
+          "N soal · M salah · P% akurasi"; VocabularyQuizCategorySummary
+          mendapat totalWrong dari kategori yang sama.
+        - Kartu rekap per kategori menampilkan chip lama
+          "kategori · benar/total" ditambah detail
+          vocab-recap-detail-<kategori>, serta header
+          vocab-recap-total "X kategori · Y soal · Z salah".
+        - Perhitungan memakai VocabularyQuizAnswer sesi yang sudah ada; tidak
+          ada query baru, perubahan skema, atau perubahan format study_sessions
+          kind 'vocabulary'. Alur ulangi kategori terlemah dipertahankan.
+
+TASK 44.3: Test unit, widget, dan E2E
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - quran_global_memorized_review_test.dart (+2 unit): sort kanonik,
+          deduplikasi, hitungan missing, dan hasil null saat tidak ada ayat.
+        - quran_memorization_store_test.dart (+1 unit): memorizedVerseIds hanya
+          status terhafal, urut id stabil, dan store null aman.
+        - vocabulary_quiz_category_summary_test.dart (+1 unit): label akurasi,
+          detail kategori, dan total salah.
+        - quran_global_memorized_test.dart (+1 widget): sesi lintas surah,
+          id hilang dilewati, audio berhenti, dan state sesi sebelumnya reset.
+        - vocabulary_quiz_category_recap_test.dart (+1 widget): detail akurasi
+          dan salah per kategori pada kuis sempurna.
+        - quran_global_memorized_e2e_test.dart (+1 E2E): DB nyata memuat ayat
+          terhafal lintas surah dan progres tersimpan.
+        - vocabulary_quiz_category_recap_e2e_test.dart diperkuat dengan
+          assertion detail kategori + total salah pada sesi nyata, tanpa
+          menambah jumlah test.
+        - Empat harness lama diperkuat karena kartu rekap bertambah tinggi:
+          vocabulary_quiz_test, vocabulary_quiz_flow_e2e_test,
+          vocabulary_missed_retry_e2e_test, dan
+          vocabulary_quiz_category_recap_test memakai scrollUntilVisible
+          bertahap ke judul/kartu/tombol. Assertion tidak dihapus atau
+          dilemahkan.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (192,7 dtk).
+        - flutter test --no-pub --concurrency=4: 669/669 pass, exit 0
+          (6m49s).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          258 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          15.756 baris kode, 16.245 baris snapshot, 549.313 byte;
+          26/26 blok terverifikasi verbatim.
+        - Status TD: TD-QF-044 CLOSED untuk murojaah Terhafal lintas surah +
+          detail kategori Vocabulary; TD-QF-043 CLOSED; TD-QF-042 CLOSED;
+          TD-QF-041 CLOSED; TD-QF-040 CLOSED; TD-QF-039 s/d 034 CLOSED;
+          TD-QF-029 PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih);
+          TD-QF-025 PARTIAL (0 audio berlisensi); TD-QF-005 tetap OPEN dan
+          ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Tombol global memakai snapshot summary untuk visibilitas, lalu
+          membaca ulang id saat aksi dimulai; jumlah pada label dapat berbeda
+          bila status berubah di luar setup tanpa memuat ulang ringkasan.
+        - Sesi global hanya memuat ayat yang masih ada di korpus; id lama
+          dilewati dan dilaporkan, bukan membuat ayat placeholder.
+        - Urutan sesi selalu kanonik surah/nama/ayah, bukan urutan acak atau
+          urutan terakhir dinilai. Sesi tanpa ayat tidak mengubah state sesi.
+        - Detail kategori memakai jawaban sesi berjalan; akurasi dibulatkan ke
+          bilangan bulat dan kategori tanpa jawaban tidak muncul.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

@@ -851,6 +851,17 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${recap.categories.length} kategori · '
+                    '${recap.totalAnswers} soal · ${recap.totalWrong} salah',
+                    key: const ValueKey<String>('vocab-recap-total'),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 7,
@@ -858,16 +869,44 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                     children: <Widget>[
                       for (final VocabularyCategoryResult row
                           in recap.categories)
-                        Chip(
-                          key: ValueKey<String>('vocab-recap-${row.category}'),
-                          visualDensity: VisualDensity.compact,
-                          backgroundColor: row.isWeak
-                              ? scheme.errorContainer.withValues(alpha: 0.45)
-                              : scheme.primaryContainer.withValues(alpha: 0.4),
-                          label: Text(
-                            '${row.category} · ${row.countLabel}',
-                            style: const TextStyle(fontSize: 11.5),
-                          ),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Chip(
+                              key: ValueKey<String>(
+                                'vocab-recap-${row.category}',
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              backgroundColor: row.isWeak
+                                  ? scheme.errorContainer.withValues(
+                                      alpha: 0.45,
+                                    )
+                                  : scheme.primaryContainer.withValues(
+                                      alpha: 0.4,
+                                    ),
+                              label: Text(
+                                '${row.category} · ${row.countLabel}',
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 4, top: 2),
+                              child: Text(
+                                row.detailLabel,
+                                key: ValueKey<String>(
+                                  'vocab-recap-detail-${row.category}',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: row.isWeak
+                                      ? scheme.error
+                                      : scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                     ],
                   ),

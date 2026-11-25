@@ -153,6 +153,21 @@ void main() {
     );
   });
 
+  test('memorized ids are global and exclude review marks', () async {
+    await store.setStatus('2:255', QuranMemoryStatus.memorized);
+    await store.setStatus('1:1', QuranMemoryStatus.memorized);
+    await store.setStatus('1:2', QuranMemoryStatus.needsReview);
+
+    expect(await store.memorizedVerseIds(), <String>[
+      '1:1',
+      '2:255',
+    ], reason: 'hanya status terhafal, terurut id stabil');
+    expect(
+      await const QuranMemorizationStore(null).memorizedVerseIds(),
+      isEmpty,
+    );
+  });
+
   test(
     'notes table is additive and unavailable store is a safe no-op',
     () async {
@@ -172,6 +187,7 @@ void main() {
       expect(await offline.notesFor(<String>['1:1']), isEmpty);
       expect(await offline.focusVerseIds(<String>['1:1']), isEmpty);
       expect(await offline.allFocusVerseIds(), isEmpty);
+      expect(await offline.memorizedVerseIds(), isEmpty);
       expect(await offline.countNeedingReview(<String>['1:1']), 0);
       expect(await offline.latestMark(), isNull);
       expect((await offline.summary()).isEmpty, isTrue);

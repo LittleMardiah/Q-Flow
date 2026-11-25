@@ -120,6 +120,11 @@ void main() {
 
     expect(find.text('8 dari 8 benar'), findsOneWidget);
     expect(find.textContaining('0 kata perlu diulang'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey<String>('quiz-restart')),
+      80,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.byKey(const ValueKey<String>('quiz-restart')), findsOneWidget);
     expect(progressCalls(), 1);
 
@@ -160,7 +165,17 @@ void main() {
 
     expect(find.text('7 dari 8 benar'), findsOneWidget);
     expect(find.textContaining('1 kata perlu diulang'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Kata yang salah (1)'),
+      80,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Kata yang salah (1)'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(ValueKey<String>('vocab-missed-${missed.id}')),
+      80,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(
       find.byKey(ValueKey<String>('vocab-missed-${missed.id}')),
       findsOneWidget,
@@ -284,7 +299,17 @@ void main() {
       await next(tester);
     }
 
+    await tester.scrollUntilVisible(
+      find.text('Kata yang salah (1)'),
+      80,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Kata yang salah (1)'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(ValueKey<String>('vocab-missed-${missed.id}')),
+      80,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(
       find.byKey(ValueKey<String>('vocab-missed-${missed.id}')),
       findsOneWidget,

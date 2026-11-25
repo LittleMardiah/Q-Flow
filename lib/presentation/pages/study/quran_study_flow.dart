@@ -10,6 +10,7 @@ import '../../../data/repositories/quran_memorization_store.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
+import '../../../domain/usecases/quran_global_memorized_review.dart';
 import '../../../domain/usecases/quran_global_note_review.dart';
 import '../../../domain/usecases/quran_note_navigation.dart';
 import '../../../domain/usecases/quran_note_review.dart';
@@ -1176,6 +1177,103 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     }
   }
 
+  /// Murojaah seluruh ayat berstatus terhafal lintas surah/korpus.
+  ///
+  /// Id dimuat dari penyimpanan lokal, lalu dipetakan ke korpus. Id lama yang
+  /// tidak ditemukan dilewati dengan aman dan dilaporkan tanpa menggagalkan
+  /// sesi. Audio, intipan, recall, skor, dan status selesai selalu direset.
+  Future<void> _startGlobalMemorized() async {
+    if (_starting) {
+      return;
+    }
+    setState(() => _starting = true);
+    try {
+      final List<String> ids = await _memorization.memorizedVerseIds();
+      if (ids.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Belum ada ayat terhafal pada perangkat ini.'),
+            ),
+          );
+        }
+        return;
+      }
+      final List<QuranVerse> loaded = await _corpus.versesByIds(ids);
+      if (!mounted) {
+        return;
+      }
+      final QuranGlobalMemorizedReview? focus = QuranGlobalMemorizedReview.from(
+        verseIds: ids,
+        loadedVerses: loaded,
+      );
+      if (focus == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Ayat terhafal tidak ditemukan di korpus.'),
+          ),
+        );
+        return;
+      }
+      final Iterable<String> sessionIds = focus.verses.map(
+        (QuranVerse verse) => verse.id,
+      );
+      final Map<String, QuranMemoryStatus> marks = await _memorization
+          .statusesFor(sessionIds);
+      final Set<String> focused = await _memorization.focusVerseIds(sessionIds);
+      Map<String, String> notes = <String, String>{};
+      try {
+        notes = await _memorization.notesFor(sessionIds);
+      } catch (_) {
+        // Catatan bersifat pelengkap; murojaah tetap berjalan.
+      }
+      await _qariAudio.stop();
+      if (!mounted) {
+        return;
+      }
+      _deckName.text =
+          'Murojaah ${focus.verses.length} ayat terhafal lintas surah';
+      setState(() {
+        _verses = focus.verses;
+        _marks = marks;
+        _notes = notes;
+        _sessionFocusIds = focused;
+        _reviewOnly = false;
+        _focusOnly = false;
+        _index = 0;
+        _peekArabic = false;
+        _translationPeek = false;
+        _resetRecallState();
+        _scores.clear();
+        _finished = false;
+        _scoring = false;
+        _started = true;
+      });
+      _syncNoteController(focus.verses.first);
+      _resetSessionScroll();
+      if (focus.missing > 0 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${focus.missing} ayat terhafal tidak ditemukan di korpus dan '
+              'dilewati.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memuat murojaah terhafal: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _starting = false);
+      }
+    }
+  }
+
   static int _compareVerses(QuranVerse a, QuranVerse b) {
     final int bySurah = (a.surahNumber ?? 9999).compareTo(
       b.surahNumber ?? 9999,
@@ -1840,6 +1938,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 icon: const Icon(Icons.public, size: 18),
                 label: Text(
                   'Murojaah ${summary.needsReview} ayat lintas surah',
+                ),
+              ),
+            ],
+            if (summary.memorized > 0) ...<Widget>[
+              const SizedBox(height: 8),
+              FilledButton.tonalIcon(
+                key: const ValueKey<String>('quran-start-global-memorized'),
+                onPressed: _starting ? null : _startGlobalMemorized,
+                icon: const Icon(Icons.verified_outlined, size: 18),
+                label: Text(
+                  'Murojaah ${summary.memorized} ayat terhafal lintas surah',
                 ),
               ),
             ],

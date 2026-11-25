@@ -122,6 +122,24 @@ void main() {
       find.byKey(ValueKey<String>('vocab-recap-${missed.category}')),
       findsOneWidget,
     );
+    expect(
+      find.byKey(const ValueKey<String>('vocab-recap-total')),
+      findsOneWidget,
+    );
+    for (final String category in categories) {
+      final Text detail = tester.widget<Text>(
+        find.byKey(ValueKey<String>('vocab-recap-detail-$category')),
+      );
+      expect(
+        detail.data,
+        matches(RegExp(r'^\d+ soal · \d+ salah · \d+% akurasi$')),
+        reason: 'detail akurasi kategori $category harus tampil',
+      );
+    }
+    final Text missedDetail = tester.widget<Text>(
+      find.byKey(ValueKey<String>('vocab-recap-detail-${missed.category}')),
+    );
+    expect(missedDetail.data, contains('1 salah'));
 
     await realAsync(tester, db.close);
   });

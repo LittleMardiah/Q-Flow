@@ -107,6 +107,11 @@ void main() {
     expect(find.text('7 dari 8 benar'), findsOneWidget);
     expect(find.textContaining('1 kata perlu diulang'), findsOneWidget);
     expect(find.text('Kata yang salah (1)'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(ValueKey<String>('vocab-missed-${missed.id}')),
+      80,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(
       find.byKey(ValueKey<String>('vocab-missed-${missed.id}')),
       findsOneWidget,
@@ -135,10 +140,15 @@ void main() {
       hasLength(1),
     );
 
-    await revealAndTap(
-      tester,
-      find.byKey(const ValueKey<String>('quiz-retry-missed')),
+    final Finder retry = find.byKey(
+      const ValueKey<String>('quiz-retry-missed'),
     );
+    await tester.scrollUntilVisible(
+      retry,
+      60,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await revealAndTap(tester, retry);
     await wait(tester, 300);
     expect(find.textContaining('Soal 1 / 1'), findsOneWidget);
     expect(promptItem(tester).id, missed.id);

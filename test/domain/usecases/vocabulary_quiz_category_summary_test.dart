@@ -57,6 +57,22 @@ void main() {
       expect(summary.modeLabel, 'Arab → arti');
     });
 
+    test('exposes accuracy and wrong count detail per category', () {
+      final VocabularyQuizCategorySummary summary =
+          VocabularyQuizCategorySummary.fromAnswers(<VocabularyQuizAnswer>[
+            answer(item('1', 'Ibadah'), 'Ibadah', correct: true),
+            answer(item('2', 'Ibadah'), 'Ibadah', correct: false),
+            answer(item('3', 'Keluarga'), 'Keluarga', correct: false),
+          ], mode: VocabularyQuizMode.wordToMeaning);
+
+      final VocabularyCategoryResult ibadah = summary.categories.first;
+      expect(ibadah.countLabel, '1/2 benar');
+      expect(ibadah.wrong, 1);
+      expect(ibadah.accuracyLabel, '50% akurasi');
+      expect(ibadah.detailLabel, '2 soal · 1 salah · 50% akurasi');
+      expect(summary.totalWrong, 2);
+    });
+
     test('weakest categories are ordered by wrong count then ratio', () {
       final VocabularyQuizCategorySummary summary =
           VocabularyQuizCategorySummary.fromAnswers(<VocabularyQuizAnswer>[

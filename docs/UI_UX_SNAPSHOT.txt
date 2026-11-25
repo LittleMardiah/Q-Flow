@@ -3,7 +3,7 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-25, murojaah ayat Terhafal + detail rekap akar:
+Snapshot : 2026-11-26, murojaah Terhafal lintas surah + detail kategori:
            korpus 114 surah / 6.236 ayat / 30 juz,
            anotasi 6.219 ayat / 114 surah / 12 hukum (17 ayat bersih),
            200 kosakata pada 10 topik dengan akar kata, Mode Hafalan + catatan
@@ -61,10 +61,10 @@ DAFTAR ISI (path + jumlah baris)
 9. lib/presentation/pages/splash_screen.dart                168 baris
 10. lib/presentation/pages/stats_screen.dart                 1264 baris
 11. lib/presentation/pages/study/general_search_flow.dart    682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart       2956 baris
+12. lib/presentation/pages/study/quran_study_flow.dart       3065 baris
 13. lib/presentation/pages/study/study_screen.dart           734 baris
 14. lib/presentation/pages/study/tajwid_study_flow.dart      1534 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart  1684 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart  1723 baris
 16. lib/presentation/pages/tutorial_screen.dart              255 baris
 17. lib/presentation/pages/welcome_screen.dart               166 baris
 18. lib/presentation/theme/qflow_theme.dart                  257 baris
@@ -76,7 +76,8 @@ DAFTAR ISI (path + jumlah baris)
 24. lib/presentation/widgets/settings_tile.dart              41 baris
 25. lib/presentation/widgets/study_flow_header.dart          54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart 109 baris
-TOTAL: 26 file, 15608 baris kode; 16060 baris snapshot, 542963 byte.
+TOTAL: 26 file, 15756 baris kode; 16245 baris snapshot, 549313 byte.
+
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -112,6 +113,8 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    ├─ ringkasan progres: hafal/perlu diulang/catatan/fokus + titik lanjut
   │     │    ├─ “Murojaah N ayat lintas surah” memutar semua ayat perlu diulang
   │     │    │  dari seluruh korpus, diurutkan kanonik surah/ayah
+  │     │    ├─ “Murojaah N ayat terhafal lintas surah” memuat seluruh ayat
+  │     │    │  memorized korpus, unik + urut kanonik, id hilang dilewati
   │     │    ├─ “Murojaah N ayat penting” memutar fokus surah aktif; kartu
   │     │    │  “Fokus global” + tombol memuat semua fokus lintas surah
   │     │    │  secara kanonik tanpa query tambahan
@@ -168,10 +171,10 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    ├─ ringkasan “Kata yang salah”: Arab + arti + kategori + akar
   │     │    │  (bila ada), lalu “Ulangi N kata ini” deterministik tanpa
   │     │    │  mengulang seluruh sesi dan tetap menyimpan study_sessions
-  │     │    ├─ hasil kuis: rekap per kategori + rekap benar/total per akar
-  │     │    │  kata untuk entri berakar, detail “N soal · M salah · P% akurasi”,
-  │     │    │  header total salah, hint urutan, chip lemah + hint penguatan,
-  │     │    │  dan aksi “Latih ulang akar X” untuk akar terlemah
+  │     │    ├─ hasil kuis: rekap per kategori dengan detail “N soal · M salah ·
+  │     │    │  P% akurasi” + total salah; rekap benar/total per akar kata untuk
+  │     │    │  entri berakar, header total salah, hint urutan, chip lemah +
+  │     │    │  hint penguatan, dan aksi “Latih ulang akar X” untuk akar terlemah
   │     │    ├─ filter satu kategori aktif menampilkan “Kuis cepat kategori X”:
   │     │    │  seluruh kata kategori itu, maksimal 8 soal, seed kategori+mode,
   │     │    │  pengecoh korpus penuh, hasil masuk study_sessions vocabulary
@@ -375,6 +378,15 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   bila tersedia. restartMissed mengurutkan id unik kata salah dan memakai seed
   stabil dari id+mode bila sesi awal tidak ber-seed, sehingga retry deterministik
   dan jawabannya tetap tersimpan sebagai study_sessions vocabulary.
+- Audit 2026-11-26: tombol “Murojaah N ayat terhafal lintas surah” memakai
+  memorizedVerseIds() untuk seluruh korpus, memetakan id lewat lookup massal,
+  mendeduplikasi ayat, mengurutkan surah/nama/ayah, dan melewati id yang tidak
+  ditemukan dengan pesan aman. Aksi menghentikan audio Qari serta mereset
+  intipan Arab/terjemahan/recall/skor/status selesai sebelum sesi dimulai.
+- Audit 2026-11-26: setiap chip rekap kategori Vocabulary kini disertai detail
+  “N soal · M salah · P% akurasi”, header total salah, dan tetap mempertahankan
+  chip benar/total serta alur latih ulang kategori terlemah. Data dihitung dari
+  jawaban sesi yang sama tanpa query baru atau perubahan study_sessions.
 - Audit 2026-11-23: Home memakai getStats(recentLimit: 3, includeWeakItems:
   false), hub Study memakai recentLimit: 1, dan Stats tetap 500. Sheet
   “Riwayat Belajar” baru menjalankan getSessionHistory saat dibuka, berganti
@@ -482,6 +494,7 @@ class _QFlowAppState extends State<QFlowApp> {
   }
 }
 ===== END FILE: lib/main.dart =====
+
 ===== FILE: lib/presentation/navigation/qflow_route.dart (44 baris) =====
 import 'package:flutter/material.dart';
 
@@ -528,6 +541,7 @@ class QFlowPageRoute<T> extends PageRouteBuilder<T> {
        );
 }
 ===== END FILE: lib/presentation/navigation/qflow_route.dart =====
+
 ===== FILE: lib/presentation/pages/backup_restore_screen.dart (328 baris) =====
 import 'dart:convert';
 import 'dart:io';
@@ -858,6 +872,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   }
 }
 ===== END FILE: lib/presentation/pages/backup_restore_screen.dart =====
+
 ===== FILE: lib/presentation/pages/home_screen.dart (1148 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -2008,6 +2023,7 @@ class _CategoryTag extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/home_screen.dart =====
+
 ===== FILE: lib/presentation/pages/import_export_screen.dart (502 baris) =====
 import 'dart:io';
 
@@ -2512,6 +2528,7 @@ class _DeckOption {
   });
 }
 ===== END FILE: lib/presentation/pages/import_export_screen.dart =====
+
 ===== FILE: lib/presentation/pages/language_selection_screen.dart (114 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -2628,6 +2645,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
   }
 }
 ===== END FILE: lib/presentation/pages/language_selection_screen.dart =====
+
 ===== FILE: lib/presentation/pages/review_screen.dart (900 baris) =====
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
@@ -3530,6 +3548,7 @@ class _FrozenReviewBanner extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/review_screen.dart =====
+
 ===== FILE: lib/presentation/pages/settings_screen.dart (1056 baris) =====
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -4588,6 +4607,7 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/settings_screen.dart =====
+
 ===== FILE: lib/presentation/pages/splash_screen.dart (168 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -4758,6 +4778,7 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 }
 ===== END FILE: lib/presentation/pages/splash_screen.dart =====
+
 ===== FILE: lib/presentation/pages/stats_screen.dart (1264 baris) =====
 import 'dart:math' as math;
 
@@ -6024,6 +6045,7 @@ class _StreakMetricCard extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/stats_screen.dart =====
+
 ===== FILE: lib/presentation/pages/study/general_search_flow.dart (682 baris) =====
 import 'dart:async';
 
@@ -6708,7 +6730,8 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
   }
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (2956 baris) =====
+
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3065 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6721,6 +6744,7 @@ import '../../../data/repositories/quran_memorization_store.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
+import '../../../domain/usecases/quran_global_memorized_review.dart';
 import '../../../domain/usecases/quran_global_note_review.dart';
 import '../../../domain/usecases/quran_note_navigation.dart';
 import '../../../domain/usecases/quran_note_review.dart';
@@ -7887,6 +7911,103 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     }
   }
 
+  /// Murojaah seluruh ayat berstatus terhafal lintas surah/korpus.
+  ///
+  /// Id dimuat dari penyimpanan lokal, lalu dipetakan ke korpus. Id lama yang
+  /// tidak ditemukan dilewati dengan aman dan dilaporkan tanpa menggagalkan
+  /// sesi. Audio, intipan, recall, skor, dan status selesai selalu direset.
+  Future<void> _startGlobalMemorized() async {
+    if (_starting) {
+      return;
+    }
+    setState(() => _starting = true);
+    try {
+      final List<String> ids = await _memorization.memorizedVerseIds();
+      if (ids.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Belum ada ayat terhafal pada perangkat ini.'),
+            ),
+          );
+        }
+        return;
+      }
+      final List<QuranVerse> loaded = await _corpus.versesByIds(ids);
+      if (!mounted) {
+        return;
+      }
+      final QuranGlobalMemorizedReview? focus = QuranGlobalMemorizedReview.from(
+        verseIds: ids,
+        loadedVerses: loaded,
+      );
+      if (focus == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Ayat terhafal tidak ditemukan di korpus.'),
+          ),
+        );
+        return;
+      }
+      final Iterable<String> sessionIds = focus.verses.map(
+        (QuranVerse verse) => verse.id,
+      );
+      final Map<String, QuranMemoryStatus> marks = await _memorization
+          .statusesFor(sessionIds);
+      final Set<String> focused = await _memorization.focusVerseIds(sessionIds);
+      Map<String, String> notes = <String, String>{};
+      try {
+        notes = await _memorization.notesFor(sessionIds);
+      } catch (_) {
+        // Catatan bersifat pelengkap; murojaah tetap berjalan.
+      }
+      await _qariAudio.stop();
+      if (!mounted) {
+        return;
+      }
+      _deckName.text =
+          'Murojaah ${focus.verses.length} ayat terhafal lintas surah';
+      setState(() {
+        _verses = focus.verses;
+        _marks = marks;
+        _notes = notes;
+        _sessionFocusIds = focused;
+        _reviewOnly = false;
+        _focusOnly = false;
+        _index = 0;
+        _peekArabic = false;
+        _translationPeek = false;
+        _resetRecallState();
+        _scores.clear();
+        _finished = false;
+        _scoring = false;
+        _started = true;
+      });
+      _syncNoteController(focus.verses.first);
+      _resetSessionScroll();
+      if (focus.missing > 0 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${focus.missing} ayat terhafal tidak ditemukan di korpus dan '
+              'dilewati.',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memuat murojaah terhafal: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _starting = false);
+      }
+    }
+  }
+
   static int _compareVerses(QuranVerse a, QuranVerse b) {
     final int bySurah = (a.surahNumber ?? 9999).compareTo(
       b.surahNumber ?? 9999,
@@ -8551,6 +8672,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 icon: const Icon(Icons.public, size: 18),
                 label: Text(
                   'Murojaah ${summary.needsReview} ayat lintas surah',
+                ),
+              ),
+            ],
+            if (summary.memorized > 0) ...<Widget>[
+              const SizedBox(height: 8),
+              FilledButton.tonalIcon(
+                key: const ValueKey<String>('quran-start-global-memorized'),
+                onPressed: _starting ? null : _startGlobalMemorized,
+                icon: const Icon(Icons.verified_outlined, size: 18),
+                label: Text(
+                  'Murojaah ${summary.memorized} ayat terhafal lintas surah',
                 ),
               ),
             ],
@@ -9666,6 +9798,7 @@ class _ScoreButton extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/study/quran_study_flow.dart =====
+
 ===== FILE: lib/presentation/pages/study/study_screen.dart (734 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -10402,6 +10535,7 @@ class _StudyCategoryCard extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/study/study_screen.dart =====
+
 ===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (1534 baris) =====
 import 'dart:async';
 
@@ -11938,7 +12072,8 @@ class _TajwidLegend extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1684 baris) =====
+
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1723 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12792,6 +12927,17 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${recap.categories.length} kategori · '
+                    '${recap.totalAnswers} soal · ${recap.totalWrong} salah',
+                    key: const ValueKey<String>('vocab-recap-total'),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 7,
@@ -12799,16 +12945,44 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                     children: <Widget>[
                       for (final VocabularyCategoryResult row
                           in recap.categories)
-                        Chip(
-                          key: ValueKey<String>('vocab-recap-${row.category}'),
-                          visualDensity: VisualDensity.compact,
-                          backgroundColor: row.isWeak
-                              ? scheme.errorContainer.withValues(alpha: 0.45)
-                              : scheme.primaryContainer.withValues(alpha: 0.4),
-                          label: Text(
-                            '${row.category} · ${row.countLabel}',
-                            style: const TextStyle(fontSize: 11.5),
-                          ),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Chip(
+                              key: ValueKey<String>(
+                                'vocab-recap-${row.category}',
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              backgroundColor: row.isWeak
+                                  ? scheme.errorContainer.withValues(
+                                      alpha: 0.45,
+                                    )
+                                  : scheme.primaryContainer.withValues(
+                                      alpha: 0.4,
+                                    ),
+                              label: Text(
+                                '${row.category} · ${row.countLabel}',
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 4, top: 2),
+                              child: Text(
+                                row.detailLabel,
+                                key: ValueKey<String>(
+                                  'vocab-recap-detail-${row.category}',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: row.isWeak
+                                      ? scheme.error
+                                      : scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                     ],
                   ),
@@ -13624,6 +13798,7 @@ class _QuizOptionButton extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/study/vocabulary_study_flow.dart =====
+
 ===== FILE: lib/presentation/pages/tutorial_screen.dart (255 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -13881,6 +14056,7 @@ class _SlideView extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/tutorial_screen.dart =====
+
 ===== FILE: lib/presentation/pages/welcome_screen.dart (166 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -14049,6 +14225,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
 }
 ===== END FILE: lib/presentation/pages/welcome_screen.dart =====
+
 ===== FILE: lib/presentation/theme/qflow_theme.dart (257 baris) =====
 import 'package:flutter/material.dart';
 
@@ -14308,6 +14485,7 @@ abstract final class QFlowTheme {
   }
 }
 ===== END FILE: lib/presentation/theme/qflow_theme.dart =====
+
 ===== FILE: lib/presentation/widgets/main_scaffold.dart (272 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -14582,6 +14760,7 @@ class _TabTransitionStack extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/widgets/main_scaffold.dart =====
+
 ===== FILE: lib/presentation/widgets/qari_playback_widget.dart (247 baris) =====
 import 'dart:async';
 
@@ -14831,6 +15010,7 @@ class _QariPlaybackWidgetState extends State<QariPlaybackWidget> {
   }
 }
 ===== END FILE: lib/presentation/widgets/qari_playback_widget.dart =====
+
 ===== FILE: lib/presentation/widgets/qari_selector_widget.dart (121 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -14954,6 +15134,7 @@ class _QariEntry {
   });
 }
 ===== END FILE: lib/presentation/widgets/qari_selector_widget.dart =====
+
 ===== FILE: lib/presentation/widgets/quran_study_widgets.dart (625 baris) =====
 import 'dart:async';
 import 'dart:io';
@@ -15581,6 +15762,7 @@ class _StudyRecorderState extends State<StudyRecorder> {
   }
 }
 ===== END FILE: lib/presentation/widgets/quran_study_widgets.dart =====
+
 ===== FILE: lib/presentation/widgets/recording_widget.dart (265 baris) =====
 import 'dart:async';
 import 'dart:io';
@@ -15848,6 +16030,7 @@ class _RecordingWidgetState extends State<RecordingWidget> {
   }
 }
 ===== END FILE: lib/presentation/widgets/recording_widget.dart =====
+
 ===== FILE: lib/presentation/widgets/settings_tile.dart (41 baris) =====
 import 'package:flutter/material.dart';
 
@@ -15891,6 +16074,7 @@ class SettingsTile extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/widgets/settings_tile.dart =====
+
 ===== FILE: lib/presentation/widgets/study_flow_header.dart (54 baris) =====
 import 'package:flutter/material.dart';
 
@@ -15947,6 +16131,7 @@ class StudyFlowHeader extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/widgets/study_flow_header.dart =====
+
 ===== FILE: lib/presentation/widgets/waveform_visualizer_widget.dart (109 baris) =====
 import 'dart:math' as math;
 

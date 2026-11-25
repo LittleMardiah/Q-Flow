@@ -97,13 +97,18 @@ void main() {
       await next(tester);
     }
 
+    await tester.scrollUntilVisible(
+      find.text('Kata yang salah (1)'),
+      80,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Kata yang salah (1)'), findsOneWidget);
     final Finder missedCard = find.byKey(
       ValueKey<String>('vocab-missed-${missed.id}'),
     );
     await tester.scrollUntilVisible(
       missedCard,
-      220,
+      60,
       scrollable: find.byType(Scrollable).first,
     );
     expect(missedCard, findsOneWidget);

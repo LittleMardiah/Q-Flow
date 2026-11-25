@@ -105,6 +105,42 @@ void main() {
     expect(find.byKey(const ValueKey<String>('quiz-restart')), findsOneWidget);
   });
 
+  testWidgets('category recap shows accuracy and wrong count per category', (
+    WidgetTester tester,
+  ) async {
+    await pumpFlow(tester);
+    await startQuiz(tester);
+
+    final Set<String> categories = <String>{};
+    for (int i = 1; i <= 8; i++) {
+      final VocabularyItem item = currentTarget(tester);
+      categories.add(item.category);
+      await revealAndTap(
+        tester,
+        find.byKey(ValueKey<String>('quiz-option-${item.id}')),
+      );
+      await revealAndTap(
+        tester,
+        find.byKey(const ValueKey<String>('quiz-next')),
+      );
+    }
+
+    expect(
+      find.byKey(const ValueKey<String>('vocab-recap-total')),
+      findsOneWidget,
+    );
+    for (final String category in categories) {
+      final Text detail = tester.widget<Text>(
+        find.byKey(ValueKey<String>('vocab-recap-detail-$category')),
+      );
+      expect(
+        detail.data,
+        endsWith('0 salah · 100% akurasi'),
+        reason: 'detail akurasi kategori $category harus terlihat',
+      );
+    }
+  });
+
   testWidgets('a missed answer highlights its category in the recap', (
     WidgetTester tester,
   ) async {
@@ -145,6 +181,11 @@ void main() {
     expect(
       find.textContaining('Perlu diperkuat: ${missed.category}'),
       findsOneWidget,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Kata yang salah (1)'),
+      80,
+      scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Kata yang salah (1)'), findsOneWidget);
     await tester.scrollUntilVisible(

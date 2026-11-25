@@ -2,15 +2,15 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-25 (Murojaah ayat Terhafal pada surah aktif + detail
-          soal/salah/akurasi per akar di hasil Vocabulary)
+Update  : 2026-11-26 (Murojaah seluruh ayat Terhafal lintas surah + detail
+          soal/salah/akurasi per kategori di hasil Vocabulary)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-11-25)
+RINGKASAN STATUS KANONIK (per 2026-11-26)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -37,6 +37,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-25)
   041 CLOSED (retry akar terlemah + fokus global Quran)
   042 CLOSED (lompat review-only + metadata kata salah)
   043 CLOSED (murojaah ayat Terhafal + detail rekap akar)
+  044 CLOSED (murojaah Terhafal lintas surah + detail kategori)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -854,6 +855,38 @@ TD-QF-043 | Murojaah khusus ayat Terhafal pada surah aktif dan detail
           selain test baru. TD-QF-005 tetap ditunda.
           Status : CLOSED untuk cakupan murojaah Terhafal + detail rekap akar
           (2026-11-25).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
+TD-QF-044 | Murojaah seluruh ayat Terhafal lintas surah dan detail akurasi +
+          jumlah salah per kategori pada hasil kuis Vocabulary ditambahkan
+          2026-11-26. QuranMemorizationStore.memorizedVerseIds() membaca seluruh
+          id berstatus memorized dari tabel quran_memorization terurut id tanpa
+          migrasi/skema baru. Helper QuranGlobalMemorizedReview.from hanya
+          mempertahankan id yang diminta, mendeduplikasi ayat korpus, menghitung
+          id hilang, dan mengurutkan kanonik surah/nama/ayah; hasil null bila
+          tidak ada ayat yang dapat dimuat. Tombol quran-start-global-memorized
+          tampil saat summary.memorized > 0, memuat id saat aksi dimulai,
+          memakai lookup massal korpus, menghentikan audio Qari, mereset indeks,
+          intipan Arab/terjemahan, recall, skor, flag penilaian, dan status
+          selesai, lalu menyinkronkan catatan serta posisi gulir. Id yang hilang
+          dilewati dengan pesan aman; mulai sesi tidak menilai ayat atau menulis
+          study_sessions. VocabularyCategoryResult mendapat accuracyLabel dan
+          detailLabel "N soal · M salah · P% akurasi"; VocabularyQuizCategorySummary
+          mendapat totalWrong. Kartu kategori menampilkan detail lewat key
+          vocab-recap-detail-<kategori> dan header vocab-recap-total, sementara
+          chip benar/total serta alur latih ulang kategori terlemah tetap.
+          Batas: visibilitas tombol global memakai snapshot summary sehingga
+          jumlah label dapat berbeda dari sesi bila status berubah di luar setup
+          tanpa memuat ulang ringkasan; sesi global tidak membuat placeholder
+          untuk id hilang dan tidak mengubah state bila tidak ada ayat; urutan
+          selalu kanonik, bukan acak; detail kategori memakai jawaban sesi
+          berjalan, membulatkan akurasi, dan tidak menambah query atau mengubah
+          format study_sessions kind 'vocabulary'. Empat harness lama diperkuat
+          dengan scrollUntilVisible karena kartu rekap bertambah tinggi; tidak
+          ada assertion yang dihapus/dilemahkan dan test count lama tetap.
+          Status : CLOSED untuk cakupan murojaah Terhafal lintas surah + detail
+          kategori Vocabulary (2026-11-26).
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
 
