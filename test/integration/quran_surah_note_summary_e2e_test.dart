@@ -56,6 +56,7 @@ void main() {
       tester,
       find.byKey(const ValueKey<String>('quran-surah-summary-notes')),
     );
+    await waitFor(tester, find.text('2 ayat memiliki catatan tersimpan'));
     expect(find.text('2 ayat memiliki catatan tersimpan'), findsOneWidget);
     expect(find.text('1 terhafal · 0 perlu diulang · 0 fokus'), findsOneWidget);
 

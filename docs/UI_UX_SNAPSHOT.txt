@@ -3,7 +3,7 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-25, murojaah catatan lintas surah + kuis rumpun akar Vocabulary + rekap Tajwid:
+Snapshot : 2026-11-25, lompat ayat bercatatan + rekap per akar Vocabulary:
            korpus 114 surah / 6.236 ayat / 30 juz,
            anotasi 6.219 ayat / 114 surah / 12 hukum (17 ayat bersih),
            200 kosakata pada 10 topik dengan akar kata, Mode Hafalan + catatan
@@ -35,7 +35,9 @@ Snapshot : 2026-11-25, murojaah catatan lintas surah + kuis rumpun akar Vocabula
            kategori terlemah, ringkasan semua hukum terdeteksi + jumlah
            segmen pada kartu ayat Tajwid, lompat cepat ke ayat
            fokus/perlu diulang berikutnya, ringkasan kata salah + ulang terarah
-           pada Vocabulary, serta audio Qari
+           pada Vocabulary, lompat cepat ke ayat bercatatan berikutnya dalam
+           sesi Quran, rekap benar/total per akar kata pada hasil kuis
+           Vocabulary, serta audio Qari
            yang berhenti saat tab nonaktif. Snapshot sumber verbatim, bukan
            screenshot.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
@@ -55,10 +57,10 @@ DAFTAR ISI (path + jumlah baris)
  9. lib/presentation/pages/splash_screen.dart                168 baris
 10. lib/presentation/pages/stats_screen.dart                 1264 baris
 11. lib/presentation/pages/study/general_search_flow.dart    682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart       2730 baris
+12. lib/presentation/pages/study/quran_study_flow.dart       2770 baris
 13. lib/presentation/pages/study/study_screen.dart           734 baris
 14. lib/presentation/pages/study/tajwid_study_flow.dart      1534 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart  1550 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart  1621 baris
 16. lib/presentation/pages/tutorial_screen.dart              255 baris
 17. lib/presentation/pages/welcome_screen.dart               166 baris
 18. lib/presentation/theme/qflow_theme.dart                  257 baris
@@ -70,7 +72,7 @@ DAFTAR ISI (path + jumlah baris)
 24. lib/presentation/widgets/settings_tile.dart              41 baris
 25. lib/presentation/widgets/study_flow_header.dart          54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart 109 baris
-TOTAL: 26 file, 15248 baris kode; 15658 baris snapshot, 525711 byte.
+TOTAL: 26 file, 15359 baris kode; 15781 baris snapshot, 530955 byte.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -128,6 +130,8 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    │  Mode Hafalan dan tidak mengubah kontrol evaluasi
   │     │    ├─ tombol lompat ke ayat berikutnya yang perlu diulang/fokus;
   │     │    │  hanya maju, audio berhenti, intipan direset
+  │     │    ├─ tombol lompat ke ayat bercatatan berikutnya dalam urutan
+  │     │    │  sesi; hanya maju, audio berhenti, terjemahan/recall direset
   │     │    ├─ bar progres posisi “Ayat X / N” + tombol kembali ke
   │     │    │  ayat pertama setelah bergeser; audio berhenti dan intipan
   │     │    │  Arab/terjemahan/recall direset tanpa menghapus skor
@@ -152,6 +156,8 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    │  salah, dan hasil masuk study_sessions
   │     │    ├─ ringkasan “Kata yang salah”: Arab + arti + akar, lalu
   │     │    │  “Ulangi N kata ini” tanpa mengulang seluruh sesi
+  │     │    ├─ hasil kuis: rekap per kategori + rekap benar/total per akar
+  │     │    │  kata untuk entri berakar, chip lemah + hint penguatan
   │     │    ├─ filter satu kategori aktif menampilkan “Kuis cepat kategori X”:
   │     │    │  seluruh kata kategori itu, maksimal 8 soal, seed kategori+mode,
   │     │    │  pengecoh korpus penuh, hasil masuk study_sessions vocabulary
@@ -333,6 +339,12 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   korpus, mengurutkan surahNumber/nama/ayah dan menghitung id hilang; kartu
   latihan Vocabulary berubah menjadi kuis rumpun saat filter.root aktif atau
   query sama persis dengan akar korpus, memakai seluruh anggota rumpun.
+- Audit 2026-11-25: tombol lompat catatan mencari hanya indeks setelah ayat
+  aktif; catatan kosong/spasi diabaikan, audio Qari dihentikan, intipan
+  Arab/terjemahan/recall direset, dan ayat yang dilewati tidak dievaluasi.
+- Audit 2026-11-25: rekap akar mengelompokkan hanya soal berakar memakai
+  VocabularyItem.normalizeRoot, mempertahankan urutan kemunculan pertama,
+  menghitung benar/total per akar, dan menandai akar dengan jawaban salah.
 - Audit 2026-11-23: Home memakai getStats(recentLimit: 3, includeWeakItems:
   false), hub Study memakai recentLimit: 1, dan Stats tetap 500. Sheet
   “Riwayat Belajar” baru menjalankan getSessionHistory saat dibuka, berganti
@@ -6666,7 +6678,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
   }
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (2730 baris) =====
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (2770 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6680,6 +6692,7 @@ import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/quran_global_note_review.dart';
+import '../../../domain/usecases/quran_note_navigation.dart';
 import '../../../domain/usecases/quran_note_review.dart';
 import '../../../domain/usecases/quran_priority_navigation.dart';
 import '../../../domain/usecases/quran_recall_exercise.dart';
@@ -7249,6 +7262,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   /// Melompat ke ayat berikutnya yang perlu diulang/bertanda fokus tanpa
   /// mengevaluasi ayat saat ini. Urutan sesi tidak berubah.
   void _jumpToNextPriority(QuranPriorityJump target) {
+    if (target.index <= _index || target.index >= _verses.length) {
+      return;
+    }
+    unawaited(_qariAudio.stop());
+    setState(() {
+      _index = target.index;
+      _peekArabic = false;
+      _translationPeek = false;
+      _resetRecallState();
+      _syncNoteController(_verses[_index]);
+    });
+    _resetSessionScroll();
+  }
+
+  /// Melompat ke ayat bercatatan berikutnya tanpa mengevaluasi ayat yang
+  /// dilewati. Audio dihentikan dan seluruh state intipan/recall direset.
+  void _jumpToNextNote(QuranNoteJump target) {
     if (target.index <= _index || target.index >= _verses.length) {
       return;
     }
@@ -8632,6 +8662,11 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       marks: _marks,
       focusedIds: _sessionFocusIds,
     );
+    final QuranNoteJump? nextNote = nextQuranNoteJump(
+      currentIndex: _index,
+      verses: _verses,
+      notes: _notes,
+    );
     final QuranSessionPosition position = QuranSessionPosition(
       index: _index,
       total: _verses.length,
@@ -8702,6 +8737,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 padding: EdgeInsets.zero,
                 iconSize: 20,
                 icon: const Icon(Icons.skip_next_rounded),
+              ),
+            ],
+            if (nextNote != null) ...<Widget>[
+              const SizedBox(width: 4),
+              IconButton(
+                key: const ValueKey<String>('quran-jump-next-note'),
+                onPressed: () => _jumpToNextNote(nextNote),
+                tooltip:
+                    'Lompat ke ayat ${nextNote.index + 1}: catatan tersimpan',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                iconSize: 20,
+                icon: const Icon(Icons.sticky_note_2_outlined),
               ),
             ],
             const Spacer(),
@@ -11670,7 +11722,7 @@ class _TajwidLegend extends StatelessWidget {
   }
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1550 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1621 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11684,6 +11736,7 @@ import '../../../domain/usecases/vocabulary_category_quiz.dart';
 import '../../../domain/usecases/vocabulary_deck_filter.dart';
 import '../../../domain/usecases/vocabulary_quiz_category_summary.dart';
 import '../../../domain/usecases/vocabulary_quiz_hint.dart';
+import '../../../domain/usecases/vocabulary_quiz_root_summary.dart';
 import '../../../domain/usecases/vocabulary_root_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_category_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_review.dart';
@@ -12432,6 +12485,8 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         : ((session.correctCount / session.total) * 100).round();
     final VocabularyQuizCategorySummary recap =
         VocabularyQuizCategorySummary.fromSession(session);
+    final VocabularyQuizRootSummary rootRecap =
+        VocabularyQuizRootSummary.fromSession(session);
     final VocabularyWeakCategoryFocus? weakFocus =
         VocabularyWeakCategoryFocus.from(
           summary: recap,
@@ -12608,6 +12663,74 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             onPressed: () => _startQuiz(_filtered),
             icon: const Icon(Icons.replay),
             label: const Text('Ulangi latihan'),
+          ),
+        ],
+        if (!rootRecap.isEmpty) ...<Widget>[
+          const SizedBox(height: 10),
+          Card(
+            key: const ValueKey<String>('vocab-root-recap-card'),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(15, 13, 15, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Icon(
+                        Icons.account_tree_outlined,
+                        size: 18,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          'Rekap per akar kata',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ),
+                      Text(
+                        '${rootRecap.roots.length} akar · '
+                        '${rootRecap.totalAnswers} soal',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 6,
+                    children: <Widget>[
+                      for (final VocabularyRootResult row in rootRecap.roots)
+                        Chip(
+                          key: ValueKey<String>('vocab-root-recap-${row.root}'),
+                          visualDensity: VisualDensity.compact,
+                          backgroundColor: row.isWeak
+                              ? scheme.errorContainer.withValues(alpha: 0.45)
+                              : scheme.primaryContainer.withValues(alpha: 0.4),
+                          label: Text(
+                            '${row.root} · ${row.countLabel}',
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    rootRecap.focusHint,
+                    key: const ValueKey<String>('vocab-root-recap-hint'),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.4,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
         const SizedBox(height: 8),

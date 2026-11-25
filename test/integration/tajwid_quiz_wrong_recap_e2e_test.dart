@@ -37,6 +37,13 @@ void main() {
       240,
       scrollable: find.byType(Scrollable).first,
     );
+    final DateTime deadline = DateTime.now().add(const Duration(seconds: 25));
+    while (tester.widget<FilledButton>(button).onPressed == null &&
+        DateTime.now().isBefore(deadline)) {
+      await wait(tester, 100);
+    }
+    expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+    await tester.pump();
     await tester.tap(button);
     await wait(tester, 300);
   }
@@ -92,11 +99,19 @@ void main() {
         ValueKey<String>('tajwid-quiz-option-$choice'),
       );
       await tester.ensureVisible(option);
+      await tester.pump();
       await tester.tap(option);
-      await wait(tester, 450);
+      await waitFor(
+        tester,
+        find.byKey(const ValueKey<String>('tajwid-quiz-feedback')),
+      );
       await next(tester);
+      if (i + 1 < expected.length) {
+        await waitFor(tester, find.textContaining('Soal ${i + 2} /'));
+      }
     }
 
+    await waitFor(tester, find.text('7 dari 8 benar · 1 perlu diulang.'));
     expect(find.text('7 dari 8 benar · 1 perlu diulang.'), findsOneWidget);
     final Finder wrongTitle = find.byKey(
       const ValueKey<String>('tajwid-quiz-wrong-title'),

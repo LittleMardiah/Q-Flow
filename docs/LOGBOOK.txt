@@ -7809,3 +7809,109 @@ Murojaah Catatan Lintas Surah + Kuis Rumpun Akar — 2026-11-25
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+Lompat Ayat Bercatatan Berikutnya + Rekap Per Akar Kata — 2026-11-25
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Sesi Deck Quran menghitung QuranNoteJump lewat nextQuranNoteJump:
+          hanya indeks setelah ayat aktif, hanya catatan yang trim-nya tidak
+          kosong, dan berhenti pada target pertama. Tombol
+          quran-jump-next-note hanya muncul bila target tersedia.
+        - Aksi lompat menghentikan audio Qari, mereset intipan Arab,
+          terjemahan, seluruh reveal recall, menyinkronkan editor catatan ke
+          ayat target, dan menggulir sesi ke atas. Aksi tidak memanggil jalur
+          penilaian sehingga ayat yang dilewati tidak mendapat skor.
+        - Hasil kuis Vocabulary menghitung VocabularyQuizRootSummary dari
+          jawaban sesi: hanya question.target.hasRoot, akar dinormalisasi
+          dengan VocabularyItem.normalizeRoot, duplikat akar digabung, dan
+          urutan mengikuti kemunculan pertama.
+        - Kartu vocab-root-recap-card menampilkan “<akar> · <benar>/<total>
+          benar”, menandai akar yang masih memiliki jawaban salah, dan memberi
+          hint “Akar perlu diperkuat: …” atau “Semua akar kata pada sesi ini
+          benar.”. Sesi tanpa soal berakar tidak menampilkan kartu.
+        - Kartu rekap diletakkan setelah aksi ulangi kata salah (atau ulangi
+          latihan) dan sebelum tombol Selesai. Ini menjaga daftar kata salah
+          serta tombol lama tetap pada posisi viewport lazy yang sudah diuji.
+
+2. BATAS YANG DIJAGA
+------------------------------------------------------------------------------
+        - TD-QF-005 tetap OPEN — GATE RELEASE dan ditunda ke tahap paling
+          akhir; tidak ada klaim uji perangkat fisik, memori, FPS, atau playback
+          audio native.
+        - Mode Tes Tajwid, kuis identifikasi hukum Tajwid, handoff
+          Quran<->Tajwid, filter/navigasi Tajwid, murojaah fokus/global, dan
+          penghentian audio saat TickerMode nonaktif tidak diubah.
+        - Tidak ada test lama yang dihapus, di-skip, atau assertion-nya
+          dikurangi. Suite naik dari 634 menjadi 642; seluruh 634 test lama
+          tetap dipertahankan.
+        - Tidak ada perubahan skema DB. Rekap akar hanya membaca jawaban sesi
+          yang sudah ada; lompatan catatan hanya membaca peta catatan yang
+          sudah dimuat.
+
+3. TEST BARU (+8, TOTAL 642)
+------------------------------------------------------------------------------
+        - quran_note_navigation_test.dart (+2 unit): target maju pertama,
+          catatan kosong/spasi diabaikan, pencarian tidak berputar ke belakang,
+          dan null saat tidak ada catatan berikutnya.
+        - vocabulary_quiz_root_summary_test.dart (+2 unit): pengelompokan akar
+          ternormalisasi sesuai kemunculan pertama, hitungan benar/total,
+          urutan weakest, hint sesi sempurna/kosong, dan normalisasi rumpun.
+        - quran_note_navigation_test.dart widget (+1): sesi berisi tiga ayat
+          bercatatan melompat dari ayat 1 ke ayat 3, audio berhenti, reveal
+          recall kembali tertutup, dan ayat 2 tidak dievaluasi.
+        - vocabulary_root_recap_test.dart widget (+1): delapan soal dijawab
+          acak-nyata, lalu chip benar/total per akar diverifikasi dari umpan
+          balik sesi; tidak bergantung pada ID duplikat teks Arab.
+        - quran_note_navigation_e2e_test.dart (+1): sesi nyata dari Study
+          melompat ke ayat bercatatan berikutnya tanpa menulis row
+          study_sessions untuk ayat yang dilewati.
+        - vocabulary_root_recap_e2e_test.dart (+1): kuis nyata dari Study
+          menyimpan jawaban, lalu hasilnya menampilkan rekap akar dengan
+          benar/total yang sama dengan umpan balik sesi.
+        - Harness test lama diperkuat tanpa mengubah assertion: E2E Tajwid
+          menunggu tombol Soal Berikutnya aktif setelah penyimpanan async dan
+          menunggu nomor soal/hasil nyata; E2E ringkasan catatan Quran menunggu
+          teks jumlah catatan, bukan hanya keberadaan key.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (300,1 detik).
+        - flutter test --no-pub --concurrency=4: 642/642 pass, exit 0 (5m05s).
+          Suite penuh sempat menemukan flaky test lama yang bergantung pada
+          durasi tetap/tombol yang masih disabled. Setelah harness diperkuat
+          (bukan assertion dilonggarkan), suite final lulus penuh.
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          248 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - git diff --check: bersih.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          15.359 baris kode, 15.781 baris snapshot, 530.955 byte;
+          26/26 blok terverifikasi verbatim.
+        - Status TD: TD-QF-040 CLOSED untuk cakupan lompat catatan + rekap
+          akar; TD-QF-039 CLOSED; TD-QF-038 CLOSED; TD-QF-037 CLOSED;
+          TD-QF-036 CLOSED; TD-QF-035 CLOSED; TD-QF-034 CLOSED; TD-QF-029
+          PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025 PARTIAL
+          (0 audio berlisensi); TD-QF-005 tetap OPEN dan ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Tombol lompat catatan hanya bergerak maju dan hanya muncul bila ada
+          target berikutnya. Ayat target dapat saja sudah pernah dinilai pada
+          kunjungan sebelumnya; aksi ini tidak mengubah skor yang tersimpan.
+        - Catatan berisi hanya spasi dianggap kosong. Catatan pada ayat di luar
+          sesi aktif tidak memengaruhi target.
+        - Rekap akar hanya mencakup soal yang benar-benar dijawab pada sesi
+          berjalan, bukan seluruh korpus. Urutan akar adalah kemunculan pertama
+          pada sesi, bukan abjad, agar mudah dibandingkan dengan urutan soal.
+        - Dua pasangan Vocabulary memiliki teks Arab sama dengan ID berbeda
+          (عَفْوًا dan عَصْرٌ). Rekap memakai akar ternormalisasi sehingga
+          keduanya tetap tergabung benar; test baru memilih opsi nyata dan
+          menghitung umpan balik, bukan menebak ID dari teks Arab.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

@@ -2,15 +2,15 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-24 (Filter 10 kategori + pencarian akar Vocabulary dan
-          lencana status hafalan/catatan pada kartu ayat aktif)
+Update  : 2026-11-25 (Lompat cepat ayat bercatatan berikutnya + rekap per
+          akar kata pada hasil kuis Vocabulary)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-11-24)
+RINGKASAN STATUS KANONIK (per 2026-11-25)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -33,6 +33,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-24)
   029 PARTIAL (6.219/6.236 ayat, 12 hukum)
   030 CLOSED (hafalan + catatan + fokus lokal)  031 CLOSED (200 akar kata)
   032 CLOSED (statistik total/retensi all-time; chart 500 berlabel)
+  040 CLOSED (lompat catatan berikutnya + rekap per akar)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -735,6 +736,34 @@ TD-QF-039 | Murojaah catatan lintas surah dan kuis cepat rumpun akar aktif
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
 
+TD-QF-040 | Lompat cepat ke ayat bercatatan berikutnya dan rekap per akar kata
+          ditambahkan pada 2026-11-25. Pada sesi Deck Quran, tombol
+          quran-jump-next-note muncul bila ada ayat setelah ayat aktif yang
+          memiliki catatan tidak kosong. Helper nextQuranNoteJump hanya mencari
+          maju di urutan sesi, mengabaikan catatan kosong/spasi, dan
+          mengembalikan indeks+ayat target. Aksi menghentikan audio Qari,
+          mereset intipan Arab/terjemahan/recall, menyinkronkan editor catatan,
+          menggulir sesi ke atas, dan tidak memanggil penilaian sehingga ayat
+          yang dilewati tidak dievaluasi. Pada layar hasil kuis Vocabulary,
+          VocabularyQuizRootSummary mengelompokkan hanya jawaban dengan akar
+          kata memakai VocabularyItem.normalizeRoot, mempertahankan urutan
+          kemunculan pertama, dan menghitung benar/total per akar. Kartu
+          vocab-root-recap-card menampilkan chip “<akar> · benar/total benar”,
+          menandai akar yang masih salah, dan memberi hint akar yang perlu
+          diperkuat. Kartu diletakkan setelah aksi ulangi/sebelum Selesai agar
+          daftar kata salah dan tombol lama tidak bergeser dari viewport lazy.
+          Batas: lompatan hanya maju dan tidak berputar ke ayat sebelumnya;
+          tombol tidak muncul bila tidak ada catatan berikutnya; ayat yang
+          dilewati tetap tidak mendapat skor; rekap akar hanya memuat entri
+          berakar sehingga sesi tanpa akar tidak menampilkan kartu; urutan akar
+          mengikuti kemunculan pertama, bukan abjad; tidak ada perubahan skema
+          DB, query baru, benchmark perangkat, atau klaim audio. Harness E2E
+          Tajwid/Quran lama diperkuat agar menunggu tombol aktif dan teks hasil
+          nyata, tanpa mengubah assertion atau menambah test count.
+          Status : CLOSED untuk cakupan lompat catatan + rekap akar (2026-11-25).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
 ==============================================================================
@@ -1047,6 +1076,18 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           test lama tetap lulus tanpa dihapus/di-skip. Snapshot
                           15.248 kode / 15.658 baris / 525.711 byte, 26/26
                           verbatim. TD-QF-005 ditunda; 0 audio berlisensi
+                          (TD-QF-025 PARTIAL).
+  - Lompat catatan     : flutter analyze = exit 0, no issues (300,1 detik);
+     + rekap akar         flutter test = 642/642 pass (5m05s, concurrency=4);
+                          sesi Quran melompat hanya maju ke ayat bercatatan
+                          berikutnya (audio stop, intip/terjemahan/recall reset,
+                          tanpa skor ayat dilewati); hasil kuis Vocabulary
+                          menampilkan benar/total per akar ternormalisasi. 8 test
+                          baru (4 unit + 2 widget + 2 E2E); 634 test lama tetap
+                          lulus, dengan harness E2E lama diperkuat agar menunggu
+                          tombol aktif/teks hasil tanpa mengubah assertion.
+                          Snapshot 15.359 kode / 15.781 baris / 530.955 byte,
+                          26/26 verbatim. TD-QF-005 ditunda; 0 audio berlisensi
                           (TD-QF-025 PARTIAL).
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.

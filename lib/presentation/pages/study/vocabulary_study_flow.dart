@@ -11,6 +11,7 @@ import '../../../domain/usecases/vocabulary_category_quiz.dart';
 import '../../../domain/usecases/vocabulary_deck_filter.dart';
 import '../../../domain/usecases/vocabulary_quiz_category_summary.dart';
 import '../../../domain/usecases/vocabulary_quiz_hint.dart';
+import '../../../domain/usecases/vocabulary_quiz_root_summary.dart';
 import '../../../domain/usecases/vocabulary_root_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_category_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_review.dart';
@@ -759,6 +760,8 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         : ((session.correctCount / session.total) * 100).round();
     final VocabularyQuizCategorySummary recap =
         VocabularyQuizCategorySummary.fromSession(session);
+    final VocabularyQuizRootSummary rootRecap =
+        VocabularyQuizRootSummary.fromSession(session);
     final VocabularyWeakCategoryFocus? weakFocus =
         VocabularyWeakCategoryFocus.from(
           summary: recap,
@@ -935,6 +938,74 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             onPressed: () => _startQuiz(_filtered),
             icon: const Icon(Icons.replay),
             label: const Text('Ulangi latihan'),
+          ),
+        ],
+        if (!rootRecap.isEmpty) ...<Widget>[
+          const SizedBox(height: 10),
+          Card(
+            key: const ValueKey<String>('vocab-root-recap-card'),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(15, 13, 15, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Icon(
+                        Icons.account_tree_outlined,
+                        size: 18,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          'Rekap per akar kata',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ),
+                      Text(
+                        '${rootRecap.roots.length} akar · '
+                        '${rootRecap.totalAnswers} soal',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 6,
+                    children: <Widget>[
+                      for (final VocabularyRootResult row in rootRecap.roots)
+                        Chip(
+                          key: ValueKey<String>('vocab-root-recap-${row.root}'),
+                          visualDensity: VisualDensity.compact,
+                          backgroundColor: row.isWeak
+                              ? scheme.errorContainer.withValues(alpha: 0.45)
+                              : scheme.primaryContainer.withValues(alpha: 0.4),
+                          label: Text(
+                            '${row.root} · ${row.countLabel}',
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    rootRecap.focusHint,
+                    key: const ValueKey<String>('vocab-root-recap-hint'),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.4,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
         const SizedBox(height: 8),

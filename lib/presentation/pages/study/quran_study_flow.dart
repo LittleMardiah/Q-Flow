@@ -11,6 +11,7 @@ import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/quran_global_note_review.dart';
+import '../../../domain/usecases/quran_note_navigation.dart';
 import '../../../domain/usecases/quran_note_review.dart';
 import '../../../domain/usecases/quran_priority_navigation.dart';
 import '../../../domain/usecases/quran_recall_exercise.dart';
@@ -580,6 +581,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   /// Melompat ke ayat berikutnya yang perlu diulang/bertanda fokus tanpa
   /// mengevaluasi ayat saat ini. Urutan sesi tidak berubah.
   void _jumpToNextPriority(QuranPriorityJump target) {
+    if (target.index <= _index || target.index >= _verses.length) {
+      return;
+    }
+    unawaited(_qariAudio.stop());
+    setState(() {
+      _index = target.index;
+      _peekArabic = false;
+      _translationPeek = false;
+      _resetRecallState();
+      _syncNoteController(_verses[_index]);
+    });
+    _resetSessionScroll();
+  }
+
+  /// Melompat ke ayat bercatatan berikutnya tanpa mengevaluasi ayat yang
+  /// dilewati. Audio dihentikan dan seluruh state intipan/recall direset.
+  void _jumpToNextNote(QuranNoteJump target) {
     if (target.index <= _index || target.index >= _verses.length) {
       return;
     }
@@ -1963,6 +1981,11 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       marks: _marks,
       focusedIds: _sessionFocusIds,
     );
+    final QuranNoteJump? nextNote = nextQuranNoteJump(
+      currentIndex: _index,
+      verses: _verses,
+      notes: _notes,
+    );
     final QuranSessionPosition position = QuranSessionPosition(
       index: _index,
       total: _verses.length,
@@ -2033,6 +2056,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 padding: EdgeInsets.zero,
                 iconSize: 20,
                 icon: const Icon(Icons.skip_next_rounded),
+              ),
+            ],
+            if (nextNote != null) ...<Widget>[
+              const SizedBox(width: 4),
+              IconButton(
+                key: const ValueKey<String>('quran-jump-next-note'),
+                onPressed: () => _jumpToNextNote(nextNote),
+                tooltip:
+                    'Lompat ke ayat ${nextNote.index + 1}: catatan tersimpan',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                iconSize: 20,
+                icon: const Icon(Icons.sticky_note_2_outlined),
               ),
             ],
             const Spacer(),
