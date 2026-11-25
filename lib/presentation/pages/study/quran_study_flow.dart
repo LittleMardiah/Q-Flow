@@ -12,6 +12,7 @@ import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/quran_global_memorized_review.dart';
 import '../../../domain/usecases/quran_global_note_review.dart';
+import '../../../domain/usecases/quran_memorized_navigation.dart';
 import '../../../domain/usecases/quran_note_navigation.dart';
 import '../../../domain/usecases/quran_note_review.dart';
 import '../../../domain/usecases/quran_priority_navigation.dart';
@@ -616,6 +617,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   /// Melompat khusus ke ayat fokus berikutnya, tanpa mengevaluasi ayat yang
   /// dilewati. Berguna saat prioritas terdekat hanya perlu diulang.
   void _jumpToNextFocus(QuranPriorityJump target) {
+    if (target.index <= _index || target.index >= _verses.length) {
+      return;
+    }
+    unawaited(_qariAudio.stop());
+    setState(() {
+      _index = target.index;
+      _peekArabic = false;
+      _translationPeek = false;
+      _resetRecallState();
+      _syncNoteController(_verses[_index]);
+    });
+    _resetSessionScroll();
+  }
+
+  /// Melompat khusus ke ayat Terhafal berikutnya tanpa mengevaluasi ayat yang
+  /// dilewati. Audio dihentikan dan seluruh state intipan/recall direset.
+  void _jumpToNextMemorized(QuranMemorizedJump target) {
     if (target.index <= _index || target.index >= _verses.length) {
       return;
     }
@@ -2243,11 +2261,24 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     final bool showFocusJump =
         nextFocus != null &&
         (nextPriority == null || nextPriority.index != nextFocus.index);
+    final QuranMemorizedJump? nextMemorized = nextQuranMemorizedJump(
+      currentIndex: _index,
+      verses: _verses,
+      marks: _marks,
+    );
+    final bool showMemorizedJump =
+        nextMemorized != null &&
+        (nextPriority == null || nextPriority.index != nextMemorized.index) &&
+        (nextReview == null || nextReview.index != nextMemorized.index) &&
+        (nextFocus == null || nextFocus.index != nextMemorized.index);
     final QuranNoteJump? nextNote = nextQuranNoteJump(
       currentIndex: _index,
       verses: _verses,
       notes: _notes,
     );
+    final bool showNoteJump =
+        nextNote != null &&
+        (nextMemorized == null || nextMemorized.index != nextNote.index);
     final QuranSessionPosition position = QuranSessionPosition(
       index: _index,
       total: _verses.length,
@@ -2353,7 +2384,24 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 icon: const Icon(Icons.bookmark_added_outlined),
               ),
             ],
-            if (nextNote != null) ...<Widget>[
+            if (showMemorizedJump) ...<Widget>[
+              const SizedBox(width: 4),
+              IconButton(
+                key: const ValueKey<String>('quran-jump-next-memorized'),
+                onPressed: () => _jumpToNextMemorized(nextMemorized),
+                tooltip:
+                    'Lompat ke ayat ${nextMemorized.index + 1}: sudah terhafal',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                iconSize: 20,
+                icon: const Icon(Icons.verified_outlined),
+              ),
+            ],
+            if (showNoteJump) ...<Widget>[
               const SizedBox(width: 4),
               IconButton(
                 key: const ValueKey<String>('quran-jump-next-note'),

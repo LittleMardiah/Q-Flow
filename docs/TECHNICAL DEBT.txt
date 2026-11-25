@@ -2,8 +2,8 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-26 (Murojaah seluruh ayat Terhafal lintas surah + detail
-          soal/salah/akurasi per kategori di hasil Vocabulary)
+Update  : 2026-11-26 (Lompat khusus ayat Terhafal berikutnya + rekap
+          soal/salah/akurasi per mode latihan di hasil Vocabulary)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -38,6 +38,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-26)
   042 CLOSED (lompat review-only + metadata kata salah)
   043 CLOSED (murojaah ayat Terhafal + detail rekap akar)
   044 CLOSED (murojaah Terhafal lintas surah + detail kategori)
+  045 CLOSED (lompat Terhafal + rekap mode latihan)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -887,6 +888,36 @@ TD-QF-044 | Murojaah seluruh ayat Terhafal lintas surah dan detail akurasi +
           ada assertion yang dihapus/dilemahkan dan test count lama tetap.
           Status : CLOSED untuk cakupan murojaah Terhafal lintas surah + detail
           kategori Vocabulary (2026-11-26).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
+TD-QF-045 | Lompat khusus ke ayat Terhafal berikutnya dalam sesi Quran dan
+          rekap soal/salah/akurasi per mode latihan pada hasil kuis Vocabulary
+          ditambahkan 2026-11-26. Helper nextQuranMemorizedJump hanya memindai
+          indeks setelah ayat aktif memakai _marks sesi; status needsReview
+          diabaikan dan tidak ada query baru atau perubahan skema. Tombol
+          quran-jump-next-memorized menampilkan target indeks berikutnya dan
+          disembunyikan bila indeks sama dengan target tombol prioritas,
+          review, fokus, atau catatan yang sudah ada. Aksi menghentikan audio
+          Qari, memindahkan ayat, mereset intipan Arab/terjemahan/recall,
+          menyinkronkan editor catatan, menggulir ke atas, dan tidak memberi
+          skor atau menulis study_sessions untuk ayat yang dilewati.
+          VocabularyModeResult/VocabularyQuizModeSummary mengelompokkan jawaban
+          sesi menurut answer.question.mode (urutan kemunculan pertama) dan
+          menghitung soal, salah, serta akurasi per mode. Kartu
+          vocab-mode-recap-card menampilkan header vocab-mode-recap-total, chip
+          mode + benar/total, dan detail vocab-mode-recap-detail-<mode>
+          "N soal · M salah · P% akurasi", melengkapi rekap kategori/akar tanpa
+          query baru atau perubahan penyimpanan study_sessions kind
+          'vocabulary'. Batas: lompat hanya maju dan memakai snapshot _marks
+          sesi; target yang sama dengan tombol lain tidak mendapat kontrol
+          kedua; sesi Vocabulary saat ini satu mode sehingga rekap umumnya satu
+          baris, tetapi pengelompokan per soal siap untuk sesi campuran;
+          akurasi dibulatkan dan tidak menambah rekap all-time. Satu harness E2E
+          Vocabulary diperkuat dengan scrollUntilVisible karena halaman hasil
+          bertambah tinggi; tidak ada assertion yang dihapus/dilemahkan.
+          Status : CLOSED untuk cakupan lompat Terhafal + rekap mode latihan
+          Vocabulary (2026-11-26).
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
 

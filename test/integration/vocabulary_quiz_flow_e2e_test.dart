@@ -106,6 +106,11 @@ void main() {
 
     expect(find.text('7 dari 8 benar'), findsOneWidget);
     expect(find.textContaining('1 kata perlu diulang'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Kata yang salah (1)'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Kata yang salah (1)'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(ValueKey<String>('vocab-missed-${missed.id}')),

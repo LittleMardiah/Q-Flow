@@ -42,7 +42,9 @@ Snapshot : 2026-11-26, murojaah Terhafal lintas surah + detail kategori:
            lompat khusus ke ayat perlu diulang berikutnya, daftar kata salah
            dengan kategori + akar dan retry deterministik, murojaah khusus ayat
            Terhafal pada surah aktif, detail soal/salah/akurasi per akar pada
-           hasil Vocabulary, serta audio Qari yang berhenti saat tab nonaktif.
+           hasil Vocabulary, lompat khusus ke ayat Terhafal berikutnya dalam
+           sesi Quran, rekap soal/salah/akurasi per mode latihan pada hasil
+           Vocabulary, serta audio Qari yang berhenti saat tab nonaktif.
            Snapshot sumber verbatim, bukan screenshot.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
            tanpa ringkasan dan tanpa perubahan kode. File hanya dipisahkan
@@ -61,10 +63,10 @@ DAFTAR ISI (path + jumlah baris)
 9. lib/presentation/pages/splash_screen.dart                168 baris
 10. lib/presentation/pages/stats_screen.dart                 1264 baris
 11. lib/presentation/pages/study/general_search_flow.dart    682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart       3065 baris
+12. lib/presentation/pages/study/quran_study_flow.dart       3113 baris
 13. lib/presentation/pages/study/study_screen.dart           734 baris
 14. lib/presentation/pages/study/tajwid_study_flow.dart      1534 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart  1723 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart  1810 baris
 16. lib/presentation/pages/tutorial_screen.dart              255 baris
 17. lib/presentation/pages/welcome_screen.dart               166 baris
 18. lib/presentation/theme/qflow_theme.dart                  257 baris
@@ -76,7 +78,7 @@ DAFTAR ISI (path + jumlah baris)
 24. lib/presentation/widgets/settings_tile.dart              41 baris
 25. lib/presentation/widgets/study_flow_header.dart          54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart 109 baris
-TOTAL: 26 file, 15756 baris kode; 16245 baris snapshot, 549313 byte.
+TOTAL: 26 file, 15891 baris kode; 16394 baris snapshot, 556122 byte.
 
 
 PETA NAVIGASI LAYAR
@@ -144,6 +146,8 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    │  prioritas terdekat bukan fokus; reset state yang sama
   │     │    ├─ tombol lompat khusus ke ayat perlu diulang berikutnya bila
   │     │    │  berbeda dari prioritas/fokus; reset state yang sama
+  │     │    ├─ tombol lompat khusus ke ayat Terhafal berikutnya bila target
+  │     │    │  berbeda dari lompat prioritas/review/fokus/catatan; reset sama
   │     │    ├─ tombol lompat ke ayat bercatatan berikutnya dalam urutan
   │     │    │  sesi; hanya maju, audio berhenti, terjemahan/recall direset
   │     │    ├─ bar progres posisi “Ayat X / N” + tombol kembali ke
@@ -171,8 +175,9 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    ├─ ringkasan “Kata yang salah”: Arab + arti + kategori + akar
   │     │    │  (bila ada), lalu “Ulangi N kata ini” deterministik tanpa
   │     │    │  mengulang seluruh sesi dan tetap menyimpan study_sessions
-  │     │    ├─ hasil kuis: rekap per kategori dengan detail “N soal · M salah ·
-  │     │    │  P% akurasi” + total salah; rekap benar/total per akar kata untuk
+  │     │    ├─ hasil kuis: rekap per mode latihan “N soal · M salah ·
+  │     │    │  P% akurasi”; rekap per kategori dengan detail sama + total salah;
+  │     │    │  rekap benar/total per akar kata untuk
   │     │    │  entri berakar, header total salah, hint urutan, chip lemah +
   │     │    │  hint penguatan, dan aksi “Latih ulang akar X” untuk akar terlemah
   │     │    ├─ filter satu kategori aktif menampilkan “Kuis cepat kategori X”:
@@ -387,6 +392,15 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   “N soal · M salah · P% akurasi”, header total salah, dan tetap mempertahankan
   chip benar/total serta alur latih ulang kategori terlemah. Data dihitung dari
   jawaban sesi yang sama tanpa query baru atau perubahan study_sessions.
+- Audit 2026-11-26: tombol lompat Terhafal memakai nextQuranMemorizedJump yang
+  hanya mencari status memorized setelah ayat aktif; target yang sama dengan
+  tombol prioritas/review/fokus/catatan disembunyikan agar tidak ada kontrol
+  ganda. Aksi menghentikan audio, mereset intipan/recall, menyinkronkan catatan,
+  menggulir ke atas, dan tidak menilai ayat yang dilewati.
+- Audit 2026-11-26: rekap mode Vocabulary mengelompokkan answers menurut
+  question.mode tanpa query baru; setiap baris menampilkan soal, salah, dan
+  akurasi dari sesi berjalan, melengkapi rekap kategori/akar dan tidak mengubah
+  format study_sessions kind vocabulary.
 - Audit 2026-11-23: Home memakai getStats(recentLimit: 3, includeWeakItems:
   false), hub Study memakai recentLimit: 1, dan Stats tetap 500. Sheet
   “Riwayat Belajar” baru menjalankan getSessionHistory saat dibuka, berganti
@@ -6731,7 +6745,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3065 baris) =====
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3113 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6746,6 +6760,7 @@ import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/quran_global_memorized_review.dart';
 import '../../../domain/usecases/quran_global_note_review.dart';
+import '../../../domain/usecases/quran_memorized_navigation.dart';
 import '../../../domain/usecases/quran_note_navigation.dart';
 import '../../../domain/usecases/quran_note_review.dart';
 import '../../../domain/usecases/quran_priority_navigation.dart';
@@ -7350,6 +7365,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   /// Melompat khusus ke ayat fokus berikutnya, tanpa mengevaluasi ayat yang
   /// dilewati. Berguna saat prioritas terdekat hanya perlu diulang.
   void _jumpToNextFocus(QuranPriorityJump target) {
+    if (target.index <= _index || target.index >= _verses.length) {
+      return;
+    }
+    unawaited(_qariAudio.stop());
+    setState(() {
+      _index = target.index;
+      _peekArabic = false;
+      _translationPeek = false;
+      _resetRecallState();
+      _syncNoteController(_verses[_index]);
+    });
+    _resetSessionScroll();
+  }
+
+  /// Melompat khusus ke ayat Terhafal berikutnya tanpa mengevaluasi ayat yang
+  /// dilewati. Audio dihentikan dan seluruh state intipan/recall direset.
+  void _jumpToNextMemorized(QuranMemorizedJump target) {
     if (target.index <= _index || target.index >= _verses.length) {
       return;
     }
@@ -8977,11 +9009,24 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     final bool showFocusJump =
         nextFocus != null &&
         (nextPriority == null || nextPriority.index != nextFocus.index);
+    final QuranMemorizedJump? nextMemorized = nextQuranMemorizedJump(
+      currentIndex: _index,
+      verses: _verses,
+      marks: _marks,
+    );
+    final bool showMemorizedJump =
+        nextMemorized != null &&
+        (nextPriority == null || nextPriority.index != nextMemorized.index) &&
+        (nextReview == null || nextReview.index != nextMemorized.index) &&
+        (nextFocus == null || nextFocus.index != nextMemorized.index);
     final QuranNoteJump? nextNote = nextQuranNoteJump(
       currentIndex: _index,
       verses: _verses,
       notes: _notes,
     );
+    final bool showNoteJump =
+        nextNote != null &&
+        (nextMemorized == null || nextMemorized.index != nextNote.index);
     final QuranSessionPosition position = QuranSessionPosition(
       index: _index,
       total: _verses.length,
@@ -9087,7 +9132,24 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 icon: const Icon(Icons.bookmark_added_outlined),
               ),
             ],
-            if (nextNote != null) ...<Widget>[
+            if (showMemorizedJump) ...<Widget>[
+              const SizedBox(width: 4),
+              IconButton(
+                key: const ValueKey<String>('quran-jump-next-memorized'),
+                onPressed: () => _jumpToNextMemorized(nextMemorized),
+                tooltip:
+                    'Lompat ke ayat ${nextMemorized.index + 1}: sudah terhafal',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                iconSize: 20,
+                icon: const Icon(Icons.verified_outlined),
+              ),
+            ],
+            if (showNoteJump) ...<Widget>[
               const SizedBox(width: 4),
               IconButton(
                 key: const ValueKey<String>('quran-jump-next-note'),
@@ -12073,7 +12135,7 @@ class _TajwidLegend extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1723 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1810 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12087,6 +12149,7 @@ import '../../../domain/usecases/vocabulary_category_quiz.dart';
 import '../../../domain/usecases/vocabulary_deck_filter.dart';
 import '../../../domain/usecases/vocabulary_quiz_category_summary.dart';
 import '../../../domain/usecases/vocabulary_quiz_hint.dart';
+import '../../../domain/usecases/vocabulary_quiz_mode_summary.dart';
 import '../../../domain/usecases/vocabulary_quiz_root_summary.dart';
 import '../../../domain/usecases/vocabulary_root_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_category_quiz.dart';
@@ -12836,6 +12899,8 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         : ((session.correctCount / session.total) * 100).round();
     final VocabularyQuizCategorySummary recap =
         VocabularyQuizCategorySummary.fromSession(session);
+    final VocabularyQuizModeSummary modeRecap =
+        VocabularyQuizModeSummary.fromSession(session);
     final VocabularyQuizRootSummary rootRecap =
         VocabularyQuizRootSummary.fromSession(session);
     final VocabularyWeakCategoryFocus? weakFocus =
@@ -12893,6 +12958,90 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             ),
           ),
         ),
+        if (!modeRecap.isEmpty) ...<Widget>[
+          const SizedBox(height: 10),
+          Card(
+            key: const ValueKey<String>('vocab-mode-recap-card'),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(15, 13, 15, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Icon(Icons.tune_rounded, size: 18, color: scheme.primary),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          'Rekap per mode latihan',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ),
+                      Text(
+                        '${modeRecap.modes.length} mode · '
+                        '${modeRecap.totalAnswers} soal · '
+                        '${modeRecap.totalWrong} salah',
+                        key: const ValueKey<String>('vocab-mode-recap-total'),
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 6,
+                    children: <Widget>[
+                      for (final VocabularyModeResult row in modeRecap.modes)
+                        Column(
+                          key: ValueKey<String>(
+                            'vocab-mode-recap-${row.mode.name}',
+                          ),
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Chip(
+                              visualDensity: VisualDensity.compact,
+                              backgroundColor: row.isWeak
+                                  ? scheme.errorContainer.withValues(
+                                      alpha: 0.45,
+                                    )
+                                  : scheme.primaryContainer.withValues(
+                                      alpha: 0.4,
+                                    ),
+                              label: Text(
+                                '${row.label} · ${row.countLabel}',
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 4, top: 2),
+                              child: Text(
+                                row.detailLabel,
+                                key: ValueKey<String>(
+                                  'vocab-mode-recap-detail-${row.mode.name}',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: row.isWeak
+                                      ? scheme.error
+                                      : scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         if (!recap.isEmpty) ...<Widget>[
           const SizedBox(height: 10),
           Card(

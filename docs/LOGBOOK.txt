@@ -8340,3 +8340,102 @@ LABOR   :
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+LOMPAT AYAT TERHAFAL + REKAP MODE VOCABULARY — 2026-11-26
+==============================================================================
+
+TASK 45.1: Lompat khusus ke ayat Terhafal berikutnya dalam sesi Quran
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - Helper domain baru nextQuranMemorizedJump memindai hanya indeks
+          setelah ayat aktif dan hanya menerima status memorized dari _marks
+          yang sudah dimuat. Tidak ada query baru, perubahan skema, atau
+          penilaian ayat.
+        - Tombol quran-jump-next-memorized "Lompat ke ayat N: sudah terhafal"
+          tampil bila target berbeda dari tombol prioritas, review, fokus, dan
+          catatan yang sudah ada, sehingga tidak ada kontrol dengan target
+          ganda. Bila target sama, tombol lama tetap menjadi satu-satunya aksi.
+        - Aksi _jumpToNextMemorized menghentikan audio Qari, memindahkan
+          indeks, mereset intipan Arab/terjemahan/recall, menyinkronkan editor
+          catatan ayat tujuan, dan menggulir sesi ke atas tanpa memberi skor
+          pada ayat yang dilewati.
+        - Perilaku lompat prioritas/review/fokus/catatan, kembali ke awal,
+          Mode Tes Tajwid, kuis Tajwid, handoff Quran<->Tajwid, dan stop audio
+          saat TickerMode nonaktif tidak berubah.
+
+TASK 45.2: Rekap akurasi per mode latihan pada hasil kuis Vocabulary
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - VocabularyModeResult dan VocabularyQuizModeSummary baru
+          mengelompokkan jawaban sesi menurut answer.question.mode, menghitung
+          soal, salah, rasio, dan akurasi per mode. Urutan mengikuti kemunculan
+          pertama; mode tanpa jawaban tidak ditampilkan.
+        - Kartu vocab-mode-recap-card "Rekap per mode latihan" menampilkan
+          header vocab-mode-recap-total, chip mode + benar/total, dan detail
+          vocab-mode-recap-detail-<mode> "N soal · M salah · P% akurasi".
+        - Data berasal dari jawaban sesi yang sudah ada; tidak ada query baru,
+          perubahan skema, atau perubahan penyimpanan study_sessions kind
+          'vocabulary'. Rekap kategori, rekap akar, retry kata salah, dan retry
+          kategori/akar terlemah tetap berjalan.
+
+TASK 45.3: Test unit, widget, dan E2E
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - quran_memorized_navigation_test.dart (+3 unit): target Terhafal
+          terdekat, abaikan needsReview, tidak mundur, batas indeks aman.
+        - vocabulary_quiz_mode_summary_test.dart (+2 unit): pengelompokan mode
+          campuran, urutan kemunculan, label akurasi/salah, sesi kosong dan
+          sempurna.
+        - quran_memorized_jump_test.dart (+2 widget): lompat + reset intipan
+          Arab/terjemahan/recall, sinkron catatan, stop audio, tanpa skor; dan
+          deduplikasi target dengan tombol prioritas.
+        - vocabulary_mode_recap_test.dart (+1 widget): detail 8 soal, 1 salah,
+          88% akurasi per mode pada sesi nyata.
+        - quran_memorized_jump_e2e_test.dart (+1 E2E): DB nyata, tombol lompat
+          Terhafal, pindah ayat, dan study_sessions tetap kosong.
+        - vocabulary_mode_recap_e2e_test.dart (+1 E2E): sesi 8 soal dengan satu
+          jawaban salah menampilkan rekap mode yang akurat.
+        - Harness vocabulary_quiz_flow_e2e_test diperkuat dengan
+          scrollUntilVisible ke judul "Kata yang salah (1)" karena kartu mode
+          menambah tinggi halaman. Assertion tidak dihapus/dilemahkan.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (326,8 dtk).
+        - flutter test --no-pub --concurrency=4: 679/679 pass, exit 0
+          (3m37s).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          266 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          15.891 baris kode, 16.394 baris snapshot, 556.122 byte; seluruh blok
+          diverifikasi verbatim.
+        - Status TD: TD-QF-045 CLOSED untuk lompat ayat Terhafal + rekap mode;
+          TD-QF-044 s/d 043 CLOSED; TD-QF-029 PARTIAL (6.219/6.236, 99,73%,
+          17 ayat bersih); TD-QF-025 PARTIAL (0 audio berlisensi);
+          TD-QF-005 tetap OPEN dan ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Lompat Terhafal hanya bergerak maju dan hanya membaca _marks yang
+          dimuat untuk sesi; status yang berubah di luar sesi tidak memicu
+          query atau menyegarkan target secara diam-diam.
+        - Aksi ini tidak memberi skor dan tidak menulis study_sessions; ayat
+          yang dilewati tetap belum dievaluasi.
+        - Bila target Terhafal sama dengan target tombol prioritas/review/
+          fokus/catatan, tombol Terhafal disembunyikan agar tidak ada kontrol
+          ganda. Tombol prioritas tetap dapat memuat ayat yang sama.
+        - Kuis Vocabulary saat ini menjalankan satu mode per sesi, sehingga
+          rekap biasanya berisi satu baris. Pengelompokan per soal membuat
+          tampilan tetap benar bila sesi campuran diperkenalkan kemudian.
+        - Akurasi mode dibulatkan ke bilangan bulat dari jawaban sesi berjalan;
+          tidak ada rekap all-time baru.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

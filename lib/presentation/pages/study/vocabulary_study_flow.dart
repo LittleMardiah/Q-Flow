@@ -11,6 +11,7 @@ import '../../../domain/usecases/vocabulary_category_quiz.dart';
 import '../../../domain/usecases/vocabulary_deck_filter.dart';
 import '../../../domain/usecases/vocabulary_quiz_category_summary.dart';
 import '../../../domain/usecases/vocabulary_quiz_hint.dart';
+import '../../../domain/usecases/vocabulary_quiz_mode_summary.dart';
 import '../../../domain/usecases/vocabulary_quiz_root_summary.dart';
 import '../../../domain/usecases/vocabulary_root_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_category_quiz.dart';
@@ -760,6 +761,8 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         : ((session.correctCount / session.total) * 100).round();
     final VocabularyQuizCategorySummary recap =
         VocabularyQuizCategorySummary.fromSession(session);
+    final VocabularyQuizModeSummary modeRecap =
+        VocabularyQuizModeSummary.fromSession(session);
     final VocabularyQuizRootSummary rootRecap =
         VocabularyQuizRootSummary.fromSession(session);
     final VocabularyWeakCategoryFocus? weakFocus =
@@ -817,6 +820,90 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             ),
           ),
         ),
+        if (!modeRecap.isEmpty) ...<Widget>[
+          const SizedBox(height: 10),
+          Card(
+            key: const ValueKey<String>('vocab-mode-recap-card'),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(15, 13, 15, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Icon(Icons.tune_rounded, size: 18, color: scheme.primary),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          'Rekap per mode latihan',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                      ),
+                      Text(
+                        '${modeRecap.modes.length} mode · '
+                        '${modeRecap.totalAnswers} soal · '
+                        '${modeRecap.totalWrong} salah',
+                        key: const ValueKey<String>('vocab-mode-recap-total'),
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 6,
+                    children: <Widget>[
+                      for (final VocabularyModeResult row in modeRecap.modes)
+                        Column(
+                          key: ValueKey<String>(
+                            'vocab-mode-recap-${row.mode.name}',
+                          ),
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Chip(
+                              visualDensity: VisualDensity.compact,
+                              backgroundColor: row.isWeak
+                                  ? scheme.errorContainer.withValues(
+                                      alpha: 0.45,
+                                    )
+                                  : scheme.primaryContainer.withValues(
+                                      alpha: 0.4,
+                                    ),
+                              label: Text(
+                                '${row.label} · ${row.countLabel}',
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 4, top: 2),
+                              child: Text(
+                                row.detailLabel,
+                                key: ValueKey<String>(
+                                  'vocab-mode-recap-detail-${row.mode.name}',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: row.isWeak
+                                      ? scheme.error
+                                      : scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         if (!recap.isEmpty) ...<Widget>[
           const SizedBox(height: 10),
           Card(
