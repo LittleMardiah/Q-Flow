@@ -180,6 +180,58 @@ void main() {
       }
     });
 
+    test('restartMissed is deterministic without an initial seed', () {
+      final List<VocabularyItem> pool = _pool(10);
+      VocabularyQuizSession retryFor(int randomSeed) {
+        final VocabularyQuizSession session = VocabularyQuizSession.build(
+          targets: pool.take(3).toList(),
+          pool: pool,
+          random: Random(randomSeed),
+        );
+        while (!session.isFinished) {
+          final VocabularyQuizQuestion question = session.current;
+          final int wrong = question.options.indexWhere(
+            (VocabularyItem item) => item.id != question.target.id,
+          );
+          session.answer(wrong);
+          session.next();
+        }
+        return session.restartMissed();
+      }
+
+      final VocabularyQuizSession first = retryFor(1);
+      final VocabularyQuizSession second = retryFor(99);
+      final List<String> firstTargets = first.questions
+          .map((VocabularyQuizQuestion q) => q.target.id)
+          .toList();
+      final List<String> secondTargets = second.questions
+          .map((VocabularyQuizQuestion q) => q.target.id)
+          .toList();
+      final List<List<String>> firstOptions = first.questions
+          .map(
+            (VocabularyQuizQuestion q) =>
+                q.options.map((VocabularyItem item) => item.id).toList(),
+          )
+          .toList();
+      final List<List<String>> secondOptions = second.questions
+          .map(
+            (VocabularyQuizQuestion q) =>
+                q.options.map((VocabularyItem item) => item.id).toList(),
+          )
+          .toList();
+
+      expect(first.seed, second.seed);
+      expect(firstTargets, secondTargets);
+      expect(firstOptions, secondOptions);
+      expect(
+        first.seed,
+        VocabularyQuizSession.stableRetrySeed(
+          first.questions.map((VocabularyQuizQuestion q) => q.target),
+          VocabularyQuizMode.wordToMeaning,
+        ),
+      );
+    });
+
     test('root mode uses four unique roots and scores by root', () {
       final List<VocabularyItem> pool = _rootPool(12);
       final VocabularyQuizSession session = VocabularyQuizSession.build(

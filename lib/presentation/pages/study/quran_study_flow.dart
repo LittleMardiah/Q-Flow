@@ -595,6 +595,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     _resetSessionScroll();
   }
 
+  /// Melompat khusus ke ayat perlu diulang berikutnya, tanpa mengevaluasi
+  /// ayat yang dilewati. Ayat fokus tanpa status review tidak menjadi target.
+  void _jumpToNextReview(QuranPriorityJump target) {
+    if (target.index <= _index || target.index >= _verses.length) {
+      return;
+    }
+    unawaited(_qariAudio.stop());
+    setState(() {
+      _index = target.index;
+      _peekArabic = false;
+      _translationPeek = false;
+      _resetRecallState();
+      _syncNoteController(_verses[_index]);
+    });
+    _resetSessionScroll();
+  }
+
   /// Melompat khusus ke ayat fokus berikutnya, tanpa mengevaluasi ayat yang
   /// dilewati. Berguna saat prioritas terdekat hanya perlu diulang.
   void _jumpToNextFocus(QuranPriorityJump target) {
@@ -2039,11 +2056,20 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       marks: _marks,
       focusedIds: _sessionFocusIds,
     );
+    final QuranPriorityJump? nextReview = nextQuranReviewJump(
+      currentIndex: _index,
+      verses: _verses,
+      marks: _marks,
+    );
     final QuranPriorityJump? nextFocus = nextQuranFocusJump(
       currentIndex: _index,
       verses: _verses,
       focusedIds: _sessionFocusIds,
     );
+    final bool showReviewJump =
+        nextReview != null &&
+        (nextPriority == null || nextPriority.index != nextReview.index) &&
+        (nextFocus == null || nextFocus.index != nextReview.index);
     final bool showFocusJump =
         nextFocus != null &&
         (nextPriority == null || nextPriority.index != nextFocus.index);
@@ -2122,6 +2148,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 padding: EdgeInsets.zero,
                 iconSize: 20,
                 icon: const Icon(Icons.skip_next_rounded),
+              ),
+            ],
+            if (showReviewJump) ...<Widget>[
+              const SizedBox(width: 4),
+              IconButton(
+                key: const ValueKey<String>('quran-jump-next-review'),
+                onPressed: () => _jumpToNextReview(nextReview),
+                tooltip:
+                    'Lompat ke ayat ${nextReview.index + 1}: perlu diulang',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                iconSize: 20,
+                icon: const Icon(Icons.replay_circle_filled_outlined),
               ),
             ],
             if (showFocusJump) ...<Widget>[

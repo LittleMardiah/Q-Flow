@@ -73,6 +73,16 @@ void main() {
     return correct.item as VocabularyItem;
   }
 
+  Finder wrongOption() {
+    return find
+        .byWidgetPredicate(
+          (Widget widget) =>
+              widget.runtimeType.toString() == '_QuizOptionButton' &&
+              (widget as dynamic).isTarget == false,
+        )
+        .first;
+  }
+
   Future<void> answerCorrect(WidgetTester tester) async {
     final VocabularyItem item = currentTarget(tester);
     await revealAndTap(
@@ -80,6 +90,15 @@ void main() {
       find.byKey(ValueKey<String>('quiz-option-${item.id}')),
     );
     expect(find.text('Benar — ${item.word}'), findsOneWidget);
+  }
+
+  Future<void> answerRootCorrect(WidgetTester tester) async {
+    final VocabularyItem item = currentTarget(tester);
+    await revealAndTap(
+      tester,
+      find.byKey(ValueKey<String>('quiz-option-${item.id}')),
+    );
+    expect(find.text('Benar — akar ${item.root}'), findsOneWidget);
   }
 
   Future<void> next(WidgetTester tester) async {
@@ -243,6 +262,49 @@ void main() {
       find.byKey(ValueKey<String>('quiz-option-${target.id}')),
     );
     expect(find.text('Benar — ${target.word}'), findsOneWidget);
+  });
+
+  testWidgets('missed list shows root/category and retries only missed words', (
+    WidgetTester tester,
+  ) async {
+    await pumpFlow(tester);
+    await revealAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('quiz-mode-root')),
+    );
+    await startQuiz(tester);
+
+    final VocabularyItem missed = currentTarget(tester);
+    expect(missed.hasRoot, isTrue);
+    await revealAndTap(tester, wrongOption());
+    expect(find.text('Belum tepat — akar: ${missed.root}'), findsOneWidget);
+    await next(tester);
+    for (int i = 2; i <= 8; i++) {
+      await answerRootCorrect(tester);
+      await next(tester);
+    }
+
+    expect(find.text('Kata yang salah (1)'), findsOneWidget);
+    expect(
+      find.byKey(ValueKey<String>('vocab-missed-${missed.id}')),
+      findsOneWidget,
+    );
+    final Text meta = tester.widget<Text>(
+      find.byKey(ValueKey<String>('vocab-missed-meta-${missed.id}')),
+    );
+    expect(
+      meta.data,
+      'Arti: ${missed.word} · Kategori: ${missed.category} · '
+      'Akar: ${missed.root}',
+    );
+
+    await revealAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('quiz-retry-missed')),
+    );
+    expect(find.textContaining('Soal 1 / 1'), findsOneWidget);
+    expect(currentTarget(tester).id, missed.id);
+    await answerRootCorrect(tester);
   });
 
   testWidgets('root mode shows full feedback and four unique roots', (

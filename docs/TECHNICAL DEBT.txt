@@ -2,8 +2,8 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-25 (Lompat cepat ayat bercatatan berikutnya + rekap per
-          akar kata pada hasil kuis Vocabulary)
+Update  : 2026-11-25 (Lompat khusus ayat perlu diulang + kategori/akar pada
+          daftar kata salah Vocabulary)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -35,6 +35,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-25)
   032 CLOSED (statistik total/retensi all-time; chart 500 berlabel)
   040 CLOSED (lompat catatan berikutnya + rekap per akar)
   041 CLOSED (retry akar terlemah + fokus global Quran)
+  042 CLOSED (lompat review-only + metadata kata salah)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -798,6 +799,33 @@ TD-QF-041 | Aksi cepat dari akar terlemah pada hasil kuis Vocabulary dan
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
 
+TD-QF-042 | Lompat khusus ke ayat perlu diulang berikutnya dan metadata kata
+          salah ditambahkan 2026-11-25. Helper nextQuranReviewJump mencari ayat
+          dengan status needsReview setelah indeks aktif, melewati ayat fokus
+          yang tidak berstatus review, dan tidak pernah mundur. Tombol
+          quran-jump-next-review hanya muncul bila targetnya berbeda dari lompat
+          prioritas dan lompat fokus, sehingga tidak ada kontrol ganda. Aksi
+          menghentikan audio Qari, mereset intipan Arab/terjemahan/recall,
+          menyinkronkan editor catatan, menggulir ke atas, dan tidak memanggil
+          jalur penilaian sehingga ayat yang dilewati tidak mendapat skor.
+          Seluruh data berasal dari _marks/_sessionFocusIds yang sudah dimuat;
+          tidak ada query baru. Pada ringkasan kuis Vocabulary, setiap kartu
+          kata salah kini selalu menampilkan arti dan kategori, serta akar bila
+          tersedia, lewat key vocab-missed-meta-<id>. restartMissed mengurutkan
+          id unik kata salah, membatasi soal ke jumlah kata salah, dan memakai
+          seed stabil dari id+mode bila sesi awal tidak ber-seed. Retry tetap
+          memakai mode sesi, pengecoh korpus penuh, dan setiap jawaban disimpan
+          sebagai study_sessions kind 'vocabulary'.
+          Batas: lompat review hanya maju dan disembunyikan bila targetnya sama
+          dengan kontrol prioritas/fokus; ayat target dapat sudah pernah dinilai
+          pada kunjungan sebelumnya; metadata akar hanya tampil bila item punya
+          akar; retry tidak menambah skema/kolom baru; tidak ada benchmark
+          perangkat atau klaim audio. TD-QF-005 tetap ditunda.
+          Status : CLOSED untuk cakupan lompat review-only + metadata kata salah
+          (2026-11-25).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
 ==============================================================================
@@ -1133,6 +1161,16 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           (3 unit + 2 widget + 2 E2E); 642 test lama tetap lulus
                           tanpa dihapus/di-skip. Snapshot 15.466 kode / 15.902
                           baris / 536.098 byte, 26/26 verbatim. TD-QF-005
+                          ditunda; 0 audio berlisensi (TD-QF-025 PARTIAL).
+  - Lompat review      : flutter analyze = exit 0, no issues (395,2 detik);
+     + metadata kata      flutter test = 656/656 pass (3m37s, concurrency=4);
+        salah             sesi Quran punya lompat khusus ke ayat perlu diulang
+                          berikutnya tanpa kontrol ganda; daftar kata salah
+                          menampilkan kategori + akar dan retry deterministik
+                          tetap menyimpan study_sessions vocabulary. 7 test baru
+                          (3 unit + 2 widget + 2 E2E); 649 test lama tetap lulus
+                          tanpa dihapus/di-skip. Snapshot 15.509 kode / 15.957
+                          baris / 538.702 byte, 26/26 verbatim. TD-QF-005
                           ditunda; 0 audio berlisensi (TD-QF-025 PARTIAL).
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.

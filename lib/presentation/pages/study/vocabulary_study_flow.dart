@@ -927,9 +927,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   ),
                 ),
                 subtitle: Text(
-                  item.hasRoot
-                      ? 'Arti: ${item.word} · Akar: ${item.root}'
-                      : 'Arti: ${item.word}',
+                  'Arti: ${item.word} · Kategori: ${item.category}'
+                  '${item.hasRoot ? ' · Akar: ${item.root}' : ''}',
+                  key: ValueKey<String>('vocab-missed-meta-${item.id}'),
                 ),
               ),
             ),

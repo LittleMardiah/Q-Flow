@@ -51,6 +51,24 @@ QuranPriorityJump? nextQuranPriorityJump({
   return null;
 }
 
+/// Mencari ayat berikutnya yang berstatus perlu diulang saja. Ayat fokus
+/// tanpa status review dilewati agar aksi ini tetap spesifik.
+QuranPriorityJump? nextQuranReviewJump({
+  required int currentIndex,
+  required List<QuranVerse> verses,
+  required Map<String, QuranMemoryStatus> marks,
+}) {
+  if (currentIndex < -1 || currentIndex >= verses.length) {
+    return null;
+  }
+  for (int index = currentIndex + 1; index < verses.length; index++) {
+    if (marks[verses[index].id] == QuranMemoryStatus.needsReview) {
+      return QuranPriorityJump(index: index, needsReview: true, focused: false);
+    }
+  }
+  return null;
+}
+
 /// Mencari ayat bertanda fokus berikutnya tanpa memperhatikan status perlu
 /// diulang. Aksi ini melengkapi lompatan prioritas ketika ayat prioritas
 /// terdekat bukan ayat fokus.

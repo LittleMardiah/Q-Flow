@@ -8031,3 +8031,107 @@ Retry Akar Terlemah + Fokus Global Quran — 2026-11-25
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+Lompat Review-Only + Metadata Kata Salah — 2026-11-25
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Sesi Quran mendapat tombol lompat khusus ke ayat berikutnya yang
+          berstatus “Perlu diulang” (quran-jump-next-review). Helper
+          nextQuranReviewJump hanya mencari status needsReview setelah ayat
+          aktif; ayat fokus tanpa status review tidak menjadi target.
+        - Tombol review tidak ditampilkan bila targetnya sama dengan lompat
+          prioritas atau lompat fokus. Ini mencegah dua kontrol yang menuju ayat
+          yang sama; lompat prioritas tetap menjadi kontrol utama untuk target
+          gabungan review+fokus.
+        - Aksi review menghentikan audio Qari, mereset intipan Arab/terjemahan/
+          recall, menyinkronkan editor catatan, menggulir sesi ke atas, dan
+          tidak memanggil jalur penilaian. Ayat yang dilewati tidak mendapat
+          skor dan status tersimpan tidak berubah.
+        - Data target berasal dari _marks yang sudah dimuat. Tidak ada query
+          baru, perubahan schema, atau penulisan data untuk fitur lompat ini.
+        - Pada ringkasan akhir kuis Vocabulary, setiap item di daftar “Kata
+          yang salah” kini selalu menampilkan arti dan kategori, serta akar
+          bila item memilikinya. Metadata memakai key vocab-missed-meta-<id>.
+        - restartMissed sekarang mengurutkan id unik kata salah, membatasi soal
+          ke jumlah kata salah, dan memakai seed stabil dari id+mode bila sesi
+          awal tidak ber-seed. Retry menjadi deterministik meski sesi awal
+          dimulai tanpa seed eksplisit.
+        - Retry tetap memakai mode sesi, pengecoh dari korpus penuh, dan setiap
+          jawaban disimpan ke study_sessions dengan kind 'vocabulary' melalui
+          jalur _answerQuestion yang sudah ada.
+
+2. BATAS YANG DIJAGA
+------------------------------------------------------------------------------
+        - TD-QF-005 tetap OPEN — GATE RELEASE dan ditunda ke tahap paling
+          akhir; tidak ada klaim uji perangkat fisik, memori, FPS, atau playback
+          audio native.
+        - Mode Tes Tajwid, kuis identifikasi hukum Tajwid, handoff
+          Quran<->Tajwid, filter/navigasi Tajwid, dan penghentian audio saat
+          TickerMode nonaktif tidak diubah.
+        - Tidak ada test lama yang dihapus, di-skip, atau assertion-nya
+          dikurangi. Suite naik dari 649 menjadi 656; seluruh 649 test lama
+          tetap dipertahankan.
+        - Metadata akar hanya muncul untuk item berakar; kategori selalu muncul
+          agar informasi daftar kata salah konsisten.
+        - Retry kata salah tidak menambah kolom/skema dan tidak mengubah format
+          study_sessions.
+
+3. TEST BARU (+7, TOTAL 656)
+------------------------------------------------------------------------------
+        - quran_priority_navigation_test.dart (+2 unit): nextQuranReviewJump
+          menemukan review terdekat, mengabaikan ayat memorized/fokus-only, dan
+          tidak pernah mencari mundur.
+        - vocabulary_quiz_test.dart (+1 unit): restartMissed menghasilkan
+          urutan target dan opsi yang sama dari dua sesi awal berbeda ketika
+          seed awal null, serta memakai seed stabil id+mode.
+        - quran_memorization_test.dart (+1 widget): tombol review muncul saat
+          fokus lebih dekat, lompat ke ayat review, dan intipan kembali tertutup.
+          Tombol fokus tidak tampil ganda ketika targetnya sama dengan prioritas.
+        - vocabulary_quiz_test.dart (+1 widget): daftar kata salah menampilkan
+          arti, kategori, dan akar; retry hanya memuat satu kata yang salah dan
+          memakai mode akar.
+        - quran_review_jump_e2e_test.dart (+1 E2E): sesi nyata melompat dari
+          ayat 1 ke ayat review 3, melewati ayat fokus 2, dan tidak menulis
+          study_sessions quran untuk ayat yang dilewati.
+        - vocabulary_missed_retry_e2e_test.dart (+1 E2E): metadata kategori+akar
+          tampil dari DB nyata, retry hanya berisi kata salah, dan total 9
+          jawaban (8 awal + 1 retry) tersimpan sebagai vocabulary.
+        - Pemilihan jawaban tetap deterministik dengan membaca opsi ber-isTarget,
+          bukan menebak ID dari teks Arab duplikat. Assertion tidak dilonggarkan.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (395,2 dtk).
+        - flutter test --no-pub --concurrency=4: 656/656 pass, exit 0 (3m37s).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          252 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - git diff --check: bersih.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          15.509 baris kode, 15.957 baris snapshot, 538.702 byte;
+          26/26 blok terverifikasi verbatim.
+        - Status TD: TD-QF-042 CLOSED untuk lompat review-only + metadata kata
+          salah; TD-QF-041 CLOSED; TD-QF-040 CLOSED; TD-QF-039 CLOSED;
+          TD-QF-038 CLOSED; TD-QF-037 CLOSED; TD-QF-036 CLOSED; TD-QF-035
+          CLOSED; TD-QF-034 CLOSED; TD-QF-029 PARTIAL (6.219/6.236, 99,73%,
+          17 ayat bersih); TD-QF-025 PARTIAL (0 audio berlisensi); TD-QF-005
+          tetap OPEN dan ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Tombol review hanya bergerak maju dan hanya muncul bila targetnya
+          berbeda dari kontrol prioritas/fokus.
+        - Ayat review yang terlewati tidak dinilai; aksi tidak mengubah skor
+          sesi maupun status hafalan tersimpan.
+        - Retry deterministik mengikuti himpunan id kata salah + mode. Bila
+          pengguna mengganti mode sebelum retry, UI memakai mode sesi berjalan.
+        - Rumpun/kategori tidak mengubah isi daftar kata salah; daftar tetap
+          berisi kata yang benar-benar salah pada sesi berjalan.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

@@ -153,7 +153,6 @@ class VocabularyQuizSession {
   /// Seed awal bila sesi dibangun dengan seed eksplisit. UI dapat memberikannya
   /// agar urutan soal dan opsi dapat direproduksi di test/dukungan.
   final int? seed;
-  final Random _random;
 
   int _index = 0;
   int _correctCount = 0;
@@ -161,13 +160,7 @@ class VocabularyQuizSession {
   final List<VocabularyItem> _missed = <VocabularyItem>[];
   final List<VocabularyQuizAnswer> _answers = <VocabularyQuizAnswer>[];
 
-  VocabularyQuizSession._(
-    this.questions,
-    this.pool,
-    this.mode,
-    this.seed,
-    this._random,
-  );
+  VocabularyQuizSession._(this.questions, this.pool, this.mode, this.seed);
 
   factory VocabularyQuizSession.build({
     required List<VocabularyItem> targets,
@@ -273,7 +266,6 @@ class VocabularyQuizSession {
       List<VocabularyItem>.unmodifiable(uniquePool),
       mode,
       seed,
-      rng,
     );
   }
 
@@ -330,18 +322,41 @@ class VocabularyQuizSession {
     _answered = false;
   }
 
-  /// Sesi baru hanya berisi kata yang salah pada sesi ini. Mode dan seed
-  /// diteruskan agar latihan ulang tetap memakai aturan soal yang sama.
+  /// Sesi baru hanya berisi kata yang salah pada sesi ini. Mode diteruskan
+  /// agar aturan soal tetap sama. Bila sesi awal tidak punya seed, retry tetap
+  /// deterministik dari himpunan id kata salah + mode.
   VocabularyQuizSession restartMissed() {
-    final int? nextSeed = seed == null ? null : seed! + 1;
+    final int nextSeed = seed == null
+        ? stableRetrySeed(_missed, mode)
+        : seed! + 1;
+    final List<VocabularyItem> retryTargets = _uniqueById(_missed)
+      ..sort((VocabularyItem a, VocabularyItem b) => a.id.compareTo(b.id));
     return VocabularyQuizSession.build(
-      targets: _missed,
+      targets: retryTargets,
       pool: pool,
       mode: mode,
-      maxQuestions: max(1, _missed.length),
-      random: seed == null ? _random : null,
+      maxQuestions: max(1, retryTargets.length),
       seed: nextSeed,
     );
+  }
+
+  /// Seed stabil untuk retry, tidak bergantung urutan soal atau waktu.
+  static int stableRetrySeed(
+    Iterable<VocabularyItem> missed,
+    VocabularyQuizMode mode,
+  ) {
+    final List<String> ids =
+        missed.map((VocabularyItem item) => item.id).toSet().toList()..sort();
+    int hash = 37;
+    for (final String id in ids) {
+      for (final int unit in id.codeUnits) {
+        hash = (hash * 31 + unit) & 0x7fffffff;
+      }
+    }
+    for (final int unit in mode.name.codeUnits) {
+      hash = (hash * 31 + unit) & 0x7fffffff;
+    }
+    return hash == 0 ? 1 : hash;
   }
 
   static List<VocabularyItem> _uniqueById(List<VocabularyItem> items) {

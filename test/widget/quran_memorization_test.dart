@@ -339,6 +339,47 @@ void main() {
     },
   );
 
+  testWidgets('review-only jump skips a nearer focus and resets peek state', (
+    WidgetTester tester,
+  ) async {
+    await tester.runAsync(() async {
+      await store.setFocused('1:2', true);
+      await store.setStatus('1:3', QuranMemoryStatus.needsReview);
+    });
+
+    await pumpQuran(tester);
+    await startSession(tester);
+    expect(find.text('Ayat 1 / 7'), findsOneWidget);
+
+    final Finder focusJump = find.byKey(
+      const ValueKey<String>('quran-jump-next-focus'),
+    );
+    final Finder reviewJump = find.byKey(
+      const ValueKey<String>('quran-jump-next-review'),
+    );
+    expect(
+      focusJump,
+      findsNothing,
+      reason: 'fokus terdekat sudah ditangani lompat prioritas',
+    );
+    expect(reviewJump, findsOneWidget);
+    expect(find.byTooltip('Lompat ke ayat 3: perlu diulang'), findsOneWidget);
+
+    await tester.tap(find.text('Mode Hafalan: OFF'));
+    await settleAsync(tester);
+    await tester.tap(find.textContaining('Ayat disembunyikan'));
+    await settleAsync(tester);
+
+    await tester.tap(reviewJump);
+    await settleAsync(tester);
+    expect(find.text('Ayat 3 / 7'), findsOneWidget);
+    expect(find.text('Al-Fatihah : 3'), findsOneWidget);
+    expect(
+      find.textContaining('Ayat disembunyikan · ketuk untuk mengintip'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('session progress and start action reset verse peek state', (
     WidgetTester tester,
   ) async {

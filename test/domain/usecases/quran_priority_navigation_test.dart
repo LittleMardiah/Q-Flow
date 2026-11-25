@@ -79,6 +79,46 @@ void main() {
     expect(both?.reason, 'Perlu diulang + fokus');
   });
 
+  test('review-only jump finds the nearest needs-review verse', () {
+    final QuranPriorityJump? review = nextQuranReviewJump(
+      currentIndex: 0,
+      verses: verses,
+      marks: const <String, QuranMemoryStatus>{
+        '1:3': QuranMemoryStatus.needsReview,
+        '1:4': QuranMemoryStatus.needsReview,
+      },
+    );
+
+    expect(review, isNotNull);
+    expect(review!.index, 2);
+    expect(review.needsReview, isTrue);
+    expect(review.focused, isFalse);
+    expect(review.reason, 'Perlu diulang');
+  });
+
+  test('review-only jump ignores memorized verses and never looks back', () {
+    expect(
+      nextQuranReviewJump(
+        currentIndex: 0,
+        verses: verses,
+        marks: const <String, QuranMemoryStatus>{
+          '1:2': QuranMemoryStatus.memorized,
+        },
+      ),
+      isNull,
+    );
+    expect(
+      nextQuranReviewJump(
+        currentIndex: 2,
+        verses: verses,
+        marks: const <String, QuranMemoryStatus>{
+          '1:2': QuranMemoryStatus.needsReview,
+        },
+      ),
+      isNull,
+    );
+  });
+
   test('focus-only jump skips nearer review verses', () {
     final QuranPriorityJump? focus = nextQuranFocusJump(
       currentIndex: 0,
