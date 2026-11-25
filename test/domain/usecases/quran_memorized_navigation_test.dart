@@ -78,6 +78,40 @@ void main() {
     );
   });
 
+  group('firstQuranMemorizedJump', () {
+    test('finds the earliest memorized verse and ignores review marks', () {
+      final QuranMemorizedJump? jump = firstQuranMemorizedJump(
+        verses: verses,
+        marks: const <String, QuranMemoryStatus>{
+          '1:1': QuranMemoryStatus.needsReview,
+          '1:2': QuranMemoryStatus.memorized,
+          '1:4': QuranMemoryStatus.memorized,
+        },
+      );
+
+      expect(jump?.index, 1);
+    });
+
+    test('returns null when the session has no memorized verse', () {
+      expect(
+        firstQuranMemorizedJump(
+          verses: verses,
+          marks: const <String, QuranMemoryStatus>{
+            '1:1': QuranMemoryStatus.needsReview,
+          },
+        ),
+        isNull,
+      );
+      expect(
+        firstQuranMemorizedJump(
+          verses: const <QuranVerse>[],
+          marks: const <String, QuranMemoryStatus>{},
+        ),
+        isNull,
+      );
+    });
+  });
+
   test('handles the start sentinel and invalid bounds', () {
     final QuranMemorizedJump? fromSentinel = nextQuranMemorizedJump(
       currentIndex: -1,

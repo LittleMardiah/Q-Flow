@@ -3,7 +3,7 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-26, murojaah Terhafal lintas surah + detail kategori:
+Snapshot : 2026-11-26, lompat Terhafal pertama + rekap benar/salah akar:
            korpus 114 surah / 6.236 ayat / 30 juz,
            anotasi 6.219 ayat / 114 surah / 12 hukum (17 ayat bersih),
            200 kosakata pada 10 topik dengan akar kata, Mode Hafalan + catatan
@@ -46,8 +46,10 @@ Snapshot : 2026-11-26, murojaah Terhafal lintas surah + detail kategori:
            sesi Quran, rekap soal/salah/akurasi per mode latihan pada hasil
            Vocabulary + aksi latih ulang cepat mode terlemah, lompat kembali
            ke ayat prioritas pertama/catatan pertama yang sudah dilewati,
-           metrik akurasi + jumlah soal salah pada hasil kuis Tajwid, serta
-           audio Qari yang berhenti saat tab nonaktif.
+           lompat kembali ke ayat Terhafal pertama yang sudah dilewati,
+           ringkasan jumlah benar/salah + aksi ulang cepat per akar pada hasil
+           kuis Vocabulary, metrik akurasi + jumlah soal salah pada hasil kuis
+           Tajwid, serta audio Qari yang berhenti saat tab nonaktif.
            Snapshot sumber verbatim, bukan screenshot.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
            tanpa ringkasan dan tanpa perubahan kode. File hanya dipisahkan
@@ -66,10 +68,10 @@ DAFTAR ISI (path + jumlah baris)
 9. lib/presentation/pages/splash_screen.dart                168 baris
 10. lib/presentation/pages/stats_screen.dart                 1264 baris
 11. lib/presentation/pages/study/general_search_flow.dart    682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart       3203 baris
+12. lib/presentation/pages/study/quran_study_flow.dart       3254 baris
 13. lib/presentation/pages/study/study_screen.dart           734 baris
 14. lib/presentation/pages/study/tajwid_study_flow.dart      1632 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart  1839 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart  1893 baris
 16. lib/presentation/pages/tutorial_screen.dart              255 baris
 17. lib/presentation/pages/welcome_screen.dart               166 baris
 18. lib/presentation/theme/qflow_theme.dart                  257 baris
@@ -81,7 +83,7 @@ DAFTAR ISI (path + jumlah baris)
 24. lib/presentation/widgets/settings_tile.dart              41 baris
 25. lib/presentation/widgets/study_flow_header.dart          54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart 109 baris
-TOTAL: 26 file, 16108 baris kode; 16650 baris snapshot, 567788 byte.
+TOTAL: 26 file, 16213 baris kode; 16773 baris snapshot, 573797 byte.
 
 
 PETA NAVIGASI LAYAR
@@ -151,6 +153,9 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    │  berbeda dari prioritas/fokus; reset state yang sama
   │     │    ├─ tombol lompat khusus ke ayat Terhafal berikutnya bila target
   │     │    │  berbeda dari lompat prioritas/review/fokus/catatan; reset sama
+  │     │    ├─ tombol lompat kembali ke ayat Terhafal pertama bila posisi
+  │     │    │  sudah melewatinya; disembunyikan bila targetnya sama dengan
+  │     │    │  tombol lompat lain; reset state dan tanpa skor
   │     │    ├─ tombol lompat ke ayat bercatatan berikutnya dalam urutan
   │     │    │  sesi; hanya maju, audio berhenti, terjemahan/recall direset
   │     │    ├─ tombol lompat kembali ke ayat bercatatan pertama bila
@@ -189,7 +194,8 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    │  P% akurasi”; rekap per kategori dengan detail sama + total salah;
   │     │    │  rekap benar/total per akar kata untuk
   │     │    │  entri berakar, header total salah, hint urutan, chip lemah +
-  │     │    │  hint penguatan, dan aksi “Latih ulang akar X” untuk akar terlemah
+  │     │    │  hint penguatan, label “N benar · M salah” dan aksi “Ulangi akar X”
+  │     │    │  per baris, serta “Latih ulang akar X” untuk akar terlemah
   │     │    ├─ “Latih ulang mode X” tampil bila ada mode dengan jawaban
   │     │    │  salah; memakai seluruh korpus mode itu, maksimal 8 soal,
   │     │    │  seed deterministik mode, pengecoh korpus penuh, dan hasil
@@ -440,6 +446,18 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   “N soal salah”. Ringkasan kuis menampilkan metrik ini di atas daftar
   soal salah dan tombol ulangi; penyimpanan study_sessions kind tajwid,
   Mode Tes, dan penghentian audio TickerMode tidak berubah.
+- Audit 2026-11-26: firstQuranMemorizedJump mencari status memorized
+  dari awal sesi. Tombol lompat kembali hanya tampil bila target <
+  indeks aktif dan indeksnya berbeda dari tombol prioritas pertama/
+  berikutnya, review, fokus, Terhafal berikutnya, serta catatan
+  pertama/berikutnya. Aksi menghentikan audio Qari, mereset intipan
+  Arab/terjemahan/recall, menyinkronkan editor catatan, menggulir ke
+  atas, dan tidak memberi skor.
+- Audit 2026-11-26: VocabularyRootResult.answerLabel memisahkan jumlah
+  benar dan salah per akar tanpa mengubah urutan atau label lama. Setiap
+  baris rekap akar memakai VocabularyRootQuizFocus.fromRoot pada korpus
+  yang sudah dimuat untuk aksi “Ulangi akar X”, tanpa query baru; aksi
+  ulang akar terlemah dan penyimpanan study_sessions vocabulary tetap.
 - Audit 2026-11-23: Home memakai getStats(recentLimit: 3, includeWeakItems:
   false), hub Study memakai recentLimit: 1, dan Stats tetap 500. Sheet
   “Riwayat Belajar” baru menjalankan getSessionHistory saat dibuka, berganti
@@ -6784,7 +6802,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3203 baris) =====
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3254 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7422,6 +7440,23 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   /// dilewati. Berguna saat prioritas terdekat hanya perlu diulang.
   void _jumpToNextFocus(QuranPriorityJump target) {
     if (target.index <= _index || target.index >= _verses.length) {
+      return;
+    }
+    unawaited(_qariAudio.stop());
+    setState(() {
+      _index = target.index;
+      _peekArabic = false;
+      _translationPeek = false;
+      _resetRecallState();
+      _syncNoteController(_verses[_index]);
+    });
+    _resetSessionScroll();
+  }
+
+  /// Kembali ke ayat Terhafal pertama yang sudah dilewati tanpa mengevaluasi
+  /// ayat mana pun. Audio dan state intipan/recall ikut direset.
+  void _jumpToFirstMemorized(QuranMemorizedJump target) {
+    if (target.index >= _index || target.index >= _verses.length) {
       return;
     }
     unawaited(_qariAudio.stop());
@@ -9120,6 +9155,22 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         (nextFocus == null || nextFocus.index != firstNote.index) &&
         (nextMemorized == null || nextMemorized.index != firstNote.index) &&
         (nextNote == null || nextNote.index != firstNote.index);
+    final QuranMemorizedJump? firstMemorized = firstQuranMemorizedJump(
+      verses: _verses,
+      marks: _marks,
+    );
+    final bool showFirstMemorizedJump =
+        firstMemorized != null &&
+        firstMemorized.index < _index &&
+        (firstPriority == null ||
+            firstPriority.index != firstMemorized.index) &&
+        (nextPriority == null || nextPriority.index != firstMemorized.index) &&
+        (nextReview == null || nextReview.index != firstMemorized.index) &&
+        (nextFocus == null || nextFocus.index != firstMemorized.index) &&
+        (nextMemorized == null ||
+            nextMemorized.index != firstMemorized.index) &&
+        (firstNote == null || firstNote.index != firstMemorized.index) &&
+        (nextNote == null || nextNote.index != firstMemorized.index);
     final QuranSessionPosition position = QuranSessionPosition(
       index: _index,
       total: _verses.length,
@@ -9208,6 +9259,24 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 padding: EdgeInsets.zero,
                 iconSize: 20,
                 icon: const Icon(Icons.sticky_note_2),
+              ),
+            ],
+            if (showFirstMemorizedJump) ...<Widget>[
+              const SizedBox(width: 4),
+              IconButton(
+                key: const ValueKey<String>('quran-jump-first-memorized'),
+                onPressed: () => _jumpToFirstMemorized(firstMemorized),
+                tooltip:
+                    'Lompat ke ayat ${firstMemorized.index + 1}: '
+                    'Terhafal pertama',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                padding: EdgeInsets.zero,
+                iconSize: 20,
+                icon: const Icon(Icons.verified_rounded),
               ),
             ],
             if (nextPriority != null) ...<Widget>[
@@ -12362,7 +12431,7 @@ class _TajwidLegend extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1839 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1893 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13157,6 +13226,18 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             pool: QFlowCorpus.vocabulary,
             mode: session.mode,
           );
+    final Map<String, VocabularyRootQuizFocus> rootRetryFocus =
+        <String, VocabularyRootQuizFocus>{};
+    for (final VocabularyRootResult row in rootRecap.roots) {
+      final VocabularyRootQuizFocus? focus = VocabularyRootQuizFocus.fromRoot(
+        root: row.root,
+        pool: QFlowCorpus.vocabulary,
+        mode: session.mode,
+      );
+      if (focus != null) {
+        rootRetryFocus[row.root] = focus;
+      }
+    }
     return ListView(
       controller: _quizScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -13547,6 +13628,48 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                                 ),
                               ),
                             ),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 4, top: 1),
+                              child: Text(
+                                row.answerLabel,
+                                key: ValueKey<String>(
+                                  'vocab-root-recap-answers-${row.root}',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: row.isWeak
+                                      ? scheme.error
+                                      : scheme.primary,
+                                ),
+                              ),
+                            ),
+                            if (rootRetryFocus.containsKey(row.root))
+                              TextButton.icon(
+                                key: ValueKey<String>(
+                                  'vocab-root-retry-${row.root}',
+                                ),
+                                onPressed: () {
+                                  final VocabularyRootQuizFocus focus =
+                                      rootRetryFocus[row.root]!;
+                                  _startQuiz(focus.targets, seed: focus.seed);
+                                },
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                  minimumSize: const Size(0, 30),
+                                ),
+                                icon: const Icon(
+                                  Icons.replay_rounded,
+                                  size: 15,
+                                ),
+                                label: Text(
+                                  'Ulangi akar ${row.root}',
+                                  style: const TextStyle(fontSize: 10.5),
+                                ),
+                              ),
                           ],
                         ),
                     ],

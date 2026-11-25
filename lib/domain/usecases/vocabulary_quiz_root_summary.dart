@@ -26,6 +26,9 @@ class VocabularyRootResult {
 
   /// Jumlah soal, jawaban salah, dan akurasi untuk indikator rekap.
   String get detailLabel => '$total soal · $wrong salah · $accuracyLabel';
+
+  /// Rincian eksplisit jumlah benar dan salah pada rumpun ini.
+  String get answerLabel => '$correct benar · $wrong salah';
 }
 
 /// Rekap benar/total per akar kata untuk layar hasil kuis.

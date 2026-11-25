@@ -989,6 +989,40 @@ TD-QF-047 | Lompat kembali ke ayat bercatatan pertama dalam sesi Quran dan
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
 
+TD-QF-048 | Lompat kembali ke ayat Terhafal pertama dalam sesi Quran dan
+          ringkasan jumlah benar/salah + aksi ulang cepat per rumpun akar pada
+          hasil kuis Vocabulary ditambahkan 2026-11-26. firstQuranMemorizedJump
+          membungkus nextQuranMemorizedJump dari indeks -1, hanya menerima
+          status memorized, dan mengembalikan null bila sesi tidak memiliki ayat
+          Terhafal. Tombol quran-jump-first-memorized hanya tampil bila
+          target.index < _index dan indeksnya berbeda dari tombol prioritas
+          pertama, prioritas berikutnya, review, fokus, Terhafal berikutnya,
+          catatan pertama, serta catatan berikutnya, sehingga tidak ada kontrol
+          dengan target ganda. Aksi _jumpToFirstMemorized menghentikan audio
+          Qari, mereset intipan Arab/terjemahan/recall, menyinkronkan editor
+          catatan ayat tujuan, menggulir sesi ke atas, dan tidak memberi skor
+          atau menulis study_sessions untuk ayat yang dilewati.
+          VocabularyRootResult.answerLabel mengeksplisitkan “N benar · M salah”
+          per akar tanpa mengubah countLabel/detailLabel lama. Kartu rekap akar
+          menampilkan label tersebut dan tombol “Ulangi akar X” pada setiap baris;
+          target dibangun lewat VocabularyRootQuizFocus.fromRoot yang sudah ada
+          dari korpus di memori, tanpa query baru. Tombol ulangi akar terlemah
+          tetap dipertahankan. Penyimpanan study_sessions kind 'vocabulary',
+          Mode Tes Tajwid, kuis hukum Tajwid, handoff Quran<->Tajwid, dan
+          penghentian audio saat TickerMode nonaktif tidak berubah.
+          Batas: lompat Terhafal pertama memakai snapshot _marks sesi, hanya
+          bergerak mundur, dan tidak menyegarkan status di luar sesi; aksi ulang
+          per akar memakai mode kuis aktif, maksimal 8 soal, dan tetap memakai
+          pengecoh korpus penuh. Delapan test baru ditambahkan (3 unit, 3 widget,
+          2 E2E). Satu run penuh sempat gagal pada E2E lompat prioritas lama
+          karena flake pemilihan scrollable; test itu lulus standalone, seluruh
+          folder integration lulus 99/99, dan run penuh ulang lulus 705/705 tanpa
+          menghapus atau melemahkan assertion lama.
+          Status : CLOSED untuk cakupan lompat Terhafal pertama + rekap
+          benar/salah dan ulang cepat per akar Vocabulary (2026-11-26).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
 ==============================================================================

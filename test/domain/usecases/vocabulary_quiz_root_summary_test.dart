@@ -78,8 +78,24 @@ void main() {
       expect(result.wrong, 3);
       expect(result.isWeak, isTrue);
       expect(result.countLabel, '2/5 benar');
+      expect(result.answerLabel, '2 benar · 3 salah');
       expect(result.accuracyLabel, '40% akurasi');
       expect(result.detailLabel, '5 soal · 3 salah · 40% akurasi');
+    });
+
+    test('exposes explicit correct and wrong counts per root', () {
+      final VocabularyQuizRootSummary summary =
+          VocabularyQuizRootSummary.fromAnswers(<VocabularyQuizAnswer>[
+            answer(item('1', root: 'ك ت ب'), correct: true),
+            answer(item('2', root: 'ك ت ب'), correct: true),
+            answer(item('3', root: 'ك ت ب'), correct: false),
+            answer(item('4', root: 'ع ل م'), correct: false),
+          ]);
+
+      expect(summary.roots[0].answerLabel, '2 benar · 1 salah');
+      expect(summary.roots[1].answerLabel, '0 benar · 1 salah');
+      expect(summary.totalCorrect, 2);
+      expect(summary.totalWrong, 2);
     });
 
     test('handles perfect and empty sessions explicitly', () {

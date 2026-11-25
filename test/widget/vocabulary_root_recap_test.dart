@@ -121,6 +121,15 @@ void main() {
         findsOneWidget,
         reason: 'rekap ${entry.key} harus memakai benar/total sesi nyata',
       );
+      final Finder answers = find.byKey(
+        ValueKey<String>('vocab-root-recap-answers-${entry.key}'),
+      );
+      expect(answers, findsOneWidget);
+      expect(
+        tester.widget<Text>(answers).data,
+        '$correct benar · ${entry.value - correct} salah',
+        reason: 'rekap ${entry.key} harus memisahkan jumlah benar dan salah',
+      );
     }
   });
 
@@ -255,6 +264,94 @@ void main() {
       VocabularyItem.normalizeRoot(feedback.substring(feedbackPrefix.length)),
       root,
       reason: 'kuis ulang harus fokus pada akar terlemah yang sama',
+    );
+  });
+
+  testWidgets('each root row exposes counts and starts a quick retry', (
+    WidgetTester tester,
+  ) async {
+    await pumpFlow(tester);
+    await revealAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('quiz-mode-root')),
+    );
+    await revealAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('quiz-start')),
+    );
+
+    final List<String> rootOrder = <String>[];
+    final Map<String, int> totalByRoot = <String, int>{};
+    for (int i = 1; i <= 8; i++) {
+      await revealAndTap(tester, wrongOption());
+      final String feedback = tester
+          .widget<Text>(find.textContaining('Belum tepat — akar: '))
+          .data!;
+      const String prefix = 'Belum tepat — akar: ';
+      final String root = VocabularyItem.normalizeRoot(
+        feedback.substring(prefix.length),
+      );
+      if (!rootOrder.contains(root)) {
+        rootOrder.add(root);
+      }
+      totalByRoot.update(root, (int value) => value + 1, ifAbsent: () => 1);
+      await revealAndTap(
+        tester,
+        find.byKey(const ValueKey<String>('quiz-next')),
+      );
+    }
+
+    final Finder recap = find.byKey(
+      const ValueKey<String>('vocab-root-recap-card'),
+    );
+    await tester.scrollUntilVisible(
+      recap,
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(recap, findsOneWidget);
+    for (final String root in rootOrder) {
+      final Finder answers = find.byKey(
+        ValueKey<String>('vocab-root-recap-answers-$root'),
+      );
+      expect(answers, findsOneWidget);
+      expect(
+        tester.widget<Text>(answers).data,
+        '0 benar · ${totalByRoot[root]} salah',
+      );
+      expect(
+        find.byKey(ValueKey<String>('vocab-root-retry-$root')),
+        findsOneWidget,
+      );
+    }
+
+    final String targetRoot = rootOrder.first;
+    final Finder retry = find.byKey(
+      ValueKey<String>('vocab-root-retry-$targetRoot'),
+    );
+    await tester.scrollUntilVisible(
+      retry,
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await revealAndTap(tester, retry);
+
+    final Text progress = tester.widget<Text>(find.textContaining('Soal 1 / '));
+    final int total = int.parse(
+      RegExp(r'Soal 1 / (\d+)').firstMatch(progress.data!)!.group(1)!,
+    );
+    expect(total, greaterThan(0));
+    expect(total, lessThanOrEqualTo(8));
+
+    await revealAndTap(tester, wrongOption());
+    final String feedback = tester
+        .widget<Text>(find.textContaining('Belum tepat — akar: '))
+        .data!;
+    const String prefix = 'Belum tepat — akar: ';
+    expect(
+      VocabularyItem.normalizeRoot(feedback.substring(prefix.length)),
+      targetRoot,
+      reason: 'aksi ulang cepat harus fokus pada akar baris tersebut',
     );
   });
 }

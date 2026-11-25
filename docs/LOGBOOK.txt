@@ -8633,3 +8633,99 @@ LABOR   :
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+LOMPAT TERHAFAL PERTAMA + REKAP BENAR/SALAH & ULANG CEPAT PER AKAR — 2026-11-26
+==============================================================================
+
+TASK 48.1: Lompat kembali ke ayat Terhafal pertama
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - firstQuranMemorizedJump membungkus nextQuranMemorizedJump dari indeks
+          -1, hanya menerima QuranMemoryStatus.memorized, dan mengembalikan null
+          bila sesi tidak punya ayat Terhafal. Status Perlu diulang/fokus tidak
+          menjadi target aksi ini.
+        - Tombol quran-jump-first-memorized hanya tampil bila target.index <
+          _index dan indeksnya berbeda dari tombol prioritas pertama, prioritas
+          berikutnya, review, fokus, Terhafal berikutnya, catatan pertama, serta
+          catatan berikutnya. Dengan begitu tidak ada kontrol dengan target ganda.
+        - _jumpToFirstMemorized menghentikan audio Qari, memindahkan indeks,
+          mereset intipan Arab/terjemahan/recall, menyinkronkan editor catatan
+          ayat tujuan, dan menggulir sesi ke atas. Tidak ada skor atau tulisan
+          study_sessions untuk ayat yang dilewati.
+        - Tombol lompat prioritas/review/fokus/Terhafal berikutnya, kembali ke
+          awal, Mode Tes Tajwid, kuis Tajwid, handoff Quran<->Tajwid, dan stop
+          audio saat TickerMode nonaktif tetap berjalan.
+
+TASK 48.2: Ringkasan benar/salah + ulang cepat per akar Vocabulary
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - VocabularyRootResult.answerLabel mengeksplisitkan “N benar · M salah”
+          per akar tanpa mengubah countLabel, detailLabel, atau urutan akar.
+        - Kartu rekap akar menampilkan label tersebut untuk setiap baris dan
+          tombol “Ulangi akar X”; target memakai VocabularyRootQuizFocus.fromRoot
+          dari korpus yang sudah dimuat, jadi tidak ada query baru.
+        - Tombol “Latih ulang akar X” untuk akar terlemah tetap ada sebagai aksi
+          terarah. Semua aksi ulang memakai mode kuis aktif, batas 8 soal, dan
+          pengecoh korpus penuh dari builder yang sama.
+        - Penyimpanan study_sessions kind 'vocabulary', Mode Tes Tajwid, kuis
+          hukum Tajwid, handoff Quran<->Tajwid, dan penghentian audio TickerMode
+          tidak berubah.
+
+TASK 48.3: Test unit, widget, dan E2E
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - quran_memorized_navigation_test.dart (+2 unit): ayat Terhafal paling
+          awal, pengabaian status review, sesi kosong, dan daftar kosong.
+        - vocabulary_quiz_root_summary_test.dart (+1 unit): answerLabel untuk
+          rumpun campuran dan rumpun yang seluruhnya salah.
+        - quran_first_memorized_jump_test.dart (+2 widget): lompat balik +
+          reset intipan/recall + stop audio, serta deduplikasi dengan target
+          prioritas pertama.
+        - vocabulary_root_recap_test.dart (+1 widget): label benar/salah setiap
+          akar dan aksi ulang cepat yang memulai kuis fokus pada akar baris itu.
+          Test rekap lama juga diperkuat dengan assertion label baru.
+        - quran_first_memorized_jump_e2e_test.dart (+1 E2E): DB nyata, sesi
+          lintas surah 1:1 dan 2:255, lompat balik, dan study_sessions Quran
+          kosong.
+        - vocabulary_root_recap_e2e_test.dart (+1 E2E): kuis akar 8 soal,
+          label 0 benar/N salah per akar, lalu ulang cepat dari rekap DB nyata.
+        - Total 8 test baru; 697 test lama tetap lulus. Tidak ada assertion
+          lama yang dihapus atau dilemahkan.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (196,9 dtk).
+        - flutter test --no-pub --concurrency=4: 705/705 pass, exit 0 (4m44s).
+          Satu run penuh sebelumnya sempat gagal pada E2E lompat prioritas lama
+          karena flake pemilihan scrollable. Test itu lulus standalone, seluruh
+          test/integration lulus 99/99, lalu run penuh ulang hijau.
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          278 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi dari sumber aktual; jumlah file,
+          baris kode, baris snapshot, dan byte diperbarui di header.
+        - Status TD: TD-QF-048 CLOSED; TD-QF-047 s/d 043 CLOSED; TD-QF-029
+          PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025 PARTIAL
+          (0 audio berlisensi); TD-QF-005 tetap OPEN dan ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Lompat Terhafal pertama memakai snapshot _marks sesi; status yang
+          berubah di luar sesi tidak memicu query/penyegaran diam-diam. Bila
+          target sama dengan tombol lompat lain, tombol baru tidak ditampilkan.
+        - Aksi lompat tidak memberi skor dan tidak menulis study_sessions; ayat
+          yang dilewati tetap belum dievaluasi.
+        - Aksi ulang per akar memakai mode kuis aktif dan seluruh anggota rumpun
+          dari korpus di memori, maksimal 8 soal. Retry tetap menyimpan setiap
+          jawaban ke study_sessions kind 'vocabulary' seperti alur lama.
+        - Label benar/salah dihitung dari jawaban sesi berjalan; tidak ada query
+          baru dan tidak ada perubahan skema/penyimpanan.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

@@ -792,6 +792,18 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             pool: QFlowCorpus.vocabulary,
             mode: session.mode,
           );
+    final Map<String, VocabularyRootQuizFocus> rootRetryFocus =
+        <String, VocabularyRootQuizFocus>{};
+    for (final VocabularyRootResult row in rootRecap.roots) {
+      final VocabularyRootQuizFocus? focus = VocabularyRootQuizFocus.fromRoot(
+        root: row.root,
+        pool: QFlowCorpus.vocabulary,
+        mode: session.mode,
+      );
+      if (focus != null) {
+        rootRetryFocus[row.root] = focus;
+      }
+    }
     return ListView(
       controller: _quizScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -1182,6 +1194,48 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                                 ),
                               ),
                             ),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 4, top: 1),
+                              child: Text(
+                                row.answerLabel,
+                                key: ValueKey<String>(
+                                  'vocab-root-recap-answers-${row.root}',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: row.isWeak
+                                      ? scheme.error
+                                      : scheme.primary,
+                                ),
+                              ),
+                            ),
+                            if (rootRetryFocus.containsKey(row.root))
+                              TextButton.icon(
+                                key: ValueKey<String>(
+                                  'vocab-root-retry-${row.root}',
+                                ),
+                                onPressed: () {
+                                  final VocabularyRootQuizFocus focus =
+                                      rootRetryFocus[row.root]!;
+                                  _startQuiz(focus.targets, seed: focus.seed);
+                                },
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                  minimumSize: const Size(0, 30),
+                                ),
+                                icon: const Icon(
+                                  Icons.replay_rounded,
+                                  size: 15,
+                                ),
+                                label: Text(
+                                  'Ulangi akar ${row.root}',
+                                  style: const TextStyle(fontSize: 10.5),
+                                ),
+                              ),
                           ],
                         ),
                     ],

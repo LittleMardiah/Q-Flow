@@ -28,3 +28,12 @@ QuranMemorizedJump? nextQuranMemorizedJump({
   }
   return null;
 }
+
+/// Mencari ayat Terhafal pertama dari awal sesi. Dipakai untuk kembali ke ayat
+/// Terhafal paling awal setelah pengguna melewatinya.
+QuranMemorizedJump? firstQuranMemorizedJump({
+  required List<QuranVerse> verses,
+  required Map<String, QuranMemoryStatus> marks,
+}) {
+  return nextQuranMemorizedJump(currentIndex: -1, verses: verses, marks: marks);
+}
