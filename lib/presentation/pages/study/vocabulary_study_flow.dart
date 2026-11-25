@@ -975,7 +975,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       ),
                       Text(
                         '${rootRecap.roots.length} akar · '
-                        '${rootRecap.totalAnswers} soal',
+                        '${rootRecap.totalAnswers} soal · '
+                        '${rootRecap.totalWrong} salah',
+                        key: const ValueKey<String>('vocab-root-recap-total'),
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
@@ -990,16 +992,42 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                     runSpacing: 6,
                     children: <Widget>[
                       for (final VocabularyRootResult row in rootRecap.roots)
-                        Chip(
+                        Column(
                           key: ValueKey<String>('vocab-root-recap-${row.root}'),
-                          visualDensity: VisualDensity.compact,
-                          backgroundColor: row.isWeak
-                              ? scheme.errorContainer.withValues(alpha: 0.45)
-                              : scheme.primaryContainer.withValues(alpha: 0.4),
-                          label: Text(
-                            '${row.root} · ${row.countLabel}',
-                            style: const TextStyle(fontSize: 11.5),
-                          ),
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Chip(
+                              visualDensity: VisualDensity.compact,
+                              backgroundColor: row.isWeak
+                                  ? scheme.errorContainer.withValues(
+                                      alpha: 0.45,
+                                    )
+                                  : scheme.primaryContainer.withValues(
+                                      alpha: 0.4,
+                                    ),
+                              label: Text(
+                                '${row.root} · ${row.countLabel}',
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 4, top: 2),
+                              child: Text(
+                                row.detailLabel,
+                                key: ValueKey<String>(
+                                  'vocab-root-recap-detail-${row.root}',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: row.isWeak
+                                      ? scheme.error
+                                      : scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                     ],
                   ),
@@ -1011,6 +1039,16 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       fontSize: 11.5,
                       height: 1.4,
                       color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    rootRecap.orderHint,
+                    key: const ValueKey<String>('vocab-root-recap-order-hint'),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      height: 1.35,
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.9),
                     ),
                   ),
                   if (weakRootFocus != null) ...<Widget>[

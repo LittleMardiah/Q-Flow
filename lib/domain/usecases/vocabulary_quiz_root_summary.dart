@@ -20,6 +20,12 @@ class VocabularyRootResult {
   bool get isWeak => wrong > 0;
 
   String get countLabel => '$correct/$total benar';
+
+  /// Persentase jawaban benar pada rumpun ini, dibulatkan ke bilangan bulat.
+  String get accuracyLabel => '${(ratio * 100).round()}% akurasi';
+
+  /// Jumlah soal, jawaban salah, dan akurasi untuk indikator rekap.
+  String get detailLabel => '$total soal · $wrong salah · $accuracyLabel';
 }
 
 /// Rekap benar/total per akar kata untuk layar hasil kuis.
@@ -78,6 +84,16 @@ class VocabularyQuizRootSummary {
       roots.fold<int>(0, (int sum, VocabularyRootResult item) {
         return sum + item.correct;
       });
+
+  int get totalWrong =>
+      roots.fold<int>(0, (int sum, VocabularyRootResult item) {
+        return sum + item.wrong;
+      });
+
+  /// Menegaskan urutan tampilan dan dasar pemilihan akar terlemah.
+  String get orderHint =>
+      'Urutan mengikuti kemunculan soal · akar terlemah: salah terbanyak, '
+      'lalu rasio terendah.';
 
   /// Akar yang masih memiliki jawaban salah, paling banyak salah lebih dulu.
   List<VocabularyRootResult> get weakest {

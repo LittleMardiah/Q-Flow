@@ -8135,3 +8135,104 @@ Lompat Review-Only + Metadata Kata Salah — 2026-11-25
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+Murojaah Ayat Terhafal + Detail Rekap Akar — 2026-11-25
+==============================================================================
+
+1. RUANG LINGKUP
+------------------------------------------------------------------------------
+        - Kartu ringkasan surah aktif di Deck Quran mendapat aksi cepat
+          quran-start-memorized dengan label “Murojaah N ayat terhafal”.
+          Tombol hanya tampil saat summary.memorized > 0.
+        - Helper selectMemorizedSurahVerses memilih hanya ayat berstatus
+          memorized dari _surahVerses + _selectionMarks yang sudah dimuat,
+          mendeduplikasi id, lalu mengurutkan kanonik naik (nomor surah, ayat,
+          id). Tidak ada query baru dan urutan tidak mengikuti mode acak.
+        - Aksi cepat menghentikan audio Qari, menyusun ulang sesi hanya dari
+          ayat terpilih, menyinkronkan catatan/fokus yang sudah dimuat, serta
+          mereset indeks, intipan Arab, terjemahan, recall, skor, flag
+          penilaian, dan status selesai sesi sebelumnya. Editor catatan dan
+          posisi gulir sesi ikut direset.
+        - Pada hasil kuis Vocabulary, VocabularyRootResult mendapat label
+          eksplisit “N soal · M salah · P% akurasi”. Chip lama
+          “<akar> · benar/total benar” dipertahankan agar alur lama stabil.
+        - Header rekap akar menampilkan jumlah akar, soal, dan total salah;
+          setiap elemen detail memakai key vocab-root-recap-detail-<akar>.
+          Hint urutan menegaskan bahwa akar mengikuti kemunculan soal dan akar
+          terlemah dipilih dari salah terbanyak lalu rasio terendah.
+        - Tidak ada perubahan query, schema, maupun format penyimpanan
+          study_sessions kind 'vocabulary'. Alur ulangi kata salah dan latih
+          ulang akar terlemah tetap memakai jalur yang sama.
+
+2. BATAS YANG DIJAGA
+------------------------------------------------------------------------------
+        - TD-QF-005 tetap OPEN — GATE RELEASE dan ditunda ke tahap paling
+          akhir; tidak ada klaim uji perangkat fisik, memori, FPS, atau playback
+          audio native.
+        - Mode Tes Tajwid, kuis identifikasi hukum Tajwid, handoff
+          Quran<->Tajwid, filter/navigasi Tajwid, dan penghentian audio saat
+          TickerMode nonaktif tidak diubah.
+        - Tidak ada test lama yang dihapus, di-skip, atau assertion-nya
+          dikurangi. Suite naik dari 656 menjadi 662; seluruh 656 test lama
+          tetap dipertahankan.
+        - Dua harness lama diperkuat karena konten setup/result bertambah:
+          quran_verse_badges_test memakai scrollUntilVisible untuk tombol mulai,
+          dan vocabulary_missed_retry_e2e_test memakai langkah gulir 60 px agar
+          tidak melompati tombol retry. Assertion tetap sama.
+        - Aksi cepat tidak menilai ayat dan tidak menulis study_sessions; data
+          hafalan yang sudah dimuat tidak di-query ulang.
+        - Rekap akar hanya menghitung entri berakar; akurasi dibulatkan ke
+          bilangan bulat dan tidak mengubah makna benar/total.
+
+3. TEST BARU (+6, TOTAL 662)
+------------------------------------------------------------------------------
+        - quran_surah_memory_summary_test.dart (+1 unit): pemilihan Terhafal
+          mendeduplikasi id, mengabaikan status lain, dan mengurutkan naik.
+        - vocabulary_quiz_root_summary_test.dart (+1 unit): label soal, salah,
+          akurasi, dan detail akar eksplisit untuk 2/5 benar (40%).
+        - quran_memorization_test.dart (+1 widget): tombol hanya tampil saat
+          ada ayat terhafal, sesi berisi 1:2 lalu 1:3 tanpa 1:1, selesai,
+          kembali ke setup, lalu sesi baru dimulai dari awal tanpa status selesai.
+        - vocabulary_root_recap_test.dart (+1 widget): tiap akar menampilkan
+          jumlah soal, salah, akurasi 0%, header total, dan hint urutan.
+        - quran_memorized_quick_e2e_test.dart (+1 E2E): DB nyata memulai sesi
+          hanya 2 ayat terhafal berurutan dan tidak menulis study_sessions quran.
+        - vocabulary_root_detail_e2e_test.dart (+1 E2E): 8 jawaban salah nyata
+          menghasilkan detail per akar yang cocok dengan jumlah soal/salah dan
+          akurasi 0%, plus hint urutan.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (352,7 dtk).
+        - flutter test --no-pub --concurrency=4: 662/662 pass, exit 0
+          (6m54s).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          254 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi: 26 file presentasi,
+          15.608 baris kode, 16.060 baris snapshot, 542.963 byte;
+          26/26 blok terverifikasi verbatim.
+        - Status TD: TD-QF-043 CLOSED untuk murojaah Terhafal + detail rekap
+          akar; TD-QF-042 CLOSED; TD-QF-041 CLOSED; TD-QF-040 CLOSED;
+          TD-QF-039 s/d 034 CLOSED; TD-QF-029 PARTIAL (6.219/6.236, 99,73%,
+          17 ayat bersih); TD-QF-025 PARTIAL (0 audio berlisensi); TD-QF-005
+          tetap OPEN dan ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Tombol Terhafal memakai snapshot penanda yang sudah dimuat; status
+          yang berubah di luar alur setup baru tercermin setelah data ringkasan
+          dimuat ulang.
+        - Sesi hanya berisi ayat memorized pada surah aktif; surah tanpa ayat
+          terhafal tidak menampilkan tombol.
+        - Ayat unik diurutkan kanonik, bukan mengikuti urutan acak sesi biasa.
+        - Mulai sesi tidak menilai ayat; skor dan study_sessions baru terbentuk
+          saat pengguna menekan tombol evaluasi.
+        - Detail rekap akar tidak menambah query dan tidak mengubah penyimpanan
+          vocabulary; akurasi 100% tetap ditampilkan sebagai 100% akurasi.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

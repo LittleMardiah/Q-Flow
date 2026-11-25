@@ -50,7 +50,11 @@ void main() {
   }
 
   Future<void> startSession(WidgetTester tester) async {
-    await tester.ensureVisible(find.text('Mulai Sesi Hafalan'));
+    await tester.scrollUntilVisible(
+      find.text('Mulai Sesi Hafalan'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await settleAsync(tester);
     await tester.tap(find.text('Mulai Sesi Hafalan'));
     await settleAsync(tester, dwell: const Duration(milliseconds: 1200));

@@ -121,7 +121,7 @@ void main() {
     );
     await tester.scrollUntilVisible(
       retry,
-      220,
+      60,
       scrollable: find.byType(Scrollable).first,
     );
     await revealAndTap(tester, retry);

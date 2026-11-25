@@ -90,6 +90,43 @@ void main() {
       );
     });
 
+    test(
+      'memorized quick selection keeps unique verses in ascending order',
+      () {
+        final List<QuranVerse> verses = <QuranVerse>[
+          verse('1:3', ayah: 3),
+          verse('1:2', ayah: 2),
+          verse('1:1', ayah: 1),
+          verse('1:2', ayah: 2),
+          verse('1:4', ayah: 4),
+        ];
+        final List<QuranVerse> selected = selectMemorizedSurahVerses(
+          verses: verses,
+          marks: <String, QuranMemoryStatus>{
+            '1:3': QuranMemoryStatus.memorized,
+            '1:2': QuranMemoryStatus.memorized,
+            '1:1': QuranMemoryStatus.memorized,
+            '1:4': QuranMemoryStatus.needsReview,
+          },
+        );
+
+        expect(selected.map((QuranVerse item) => item.id), <String>[
+          '1:1',
+          '1:2',
+          '1:3',
+        ]);
+        expect(selected.map((QuranVerse item) => item.ayah), <int>[1, 2, 3]);
+        expect(selected, hasLength(3));
+        expect(
+          selectMemorizedSurahVerses(
+            verses: verses,
+            marks: const <String, QuranMemoryStatus>{},
+          ),
+          isEmpty,
+        );
+      },
+    );
+
     test('planning hint prioritises review, then focus, then unrated', () {
       expect(
         const QuranSurahMemorySummary(

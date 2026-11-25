@@ -1,6 +1,39 @@
 import '../../data/repositories/quran_memorization_store.dart';
 import '../entities/qflow_content.dart';
 
+/// Memilih ayat unik berstatus Terhafal pada satu surah aktif.
+///
+/// Urutan selalu kanonik naik (nomor surah, lalu ayat, lalu id) agar sesi
+/// murojaah tidak bergantung pada urutan input atau pengaturan acak. Penanda
+/// berasal dari data yang sudah dimuat pemanggil; helper ini tidak membaca DB.
+List<QuranVerse> selectMemorizedSurahVerses({
+  required Iterable<QuranVerse> verses,
+  required Map<String, QuranMemoryStatus> marks,
+}) {
+  final Map<String, QuranVerse> unique = <String, QuranVerse>{};
+  for (final QuranVerse verse in verses) {
+    if (marks[verse.id] != QuranMemoryStatus.memorized) {
+      continue;
+    }
+    unique.putIfAbsent(verse.id, () => verse);
+  }
+  final List<QuranVerse> selected = unique.values.toList(growable: false)
+    ..sort((QuranVerse a, QuranVerse b) {
+      final int bySurah = (a.surahNumber ?? 9999).compareTo(
+        b.surahNumber ?? 9999,
+      );
+      if (bySurah != 0) {
+        return bySurah;
+      }
+      final int byAyah = a.ayah.compareTo(b.ayah);
+      if (byAyah != 0) {
+        return byAyah;
+      }
+      return a.id.compareTo(b.id);
+    });
+  return List<QuranVerse>.unmodifiable(selected);
+}
+
 /// Ringkasan hafalan satu surah aktif untuk perencanaan murojaah.
 ///
 /// Perhitungan hanya memakai penanda yang sudah dimuat untuk surah tersebut

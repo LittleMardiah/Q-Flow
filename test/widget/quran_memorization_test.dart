@@ -108,6 +108,11 @@ void main() {
       find.textContaining('1 ayat pada surah ini bertanda perlu diulang'),
       findsOneWidget,
     );
+    expect(
+      find.byKey(const ValueKey<String>('quran-start-memorized')),
+      findsNothing,
+      reason: 'aksi terhafal hanya tampil saat jumlahnya lebih dari nol',
+    );
 
     await tester.ensureVisible(find.text('Hanya ayat perlu diulang'));
     await settleAsync(tester);
@@ -261,6 +266,80 @@ void main() {
       <String>{focusedId},
     );
   });
+
+  testWidgets(
+    'memorized quick action replays ascending verses and resets state',
+    (WidgetTester tester) async {
+      await tester.runAsync(() async {
+        await store.setStatus('1:1', QuranMemoryStatus.needsReview);
+        await store.setStatus('1:3', QuranMemoryStatus.memorized);
+        await store.setStatus('1:2', QuranMemoryStatus.memorized);
+      });
+
+      await pumpQuran(tester);
+      final Finder quick = find.byKey(
+        const ValueKey<String>('quran-start-memorized'),
+      );
+      expect(quick, findsOneWidget);
+      expect(
+        find.descendant(
+          of: quick,
+          matching: find.text('Murojaah 2 ayat terhafal'),
+        ),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(quick);
+      await settleAsync(tester);
+      await tester.tap(quick);
+      await settleAsync(tester, dwell: const Duration(milliseconds: 1200));
+
+      expect(find.text('Ayat 1 / 2'), findsOneWidget);
+      expect(find.text('Al-Fatihah : 2'), findsOneWidget);
+      expect(find.text('Al-Fatihah : 1'), findsNothing);
+      expect(find.text('Al-Fatihah : 3'), findsNothing);
+
+      await tester.scrollUntilVisible(
+        find.text('Sangat Ingat'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await settleAsync(tester);
+      await tester.tap(find.text('Sangat Ingat'));
+      await settleAsync(tester);
+      expect(find.text('Al-Fatihah : 3'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey<String>('quran-session-position')),
+        -300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await settleAsync(tester);
+      expect(find.text('Ayat 2 / 2'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Sangat Ingat'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await settleAsync(tester);
+      await tester.tap(find.text('Sangat Ingat'));
+      await settleAsync(tester);
+      expect(find.text('Sesi selesai'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Kembali ke Setup'));
+      await settleAsync(tester);
+      await tester.tap(find.text('Kembali ke Setup'));
+      await settleAsync(tester);
+      await tester.ensureVisible(quick);
+      await settleAsync(tester);
+      await tester.tap(quick);
+      await settleAsync(tester, dwell: const Duration(milliseconds: 1200));
+
+      expect(find.text('Ayat 1 / 2'), findsOneWidget);
+      expect(find.text('Al-Fatihah : 2'), findsOneWidget);
+      expect(find.text('Sesi selesai'), findsNothing);
+      expect(find.textContaining('0 ayat dievaluasi'), findsNothing);
+    },
+  );
 
   testWidgets('session can jump to the next priority verse', (
     WidgetTester tester,

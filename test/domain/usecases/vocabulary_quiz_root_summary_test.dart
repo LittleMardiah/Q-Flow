@@ -50,11 +50,37 @@ void main() {
         expect(summary.roots[0].total, 2);
         expect(summary.roots[0].countLabel, '1/2 benar');
         expect(summary.roots[1].countLabel, '0/1 benar');
+        expect(summary.roots[0].wrong, 1);
+        expect(summary.roots[0].accuracyLabel, '50% akurasi');
+        expect(summary.roots[0].detailLabel, '2 soal · 1 salah · 50% akurasi');
+        expect(summary.roots[1].wrong, 1);
+        expect(summary.roots[1].accuracyLabel, '0% akurasi');
+        expect(summary.roots[1].detailLabel, '1 soal · 1 salah · 0% akurasi');
         expect(summary.totalAnswers, 3);
         expect(summary.totalCorrect, 1);
+        expect(summary.totalWrong, 2);
+        expect(
+          summary.orderHint,
+          'Urutan mengikuti kemunculan soal · akar terlemah: salah terbanyak, '
+          'lalu rasio terendah.',
+        );
         expect(summary.focusHint, 'Akar perlu diperkuat: علم, كتب.');
       },
     );
+
+    test('root result exposes explicit soal, salah, and accuracy labels', () {
+      const VocabularyRootResult result = VocabularyRootResult(
+        root: 'علم',
+        correct: 2,
+        total: 5,
+      );
+
+      expect(result.wrong, 3);
+      expect(result.isWeak, isTrue);
+      expect(result.countLabel, '2/5 benar');
+      expect(result.accuracyLabel, '40% akurasi');
+      expect(result.detailLabel, '5 soal · 3 salah · 40% akurasi');
+    });
 
     test('handles perfect and empty sessions explicitly', () {
       final VocabularyQuizRootSummary empty =

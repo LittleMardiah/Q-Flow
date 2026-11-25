@@ -149,7 +149,7 @@ void main() {
     expect(find.text('Kata yang salah (1)'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(ValueKey<String>('quiz-retry-missed')),
-      220,
+      60,
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.byKey(ValueKey<String>('quiz-retry-missed')), findsOneWidget);

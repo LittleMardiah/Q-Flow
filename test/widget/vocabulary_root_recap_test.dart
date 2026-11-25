@@ -124,6 +124,74 @@ void main() {
     }
   });
 
+  testWidgets('root recap shows accuracy and wrong count per root', (
+    WidgetTester tester,
+  ) async {
+    await pumpFlow(tester);
+    await revealAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('quiz-mode-root')),
+    );
+    await revealAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('quiz-start')),
+    );
+
+    final List<String> rootOrder = <String>[];
+    final Map<String, int> totalByRoot = <String, int>{};
+    for (int i = 1; i <= 8; i++) {
+      await revealAndTap(tester, wrongOption());
+      final String feedback = tester
+          .widget<Text>(find.textContaining('Belum tepat — akar: '))
+          .data!;
+      const String prefix = 'Belum tepat — akar: ';
+      final String root = VocabularyItem.normalizeRoot(
+        feedback.substring(prefix.length),
+      );
+      if (!rootOrder.contains(root)) {
+        rootOrder.add(root);
+      }
+      totalByRoot.update(root, (int value) => value + 1, ifAbsent: () => 1);
+      await revealAndTap(
+        tester,
+        find.byKey(const ValueKey<String>('quiz-next')),
+      );
+    }
+
+    final Finder recap = find.byKey(
+      const ValueKey<String>('vocab-root-recap-card'),
+    );
+    await tester.scrollUntilVisible(
+      recap,
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(recap, findsOneWidget);
+    expect(
+      find.text('${rootOrder.length} akar · 8 soal · 8 salah'),
+      findsOneWidget,
+    );
+    for (final String root in rootOrder) {
+      final int total = totalByRoot[root]!;
+      final Finder detail = find.byKey(
+        ValueKey<String>('vocab-root-recap-detail-$root'),
+      );
+      expect(detail, findsOneWidget);
+      expect(
+        tester.widget<Text>(detail).data,
+        '$total soal · $total salah · 0% akurasi',
+        reason: 'rekap $root harus memuat soal, salah, dan akurasi',
+      );
+    }
+    expect(
+      find.text(
+        'Urutan mengikuti kemunculan soal · akar terlemah: salah terbanyak, '
+        'lalu rasio terendah.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('weakest root starts a focused retry with the active mode', (
     WidgetTester tester,
   ) async {

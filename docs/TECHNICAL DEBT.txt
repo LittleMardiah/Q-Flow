@@ -2,8 +2,8 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-25 (Lompat khusus ayat perlu diulang + kategori/akar pada
-          daftar kata salah Vocabulary)
+Update  : 2026-11-25 (Murojaah ayat Terhafal pada surah aktif + detail
+          soal/salah/akurasi per akar di hasil Vocabulary)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -36,6 +36,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-25)
   040 CLOSED (lompat catatan berikutnya + rekap per akar)
   041 CLOSED (retry akar terlemah + fokus global Quran)
   042 CLOSED (lompat review-only + metadata kata salah)
+  043 CLOSED (murojaah ayat Terhafal + detail rekap akar)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -826,6 +827,36 @@ TD-QF-042 | Lompat khusus ke ayat perlu diulang berikutnya dan metadata kata
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
 
+TD-QF-043 | Murojaah khusus ayat Terhafal pada surah aktif dan detail
+          soal/salah/akurasi pada rekap akar kuis Vocabulary ditambahkan
+          2026-11-25. Tombol quran-start-memorized hanya tampil saat
+          summary.memorized > 0. Helper selectMemorizedSurahVerses memilih ayat
+          memorized dari _surahVerses + _selectionMarks yang sudah dimuat,
+          mendeduplikasi id, dan mengurutkan kanonik naik (surah, ayat, id).
+          Aksi menghentikan audio Qari, memakai ulang catatan/fokus yang sudah
+          dimuat, mereset indeks, intipan Arab/terjemahan, recall, skor, flag
+          penilaian, dan status selesai, lalu menyinkronkan editor catatan serta
+          posisi gulir. VocabularyRootResult kini menyediakan accuracyLabel,
+          detailLabel, dan VocabularyQuizRootSummary.totalWrong. Kartu rekap akar
+          menampilkan “N soal · M salah · P% akurasi” per akar lewat key
+          vocab-root-recap-detail-<akar>, header total salah, dan hint urutan.
+          Chip lama “<akar> · benar/total benar” serta alur ulangi kata salah dan
+          latih ulang akar terlemah dipertahankan.
+          Batas: tombol memakai snapshot penanda yang sudah dimuat sehingga
+          perubahan status di luar setup baru tercermin setelah data ringkasan
+          dimuat ulang; sesi hanya memuat ayat memorized pada surah aktif;
+          sort tidak mengikuti mode acak; mulai sesi tidak menilai ayat atau
+          menulis study_sessions; rekap akar hanya memuat entri berakar dan
+          membulatkan akurasi; tidak ada query baru, perubahan schema, atau
+          perubahan format study_sessions kind 'vocabulary'. Dua harness lama
+          diperkuat (scroll tombol mulai Quran dan langkah gulir 60 px pada E2E
+          retry kata salah) tanpa mengubah assertion atau menambah test count
+          selain test baru. TD-QF-005 tetap ditunda.
+          Status : CLOSED untuk cakupan murojaah Terhafal + detail rekap akar
+          (2026-11-25).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
 ==============================================================================
@@ -1172,6 +1203,18 @@ BASELINE vs SESUDAH PERBAIKAN (bukti perintah)
                           tanpa dihapus/di-skip. Snapshot 15.509 kode / 15.957
                           baris / 538.702 byte, 26/26 verbatim. TD-QF-005
                           ditunda; 0 audio berlisensi (TD-QF-025 PARTIAL).
+  - Murojaah Terhafal   : flutter analyze = exit 0, no issues (352,7 detik);
+     + detail akar        flutter test = 662/662 pass (6m54s, concurrency=4);
+                          aksi cepat Deck Quran hanya memuat ayat memorized
+                          surah aktif yang unik dan urut kanonik, menghentikan
+                          audio serta mereset intip/recall/skor/status selesai;
+                          hasil Vocabulary menampilkan soal/salah/akurasi per
+                          akar + total salah dan hint urutan tanpa query atau
+                          perubahan schema. 6 test baru (2 unit + 2 widget +
+                          2 E2E); 656 test lama lulus tanpa dihapus/di-skip.
+                          Snapshot 15.608 kode / 16.060 baris / 542.963 byte,
+                          26/26 verbatim. TD-QF-005 ditunda; 0 audio berlisensi
+                          (TD-QF-025 PARTIAL).
   - Lingkungan         : cmd.exe/Windows Flutter tidak tersedia; WSL Flutter
     3.47.8 dipakai. Analyze dan test penuh dijalankan di direktori proyek asli.
   - Perangkat T3      : BELUM diuji (TD-QF-005 tetap OPEN).

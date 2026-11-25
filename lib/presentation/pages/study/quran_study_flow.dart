@@ -767,6 +767,56 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     await _start();
   }
 
+  /// Memulai murojaah hanya ayat Terhafal pada surah aktif.
+  ///
+  /// Memakai penanda dan ayat yang sudah dimuat di setup, sehingga tidak ada
+  /// query baru. Ayat unik diurutkan kanonik naik dan sesi selalu dimulai dari
+  /// awal dengan audio, intipan, recall, skor, serta status selesai direset.
+  Future<void> _startMemorizedQuick() async {
+    if (_starting || _loadingSelection) {
+      return;
+    }
+    final String? surah = _surah;
+    if (surah == null) {
+      return;
+    }
+    final List<QuranVerse> memorized = selectMemorizedSurahVerses(
+      verses: _surahVerses,
+      marks: _selectionMarks,
+    );
+    if (memorized.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Belum ada ayat terhafal pada surah ini.'),
+        ),
+      );
+      return;
+    }
+    await _qariAudio.stop();
+    if (!mounted) {
+      return;
+    }
+    _deckName.text = 'Murojaah ${memorized.length} ayat terhafal · $surah';
+    setState(() {
+      _verses = memorized;
+      _marks = Map<String, QuranMemoryStatus>.of(_selectionMarks);
+      _notes = Map<String, String>.of(_selectionNotes);
+      _sessionFocusIds = Set<String>.of(_selectionFocusIds);
+      _reviewOnly = false;
+      _focusOnly = false;
+      _index = 0;
+      _peekArabic = false;
+      _translationPeek = false;
+      _resetRecallState();
+      _scores.clear();
+      _finished = false;
+      _scoring = false;
+      _started = true;
+    });
+    _syncNoteController(memorized.first);
+    _resetSessionScroll();
+  }
+
   /// Lompat langsung ke seluruh ayat bercatatan pada surah aktif.
   ///
   /// Catatan dimuat ulang agar ayat yang baru disimpan tidak tertinggal. Sesi
@@ -1918,6 +1968,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 color: scheme.primary,
               ),
             ),
+            if (summary.memorized > 0) ...<Widget>[
+              const SizedBox(height: 8),
+              FilledButton.tonalIcon(
+                key: const ValueKey<String>('quran-start-memorized'),
+                onPressed: _starting || _loadingSelection
+                    ? null
+                    : _startMemorizedQuick,
+                icon: const Icon(Icons.verified_outlined, size: 18),
+                label: Text('Murojaah ${summary.memorized} ayat terhafal'),
+              ),
+            ],
             if (summary.notes > 0) ...<Widget>[
               const SizedBox(height: 8),
               OutlinedButton.icon(
