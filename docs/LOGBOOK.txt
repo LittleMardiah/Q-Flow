@@ -8729,3 +8729,102 @@ LABOR   :
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+ULANG CEPAT PER KATEGORI + RINGKASAN FOKUS SESI QURAN — 2026-11-26
+==============================================================================
+
+TASK 49.1: Aksi ulang cepat per kategori pada rekap hasil Vocabulary
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - Setiap baris “Rekap per kategori” kini menampilkan tombol
+          “Ulangi kategori X” dengan key vocab-category-retry-<kategori>.
+          Target memakai VocabularyCategoryQuizFocus.from pada korpus yang sudah
+          dimuat, sehingga tidak ada query baru dan kategori baris tetap tepat.
+        - Aksi memakai mode sesi kuis yang sedang aktif, seed deterministik
+          kategori+mode, batas maksimal 8 soal, dan pengecoh dari korpus penuh
+          lewat VocabularyQuizSession.build. Setiap jawaban retry tetap disimpan
+          ke study_sessions kind 'vocabulary' melalui alur _startQuiz/_answerQuestion
+          yang sudah ada.
+        - Tombol “Latih ulang kategori X” untuk kategori terlemah tetap
+          dipertahankan; tombol ulang per baris adalah aksi tambahan, bukan
+          pengganti. Rekap mode, rekap akar, dan ulang kata salah tidak berubah.
+
+TASK 49.2: Ringkasan ayat fokus pada sesi Quran berjalan
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - QuranSessionFocusSummary.fromVerses menghitung irisan id unik ayat
+          yang benar-benar ada di daftar sesi aktif dengan _sessionFocusIds yang
+          sudah dimuat. Penanda di luar sesi/filter tidak ikut dihitung.
+        - Indikator ringkas “N ayat fokus” (key quran-session-focus-count)
+          diletakkan inline di baris posisi sesi, bukan baris baru, agar tinggi
+          header tidak bertambah dan tombol evaluasi tetap berada di viewport.
+          Semantics progres menyertakan detail “N dari M ayat ... bertanda fokus”.
+        - Angka ikut berubah saat penanda ayat aktif ditambah/dihapus karena
+          memakai state _sessionFocusIds + setState yang sudah ada. Tidak ada
+          query baru, perubahan skema DB, atau tombol lompat duplikat.
+        - Tombol lompat prioritas/review/fokus/Terhafal/catatan, Mode Tes
+          Tajwid, kuis Tajwid, handoff Quran<->Tajwid, dan penghentian audio saat
+          TickerMode nonaktif tetap berjalan.
+
+TASK 49.3: Test unit, widget, dan E2E
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - quran_session_focus_summary_test.dart (+2 unit): hanya ayat sesi yang
+          dihitung, penanda di luar sesi diabaikan, id duplikat dihitung sekali,
+          dan label sesi kosong aman.
+        - vocabulary_category_quiz_test.dart (+1 unit): setiap kategori rekap
+          membangun retry deterministik maksimal 8 soal pada mode Arab→arti dan
+          mode akar, dengan target yang tetap berasal dari kategori baris.
+        - vocabulary_category_retry_test.dart (+1 widget): tombol per baris
+          tampil, label kategori benar, dan aksi memulai kuis fokus dengan jumlah
+          soal sesuai kategori (maksimal 8).
+        - quran_session_focus_summary_test.dart (+1 widget): sesi fokus aktif
+          menampilkan “2 ayat fokus”, lalu berubah menjadi “1 ayat fokus” saat
+          penanda ayat aktif dihapus tanpa mengubah jumlah ayat sesi.
+        - vocabulary_category_retry_e2e_test.dart (+1 E2E): DB nyata, retry dari
+          baris kategori mempertahankan kategori untuk semua soal dan menambah
+          baris study_sessions vocabulary sebanyak soal retry.
+        - quran_session_focus_summary_e2e_test.dart (+1 E2E): penanda fokus
+          tersimpan ditampilkan pada sesi nyata, berubah setelah toggle, dan
+          quran_focus_verses hanya menyisakan penanda yang belum dihapus.
+        - Total 7 test baru; 705 test lama tetap lulus. Tidak ada assertion
+          lama yang dihapus, di-skip, atau dilemahkan.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (155,1 dtk).
+        - flutter test --no-pub --concurrency=4: 712/712 pass, exit 0
+          (3m45s, log build/last_full_test.log). Run penuh pertama menemukan
+          tujuh test Quran lama gagal karena indikator fokus awal menambah
+          tinggi header; indikator dipindah inline, test lama tidak diubah,
+          lalu run penuh final hijau.
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          284 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi dari 26 sumber aktual;
+          jumlah file, baris kode, baris snapshot, dan byte diperbarui.
+        - Status TD: TD-QF-049 CLOSED; TD-QF-048 s/d 043 CLOSED; TD-QF-029
+          PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025 PARTIAL
+          (0 audio berlisensi); TD-QF-005 tetap OPEN dan ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Target ulang kategori memakai seluruh korpus kategori itu, bukan
+          komposisi soal salah sesi sebelumnya. Seed berasal dari kategori+mode,
+          bukan waktu; tombol tetap mengandalkan validasi builder bila korpus
+          tidak cukup untuk empat opsi.
+        - Ringkasan fokus memakai snapshot _sessionFocusIds sesi; penanda yang
+          berubah di luar sesi tidak memicu query/penyegaran diam-diam. Hanya
+          ayat yang ada di daftar sesi aktif yang dihitung, sehingga sesi fokus
+          atau deck lintas surah tidak menghitung penanda di luar cakupan.
+        - Indikator ditempatkan inline agar tidak menambah tinggi header dan
+          tidak menggeser kontrol evaluasi; tidak ada tombol lompat baru.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

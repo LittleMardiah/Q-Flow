@@ -97,6 +97,57 @@ void main() {
       );
     });
 
+    test(
+      'recap categories rebuild deterministic retries in the active mode',
+      () {
+        for (final String category in <String>['Keluarga', 'Kegiatan']) {
+          for (final VocabularyQuizMode mode in <VocabularyQuizMode>[
+            VocabularyQuizMode.wordToMeaning,
+            VocabularyQuizMode.root,
+          ]) {
+            final VocabularyCategoryQuizFocus? focus =
+                VocabularyCategoryQuizFocus.from(
+                  category: category,
+                  pool: QFlowCorpus.vocabulary,
+                  mode: mode,
+                );
+            expect(focus, isNotNull, reason: '$category/${mode.name}');
+            final VocabularyCategoryQuizFocus retryFocus = focus!;
+
+            final VocabularyQuizSession first = VocabularyQuizSession.build(
+              targets: retryFocus.targets,
+              pool: QFlowCorpus.vocabulary,
+              mode: mode,
+              seed: retryFocus.seed,
+            );
+            final VocabularyQuizSession second = VocabularyQuizSession.build(
+              targets: retryFocus.targets,
+              pool: QFlowCorpus.vocabulary,
+              mode: mode,
+              seed: retryFocus.seed,
+            );
+
+            expect(first.total, inInclusiveRange(1, 8));
+            expect(
+              first.questions.map(
+                (VocabularyQuizQuestion question) => question.target.id,
+              ),
+              second.questions.map(
+                (VocabularyQuizQuestion question) => question.target.id,
+              ),
+            );
+            expect(
+              first.questions.every(
+                (VocabularyQuizQuestion question) =>
+                    question.target.category == category,
+              ),
+              isTrue,
+            );
+          }
+        }
+      },
+    );
+
     test('root mode drops category words without usable roots', () {
       const List<VocabularyItem> pool = <VocabularyItem>[
         VocabularyItem(

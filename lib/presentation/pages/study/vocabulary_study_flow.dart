@@ -792,6 +792,19 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             pool: QFlowCorpus.vocabulary,
             mode: session.mode,
           );
+    final Map<String, VocabularyCategoryQuizFocus> categoryRetryFocus =
+        <String, VocabularyCategoryQuizFocus>{};
+    for (final VocabularyCategoryResult row in recap.categories) {
+      final VocabularyCategoryQuizFocus? focus =
+          VocabularyCategoryQuizFocus.from(
+            category: row.category,
+            pool: QFlowCorpus.vocabulary,
+            mode: session.mode,
+          );
+      if (focus != null) {
+        categoryRetryFocus[row.category] = focus;
+      }
+    }
     final Map<String, VocabularyRootQuizFocus> rootRetryFocus =
         <String, VocabularyRootQuizFocus>{};
     for (final VocabularyRootResult row in rootRecap.roots) {
@@ -1034,6 +1047,36 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                                 ),
                               ),
                             ),
+                            if (categoryRetryFocus.containsKey(row.category))
+                              TextButton.icon(
+                                key: ValueKey<String>(
+                                  'vocab-category-retry-${row.category}',
+                                ),
+                                onPressed: () {
+                                  final VocabularyCategoryQuizFocus focus =
+                                      categoryRetryFocus[row.category]!;
+                                  _startQuiz(
+                                    focus.targets,
+                                    seed: focus.seed,
+                                    mode: session.mode,
+                                  );
+                                },
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                  minimumSize: const Size(0, 30),
+                                ),
+                                icon: const Icon(
+                                  Icons.replay_rounded,
+                                  size: 15,
+                                ),
+                                label: Text(
+                                  'Ulangi kategori ${row.category}',
+                                  style: const TextStyle(fontSize: 10.5),
+                                ),
+                              ),
                           ],
                         ),
                     ],

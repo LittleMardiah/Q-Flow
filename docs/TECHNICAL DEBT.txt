@@ -2,8 +2,8 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-26 (Lompat khusus ayat Terhafal berikutnya + rekap
-          soal/salah/akurasi per mode latihan di hasil Vocabulary)
+Update  : 2026-11-26 (Ulang cepat per kategori Vocabulary + ringkasan ayat
+          fokus pada sesi Quran berjalan)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -39,6 +39,10 @@ RINGKASAN STATUS KANONIK (per 2026-11-26)
   043 CLOSED (murojaah ayat Terhafal + detail rekap akar)
   044 CLOSED (murojaah Terhafal lintas surah + detail kategori)
   045 CLOSED (lompat Terhafal + rekap mode latihan)
+  046 CLOSED (retry mode terlemah + lompat prioritas pertama)
+  047 CLOSED (lompat catatan pertama + metrik akurasi kuis Tajwid)
+  048 CLOSED (lompat Terhafal pertama + rekap benar/salah per akar)
+  049 CLOSED (ulang per kategori Vocabulary + ringkasan fokus sesi Quran)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -1020,6 +1024,38 @@ TD-QF-048 | Lompat kembali ke ayat Terhafal pertama dalam sesi Quran dan
           menghapus atau melemahkan assertion lama.
           Status : CLOSED untuk cakupan lompat Terhafal pertama + rekap
           benar/salah dan ulang cepat per akar Vocabulary (2026-11-26).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
+TD-QF-049 | Aksi ulang cepat per kategori pada rekap hasil kuis Vocabulary dan
+          ringkasan jumlah ayat fokus pada sesi Quran berjalan ditambahkan
+          2026-11-26. Setiap baris “Rekap per kategori” memakai
+          VocabularyCategoryQuizFocus.from untuk mengambil seluruh kata
+          kategori dari korpus yang sudah dimuat, lalu tombol
+          “Ulangi kategori X” memanggil alur _startQuiz yang sama dengan mode
+          sesi berjalan, seed kategori+mode, batas 8 soal, dan pengecoh dari
+          korpus penuh. Tombol “Latih ulang kategori X” terlemah tetap ada.
+          Setiap jawaban retry tetap ditulis ke study_sessions kind
+          'vocabulary'. QuranSessionFocusSummary.fromVerses menghitung irisan
+          id unik ayat sesi aktif dengan _sessionFocusIds yang sudah dimuat;
+          indikator “N ayat fokus” (key quran-session-focus-count) diletakkan
+          inline di baris posisi sesi, sehingga jumlahnya berubah saat penanda
+          ayat aktif ditambah/dihapus tanpa query baru, skema baru, atau tombol
+          lompat tambahan.
+          Batas: target ulang kategori memakai seluruh korpus kategori itu,
+          bukan komposisi soal salah sesi sebelumnya; seed bergantung pada
+          kategori+mode, bukan waktu; tombol tetap mengandalkan validasi builder
+          bila korpus tidak cukup. Ringkasan fokus memakai snapshot
+          _sessionFocusIds dan hanya menghitung ayat yang ada di daftar sesi;
+          penanda yang berubah di luar sesi tidak disegarkan diam-diam. Tujuh
+          test baru ditambahkan (3 unit, 2 widget, 2 E2E). Run penuh pertama
+          menemukan tujuh test Quran lama gagal karena indikator awal menambah
+          tinggi header dan menggeser tombol evaluasi keluar viewport; indikator
+          dipindah inline tanpa mengubah test lama, lalu run penuh final lulus
+          712/712 (705 test lama + 7 baru). Tidak ada assertion yang dihapus,
+          di-skip, atau dilemahkan.
+          Status : CLOSED untuk cakupan ulang cepat per kategori Vocabulary +
+          ringkasan fokus sesi Quran (2026-11-26).
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
 
