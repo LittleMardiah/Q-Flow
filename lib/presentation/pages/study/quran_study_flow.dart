@@ -19,6 +19,7 @@ import '../../../domain/usecases/quran_priority_navigation.dart';
 import '../../../domain/usecases/quran_recall_exercise.dart';
 import '../../../domain/usecases/quran_session_focus_summary.dart';
 import '../../../domain/usecases/quran_session_position.dart';
+import '../../../domain/usecases/quran_session_review_summary.dart';
 import '../../../domain/usecases/quran_surah_memory_summary.dart';
 import '../../../domain/usecases/quran_verse_badge.dart';
 import '../../widgets/quran_study_widgets.dart';
@@ -2376,6 +2377,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
           verses: _verses,
           focusedIds: _sessionFocusIds,
         );
+    final QuranSessionReviewSummary sessionReview =
+        QuranSessionReviewSummary.fromVerses(verses: _verses, marks: _marks);
     final QuranVerseBadge verseBadge = QuranVerseBadge.from(
       status: _marks[verse.id],
       note: _notes[verse.id],
@@ -2441,6 +2444,42 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Tooltip(
+                    message: sessionReview.detailLabel,
+                    child: Container(
+                      key: const ValueKey<String>('quran-session-review-count'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.surface.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(
+                            Icons.replay_circle_filled_outlined,
+                            size: 12,
+                            color: sessionReview.isEmpty
+                                ? scheme.onPrimaryContainer
+                                : scheme.error,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            '${sessionReview.needsReview}',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onPrimaryContainer,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -2616,7 +2655,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         Semantics(
           label:
               'Progres sesi: ayat ${position.current} dari ${position.total}. '
-              '${sessionFocus.detailLabel}',
+              '${sessionFocus.detailLabel} ${sessionReview.detailLabel}',
           child: ClipRRect(
             borderRadius: BorderRadius.circular(999),
             child: LinearProgressIndicator(

@@ -1261,7 +1261,11 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                                 onPressed: () {
                                   final VocabularyRootQuizFocus focus =
                                       rootRetryFocus[row.root]!;
-                                  _startQuiz(focus.targets, seed: focus.seed);
+                                  _startQuiz(
+                                    focus.targets,
+                                    seed: focus.seed,
+                                    mode: session.mode,
+                                  );
                                 },
                                 style: TextButton.styleFrom(
                                   visualDensity: VisualDensity.compact,

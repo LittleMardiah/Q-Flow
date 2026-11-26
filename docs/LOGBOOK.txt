@@ -8828,3 +8828,101 @@ LABOR   :
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+RINGKASAN AYAT PERLU DIULANG PADA SESI QURAN + VERIFIKASI RETRY PER AKAR — 2026-11-26
+==============================================================================
+
+TASK 50.1: Indikator inline jumlah ayat “Perlu diulang” pada sesi Quran
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - QuranSessionReviewSummary.fromVerses menghitung irisan id unik ayat
+          yang benar-benar ada di daftar sesi aktif dengan _marks yang sudah
+          dimuat; hanya status needsReview yang dihitung. Status Terhafal,
+          ayat belum dinilai, dan penanda di luar sesi/filter diabaikan.
+        - Badge ringkas ikon replay + angka (key quran-session-review-count)
+          diletakkan inline di baris posisi sesi, di samping indikator fokus,
+          tanpa baris baru agar tinggi header tetap ringkas. Tooltip dan
+          Semantics progres menyertakan “N dari M ayat pada sesi ini perlu
+          diulang”.
+        - Angka ikut berubah saat ayat aktif dinilai karena memakai state
+          _marks + setState yang sudah ada. Tidak ada query baru, perubahan
+          skema DB, atau tombol lompat duplikat.
+        - Tombol lompat prioritas/review/fokus/Terhafal/catatan, Mode Tes
+          Tajwid, kuis Tajwid, handoff Quran<->Tajwid, dan penghentian audio
+          saat TickerMode nonaktif tidak berubah.
+
+TASK 50.2: Verifikasi aksi ulang cepat per akar Vocabulary
+STATUS   : SELESAI [x] (fitur sudah ada sejak TD-QF-048, tidak diduplikasi)
+
+LABOR   :
+        - Diverifikasi bahwa setiap baris rekap akar sudah memiliki tombol
+          “Ulangi akar X” dengan key vocab-root-retry-<akar>. Target memakai
+          VocabularyRootQuizFocus.fromRoot dari korpus Vocabulary di memori,
+          tanpa query baru.
+        - Aksi kini meneruskan mode sesi aktif secara eksplisit ke _startQuiz;
+          seed tetap deterministik, batas maksimal 8 soal, pengecoh dari
+          korpus penuh, dan setiap jawaban tetap disimpan ke study_sessions
+          kind 'vocabulary'. Tombol “Latih ulang akar X” terlemah tetap ada.
+        - E2E per-akar lama diperkuat dengan pemeriksaan jumlah dan jenis baris
+          study_sessions setelah satu jawaban retry, sehingga jalur penyimpanan
+          pada fitur lama ikut tercakup tanpa membuat kontrol duplikat.
+
+TASK 50.3: Test unit, widget, dan E2E
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - quran_session_review_summary_test.dart (+2 unit): hanya ayat sesi
+          berstatus needsReview yang dihitung, penanda luar sesi diabaikan,
+          id duplikat dihitung sekali, dan state kosong aman.
+        - quran_session_review_summary_test.dart (+1 widget): sesi nyata
+          menampilkan “2” pada badge Perlu diulang, lalu berubah menjadi “3”
+          setelah ayat aktif dinilai Perlu diulang; assertion Semantics
+          memastikan label progres memuat “2 dari 7 ayat ... perlu diulang”.
+        - quran_session_review_summary_e2e_test.dart (+1 E2E): status tersimpan
+          di DB nyata diringkas pada sesi surah aktif; penanda 2:255 di luar
+          sesi tidak ikut dihitung dan status di DB tidak berubah.
+        - Test per-akar lama (unit, widget, dan E2E) tetap dipertahankan;
+          E2E diperkuat untuk memastikan retry per akar menyimpan jawaban.
+        - Total 4 test baru; 712 test lama tetap lulus. Tidak ada assertion
+          lama yang dihapus, di-skip, atau dilemahkan.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (285,2 dtk).
+        - flutter test --no-pub --concurrency=4: 716/716 pass, exit 0
+          (4m50s, log build/last_full_test.log). Run final pertama setelah
+          penguatan assertion sempat gagal pada E2E mode recap lama karena
+          hitungan 1 vs 2 salah di bawah paralelisme; test itu lulus
+          standalone dan run penuh ulang hijau tanpa mengubah assertion lama.
+        - Badge fokus + badge review sempat membuat baris posisi overflow 37 px
+          pada viewport test. Badge review diringkas menjadi ikon + angka
+          dengan tooltip/Semantics lengkap; test lama tidak diubah dan test
+          terarah lulus sebelum run penuh final.
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          288 file, 0 berubah (200,53 dtk).
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/UI_UX_SNAPSHOT.txt diregenerasi dari 26 sumber aktual:
+          16.342 baris kode, 16.924 baris snapshot, 581.244 byte; blok sumber
+          Quran dan Vocabulary diganti verbatim.
+        - Status TD: TD-QF-050 CLOSED; TD-QF-049 s/d 043 CLOSED; TD-QF-029
+          PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025 PARTIAL
+          (0 audio berlisensi); TD-QF-005 tetap OPEN dan ditunda.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Ringkasan review memakai snapshot _marks sesi; status yang berubah
+          di luar sesi tidak memicu query/penyegaran diam-diam. Hanya ayat
+          unik yang ada di daftar sesi aktif yang dihitung.
+        - Badge review tidak menambah kontrol lompat; tombol lompat review
+          yang sudah ada tetap menjadi satu-satunya aksi navigasi review.
+        - Aksi ulang per akar memakai seluruh anggota rumpun dari korpus di
+          memori, bukan komposisi soal salah sesi sebelumnya; seed bergantung
+          pada akar+mode, bukan waktu, dan builder tetap memvalidasi kecukupan
+          opsi.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

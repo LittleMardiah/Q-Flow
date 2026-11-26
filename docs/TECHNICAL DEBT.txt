@@ -2,8 +2,8 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-26 (Ulang cepat per kategori Vocabulary + ringkasan ayat
-          fokus pada sesi Quran berjalan)
+Update  : 2026-11-26 (Ringkasan ayat Perlu diulang pada sesi Quran + verifikasi
+          ulang cepat per akar Vocabulary)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -43,6 +43,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-26)
   047 CLOSED (lompat catatan pertama + metrik akurasi kuis Tajwid)
   048 CLOSED (lompat Terhafal pertama + rekap benar/salah per akar)
   049 CLOSED (ulang per kategori Vocabulary + ringkasan fokus sesi Quran)
+  050 CLOSED (ringkasan Perlu diulang sesi Quran + verifikasi retry per akar)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -1056,6 +1057,32 @@ TD-QF-049 | Aksi ulang cepat per kategori pada rekap hasil kuis Vocabulary dan
           di-skip, atau dilemahkan.
           Status : CLOSED untuk cakupan ulang cepat per kategori Vocabulary +
           ringkasan fokus sesi Quran (2026-11-26).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
+TD-QF-050 | Ringkasan jumlah ayat “Perlu diulang” pada sesi Quran berjalan
+          ditambahkan 2026-11-26. QuranSessionReviewSummary.fromVerses
+          menghitung irisan id unik ayat sesi aktif dengan _marks yang sudah
+          dimuat dan hanya menerima status needsReview. Indikator ringkas
+          ikon + angka (key quran-session-review-count) berada inline di baris
+          posisi sesi, memakai tooltip dan Semantics progres untuk detail
+          “N dari M ayat pada sesi ini perlu diulang”. Penanda di luar sesi,
+          status Terhafal, dan ayat belum dinilai tidak dihitung. Tidak ada
+          query baru, perubahan skema, atau tombol lompat duplikat; angka ikut
+          berubah saat ayat aktif dinilai karena memakai state yang sudah ada.
+          Aksi ulang cepat per akar pada setiap baris rekap Vocabulary sudah
+          ada sejak TD-QF-048, sehingga tidak diduplikasi: tombol “Ulangi akar
+          X” tetap memakai korpus di memori, mode sesi aktif (kini diteruskan
+          eksplisit ke _startQuiz), seed deterministik, maksimal 8 soal, dan
+          pengecoh korpus penuh. Tombol akar terlemah tetap dipertahankan.
+          Batas: ringkasan review memakai snapshot _marks sesi dan tidak
+          menyegarkan status dari luar sesi. Empat test baru ditambahkan untuk
+          ringkasan review (2 unit, 1 widget, 1 E2E); E2E per-akar lama
+          diperkuat untuk memastikan jawaban retry tersimpan ke study_sessions
+          kind 'vocabulary'. Total 716/716 test lulus (712 lama + 4 baru), tanpa
+          menghapus, men-skip, atau melemahkan assertion lama.
+          Status : CLOSED untuk cakupan ringkasan Perlu diulang sesi Quran +
+          verifikasi ulang cepat per akar Vocabulary (2026-11-26).
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
 

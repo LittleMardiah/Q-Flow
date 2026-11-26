@@ -227,6 +227,20 @@ void main() {
       targetRoot,
       reason: 'aksi ulang cepat harus fokus pada akar baris tersebut',
     );
+    await wait(tester, 450);
+    final List<Map<String, Object?>> rows = await realAsync(
+      tester,
+      () => db.query(
+        'study_sessions',
+        where: 'kind = ?',
+        whereArgs: <Object?>['vocabulary'],
+      ),
+    );
+    expect(rows, hasLength(9));
+    expect(
+      rows.every((Map<String, Object?> row) => row['kind'] == 'vocabulary'),
+      isTrue,
+    );
 
     await realAsync(tester, db.close);
   });

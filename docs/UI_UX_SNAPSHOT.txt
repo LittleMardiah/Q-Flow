@@ -49,8 +49,9 @@ Snapshot : 2026-11-26, ulang per kategori + ringkasan fokus sesi:
            lompat kembali ke ayat Terhafal pertama yang sudah dilewati,
            ringkasan jumlah benar/salah + aksi ulang cepat per akar pada hasil
            kuis Vocabulary, aksi ulang cepat per kategori pada rekap hasil
-           Vocabulary, indikator jumlah ayat fokus pada header sesi Quran
-           berjalan, metrik akurasi + jumlah soal salah pada hasil kuis
+           Vocabulary, indikator jumlah ayat fokus + jumlah ayat “Perlu
+           diulang” pada baris posisi sesi Quran berjalan, metrik akurasi +
+           jumlah soal salah pada hasil kuis
            Tajwid, serta audio Qari yang berhenti saat tab nonaktif.
            Snapshot sumber verbatim, bukan screenshot.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
@@ -70,10 +71,10 @@ DAFTAR ISI (path + jumlah baris)
 9. lib/presentation/pages/splash_screen.dart                168 baris
 10. lib/presentation/pages/stats_screen.dart                 1264 baris
 11. lib/presentation/pages/study/general_search_flow.dart    682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart       3297 baris
+12. lib/presentation/pages/study/quran_study_flow.dart       3336 baris
 13. lib/presentation/pages/study/study_screen.dart           734 baris
 14. lib/presentation/pages/study/tajwid_study_flow.dart      1632 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart  1936 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart  1940 baris
 16. lib/presentation/pages/tutorial_screen.dart              255 baris
 17. lib/presentation/pages/welcome_screen.dart               166 baris
 18. lib/presentation/theme/qflow_theme.dart                  257 baris
@@ -85,7 +86,7 @@ DAFTAR ISI (path + jumlah baris)
 24. lib/presentation/widgets/settings_tile.dart              41 baris
 25. lib/presentation/widgets/study_flow_header.dart          54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart 109 baris
-TOTAL: 26 file, 16299 baris kode; 16874 baris snapshot, 578753 byte.
+TOTAL: 26 file, 16342 baris kode; 16924 baris snapshot, 581244 byte.
 
 
 PETA NAVIGASI LAYAR
@@ -172,6 +173,9 @@ MainScaffold (BottomNavigationBar + transisi 200 ms)
   │     │    │  Arab/terjemahan/recall direset tanpa menghapus skor
   │     │    ├─ indikator inline “N ayat fokus” di baris posisi, dihitung
   │     │    │  dari irisan ayat sesi aktif + penanda fokus yang sudah dimuat
+  │     │    ├─ indikator inline jumlah “Perlu diulang” (ikon + angka) pada
+  │     │    │  baris posisi yang sama, dari _marks sesi aktif tanpa query
+  │     │    │  baru atau tombol lompat duplikat
   │     │    ├─ status hafalan per ayat (Hafal / Perlu diulang) tersimpan
   │     │    │  di tabel lokal quran_memorization, bukan hanya di memori
   │     │    ├─ audio Qari per ayat: Dengar Qari / Hentikan / Lanjutkan /
@@ -294,6 +298,9 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   Perubahan filter/Juz/Surah mereset posisi ayat, bukan katalog anotasi.
 - Progres sesi Quran menunjukkan posisi ayat, bukan tingkat penguasaan.
   “Kembali ke awal” tidak menghapus skor/evaluasi yang sudah tersimpan.
+- Ringkasan fokus dan jumlah “Perlu diulang” pada sesi Quran memakai snapshot
+  state sesi (_sessionFocusIds/_marks), hanya menghitung ayat unik yang ada di
+  daftar sesi aktif, dan tidak memicu query atau tombol lompat baru.
 - Tombol lompat prioritas hanya bergerak maju di daftar sesi aktif dan hanya
   muncul bila ada target berikutnya. Ayat yang dilewati tidak dievaluasi;
   tombol tidak memutar ulang target yang sudah lewat.
@@ -6817,7 +6824,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3297 baris) =====
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3336 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6839,6 +6846,7 @@ import '../../../domain/usecases/quran_priority_navigation.dart';
 import '../../../domain/usecases/quran_recall_exercise.dart';
 import '../../../domain/usecases/quran_session_focus_summary.dart';
 import '../../../domain/usecases/quran_session_position.dart';
+import '../../../domain/usecases/quran_session_review_summary.dart';
 import '../../../domain/usecases/quran_surah_memory_summary.dart';
 import '../../../domain/usecases/quran_verse_badge.dart';
 import '../../widgets/quran_study_widgets.dart';
@@ -9196,6 +9204,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
           verses: _verses,
           focusedIds: _sessionFocusIds,
         );
+    final QuranSessionReviewSummary sessionReview =
+        QuranSessionReviewSummary.fromVerses(verses: _verses, marks: _marks);
     final QuranVerseBadge verseBadge = QuranVerseBadge.from(
       status: _marks[verse.id],
       note: _notes[verse.id],
@@ -9261,6 +9271,42 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Tooltip(
+                    message: sessionReview.detailLabel,
+                    child: Container(
+                      key: const ValueKey<String>('quran-session-review-count'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.surface.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(
+                            Icons.replay_circle_filled_outlined,
+                            size: 12,
+                            color: sessionReview.isEmpty
+                                ? scheme.onPrimaryContainer
+                                : scheme.error,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            '${sessionReview.needsReview}',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onPrimaryContainer,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -9436,7 +9482,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         Semantics(
           label:
               'Progres sesi: ayat ${position.current} dari ${position.total}. '
-              '${sessionFocus.detailLabel}',
+              '${sessionFocus.detailLabel} ${sessionReview.detailLabel}',
           child: ClipRRect(
             borderRadius: BorderRadius.circular(999),
             child: LinearProgressIndicator(
@@ -12489,7 +12535,7 @@ class _TajwidLegend extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1936 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1940 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13753,7 +13799,11 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                                 onPressed: () {
                                   final VocabularyRootQuizFocus focus =
                                       rootRetryFocus[row.root]!;
-                                  _startQuiz(focus.targets, seed: focus.seed);
+                                  _startQuiz(
+                                    focus.targets,
+                                    seed: focus.seed,
+                                    mode: session.mode,
+                                  );
                                 },
                                 style: TextButton.styleFrom(
                                   visualDensity: VisualDensity.compact,
