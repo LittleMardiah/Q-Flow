@@ -747,9 +747,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     _recallRevealedWords.clear();
   }
 
+  /// Perpindahan mode latihan selalu kembali ke keadaan tersembunyi. Intipan
+  /// Arab/terjemahan dan kata yang sudah dibuka berasal dari mode sebelumnya,
+  /// sehingga tidak boleh terbawa dan membocorkan jawaban mode baru.
   void _setRecallMode(QuranRecallMode mode) {
+    if (_recallMode == mode) {
+      return;
+    }
     setState(() {
       _recallMode = mode;
+      _peekArabic = false;
+      _translationPeek = false;
       _resetRecallState();
     });
   }
@@ -1366,6 +1374,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     if (verses.isEmpty) {
       return;
     }
+    unawaited(_qariAudio.stop());
     final Set<String> ids = verses.map((QuranVerse verse) => verse.id).toSet();
     setState(() {
       _verses = verses;

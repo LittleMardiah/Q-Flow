@@ -3,7 +3,7 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-26, ulang per kategori + ringkasan fokus sesi:
+Snapshot : 2026-11-28, ulang per kategori + ringkasan fokus sesi:
            korpus 114 surah / 6.236 ayat / 30 juz,
            anotasi 6.219 ayat / 114 surah / 12 hukum (17 ayat bersih),
            200 kosakata pada 10 topik dengan akar kata, Mode Hafalan + catatan
@@ -55,6 +55,12 @@ Snapshot : 2026-11-26, ulang per kategori + ringkasan fokus sesi:
            Vocabulary dengan filter akar eksak + jumlah kata cocok, metrik akurasi +
            jumlah soal salah pada hasil kuis
            Tajwid, serta audio Qari yang berhenti saat tab nonaktif.
+           Ketahanan worst-case: sesi/retry Vocabulary tidak berubah setengah
+           jalan saat kandidat/pengecoh/akar kurang atau retry diketuk ganda;
+           lompat/murojaah Quran aman untuk sesi 1 ayat, target ujung/terlewati,
+           pergantian mode saat intipan/catatan terbuka, dan id lintas surah
+           yang tidak cocok dengan korpus, dengan audio berhenti dan tanpa
+           penilaian/penulisan sesi yang keliru.
            Snapshot sumber verbatim, bukan screenshot.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
            tanpa ringkasan dan tanpa perubahan kode. File hanya dipisahkan
@@ -482,6 +488,21 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   “N ayat fokus” inline pada baris posisi agar tinggi header tidak bertambah.
   Angka mengikuti toggle penanda dan snapshot _sessionFocusIds yang sudah
   dimuat, tanpa query/skema baru atau tombol lompat tambahan.
+- Audit 2026-11-28: worst-case Vocabulary. Sesi dibangun sebelum setState,
+  sehingga kandidat/pengecoh/akar yang kurang tidak menyisakan mode, sesi,
+  feedback, hint, atau flag saving setengah berubah. Mode Akar kata menolak
+  target tanpa akar valid dengan pesan khusus; soal tetap dibatasi jumlah
+  target dan pengecoh dilengkapi dari korpus penuh. Retry ganda sebelum frame
+  berikutnya menjadi no-op dan hanya satu jawaban yang menulis study_sessions
+  kind vocabulary; filter kosong menampilkan “Kosakata tidak ditemukan untuk
+  filter ini.” dengan tombol latihan nonaktif.
+- Audit 2026-11-28: worst-case Quran. Pergantian mode recall menutup intipan
+  Arab/terjemahan dan reveal kata; restart sesi menghentikan audio Qari.
+  Semua lompat memvalidasi indeks dan arah, mereset intipan/recall,
+  menyinkronkan editor catatan (draf lama tidak bocor), menggulir ke atas, dan
+  tidak menilai ayat yang dilewati. Sesi satu ayat menilai sekali walau tombol
+  skor diketuk ganda; id lintas surah yang seluruhnya di luar korpus berhenti
+  di setup dengan pesan “tidak ditemukan di korpus” tanpa menulis sesi.
 - Audit 2026-11-23: Home memakai getStats(recentLimit: 3, includeWeakItems:
   false), hub Study memakai recentLimit: 1, dan Stats tetap 500. Sheet
   “Riwayat Belajar” baru menjalankan getSessionHistory saat dibuka, berganti
@@ -6826,7 +6847,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3397 baris) =====
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3406 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7576,9 +7597,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     _recallRevealedWords.clear();
   }
 
+  /// Perpindahan mode latihan selalu kembali ke keadaan tersembunyi. Intipan
+  /// Arab/terjemahan dan kata yang sudah dibuka berasal dari mode sebelumnya,
+  /// sehingga tidak boleh terbawa dan membocorkan jawaban mode baru.
   void _setRecallMode(QuranRecallMode mode) {
+    if (_recallMode == mode) {
+      return;
+    }
     setState(() {
       _recallMode = mode;
+      _peekArabic = false;
+      _translationPeek = false;
       _resetRecallState();
     });
   }
@@ -8195,6 +8224,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     if (verses.isEmpty) {
       return;
     }
+    unawaited(_qariAudio.stop());
     final Set<String> ids = verses.map((QuranVerse verse) => verse.id).toSet();
     setState(() {
       _verses = verses;
@@ -12598,7 +12628,7 @@ class _TajwidLegend extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (1991 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (2021 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12774,6 +12804,15 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
       );
   }
 
+  void _showQuizGuidance(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Sesi dibangun lebih dulu, baru state diubah. Dengan begitu kegagalan
+  /// pembentukan soal (kandidat/pengecoh kurang, akar tidak valid) tidak
+  /// meninggalkan mode atau sesi lama dalam keadaan setengah berubah.
   void _startQuiz(
     List<VocabularyItem> targets, {
     int? seed,
@@ -12781,39 +12820,44 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   }) {
     final VocabularyQuizMode quizMode = mode ?? _mode;
     if (targets.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tidak ada kata pada filter ini untuk dilatih.'),
-        ),
+      _showQuizGuidance('Tidak ada kata pada filter ini untuk dilatih.');
+      return;
+    }
+    final bool hasRootTarget = targets.any(
+      (VocabularyItem item) => item.hasRoot,
+    );
+    if (quizMode == VocabularyQuizMode.root && !hasRootTarget) {
+      _showQuizGuidance(
+        'Kata pada filter ini belum memiliki akar kata, sehingga latihan '
+        'akar tidak dapat dibuat. Pilih kata atau kategori lain.',
       );
       return;
     }
+    final VocabularyQuizSession session;
     try {
-      setState(() {
-        _mode = quizMode;
-        _quiz = VocabularyQuizSession.build(
-          targets: targets,
-          pool: QFlowCorpus.vocabulary,
-          mode: quizMode,
-          seed: seed,
-        );
-        _feedback = null;
-        _saving = false;
-        _hintVisible = false;
-      });
-      _scrollQuizToTop();
-    } on ArgumentError {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            quizMode == VocabularyQuizMode.root
-                ? 'Latihan akar membutuhkan minimal empat akar kata unik. '
-                      'Pilih filter lain.'
-                : 'Latihan membutuhkan minimal empat kata. Pilih kategori lain.',
-          ),
-        ),
+      session = VocabularyQuizSession.build(
+        targets: targets,
+        pool: QFlowCorpus.vocabulary,
+        mode: quizMode,
+        seed: seed,
       );
+    } on ArgumentError {
+      _showQuizGuidance(
+        quizMode == VocabularyQuizMode.root
+            ? 'Latihan akar membutuhkan minimal empat akar kata unik. '
+                  'Pilih filter lain.'
+            : 'Latihan membutuhkan minimal empat kata. Pilih kategori lain.',
+      );
+      return;
     }
+    setState(() {
+      _mode = quizMode;
+      _quiz = session;
+      _feedback = null;
+      _saving = false;
+      _hintVisible = false;
+    });
+    _scrollQuizToTop();
   }
 
   void _exitQuiz() {
@@ -12889,11 +12933,27 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
 
   void _restartMissed() {
     final VocabularyQuizSession? session = _quiz;
-    if (session == null || session.missed.isEmpty) {
+    if (session == null || session.missed.isEmpty || _saving) {
+      return;
+    }
+    final VocabularyQuizSession retry;
+    try {
+      retry = session.restartMissed();
+    } on ArgumentError {
+      // Penjaga terakhir: retry tidak boleh menyisakan petunjuk atau feedback
+      // soal lama ketika pilihan soal tidak lagi dapat dibentuk.
+      setState(() {
+        _feedback = null;
+        _hintVisible = false;
+      });
+      _showQuizGuidance(
+        'Kata yang salah belum bisa diulang karena pilihan soal terbatas. '
+        'Pilih latihan lain.',
+      );
       return;
     }
     setState(() {
-      _quiz = session.restartMissed();
+      _quiz = retry;
       _feedback = null;
       _saving = false;
       _hintVisible = false;

@@ -9043,3 +9043,133 @@ LABOR   :
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+RINGKASAN PUTARAN 52
+KETAHANAN WORST-CASE KUIS/RETRY VOCABULARY + NAVIGASI LOMBAT & MUROJAAH QURAN
+Tanggal : 2026-11-28
+Status  : SELESAI
+Ruang   : lib/presentation/pages/study/vocabulary_study_flow.dart,
+          lib/presentation/pages/study/quran_study_flow.dart,
+          test/domain, test/widget, test/integration (file baru)
+Aturan  : tanpa kartu/badge/tombol baru; tanpa query, skema, atau perubahan
+          format study_sessions (kind: 'vocabulary'/'quran') tetap.
+==============================================================================
+
+1. TARGET
+------------------------------------------------------------------------------
+        a. Vocabulary: sesi/retry tidak boleh error atau menyisakan state
+           setengah jalan ketika kandidat soal kurang dari batas, pengecoh
+           kategori terbatas, seluruh kata mode Akar kata tanpa akar valid,
+           atau tombol retry diketuk berulang cepat.
+        b. Quran: lompat/murojaah harus aman untuk sesi 1 ayat, target di ujung
+           atau sudah terlewati, perpindahan mode saat intipan/panel catatan
+           terbuka, serta id lintas surah yang sebagian/seluruhnya tidak cocok
+           dengan korpus; audio berhenti dan tidak ada penilaian/penulisan
+           sesi yang keliru.
+
+2. TASK 52.1 — KETAHANAN KUIS & RETRY VOCABULARY
+STATUS: SELESAI [x]
+
+LABOR   :
+        - _startQuiz membangun VocabularyQuizSession di luar setState. Bila
+          builder melempar ArgumentError (kandidat/pengecoh/akar kurang), mode,
+          sesi, feedback, hint, dan flag saving tidak berubah setengah jalan.
+          Pesan panduan tetap spesifik per mode.
+        - Mode Akar kata memeriksa target.hasRoot sebelum builder. Bila seluruh
+          target tidak punya akar valid, pengguna mendapat pesan “belum memiliki
+          akar kata … pilih kata atau kategori lain” tanpa memanggil builder.
+        - _restartMissed menangani ArgumentError dengan membersihkan feedback
+          dan hint lalu menampilkan pesan retry terbatas; panggilan kedua pada
+          frame yang sama menjadi no-op karena sesi retry belum punya kata
+          salah. Tidak ada sesi/baris study_sessions tambahan sebelum dijawab.
+        - Builder yang sudah ada tetap: soal dibatasi min(maxQuestions, target
+          unik), pengecoh kategori dilengkapi dari korpus penuh tanpa duplikat
+          kunci opsi, dan mode Akar kata menyaring target tanpa akar.
+
+3. TASK 52.2 — KETAHANAN LOMBAT & MUROJAAH QURAN
+STATUS: SELESAI [x]
+
+LABOR   :
+        - _setRecallMode mengabaikan mode yang sama dan selalu mereset intipan
+          Arab (_peekArabic), intipan terjemahan (_translationPeek), serta
+          reveal kata saat mode berganti. Perpindahan mode tidak membocorkan
+          jawaban mode sebelumnya.
+        - _restartWith menghentikan audio Qari sebelum sesi diulang, melengkapi
+          jalur _start/_startDeck/_startGlobal* yang sudah lebih dulu
+          menghentikan audio.
+        - Seluruh _jumpTo* tetap memvalidasi target.index terhadap panjang sesi
+          dan arah (berikutnya harus > _index, pertama harus < _index), sehingga
+          target di ujung/terlewati/out-of-range tidak dieksekusi. Jalur yang
+          sama menghentikan audio, mereset intipan/recall, menyinkronkan editor
+          catatan, menggulir ke atas, dan tidak menilai ayat yang dilewati.
+        - Sesi satu ayat: tombol lompat/kembali tidak dirender, ketukan skor
+          ganda hanya menilai sekali karena _scoring diset sinkron, lalu layar
+          selesai menampilkan 1 ayat dievaluasi dan satu baris study_sessions.
+        - Id catatan/hafalan/fokus yang seluruhnya di luar korpus berhenti
+          dengan pesan “tidak ditemukan di korpus”, tetap di setup, dan tidak
+          menulis study_sessions. Kasus sebagian sudah tercakup test lama.
+        - Draf catatan yang belum disimpan tidak bocor ke ayat berikutnya;
+          lompat kembali memuat catatan tersimpan dari _notes.
+
+4. TASK 52.3 — TEST BARU
+STATUS: SELESAI [x]
+
+LABOR   :
+        - test/domain/usecases/vocabulary_quiz_worst_case_test.dart (+4 unit):
+          batas jumlah soal mengikuti target, fallback pengecoh lintas
+          kategori, penolakan target/pool tanpa akar valid pada mode akar,
+          serta target tanpa akar yang dicampur tetap disaring.
+        - test/widget/vocabulary_quiz_worst_case_test.dart (+2 widget): filter
+          kosong menampilkan panduan dan tombol latihan nonaktif; retry ganda
+          sebelum frame berikutnya menyisakan satu sesi bersih tanpa hint/next.
+        - test/widget/quran_navigation_worst_case_test.dart (+3 widget): sesi
+          1 ayat menilai sekali dan menyembunyikan tombol batas; pergantian
+          mode menutup intipan Arab/terjemahan; lompat catatan membuang draf,
+          berhenti di ujung daftar, dan kembali ke catatan tersimpan tanpa
+          menulis sesi.
+        - test/integration/vocabulary_retry_worst_case_e2e_test.dart (+1 E2E):
+          sesi nyata 8 soal, retry diketuk dua kali, tidak ada baris tambahan
+          sebelum dijawab dan tepat satu baris setelah satu jawaban retry.
+        - test/integration/quran_missing_corpus_e2e_test.dart (+1 E2E): id
+          hafalan/catatan/fokus 999:x seluruhnya di luar korpus, tiga pesan
+          panduan tampil berurutan, setup tetap utuh, nol baris quran.
+        - Total 11 test baru; 723 test lama tetap lulus. Tidak ada test yang
+          dihapus, di-skip, atau assertion-nya dilemahkan.
+
+5. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (175,4 dtk).
+        - flutter test --no-pub --concurrency=4: 734/734 pass, exit 0
+          (4m27s). 11 test baru ikut lulus bersama seluruh suite. Satu E2E
+          lama (vocabulary_root_quiz_e2e_test) sempat gagal pada run paralel
+          pertama, lulus saat dijalankan standalone, lalu lulus pada run
+          penuh ulang; tidak ada perubahan test lama.
+        - dart format --output=none --set-exit-if-changed .: setelah 5 file
+          baru diformat, exit 0 (297 file, 0 berubah).
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/TECHNICAL DEBT.txt: TD-QF-052 ditambahkan (CLOSED) dan ringkasan
+          status kanonik diperbarui per 2026-11-28.
+        - docs/UI_UX_SNAPSHOT.txt: catatan audit worst-case ditambahkan dan dua
+          blok sumber presentasi yang berubah disegarkan.
+        - Status TD: TD-QF-052 CLOSED; TD-QF-051 s/d 043 CLOSED; TD-QF-029
+          PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025 PARTIAL
+          (0 audio berlisensi); TD-QF-005 tetap OPEN dan ditunda ke tahap
+          paling akhir.
+        - Tidak ada commit/push.
+
+6. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Perbaikan tidak menambah kartu, badge, tombol, query, skema, atau
+          jenis sesi baru. Semua penyimpanan tetap study_sessions kind
+          'vocabulary' dan 'quran' dengan satu baris per jawaban.
+        - Mode Tes Tajwid, kuis identifikasi hukum Tajwid, handoff
+          Quran<->Tajwid, dan penghentian audio via TickerMode tidak disentuh.
+        - Pesan retry terbatas adalah penjaga terakhir; dengan korpus 200 kata
+          dan akar valid, jalur normal tetap memakai retry deterministik lama.
+        - Batas lompat divalidasi di lapisan UI; helper domain navigasi tetap
+          menjadi sumber target sehingga tombol tidak dirender tanpa target.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

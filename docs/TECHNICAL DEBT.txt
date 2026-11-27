@@ -2,15 +2,15 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-26 (Ringkasan ayat Terhafal pada sesi Quran + aksi Lihat di
-          deck per akar Vocabulary)
+Update  : 2026-11-28 (Ketahanan worst-case kuis/retry Vocabulary + navigasi
+          lompat & murojaah sesi Quran)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-11-26)
+RINGKASAN STATUS KANONIK (per 2026-11-28)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -45,6 +45,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-26)
   049 CLOSED (ulang per kategori Vocabulary + ringkasan fokus sesi Quran)
   050 CLOSED (ringkasan Perlu diulang sesi Quran + verifikasi retry per akar)
   051 CLOSED (ringkasan Terhafal sesi Quran + Lihat di deck per akar)
+  052 CLOSED (worst-case kuis/retry Vocabulary + lompat/murojaah Quran)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -1114,6 +1115,39 @@ TD-QF-051 | Ringkasan inline jumlah ayat “Terhafal” pada sesi Quran berjalan
           atau dilemahkan. Total 723/723 test lulus.
           Status : CLOSED untuk cakupan ringkasan Terhafal sesi Quran + aksi
           Lihat di deck dari rekap akar Vocabulary (2026-11-26).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
+TD-QF-052 | Ketahanan worst-case kuis & retry Vocabulary dan navigasi lompat
+          serta murojaah sesi Quran diperkuat 2026-11-28 tanpa kartu, badge,
+          tombol, query, atau perubahan skema/format study_sessions baru.
+          Vocabulary: VocabularyQuizSession.build sudah membatasi soal ke
+          jumlah target dan mengambil pengecoh lintas kategori bila kategori
+          target terlalu kecil; _startQuiz kini membangun sesi lebih dulu lalu
+          baru mengubah state, sehingga ArgumentError (kandidat/akar kurang)
+          tidak lagi menyisakan _mode, _quiz, feedback, atau hint setengah
+          berubah. Target tanpa akar valid pada mode Akar kata ditolak dengan
+          pesan khusus sebelum builder dipanggil, dan _restartMissed menangani
+          ArgumentError dengan membersihkan feedback/hint serta pesan panduan.
+          Ketukan retry ganda sebelum frame berikutnya menjadi no-op pada
+          pemanggilan kedua karena sesi retry baru belum punya kata salah;
+          penyimpanan tetap satu baris per jawaban kind vocabulary.
+          Quran: _setRecallMode mengabaikan pilihan mode yang sama dan selalu
+          menutup intipan Arab/terjemahan serta reveal kata saat mode berganti,
+          sehingga jawaban mode lama tidak bocor. _restartWith menghentikan
+          audio Qari sebelum memulai ulang sesi. Seluruh jalur lompat tetap
+          memvalidasi indeks (target ujung/terlewati/out-of-range tidak
+          dieksekusi), mereset intipan/recall, menyinkronkan editor catatan
+          (draf ayat lama tidak bocor), menggulir ke atas, dan tidak menilai
+          ayat yang dilewati. Sesi satu ayat, ketukan skor ganda, serta id
+          catatan/hafalan/fokus yang seluruhnya di luar korpus berhenti dengan
+          pesan yang jelas tanpa menulis study_sessions.
+          Batas: perbaikan ini tidak menambah query, skema, atau audio; status
+          TD-QF-051 tetap berlaku untuk ringkasan Terhafal dan aksi deck.
+          Sebelas test baru ditambahkan (4 unit, 5 widget, 2 E2E); 723 test
+          lama tetap lulus tanpa dihapus, di-skip, atau dilemahkan. Total
+          734/734 test lulus.
+          Status : CLOSED (2026-11-28).
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
 

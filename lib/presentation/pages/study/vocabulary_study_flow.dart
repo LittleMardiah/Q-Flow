@@ -173,6 +173,15 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
       );
   }
 
+  void _showQuizGuidance(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Sesi dibangun lebih dulu, baru state diubah. Dengan begitu kegagalan
+  /// pembentukan soal (kandidat/pengecoh kurang, akar tidak valid) tidak
+  /// meninggalkan mode atau sesi lama dalam keadaan setengah berubah.
   void _startQuiz(
     List<VocabularyItem> targets, {
     int? seed,
@@ -180,39 +189,44 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   }) {
     final VocabularyQuizMode quizMode = mode ?? _mode;
     if (targets.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tidak ada kata pada filter ini untuk dilatih.'),
-        ),
+      _showQuizGuidance('Tidak ada kata pada filter ini untuk dilatih.');
+      return;
+    }
+    final bool hasRootTarget = targets.any(
+      (VocabularyItem item) => item.hasRoot,
+    );
+    if (quizMode == VocabularyQuizMode.root && !hasRootTarget) {
+      _showQuizGuidance(
+        'Kata pada filter ini belum memiliki akar kata, sehingga latihan '
+        'akar tidak dapat dibuat. Pilih kata atau kategori lain.',
       );
       return;
     }
+    final VocabularyQuizSession session;
     try {
-      setState(() {
-        _mode = quizMode;
-        _quiz = VocabularyQuizSession.build(
-          targets: targets,
-          pool: QFlowCorpus.vocabulary,
-          mode: quizMode,
-          seed: seed,
-        );
-        _feedback = null;
-        _saving = false;
-        _hintVisible = false;
-      });
-      _scrollQuizToTop();
-    } on ArgumentError {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            quizMode == VocabularyQuizMode.root
-                ? 'Latihan akar membutuhkan minimal empat akar kata unik. '
-                      'Pilih filter lain.'
-                : 'Latihan membutuhkan minimal empat kata. Pilih kategori lain.',
-          ),
-        ),
+      session = VocabularyQuizSession.build(
+        targets: targets,
+        pool: QFlowCorpus.vocabulary,
+        mode: quizMode,
+        seed: seed,
       );
+    } on ArgumentError {
+      _showQuizGuidance(
+        quizMode == VocabularyQuizMode.root
+            ? 'Latihan akar membutuhkan minimal empat akar kata unik. '
+                  'Pilih filter lain.'
+            : 'Latihan membutuhkan minimal empat kata. Pilih kategori lain.',
+      );
+      return;
     }
+    setState(() {
+      _mode = quizMode;
+      _quiz = session;
+      _feedback = null;
+      _saving = false;
+      _hintVisible = false;
+    });
+    _scrollQuizToTop();
   }
 
   void _exitQuiz() {
@@ -288,11 +302,27 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
 
   void _restartMissed() {
     final VocabularyQuizSession? session = _quiz;
-    if (session == null || session.missed.isEmpty) {
+    if (session == null || session.missed.isEmpty || _saving) {
+      return;
+    }
+    final VocabularyQuizSession retry;
+    try {
+      retry = session.restartMissed();
+    } on ArgumentError {
+      // Penjaga terakhir: retry tidak boleh menyisakan petunjuk atau feedback
+      // soal lama ketika pilihan soal tidak lagi dapat dibentuk.
+      setState(() {
+        _feedback = null;
+        _hintVisible = false;
+      });
+      _showQuizGuidance(
+        'Kata yang salah belum bisa diulang karena pilihan soal terbatas. '
+        'Pilih latihan lain.',
+      );
       return;
     }
     setState(() {
-      _quiz = session.restartMissed();
+      _quiz = retry;
       _feedback = null;
       _saving = false;
       _hintVisible = false;
