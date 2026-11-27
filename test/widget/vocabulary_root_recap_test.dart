@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:q_flow/data/corpus/qflow_corpus.dart';
 import 'package:q_flow/domain/entities/qflow_content.dart';
 import 'package:q_flow/domain/entities/settings_model.dart';
+import 'package:q_flow/domain/usecases/vocabulary_deck_filter.dart';
 import 'package:q_flow/presentation/pages/study/vocabulary_study_flow.dart';
 import 'package:q_flow/presentation/theme/qflow_theme.dart';
 
@@ -352,6 +353,73 @@ void main() {
       VocabularyItem.normalizeRoot(feedback.substring(prefix.length)),
       targetRoot,
       reason: 'aksi ulang cepat harus fokus pada akar baris tersebut',
+    );
+  });
+
+  testWidgets('root recap opens the exact-family deck', (
+    WidgetTester tester,
+  ) async {
+    await pumpFlow(tester);
+    await revealAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('quiz-mode-root')),
+    );
+    await revealAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('quiz-start')),
+    );
+
+    final List<String> rootOrder = <String>[];
+    for (int i = 1; i <= 8; i++) {
+      await revealAndTap(tester, wrongOption());
+      final String feedback = tester
+          .widget<Text>(find.textContaining('Belum tepat — akar: '))
+          .data!;
+      const String prefix = 'Belum tepat — akar: ';
+      final String root = VocabularyItem.normalizeRoot(
+        feedback.substring(prefix.length),
+      );
+      if (!rootOrder.contains(root)) {
+        rootOrder.add(root);
+      }
+      await revealAndTap(
+        tester,
+        find.byKey(const ValueKey<String>('quiz-next')),
+      );
+    }
+
+    final String targetRoot = rootOrder.first;
+    final int familyCount = VocabularyDeckFilter.forRoot(targetRoot)
+        .apply(QFlowCorpus.vocabulary)
+        .length;
+    final Finder viewDeck = find.byKey(
+      ValueKey<String>('vocab-root-view-deck-$targetRoot'),
+    );
+    await tester.scrollUntilVisible(
+      viewDeck,
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(
+      find.descendant(
+        of: viewDeck,
+        matching: find.text('Lihat di deck ($familyCount)'),
+      ),
+      findsOneWidget,
+    );
+    await revealAndTap(tester, viewDeck);
+
+    expect(find.text('Hasil latihan'), findsNothing);
+    expect(find.text('DECK VOCABULARY'), findsOneWidget);
+    expect(find.text('$familyCount kata cocok'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(
+            find.byKey(const ValueKey<String>('vocab-search-field')),
+          )
+          .controller
+          ?.text,
+      targetRoot,
     );
   });
 }

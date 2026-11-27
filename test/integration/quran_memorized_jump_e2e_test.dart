@@ -50,6 +50,7 @@ void main() {
         tester,
         find.byKey(const ValueKey<String>('quran-memory-overview')),
       );
+      await waitFor(tester, find.byType(Scrollable));
 
       final Finder start = find.text('Mulai Sesi Hafalan');
       if (start.evaluate().isEmpty) {

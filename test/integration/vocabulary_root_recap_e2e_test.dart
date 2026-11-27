@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:q_flow/data/corpus/qflow_corpus.dart';
 import 'package:q_flow/domain/entities/qflow_content.dart';
+import 'package:q_flow/domain/usecases/vocabulary_deck_filter.dart';
 import 'package:q_flow/presentation/pages/study/study_screen.dart';
 import 'package:q_flow/presentation/theme/qflow_theme.dart';
 import 'package:sqflite/sqflite.dart';
@@ -19,6 +20,14 @@ void main() {
 
   Future<void> revealAndTap(WidgetTester tester, Finder target) async {
     if (target.evaluate().isEmpty) {
+      final DateTime scrollableDeadline = DateTime.now().add(
+        const Duration(seconds: 15),
+      );
+      while (find.byType(Scrollable).evaluate().isEmpty &&
+          DateTime.now().isBefore(scrollableDeadline)) {
+        await wait(tester, 100);
+      }
+      expect(find.byType(Scrollable), findsWidgets);
       await tester.scrollUntilVisible(
         target,
         240,
@@ -240,6 +249,85 @@ void main() {
     expect(
       rows.every((Map<String, Object?> row) => row['kind'] == 'vocabulary'),
       isTrue,
+    );
+
+    await realAsync(tester, db.close);
+  });
+
+  testWidgets('root recap opens the exact-family deck from the real session', (
+    WidgetTester tester,
+  ) async {
+    final Database db = await openTestDbAsync(tester);
+    await pumpRealAsync(
+      tester,
+      MaterialApp(
+        theme: QFlowTheme.light,
+        home: Scaffold(body: StudyScreen(db: db)),
+      ),
+      dwell: const Duration(milliseconds: 900),
+    );
+    await wait(tester, 500);
+    await tester.tap(find.text('Vocabulary'));
+    await wait(tester, 500);
+
+    await revealAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('quiz-mode-root')),
+    );
+    await revealAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('quiz-start')),
+    );
+    await wait(tester, 300);
+
+    final List<String> rootOrder = <String>[];
+    for (int i = 1; i <= 8; i++) {
+      await revealAndTap(tester, wrongOption());
+      final String feedback = tester
+          .widget<Text>(find.textContaining('Belum tepat — akar: '))
+          .data!;
+      const String prefix = 'Belum tepat — akar: ';
+      final String root = VocabularyItem.normalizeRoot(
+        feedback.substring(prefix.length),
+      );
+      if (!rootOrder.contains(root)) {
+        rootOrder.add(root);
+      }
+      await wait(tester, 450);
+      await revealAndTap(
+        tester,
+        find.byKey(const ValueKey<String>('quiz-next')),
+      );
+      await wait(tester, 300);
+    }
+
+    expect(find.text('Hasil latihan'), findsOneWidget);
+    final String targetRoot = rootOrder.first;
+    final int familyCount = VocabularyDeckFilter.forRoot(targetRoot)
+        .apply(QFlowCorpus.vocabulary)
+        .length;
+    final Finder viewDeck = find.byKey(
+      ValueKey<String>('vocab-root-view-deck-$targetRoot'),
+    );
+    await tester.scrollUntilVisible(
+      viewDeck,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(viewDeck, findsOneWidget);
+    await revealAndTap(tester, viewDeck);
+    await wait(tester, 500);
+
+    expect(find.text('Hasil latihan'), findsNothing);
+    expect(find.text('DECK VOCABULARY'), findsOneWidget);
+    expect(find.text('$familyCount kata cocok'), findsOneWidget);
+    final TextField search = tester.widget<TextField>(
+      find.byKey(const ValueKey<String>('vocab-search-field')),
+    );
+    expect(search.controller?.text, targetRoot);
+    expect(
+      find.text('$familyCount kata seakar akar $targetRoot.'),
+      findsOneWidget,
     );
 
     await realAsync(tester, db.close);

@@ -28,6 +28,14 @@ void main() {
 
   Future<void> revealAndTap(WidgetTester tester, Finder target) async {
     if (target.evaluate().isEmpty) {
+      final DateTime scrollableDeadline = DateTime.now().add(
+        const Duration(seconds: 15),
+      );
+      while (find.byType(Scrollable).evaluate().isEmpty &&
+          DateTime.now().isBefore(scrollableDeadline)) {
+        await wait(tester, 100);
+      }
+      expect(find.byType(Scrollable), findsWidgets);
       await tester.scrollUntilVisible(
         target,
         240,

@@ -138,20 +138,38 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     if (!item.hasRoot) {
       return;
     }
-    final VocabularyDeckFilter filter = VocabularyDeckFilter.forRoot(item.root);
+    _openRootInDeck(item.root);
+  }
+
+  /// Tutup hasil kuis bila sedang terbuka, lalu buka deck dengan filter akar
+  /// eksak. Jumlah kata yang cocok ikut ditampilkan pada label dan snackbar.
+  void _openRootInDeck(String root) {
+    if (root.trim().isEmpty) {
+      return;
+    }
+    final VocabularyDeckFilter filter = VocabularyDeckFilter.forRoot(root);
     final int count = filter.apply(QFlowCorpus.vocabulary).length;
+    final bool closingQuiz = _quiz != null;
     _query.text = filter.query;
     _query.selection = TextSelection.collapsed(offset: filter.query.length);
     setState(() {
+      _quiz = null;
+      _feedback = null;
+      _saving = false;
+      _hintVisible = false;
       _category = filter.category;
       _rootFilter = filter.root;
       _page = 1;
     });
+    if (closingQuiz) {
+      widget.onProgressChanged();
+      unawaited(_loadWeakWords());
+    }
     FocusScope.of(context).unfocus();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text('$count kata seakar akar ${item.root}.')),
+        SnackBar(content: Text('$count kata seakar akar ${filter.root}.')),
       );
   }
 
@@ -817,6 +835,12 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         rootRetryFocus[row.root] = focus;
       }
     }
+    final Map<String, int> rootDeckCounts = <String, int>{
+      for (final VocabularyRootResult row in rootRecap.roots)
+        row.root: VocabularyDeckFilter.forRoot(row.root)
+            .apply(QFlowCorpus.vocabulary)
+            .length,
+    };
     return ListView(
       controller: _quizScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -1283,6 +1307,33 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                                   style: const TextStyle(fontSize: 10.5),
                                 ),
                               ),
+                            Tooltip(
+                              message:
+                                  'Filter akar ${row.root}: '
+                                  '${rootDeckCounts[row.root]} kata seakar',
+                              child: TextButton.icon(
+                                key: ValueKey<String>(
+                                  'vocab-root-view-deck-${row.root}',
+                                ),
+                                onPressed: () => _openRootInDeck(row.root),
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                  minimumSize: const Size(0, 30),
+                                ),
+                                icon: const Icon(
+                                  Icons.filter_alt_outlined,
+                                  size: 15,
+                                ),
+                                label: Text(
+                                  'Lihat di deck '
+                                  '(${rootDeckCounts[row.root]})',
+                                  style: const TextStyle(fontSize: 10.5),
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                     ],

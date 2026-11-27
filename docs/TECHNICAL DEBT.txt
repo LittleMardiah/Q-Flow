@@ -2,8 +2,8 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-26 (Ringkasan ayat Perlu diulang pada sesi Quran + verifikasi
-          ulang cepat per akar Vocabulary)
+Update  : 2026-11-26 (Ringkasan ayat Terhafal pada sesi Quran + aksi Lihat di
+          deck per akar Vocabulary)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -44,6 +44,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-26)
   048 CLOSED (lompat Terhafal pertama + rekap benar/salah per akar)
   049 CLOSED (ulang per kategori Vocabulary + ringkasan fokus sesi Quran)
   050 CLOSED (ringkasan Perlu diulang sesi Quran + verifikasi retry per akar)
+  051 CLOSED (ringkasan Terhafal sesi Quran + Lihat di deck per akar)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -1083,6 +1084,36 @@ TD-QF-050 | Ringkasan jumlah ayat “Perlu diulang” pada sesi Quran berjalan
           menghapus, men-skip, atau melemahkan assertion lama.
           Status : CLOSED untuk cakupan ringkasan Perlu diulang sesi Quran +
           verifikasi ulang cepat per akar Vocabulary (2026-11-26).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
+TD-QF-051 | Ringkasan inline jumlah ayat “Terhafal” pada sesi Quran berjalan dan
+          eksplorasi rumpun akar dari rekap hasil kuis Vocabulary ditambahkan
+          2026-11-26. QuranSessionMemorizedSummary.fromVerses menghitung id unik
+          ayat sesi aktif dengan _marks yang sudah dimuat dan hanya menerima
+          status memorized. Badge ikon verified + angka (key
+          quran-session-memorized-count) berada inline di baris posisi sesi,
+          memakai tooltip dan Semantics progres untuk detail “N dari M ayat pada
+          sesi ini sudah terhafal”; penanda di luar sesi dan status needsReview
+          diabaikan, tanpa query baru, skema baru, atau tombol lompat duplikat.
+          Setiap baris rekap akar Vocabulary kini punya tombol “Lihat di deck
+          (N)” (key vocab-root-view-deck-<akar>). Aksi memakai
+          VocabularyDeckFilter.forRoot untuk filter akar eksak, menutup hasil
+          kuis dengan membersihkan quiz/feedback/saving/hint, kembali ke Deck
+          Vocabulary, mengosongkan kategori ke semua kategori, mengisi query dan
+          root filter, mereset halaman, memanggil onProgressChanged/_loadWeakWords
+          bila menutup kuis, lalu menampilkan snackbar “N kata seakar akar X”.
+          Jalur _searchRoot lama memakai helper yang sama agar tidak ada
+          duplikasi logika. Baris posisi memakai pill tetap dan area kontrol
+          lompat/Tajwid yang dapat digulir horizontal hanya saat ruang sempit,
+          sehingga badge baru tidak menambah tinggi header atau overflow.
+          Batas: ringkasan memakai snapshot _marks sesi dan tidak menyegarkan
+          status dari luar sesi; jumlah kata deck dihitung dari korpus Vocabulary
+          di memori, bukan query baru. Tujuh test baru ditambahkan (3 unit,
+          2 widget, 2 E2E); 716 test lama tetap lulus tanpa dihapus, di-skip,
+          atau dilemahkan. Total 723/723 test lulus.
+          Status : CLOSED untuk cakupan ringkasan Terhafal sesi Quran + aksi
+          Lihat di deck dari rekap akar Vocabulary (2026-11-26).
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
 

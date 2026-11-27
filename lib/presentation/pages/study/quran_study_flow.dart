@@ -18,6 +18,7 @@ import '../../../domain/usecases/quran_note_review.dart';
 import '../../../domain/usecases/quran_priority_navigation.dart';
 import '../../../domain/usecases/quran_recall_exercise.dart';
 import '../../../domain/usecases/quran_session_focus_summary.dart';
+import '../../../domain/usecases/quran_session_memorized_summary.dart';
 import '../../../domain/usecases/quran_session_position.dart';
 import '../../../domain/usecases/quran_session_review_summary.dart';
 import '../../../domain/usecases/quran_surah_memory_summary.dart';
@@ -2379,6 +2380,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         );
     final QuranSessionReviewSummary sessionReview =
         QuranSessionReviewSummary.fromVerses(verses: _verses, marks: _marks);
+    final QuranSessionMemorizedSummary sessionMemorized =
+        QuranSessionMemorizedSummary.fromVerses(verses: _verses, marks: _marks);
     final QuranVerseBadge verseBadge = QuranVerseBadge.from(
       status: _marks[verse.id],
       note: _notes[verse.id],
@@ -2448,6 +2451,44 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                   ),
                   const SizedBox(width: 7),
                   Tooltip(
+                    message: sessionMemorized.detailLabel,
+                    child: Container(
+                      key: const ValueKey<String>(
+                        'quran-session-memorized-count',
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.surface.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(
+                            Icons.verified_rounded,
+                            size: 12,
+                            color: sessionMemorized.isEmpty
+                                ? scheme.onPrimaryContainer
+                                : scheme.primary,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            '${sessionMemorized.memorized}',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onPrimaryContainer,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Tooltip(
                     message: sessionReview.detailLabel,
                     child: Container(
                       key: const ValueKey<String>('quran-session-review-count'),
@@ -2485,169 +2526,188 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 ],
               ),
             ),
-            if (position.canReturnToStart) ...<Widget>[
-              const SizedBox(width: 4),
-              IconButton(
-                key: const ValueKey<String>('quran-session-start'),
-                onPressed: _returnToSessionStart,
-                tooltip: 'Kembali ke ayat pertama sesi',
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints.tightFor(
-                  width: 34,
-                  height: 34,
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (position.canReturnToStart) ...<Widget>[
+                      const SizedBox(width: 4),
+                      IconButton(
+                        key: const ValueKey<String>('quran-session-start'),
+                        onPressed: _returnToSessionStart,
+                        tooltip: 'Kembali ke ayat pertama sesi',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 34,
+                          height: 34,
+                        ),
+                        padding: EdgeInsets.zero,
+                        iconSize: 20,
+                        icon: const Icon(Icons.first_page_rounded),
+                      ),
+                    ],
+                    if (showFirstPriorityJump) ...<Widget>[
+                      const SizedBox(width: 4),
+                      IconButton(
+                        key: const ValueKey<String>(
+                          'quran-jump-first-priority',
+                        ),
+                        onPressed: () => _jumpToFirstPriority(firstPriority),
+                        tooltip:
+                            'Lompat ke ayat ${firstPriority.index + 1}: '
+                            '${firstPriority.reason} (prioritas pertama)',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 34,
+                          height: 34,
+                        ),
+                        padding: EdgeInsets.zero,
+                        iconSize: 20,
+                        icon: const Icon(Icons.vertical_align_top_rounded),
+                      ),
+                    ],
+                    if (showFirstNoteJump) ...<Widget>[
+                      const SizedBox(width: 4),
+                      IconButton(
+                        key: const ValueKey<String>('quran-jump-first-note'),
+                        onPressed: () => _jumpToFirstNote(firstNote),
+                        tooltip:
+                            'Lompat ke ayat ${firstNote.index + 1}: '
+                            'catatan pertama',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 34,
+                          height: 34,
+                        ),
+                        padding: EdgeInsets.zero,
+                        iconSize: 20,
+                        icon: const Icon(Icons.sticky_note_2),
+                      ),
+                    ],
+                    if (showFirstMemorizedJump) ...<Widget>[
+                      const SizedBox(width: 4),
+                      IconButton(
+                        key: const ValueKey<String>(
+                          'quran-jump-first-memorized',
+                        ),
+                        onPressed: () => _jumpToFirstMemorized(firstMemorized),
+                        tooltip:
+                            'Lompat ke ayat ${firstMemorized.index + 1}: '
+                            'Terhafal pertama',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 34,
+                          height: 34,
+                        ),
+                        padding: EdgeInsets.zero,
+                        iconSize: 20,
+                        icon: const Icon(Icons.verified_rounded),
+                      ),
+                    ],
+                    if (nextPriority != null) ...<Widget>[
+                      const SizedBox(width: 4),
+                      IconButton(
+                        key: const ValueKey<String>('quran-jump-priority'),
+                        onPressed: () => _jumpToNextPriority(nextPriority),
+                        tooltip:
+                            'Lompat ke ayat ${nextPriority.index + 1}: '
+                            '${nextPriority.reason}',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 34,
+                          height: 34,
+                        ),
+                        padding: EdgeInsets.zero,
+                        iconSize: 20,
+                        icon: const Icon(Icons.skip_next_rounded),
+                      ),
+                    ],
+                    if (showReviewJump) ...<Widget>[
+                      const SizedBox(width: 4),
+                      IconButton(
+                        key: const ValueKey<String>('quran-jump-next-review'),
+                        onPressed: () => _jumpToNextReview(nextReview),
+                        tooltip:
+                            'Lompat ke ayat ${nextReview.index + 1}: perlu diulang',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 34,
+                          height: 34,
+                        ),
+                        padding: EdgeInsets.zero,
+                        iconSize: 20,
+                        icon: const Icon(Icons.replay_circle_filled_outlined),
+                      ),
+                    ],
+                    if (showFocusJump) ...<Widget>[
+                      const SizedBox(width: 4),
+                      IconButton(
+                        key: const ValueKey<String>('quran-jump-next-focus'),
+                        onPressed: () => _jumpToNextFocus(nextFocus),
+                        tooltip:
+                            'Lompat ke ayat ${nextFocus.index + 1}: ayat fokus',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 34,
+                          height: 34,
+                        ),
+                        padding: EdgeInsets.zero,
+                        iconSize: 20,
+                        icon: const Icon(Icons.bookmark_added_outlined),
+                      ),
+                    ],
+                    if (showMemorizedJump) ...<Widget>[
+                      const SizedBox(width: 4),
+                      IconButton(
+                        key: const ValueKey<String>(
+                          'quran-jump-next-memorized',
+                        ),
+                        onPressed: () => _jumpToNextMemorized(nextMemorized),
+                        tooltip:
+                            'Lompat ke ayat ${nextMemorized.index + 1}: sudah terhafal',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 34,
+                          height: 34,
+                        ),
+                        padding: EdgeInsets.zero,
+                        iconSize: 20,
+                        icon: const Icon(Icons.verified_outlined),
+                      ),
+                    ],
+                    if (showNoteJump) ...<Widget>[
+                      const SizedBox(width: 4),
+                      IconButton(
+                        key: const ValueKey<String>('quran-jump-next-note'),
+                        onPressed: () => _jumpToNextNote(nextNote),
+                        tooltip:
+                            'Lompat ke ayat ${nextNote.index + 1}: catatan tersimpan',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 34,
+                          height: 34,
+                        ),
+                        padding: EdgeInsets.zero,
+                        iconSize: 20,
+                        icon: const Icon(Icons.sticky_note_2_outlined),
+                      ),
+                    ],
+                    TextButton.icon(
+                      onPressed: () =>
+                          setState(() => _showTajwid = !_showTajwid),
+                      icon: Icon(
+                        _showTajwid ? Icons.palette : Icons.palette_outlined,
+                        size: 18,
+                      ),
+                      label: Text(
+                        'Warna Tajwid: ${_showTajwid ? 'ON' : 'OFF'}',
+                      ),
+                    ),
+                  ],
                 ),
-                padding: EdgeInsets.zero,
-                iconSize: 20,
-                icon: const Icon(Icons.first_page_rounded),
               ),
-            ],
-            if (showFirstPriorityJump) ...<Widget>[
-              const SizedBox(width: 4),
-              IconButton(
-                key: const ValueKey<String>('quran-jump-first-priority'),
-                onPressed: () => _jumpToFirstPriority(firstPriority),
-                tooltip:
-                    'Lompat ke ayat ${firstPriority.index + 1}: '
-                    '${firstPriority.reason} (prioritas pertama)',
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints.tightFor(
-                  width: 34,
-                  height: 34,
-                ),
-                padding: EdgeInsets.zero,
-                iconSize: 20,
-                icon: const Icon(Icons.vertical_align_top_rounded),
-              ),
-            ],
-            if (showFirstNoteJump) ...<Widget>[
-              const SizedBox(width: 4),
-              IconButton(
-                key: const ValueKey<String>('quran-jump-first-note'),
-                onPressed: () => _jumpToFirstNote(firstNote),
-                tooltip:
-                    'Lompat ke ayat ${firstNote.index + 1}: '
-                    'catatan pertama',
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints.tightFor(
-                  width: 34,
-                  height: 34,
-                ),
-                padding: EdgeInsets.zero,
-                iconSize: 20,
-                icon: const Icon(Icons.sticky_note_2),
-              ),
-            ],
-            if (showFirstMemorizedJump) ...<Widget>[
-              const SizedBox(width: 4),
-              IconButton(
-                key: const ValueKey<String>('quran-jump-first-memorized'),
-                onPressed: () => _jumpToFirstMemorized(firstMemorized),
-                tooltip:
-                    'Lompat ke ayat ${firstMemorized.index + 1}: '
-                    'Terhafal pertama',
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints.tightFor(
-                  width: 34,
-                  height: 34,
-                ),
-                padding: EdgeInsets.zero,
-                iconSize: 20,
-                icon: const Icon(Icons.verified_rounded),
-              ),
-            ],
-            if (nextPriority != null) ...<Widget>[
-              const SizedBox(width: 4),
-              IconButton(
-                key: const ValueKey<String>('quran-jump-priority'),
-                onPressed: () => _jumpToNextPriority(nextPriority),
-                tooltip:
-                    'Lompat ke ayat ${nextPriority.index + 1}: '
-                    '${nextPriority.reason}',
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints.tightFor(
-                  width: 34,
-                  height: 34,
-                ),
-                padding: EdgeInsets.zero,
-                iconSize: 20,
-                icon: const Icon(Icons.skip_next_rounded),
-              ),
-            ],
-            if (showReviewJump) ...<Widget>[
-              const SizedBox(width: 4),
-              IconButton(
-                key: const ValueKey<String>('quran-jump-next-review'),
-                onPressed: () => _jumpToNextReview(nextReview),
-                tooltip:
-                    'Lompat ke ayat ${nextReview.index + 1}: perlu diulang',
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints.tightFor(
-                  width: 34,
-                  height: 34,
-                ),
-                padding: EdgeInsets.zero,
-                iconSize: 20,
-                icon: const Icon(Icons.replay_circle_filled_outlined),
-              ),
-            ],
-            if (showFocusJump) ...<Widget>[
-              const SizedBox(width: 4),
-              IconButton(
-                key: const ValueKey<String>('quran-jump-next-focus'),
-                onPressed: () => _jumpToNextFocus(nextFocus),
-                tooltip: 'Lompat ke ayat ${nextFocus.index + 1}: ayat fokus',
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints.tightFor(
-                  width: 34,
-                  height: 34,
-                ),
-                padding: EdgeInsets.zero,
-                iconSize: 20,
-                icon: const Icon(Icons.bookmark_added_outlined),
-              ),
-            ],
-            if (showMemorizedJump) ...<Widget>[
-              const SizedBox(width: 4),
-              IconButton(
-                key: const ValueKey<String>('quran-jump-next-memorized'),
-                onPressed: () => _jumpToNextMemorized(nextMemorized),
-                tooltip:
-                    'Lompat ke ayat ${nextMemorized.index + 1}: sudah terhafal',
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints.tightFor(
-                  width: 34,
-                  height: 34,
-                ),
-                padding: EdgeInsets.zero,
-                iconSize: 20,
-                icon: const Icon(Icons.verified_outlined),
-              ),
-            ],
-            if (showNoteJump) ...<Widget>[
-              const SizedBox(width: 4),
-              IconButton(
-                key: const ValueKey<String>('quran-jump-next-note'),
-                onPressed: () => _jumpToNextNote(nextNote),
-                tooltip:
-                    'Lompat ke ayat ${nextNote.index + 1}: catatan tersimpan',
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints.tightFor(
-                  width: 34,
-                  height: 34,
-                ),
-                padding: EdgeInsets.zero,
-                iconSize: 20,
-                icon: const Icon(Icons.sticky_note_2_outlined),
-              ),
-            ],
-            const Spacer(),
-            TextButton.icon(
-              onPressed: () => setState(() => _showTajwid = !_showTajwid),
-              icon: Icon(
-                _showTajwid ? Icons.palette : Icons.palette_outlined,
-                size: 18,
-              ),
-              label: Text('Warna Tajwid: ${_showTajwid ? 'ON' : 'OFF'}'),
             ),
           ],
         ),
@@ -2655,7 +2715,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         Semantics(
           label:
               'Progres sesi: ayat ${position.current} dari ${position.total}. '
-              '${sessionFocus.detailLabel} ${sessionReview.detailLabel}',
+              '${sessionFocus.detailLabel} ${sessionMemorized.detailLabel} '
+              '${sessionReview.detailLabel}',
           child: ClipRRect(
             borderRadius: BorderRadius.circular(999),
             child: LinearProgressIndicator(

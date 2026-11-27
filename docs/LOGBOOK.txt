@@ -8926,3 +8926,120 @@ LABOR   :
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+RINGKASAN AYAT TERHAFAL PADA SESI QURAN + AKSI LIHAT DI DECK PER AKAR — 2026-11-26
+==============================================================================
+
+TASK 51.1: Indikator inline jumlah ayat “Terhafal” pada sesi Quran berjalan
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - lib/domain/usecases/quran_session_memorized_summary.dart:
+          QuranSessionMemorizedSummary.fromVerses menghitung irisan id unik
+          ayat yang benar-benar ada di daftar sesi aktif dengan snapshot
+          _marks yang sudah dimuat; hanya status memorized yang dihitung.
+          Status needsReview, ayat belum dinilai, id duplikat, dan penanda di
+          luar sesi/filter/deck lain diabaikan. Menyediakan label ringkas,
+          isEmpty, dan detailLabel untuk tooltip/Semantics.
+        - Badge ringkas ikon verified + angka (key
+          quran-session-memorized-count) diletakkan inline di baris posisi
+          sesi, di samping badge fokus dan Perlu diulang, tanpa baris baru.
+          Tooltip dan label Semantics progres menyertakan “N dari M ayat pada
+          sesi ini sudah terhafal” (atau pesan kosong bila belum ada).
+        - Angka ikut berubah saat ayat aktif dinilai karena memakai state
+          _marks + setState yang sudah ada. Tidak ada query baru, perubahan
+          skema DB, atau tombol lompat duplikat; tombol lompat Terhafal yang
+          sudah ada tetap satu-satunya aksi navigasi Terhafal.
+        - Baris kontrol lompat + toggle Tajwid dibungkus Expanded +
+          SingleChildScrollView horizontal agar tiga badge tetap ringkas dan
+          tidak overflow pada viewport sempit, tanpa mengubah tinggi header.
+        - Mode Tes Tajwid, kuis identifikasi hukum Tajwid, handoff
+          Quran<->Tajwid, dan penghentian audio saat TickerMode nonaktif
+          tidak berubah.
+
+TASK 51.2: Aksi “Lihat di deck” dari rekap per akar hasil kuis Vocabulary
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - vocabulary_study_flow.dart: helper _openRootInDeck dipakai bersama
+          oleh _searchRoot lama dan tombol rekap baru sehingga tidak ada
+          duplikasi logika filter. Filter memakai
+          VocabularyDeckFilter.forRoot (akar eksak, semua kategori).
+        - Setiap baris rekap akar kini punya tombol “Lihat di deck (N)” (key
+          vocab-root-view-deck-<akar>) dengan tooltip “Filter akar X: N kata
+          seakar”. N dihitung sekali per baris dari korpus Vocabulary di
+          memori, bukan query baru.
+        - Aksi menutup hasil kuis (quiz/feedback/saving/hint dibersihkan),
+          memanggil onProgressChanged dan _loadWeakWords bila kuis memang
+          sedang terbuka, mengosongkan kategori, menerapkan root filter eksak,
+          mengisi query pencarian, mereset halaman ke 1, lalu menampilkan
+          snackbar “N kata seakar akar X”. Jumlah kata yang cocok tampil pada
+          label tombol, snackbar, dan header deck (“N kata cocok”).
+        - Tombol retry per akar, retry kategori/akar terlemah, kuis cepat
+          rumpun, filter kategori/akar, dan rekap lama tetap utuh.
+
+TASK 51.3: Test unit, widget, dan E2E
+STATUS   : SELESAI [x]
+
+LABOR   :
+        - quran_session_memorized_summary_test.dart (+2 unit): hanya ayat sesi
+          berstatus memorized yang dihitung, penanda luar sesi dan needsReview
+          diabaikan, id duplikat dihitung sekali, label/detailLabel benar,
+          serta state kosong aman.
+        - quran_session_memorized_summary_test.dart (+1 widget): sesi nyata
+          menampilkan “2” pada badge Terhafal, lalu berubah menjadi “3”
+          setelah ayat aktif dinilai Terhafal; assertion Semantics progres
+          memastikan label memuat “2 dari 7 ayat ... sudah terhafal”.
+        - quran_session_memorized_summary_e2e_test.dart (+1 E2E): status
+          tersimpan di DB nyata diringkas pada sesi surah aktif; penanda 2:255
+          di luar sesi tidak ikut dihitung dan status di DB tidak berubah.
+        - vocabulary_deck_filter_test.dart (+1 unit): akar dari baris rekap
+          menghasilkan filter akar eksak tanpa kategori dan empat kata rumpun
+          yang semuanya ternormalisasi sama.
+        - vocabulary_root_recap_test.dart (+1 widget): tombol “Lihat di deck
+          (N)” per akar menutup hasil latihan, kembali ke deck, mengisi query
+          akar, dan menampilkan N kata cocok.
+        - vocabulary_root_recap_e2e_test.dart (+1 E2E): alur nyata dari sesi
+          kuis akar sampai deck terfilter, termasuk snackbar dan jumlah kata
+          seakar.
+        - Total 7 test baru; 716 test lama tetap lulus. Tidak ada assertion
+          lama yang dihapus, di-skip, atau dilemahkan.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (193,9 dtk).
+        - flutter test --no-pub --concurrency=4: 723/723 pass, exit 0
+          (4m32s). Termasuk 6 test terarah baru + 1 test filter yang lulus
+          standalone sebelum run penuh.
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          292 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/TECHNICAL DEBT.txt: TD-QF-051 ditambahkan (CLOSED) beserta
+          ringkasan status kanonik per 2026-11-26.
+        - docs/UI_UX_SNAPSHOT.txt: ringkasan fitur, alur Quran/Vocabulary,
+          dan blok sumber aktual diperbarui (badge Terhafal, tombol Lihat di
+          deck, kontrol lompat dapat digulir horizontal).
+        - Status TD: TD-QF-051 CLOSED; TD-QF-050 s/d 043 CLOSED; TD-QF-029
+          PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025 PARTIAL
+          (0 audio berlisensi); TD-QF-005 tetap OPEN dan ditunda ke tahap
+          paling akhir.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Ringkasan Terhafal memakai snapshot _marks sesi; status yang berubah
+          di luar sesi tidak memicu query/penyegaran diam-diam. Hanya ayat
+          unik yang ada di daftar sesi aktif yang dihitung, sehingga sesi
+          fokus, murojaah lintas surah, atau deck surah lain tidak menghitung
+          penanda di luar cakupannya.
+        - Badge Terhafal tidak menambah kontrol lompat; tombol lompat Terhafal
+          berikutnya/pertama yang sudah ada tidak diduplikasi.
+        - Jumlah kata rumpun pada tombol rekap dihitung dari korpus Vocabulary
+          di memori dan filter akar eksak; bila akar kosong aksi tidak
+          dijalankan. Penutupan hasil kuis memakai state yang sama dengan
+          navigasi deck biasa sehingga progres tetap tersimpan sekali.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:q_flow/data/corpus/qflow_corpus.dart';
 import 'package:q_flow/domain/entities/qflow_content.dart';
 import 'package:q_flow/domain/usecases/vocabulary_deck_filter.dart';
+import 'package:q_flow/domain/usecases/vocabulary_quiz_root_summary.dart';
 
 void main() {
   const VocabularyDeckFilter all = VocabularyDeckFilter();
@@ -84,6 +85,28 @@ void main() {
     expect(items.any((VocabularyItem item) => item.id == nearRoot.id), isFalse);
     // Pencarian query biasa memang menjangkau akar mirip; filter eksak tidak.
     expect(nearRoot.matches('ك ت ب'), isTrue);
+  });
+
+  test('recap root resolves to the exact-family deck count', () {
+    const VocabularyRootResult row = VocabularyRootResult(
+      root: 'ك ت ب',
+      correct: 1,
+      total: 2,
+    );
+    final VocabularyDeckFilter filter = VocabularyDeckFilter.forRoot(row.root);
+    final List<VocabularyItem> items = filter.apply(QFlowCorpus.vocabulary);
+
+    expect(filter.hasRoot, isTrue);
+    expect(filter.category, VocabularyDeckFilter.allCategories);
+    expect(items, hasLength(4));
+    expect(
+      items.every(
+        (VocabularyItem item) =>
+            VocabularyItem.normalizeRoot(item.root) ==
+            VocabularyItem.normalizeRoot(row.root),
+      ),
+      isTrue,
+    );
   });
 
   test('category and root search compose without leaking other categories', () {
