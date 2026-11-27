@@ -9173,3 +9173,126 @@ LABOR   :
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+==============================================================================
+RINGKASAN PUTARAN 53
+KETAHANAN WORST-CASE ALUR/KUIS TAJWID + BACKUP-RESTORE & BATAS RIWAYAT SESI
+Tanggal : 2026-11-28
+Status  : SELESAI
+Ruang   : lib/presentation/pages/study/tajwid_study_flow.dart,
+          lib/data/repositories/backup_repository_impl.dart,
+          lib/data/repositories/study_repository_impl.dart,
+          test/domain, test/widget, test/integration (file baru)
+Aturan  : tanpa skema DB, format korpus, atau format study_sessions baru;
+          tanpa kartu besar/badge/tombol baru
+==============================================================================
+
+1. TARGET
+------------------------------------------------------------------------------
+        a. Tajwid: filter hukum tanpa ayat pada surah aktif, handoff ke ayat
+           tanpa anotasi, perpindahan ayat/mode saat Mode Tes, dan TickerMode
+           nonaktif saat audio/kuis berjalan harus aman: audio berhenti,
+           sorotan/jawaban tidak bocor, dan tidak ada error.
+        b. Backup/restore + riwayat sesi: payload kosong/malformed/sebagian
+           tidak valid dan limit riwayat ekstrem harus ditolak dengan pesan
+           jelas tanpa mengorupsi state aktif.
+
+2. TASK 53.1 — KETAHANAN ALUR & KUIS TAJWID
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Filter hukum tanpa hasil kini menampilkan pesan yang menyebut hukum
+          dan surah aktif ("Tidak ada ayat berhukum X pada Y...") pada kartu
+          empty-state yang sudah ada; tombol ayat sebelumnya/berikutnya tidak
+          dirender karena navigasi filter tidak aktif.
+        - Handoff Quran->Tajwid ke ayat tanpa anotasi tidak lagi diam-diam
+          menampilkan ayat lain. Bila id tidak ada di peta anotasi, atau ada
+          tetapi tidak punya item pada cakupan, dipilih ayat beranotasi
+          pertama secara deterministik dan notice inline
+          (key tajwid-selection-notice) menjelaskan fallback. Notice dibersihkan
+          pada perubahan juz/surah/filter/hukum/mode/ayat.
+        - _exitQuiz mereset choice, index, jumlah benar, daftar salah, dan
+          _quizSaving, sehingga kuis baru tidak mewarisi state kuis lama.
+        - TickerMode nonaktif tetap memanggil _stopAudio (Qari berhenti);
+          sorotan jawaban pada soal aktif bertahan saat tab kembali, lalu
+          hilang saat soal berikutnya. Mode Tes tetap menghentikan audio dan
+          tidak membawa feedback kuis.
+
+3. TASK 53.2 — KETAHANAN BACKUP/RESTORE & RIWAYAT SESI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - getRecentSessions kini memvalidasi limit 1..200, sehingga limit
+          negatif tidak lagi menjadi LIMIT -1 (tanpa batas) dan limit besar
+          tidak menarik seluruh riwayat ke memori. Pesan ArgumentError sama
+          dengan getSessionHistory.
+        - Restore memvalidasi study_sessions.kind/content_key/title wajib teks
+          tidak kosong, skor 1..3, tipe juz/surah/ayah, serta created_at ISO
+          yang dapat diparse dan created_at_unix numerik. study_decks juga
+          divalidasi waktu dan unix-nya. Validasi berjalan sebelum transaksi,
+          jadi payload sebagian invalid ditolak sebagai
+          BackupValidationException dan data lama utuh.
+        - Validasi ini menutup celah payload yang lolos NOT NULL tetapi berisi
+          created_at rusak, yang sebelumnya baru meledak saat Home/History/
+          Quran memanggil DateTime.parse setelah restore.
+
+4. TASK 53.3 — TEST BARU
+STATUS: SELESAI [x]
+
+LABOR   :
+        - backup_restore_worst_case_test.dart (+4 unit): sesi tanpa kind,
+          created_at rusak, tipe juz salah, dan study_deck bertimestamp rusak
+          ditolak tanpa mengubah deck/sesi lama.
+        - study_repository_test.dart (+1 unit): getRecentSessions menolak
+          limit 0, negatif, dan 201; limit 200 tetap berhasil.
+        - tajwid_worst_case_test.dart (+3 widget): handoff 20:1 (tanpa
+          anotasi) menampilkan notice + ayat beranotasi; filter hukum tanpa
+          hasil menyebut hukum/surah tanpa tombol navigasi; jawaban kuis
+          bertahan saat TickerMode off, hilang di soal berikutnya, dan kuis
+          baru mulai bersih.
+        - tajwid_worst_case_e2e_test.dart (+1 E2E): satu jawaban menulis tepat
+          satu study_sessions kind tajwid, keluar kuis membersihkan sorotan,
+          Mode Tes tidak membawa feedback, dan mulai ulang tidak menulis sesi.
+        - backup_restore_worst_case_e2e_test.dart (+3 E2E): payload kosong/
+          terpotong, sesi bertimestamp rusak, dan tabel opsional rusak ditolak;
+          setelahnya getSessionHistory + getStats + deck tetap sehat.
+        - Total 12 test baru; 734 test lama tetap lulus. Tidak ada test yang
+          dihapus, di-skip, atau assertion-nya dilemahkan.
+
+5. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (170,3 dtk).
+        - flutter test --no-pub --concurrency=4: 746/746 pass, exit 0
+          (4m53s). 12 test baru ikut lulus bersama seluruh suite. Tiga run
+          paralel sebelumnya sempat menandai satu E2E Vocabulary lama yang
+          berbeda-beda (category_retry, quiz_flow, root_quiz); masing-masing
+          lulus saat dijalankan standalone dan run penuh berikutnya hijau,
+          tanpa perubahan pada test lama.
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          301 file, 0 berubah (setelah 4 file baru diformat).
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/TECHNICAL DEBT.txt: TD-QF-053 ditambahkan (CLOSED) dan ringkasan
+          status kanonik diperbarui per 2026-11-28.
+        - docs/UI_UX_SNAPSHOT.txt: catatan audit worst-case Tajwid/backup dan
+          blok sumber tajwid_study_flow.dart disegarkan.
+        - Status TD: TD-QF-053 CLOSED; TD-QF-052 s/d 043 CLOSED; TD-QF-029
+          PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025 PARTIAL
+          (0 audio berlisensi); TD-QF-005 tetap OPEN dan ditunda ke tahap
+          paling akhir.
+        - Tidak ada commit/push.
+
+6. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Tidak ada perubahan skema DB, format korpus, atau format
+          study_sessions; kuis Tajwid tetap menulis kind 'tajwid' satu baris
+          per jawaban yang ayatnya ditemukan.
+        - Notice handoff adalah teks inline pada area peringatan yang sudah
+          ada, bukan kartu/badge/tombol baru.
+        - Validasi backup menolak payload yang tidak dapat dibaca ulang UI
+          saat ini; backup lama dengan kolom wajib lengkap tetap diterima.
+        - Handoff Quran<->Tajwid dan penghentian audio TickerMode tetap
+          dipertahankan; Mode Tes tidak mengubah penyimpanan.
+        - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
+        - Memori, FPS, cold start, dan playback audio native belum diukur di
+          perangkat T3 (TD-QF-005).

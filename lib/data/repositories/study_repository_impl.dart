@@ -190,6 +190,9 @@ class StudyRepositoryImpl {
   }
 
   Future<List<StudySessionEntry>> getRecentSessions({int limit = 8}) async {
+    if (limit < 1 || limit > 200) {
+      throw ArgumentError.value(limit, 'limit', 'Must be between 1 and 200.');
+    }
     await ensureSchema();
     final List<Map<String, Object?>> rows = await _db.query(
       _sessionsTable,

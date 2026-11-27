@@ -343,6 +343,9 @@ class BackupRepositoryImpl {
     for (final Map<String, dynamic> row in sessions) {
       _requireString(row, 'id', 'study_sessions');
       _requireString(row, 'user_id', 'study_sessions');
+      _requireString(row, 'kind', 'study_sessions');
+      _requireString(row, 'content_key', 'study_sessions');
+      _requireString(row, 'title', 'study_sessions');
       if (!userIds.contains(row['user_id'])) {
         throw const BackupValidationException(
           'Sesi Study merujuk user yang tidak ada di backup.',
@@ -352,6 +355,16 @@ class BackupRepositoryImpl {
       if (score == null || score < 1 || score > 3) {
         throw const BackupValidationException('Skor sesi Study di luar 1..3.');
       }
+      if (row['juz'] != null && row['juz'] is! num) {
+        throw const BackupValidationException('Juz sesi Study tidak valid.');
+      }
+      if (row['surah'] != null && row['surah'] is! String) {
+        throw const BackupValidationException('Surah sesi Study tidak valid.');
+      }
+      if (row['ayah'] != null && row['ayah'] is! num) {
+        throw const BackupValidationException('Ayah sesi Study tidak valid.');
+      }
+      _requireTimestamp(row, 'study_sessions');
     }
 
     _requireUniqueIds(studyDecks, 'id', 'study_decks');
@@ -366,6 +379,22 @@ class BackupRepositoryImpl {
           'Deck murojaah merujuk user yang tidak ada di backup.',
         );
       }
+      _requireTimestamp(row, 'study_decks');
+    }
+  }
+
+  /// Riwayat sesi dan deck murojaah diparse menjadi DateTime oleh UI. Tanpa
+  /// validasi ini, payload yang lolos NOT NULL tetapi berisi teks waktu rusak
+  /// baru meledak saat Home/History/Quran membacanya.
+  static void _requireTimestamp(Map<String, dynamic> row, String table) {
+    final Object? createdAt = row['created_at'];
+    if (createdAt is! String || DateTime.tryParse(createdAt) == null) {
+      throw BackupValidationException('Waktu $table.created_at tidak valid.');
+    }
+    if (row['created_at_unix'] is! num) {
+      throw BackupValidationException(
+        'Waktu Unix $table.created_at_unix tidak valid.',
+      );
     }
   }
 

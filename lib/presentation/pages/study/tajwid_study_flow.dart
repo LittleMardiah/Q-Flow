@@ -80,6 +80,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   bool _testMode = false;
   String? _selectedLaw;
   String? _filterLaw;
+  String? _selectionNotice;
   int _selectedIndex = 0;
   List<TajwidQuizQuestion> _quizQuestions = const <TajwidQuizQuestion>[];
   int _quizIndex = 0;
@@ -157,8 +158,21 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
           (TajwidItem item) => item.verseId == verseId,
         );
         _selectedIndex = index < 0 ? 0 : index;
+        // Handoff ke ayat tanpa anotasi tidak boleh tampak seolah-olah ayat
+        // tujuan sedang ditampilkan. Pilih ayat beranotasi pertama secara
+        // deterministik dan beri tahu pengguna tanpa menambah kontrol baru.
+        _selectionNotice = index < 0
+            ? 'Ayat ${target.reference} belum memiliki anotasi tajwid. '
+                  'Menampilkan ayat beranotasi pertama pada ${target.surah}.'
+            : null;
         return;
       }
+      // Verse id yang tidak ada di peta anotasi juga tidak boleh tampak
+      // seolah-olah berhasil dibuka; jelaskan fallback-nya.
+      _selectionNotice =
+          'Ayat $verseId belum memiliki anotasi tajwid. Menampilkan ayat '
+          'beranotasi pertama pada pilihan awal.';
+      return;
     }
     final String? law = widget.initialLaw;
     if (law == null || law.trim().isEmpty) {
@@ -192,6 +206,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     _surah = surahs.isEmpty ? null : surahs.first;
     _selectedLaw = null;
     _selectedIndex = 0;
+    _selectionNotice = null;
   }
 
   List<TajwidItem> get _scope => _browseIndex.itemsFor(_juz, _surah);
@@ -327,6 +342,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       _surah = surah;
       _selectedLaw = null;
       _selectedIndex = 0;
+      _selectionNotice = null;
     });
   }
 
@@ -335,6 +351,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     setState(() {
       _byLaw = byLaw;
       _selectedIndex = 0;
+      _selectionNotice = null;
     });
   }
 
@@ -343,6 +360,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     setState(() {
       _selectedLaw = law;
       _selectedIndex = 0;
+      _selectionNotice = null;
     });
   }
 
@@ -357,12 +375,16 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
           : normalized;
       _selectedLaw = null;
       _selectedIndex = 0;
+      _selectionNotice = null;
     });
   }
 
   void _selectIndex(int index) {
     _stopAudio();
-    setState(() => _selectedIndex = index);
+    setState(() {
+      _selectedIndex = index;
+      _selectionNotice = null;
+    });
   }
 
   /// Berpindah ke ayat berikutnya/sebelumnya yang masih cocok dengan filter
@@ -404,6 +426,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       // menyembunyikan ayat tujuan.
       _filterLaw = null;
       _selectedLaw = law;
+      _selectionNotice = null;
       final int index = _lawItems.indexWhere(
         (TajwidItem candidate) => candidate.verseId == verseId,
       );
@@ -499,6 +522,9 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       _quizStarted = false;
       _quizFinished = false;
       _quizChoice = null;
+      _quizIndex = 0;
+      _quizCorrect = 0;
+      _quizSaving = false;
       _quizWrong = <TajwidQuizWrongAnswer>[];
       _quizQuestions = const <TajwidQuizQuestion>[];
     });
@@ -1089,6 +1115,25 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
             ),
           ),
         ],
+        if (_selectionNotice != null) ...<Widget>[
+          const SizedBox(height: 10),
+          Container(
+            key: const ValueKey<String>('tajwid-selection-notice'),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: scheme.secondaryContainer.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              _selectionNotice!,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                color: scheme.onSecondaryContainer,
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 14),
         Text('Pilih Juz', style: Theme.of(context).textTheme.labelMedium),
         const SizedBox(height: 8),
@@ -1207,8 +1252,14 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
             child: Padding(
               padding: const EdgeInsets.all(22),
               child: Text(
-                'Belum ada anotasi tajwid untuk pilihan ini. Cakupan anotasi '
-                'ditambahkan bertahap; ayat tanpa anotasi tetap tampil bersih.',
+                _filterLaw == null
+                    ? 'Belum ada anotasi tajwid untuk pilihan ini. Cakupan '
+                          'anotasi ditambahkan bertahap; ayat tanpa anotasi '
+                          'tetap tampil bersih.'
+                    : 'Tidak ada ayat berhukum $_filterLaw pada '
+                          '${_surah ?? 'pilihan ini'}. Hapus filter atau pilih '
+                          'surah lain; ayat tanpa anotasi tetap tampil bersih.',
+                key: const ValueKey<String>('tajwid-empty-scope'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: scheme.onSurfaceVariant, height: 1.5),
               ),

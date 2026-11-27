@@ -174,6 +174,13 @@ void main() {
     await expectLater(repo.getSessionHistory(offset: -1), throwsArgumentError);
   });
 
+  test('recent sessions rejects negative and oversized limits', () async {
+    await expectLater(repo.getRecentSessions(limit: 0), throwsArgumentError);
+    await expectLater(repo.getRecentSessions(limit: -1), throwsArgumentError);
+    await expectLater(repo.getRecentSessions(limit: 201), throwsArgumentError);
+    await expectLater(repo.getRecentSessions(limit: 200), completes);
+  });
+
   test(
     'all-time totals keep an old weak item outside the 500-row window',
     () async {
