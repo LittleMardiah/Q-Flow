@@ -72,38 +72,133 @@ class SettingsModel {
     );
   }
 
+  /// Snapshot dari storage lokal. Nilai yang hilang, bertipe salah, atau di
+  /// luar batas yang diizinkan dinormalkan ke default/rentang valid agar satu
+  /// baris rusak tidak membuat seluruh layar Settings gagal (mis. Slider yang
+  /// menerima nilai di luar min/max atau Dropdown dengan bitrate tak dikenal).
   factory SettingsModel.fromMap(Map<String, Object?> map) {
     return SettingsModel(
-      languageCode: map['language_code'] as String? ?? defaultLanguageCode,
-      themeMode: map['theme_mode'] as String? ?? defaultThemeMode,
-      fsrsTargetRetention:
-          (map['fsrs_target_retention'] as num?)?.toDouble() ??
-          defaultFsrsTargetRetention,
-      fsrsMaxStability:
-          (map['fsrs_max_stability'] as num?)?.toDouble() ??
-          defaultFsrsMaxStability,
+      languageCode: _readStringEnum(
+        map,
+        const <String>['language_code', 'languageCode'],
+        const <String>['id', 'en', 'ar'],
+        defaultLanguageCode,
+      ),
+      themeMode: _readStringEnum(
+        map,
+        const <String>['theme_mode', 'themeMode'],
+        const <String>['light', 'dark', 'auto'],
+        defaultThemeMode,
+      ),
+      fsrsTargetRetention: _readDouble(
+        map,
+        const <String>['fsrs_target_retention', 'fsrsTargetRetention'],
+        defaultFsrsTargetRetention,
+        min: 0.6,
+        max: 0.99,
+      ),
+      fsrsMaxStability: _readDouble(
+        map,
+        const <String>['fsrs_max_stability', 'fsrsMaxStability'],
+        defaultFsrsMaxStability,
+        min: 10.0,
+        max: 50.0,
+      ),
       audioAutoplay: _readBool(map, const <String>[
         'autoplay_qari_audio',
         'audio_autoplay',
+        'audioAutoplay',
       ], defaultAudioAutoplay),
-      audioRecordingBitrate:
-          (map['audio_recording_bitrate'] as num?)?.toInt() ??
-          (map['recording_bitrate_kbps'] as num?)?.toInt() ??
-          defaultAudioRecordingBitrate,
+      audioRecordingBitrate: _readIntEnum(
+        map,
+        const <String>[
+          'audio_recording_bitrate',
+          'recording_bitrate_kbps',
+          'audioRecordingBitrate',
+        ],
+        const <int>[32, 64, 96, 128],
+        defaultAudioRecordingBitrate,
+      ),
       audioWaveformDisplay: _readBool(map, const <String>[
         'waveform_display_enabled',
         'audio_waveform_display',
+        'audioWaveformDisplay',
       ], defaultAudioWaveformDisplay),
       showTranslation: _readBool(map, const <String>[
         'show_translation',
+        'showTranslation',
       ], defaultShowTranslation),
-      arabicFontSize:
-          (map['arabic_font_size'] as num?)?.toDouble() ??
-          defaultArabicFontSize,
-      translationFontSize:
-          (map['translation_font_size'] as num?)?.toDouble() ??
-          defaultTranslationFontSize,
+      arabicFontSize: _readDouble(
+        map,
+        const <String>['arabic_font_size', 'arabicFontSize'],
+        defaultArabicFontSize,
+        min: 22,
+        max: 38,
+      ),
+      translationFontSize: _readDouble(
+        map,
+        const <String>['translation_font_size', 'translationFontSize'],
+        defaultTranslationFontSize,
+        min: 12,
+        max: 20,
+      ),
     );
+  }
+
+  static String _readStringEnum(
+    Map<String, Object?> map,
+    List<String> keys,
+    List<String> allowed,
+    String fallback,
+  ) {
+    for (final String key in keys) {
+      final Object? value = map[key];
+      if (value is String) {
+        final String trimmed = value.trim();
+        if (allowed.contains(trimmed)) return trimmed;
+      }
+    }
+    return fallback;
+  }
+
+  static int _readIntEnum(
+    Map<String, Object?> map,
+    List<String> keys,
+    List<int> allowed,
+    int fallback,
+  ) {
+    for (final String key in keys) {
+      final Object? value = map[key];
+      int? parsed;
+      if (value is num) {
+        parsed = value.toInt();
+      } else if (value is String) {
+        parsed = int.tryParse(value.trim());
+      }
+      if (parsed != null && allowed.contains(parsed)) return parsed;
+    }
+    return fallback;
+  }
+
+  static double _readDouble(
+    Map<String, Object?> map,
+    List<String> keys,
+    double fallback, {
+    required double min,
+    required double max,
+  }) {
+    for (final String key in keys) {
+      final Object? value = map[key];
+      double? parsed;
+      if (value is num) {
+        parsed = value.toDouble();
+      } else if (value is String) {
+        parsed = double.tryParse(value.trim());
+      }
+      if (parsed == null || !parsed.isFinite) continue;
+      return parsed.clamp(min, max).toDouble();
+    }
+    return fallback;
   }
 
   static bool _readBool(

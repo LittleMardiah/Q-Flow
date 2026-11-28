@@ -3,7 +3,7 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-29, ulang navigasi/error + data kosong & batas:
+Snapshot : 2026-11-29, ulang Stats/Review + Settings & preferensi:
            korpus 114 surah / 6.236 ayat / 30 juz,
            anotasi 6.219 ayat / 114 surah / 12 hukum (17 ayat bersih),
            200 kosakata pada 10 topik dengan akar kata, Mode Hafalan + catatan
@@ -77,6 +77,13 @@ Snapshot : 2026-11-29, ulang navigasi/error + data kosong & batas:
            token agar hasil lama tidak menimpa state terbaru; nama/kategori
            ekstrem dan angka besar tidak memicu overflow, sementara daftar
            kosong tetap menampilkan panduan deterministik.
+           Ketahanan Stats & Settings (2026-11-29): streak/retensi menormalkan
+           tanggal rusak/berjam dan bebas NaN; kartu streak dan daftar item
+           memakai ellipsis di lebar 320 px. Review memakai token pemuatan agar
+           hasil lama tidak menimpa kartu terbaru. Settings mengantrekan
+           penyimpanan (hasil = ketukan terakhir), menormalkan preferensi rusak
+           ke default/rentang valid, dan tetap menyimpan saat tab berpindah;
+           TickerMode tab nonaktif tetap mematikan audio/animasi.
            Snapshot sumber verbatim, bukan screenshot.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
            tanpa ringkasan dan tanpa perubahan kode. File hanya dipisahkan
@@ -90,10 +97,10 @@ DAFTAR ISI (path + jumlah baris)
 4. lib/presentation/pages/home_screen.dart                 1265 baris
 5. lib/presentation/pages/import_export_screen.dart         502 baris
 6. lib/presentation/pages/language_selection_screen.dart    114 baris
-7. lib/presentation/pages/review_screen.dart                900 baris
-8. lib/presentation/pages/settings_screen.dart             1056 baris
+7. lib/presentation/pages/review_screen.dart                916 baris
+8. lib/presentation/pages/settings_screen.dart             1089 baris
 9. lib/presentation/pages/splash_screen.dart                168 baris
-10. lib/presentation/pages/stats_screen.dart                1264 baris
+10. lib/presentation/pages/stats_screen.dart                1320 baris
 11. lib/presentation/pages/study/general_search_flow.dart    682 baris
 12. lib/presentation/pages/study/quran_study_flow.dart      3447 baris
 13. lib/presentation/pages/study/study_screen.dart           778 baris
@@ -110,7 +117,7 @@ DAFTAR ISI (path + jumlah baris)
 24. lib/presentation/widgets/settings_tile.dart               41 baris
 25. lib/presentation/widgets/study_flow_header.dart           54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart  109 baris
-TOTAL: 26 file, 16782 baris kode; 17451 baris snapshot, 606139 byte.
+TOTAL: 26 file, 16887 baris kode; 17563 baris snapshot, 611007 byte.
 
 
 PETA NAVIGASI LAYAR
@@ -2957,7 +2964,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
 }
 ===== END FILE: lib/presentation/pages/language_selection_screen.dart =====
 
-===== FILE: lib/presentation/pages/review_screen.dart (900 baris) =====
+===== FILE: lib/presentation/pages/review_screen.dart (916 baris) =====
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:sqflite/sqflite.dart';
@@ -3033,6 +3040,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
   String? _syncError;
   int _frozenCount = 0;
   bool _forceReview = false;
+  bool _selectingQari = false;
+  int _loadToken = 0;
 
   @override
   void initState() {
@@ -3048,6 +3057,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   Future<void> _loadNextCard() async {
+    // Token: hanya permintaan terakhir yang boleh menulis state. Force Review
+    // yang dipicu saat submit masih berjalan tidak boleh disusul hasil lama.
+    final int token = ++_loadToken;
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _revealed = false;
@@ -3069,6 +3082,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
     final Database? db = widget.db;
     if (db == null) {
+      if (!mounted || token != _loadToken) return;
       setState(() {
         _loading = false;
         _error = 'Database is not available.';
@@ -3088,6 +3102,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         frozenCount = await _getFrozenCount(db);
       }
 
+      if (!mounted || token != _loadToken) return;
       setState(() {
         _loading = false;
         _current = next;
@@ -3095,6 +3110,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         _forceReview = false;
       });
     } catch (e) {
+      if (!mounted || token != _loadToken) return;
       setState(() {
         _loading = false;
         _forceReview = false;
@@ -3202,7 +3218,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   void _onForceReview() {
-    if (_loading) {
+    // Ketukan ganda atau Force Review saat skor sedang disimpan tidak boleh
+    // memulai dua pemuatan paralel.
+    if (_loading || _submitting) {
       return;
     }
     setState(() => _forceReview = true);
@@ -3254,44 +3272,49 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Future<void> _onSelectQari() async {
     final _ReviewItem? current = _current;
     final Database? db = widget.db;
-    if (current == null) return;
+    if (current == null || _selectingQari) return;
 
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (BuildContext context) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  'Select Qari',
-                  style: Theme.of(context).textTheme.titleLarge,
+    _selectingQari = true;
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        ),
+        builder: (BuildContext context) {
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).viewInsets.bottom,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    'Select Qari',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                 ),
-              ),
-              QariSelectorWidget(
-                db: db,
-                currentQariId: current.qariId,
-                onQariSelected: (String qariId) async {
-                  Navigator.of(context).pop();
-                  await _applyQariToCard(qariId);
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        );
-      },
-    );
+                QariSelectorWidget(
+                  db: db,
+                  currentQariId: current.qariId,
+                  onQariSelected: (String qariId) async {
+                    Navigator.of(context).pop();
+                    await _applyQariToCard(qariId);
+                  },
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
+          );
+        },
+      );
+    } finally {
+      _selectingQari = false;
+    }
   }
 
   Future<void> _applyQariToCard(String qariId) async {
@@ -3860,7 +3883,7 @@ class _FrozenReviewBanner extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/review_screen.dart =====
 
-===== FILE: lib/presentation/pages/settings_screen.dart (1056 baris) =====
+===== FILE: lib/presentation/pages/settings_screen.dart (1089 baris) =====
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:sqflite/sqflite.dart';
@@ -3893,6 +3916,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
   double? _arabicPreview;
   double? _translationPreview;
 
+  /// Model terakhir yang sudah dikonfirmasi (dari storage atau hasil simpan).
+  /// Menjadi basis penggabungan agar perubahan cepat berturut-turut tidak
+  /// saling menimpa dengan snapshot `before` yang sudah basi.
+  SettingsModel? _lastKnown;
+
+  /// Semua penulisan preferensi dijalankan berurutan. Tanpa ini, dua toggle
+  /// cepat bisa selesai tidak berurutan sehingga nilai akhir di DB/UI bukan
+  /// ketukan terakhir.
+  Future<void> _saveQueue = Future<void>.value();
+
   @override
   void initState() {
     super.initState();
@@ -3902,10 +3935,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<SettingsModel> _loadSettings() async {
     final Database? db = widget.db;
     if (db == null) {
-      return const SettingsModel();
+      return _lastKnown ?? const SettingsModel();
     }
-    final SettingsRepositoryImpl repo = SettingsRepositoryImpl(db);
-    return repo.getSettings(SettingsRepositoryImpl.defaultUserId);
+    try {
+      final SettingsModel loaded = await SettingsRepositoryImpl(db)
+          .getSettings(SettingsRepositoryImpl.defaultUserId);
+      _lastKnown = loaded;
+      return loaded;
+    } catch (_) {
+      // Storage rusak/tidak terbaca tidak boleh menjatuhkan layar: pakai
+      // snapshot terakhir yang diketahui, atau default model.
+      return _lastKnown ?? const SettingsModel();
+    }
+  }
+
+  Future<void> _enqueueSave(Future<void> Function() task) {
+    final Future<void> next = _saveQueue.then((_) => task());
+    // Rantai tidak boleh berhenti karena satu kegagalan; error ditangani di
+    // dalam task (snackbar + state tetap konsisten).
+    _saveQueue = next.catchError((Object _) {});
+    return next;
   }
 
   Future<String> _loadDeviceTier() async {
@@ -3930,31 +3979,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required String key,
     required dynamic value,
     required SettingsModel before,
-  }) async {
-    final Database? db = widget.db;
-    if (db == null) {
-      _updateLocal(key, value, before);
-      return;
-    }
-
-    final SettingsRepositoryImpl repo = SettingsRepositoryImpl(db);
-    try {
-      await repo.updateSetting(
-        SettingsRepositoryImpl.defaultUserId,
-        key,
-        value,
-      );
-    } on Exception catch (e) {
-      if (!mounted) {
+  }) {
+    return _enqueueSave(() async {
+      final Database? db = widget.db;
+      final SettingsModel base = _lastKnown ?? before;
+      if (db == null) {
+        final SettingsModel updated = _updateLocal(key, value, base);
+        widget.onSettingsChanged?.call(updated);
         return;
       }
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Failed to save $key: $e')));
-      return;
-    }
 
-    final SettingsModel updated = _updateLocal(key, value, before);
-    widget.onSettingsChanged?.call(updated);
+      try {
+        await SettingsRepositoryImpl(db)
+            .updateSetting(SettingsRepositoryImpl.defaultUserId, key, value);
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Failed to save $key: $e')));
+        return;
+      }
+
+      final SettingsModel updated = _updateLocal(key, value, base);
+      widget.onSettingsChanged?.call(updated);
+    });
   }
 
   SettingsModel _updateLocal(String key, dynamic value, SettingsModel before) {
@@ -3993,6 +4040,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       default:
         next = before;
     }
+    _lastKnown = next;
     if (mounted) {
       setState(() {
         _future = Future<SettingsModel>.value(next);
@@ -4004,55 +4052,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _applyAudioSettings(
     SettingsModel before,
     _AudioSettingsResult draft,
-  ) async {
-    final SettingsModel next = before.copyWith(
-      audioAutoplay: draft.audioAutoplay,
-      audioRecordingBitrate: draft.audioRecordingBitrate,
-      audioWaveformDisplay: draft.audioWaveformDisplay,
-    );
+  ) {
+    return _enqueueSave(() async {
+      final SettingsModel base = _lastKnown ?? before;
+      final SettingsModel next = base.copyWith(
+        audioAutoplay: draft.audioAutoplay,
+        audioRecordingBitrate: draft.audioRecordingBitrate,
+        audioWaveformDisplay: draft.audioWaveformDisplay,
+      );
 
-    final Database? db = widget.db;
-    if (db != null) {
-      final SettingsRepositoryImpl repo = SettingsRepositoryImpl(db);
-      try {
-        if (draft.audioAutoplay != before.audioAutoplay) {
-          await repo.updateSetting(
-            SettingsRepositoryImpl.defaultUserId,
-            'audioAutoplay',
-            draft.audioAutoplay,
+      final Database? db = widget.db;
+      if (db != null) {
+        final SettingsRepositoryImpl repo = SettingsRepositoryImpl(db);
+        try {
+          if (draft.audioAutoplay != base.audioAutoplay) {
+            await repo.updateSetting(
+              SettingsRepositoryImpl.defaultUserId,
+              'audioAutoplay',
+              draft.audioAutoplay,
+            );
+          }
+          if (draft.audioRecordingBitrate != base.audioRecordingBitrate) {
+            await repo.updateSetting(
+              SettingsRepositoryImpl.defaultUserId,
+              'audioRecordingBitrate',
+              draft.audioRecordingBitrate,
+            );
+          }
+          if (draft.audioWaveformDisplay != base.audioWaveformDisplay) {
+            await repo.updateSetting(
+              SettingsRepositoryImpl.defaultUserId,
+              'audioWaveformDisplay',
+              draft.audioWaveformDisplay,
+            );
+          }
+        } catch (e) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Failed to save audio settings: $e')),
           );
-        }
-        if (draft.audioRecordingBitrate != before.audioRecordingBitrate) {
-          await repo.updateSetting(
-            SettingsRepositoryImpl.defaultUserId,
-            'audioRecordingBitrate',
-            draft.audioRecordingBitrate,
-          );
-        }
-        if (draft.audioWaveformDisplay != before.audioWaveformDisplay) {
-          await repo.updateSetting(
-            SettingsRepositoryImpl.defaultUserId,
-            'audioWaveformDisplay',
-            draft.audioWaveformDisplay,
-          );
-        }
-      } on Exception catch (e) {
-        if (!mounted) {
           return;
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save audio settings: $e')),
-        );
-        return;
       }
-    }
 
-    if (mounted) {
-      setState(() {
-        _future = Future<SettingsModel>.value(next);
-      });
-      widget.onSettingsChanged?.call(next);
-    }
+      _lastKnown = next;
+      if (mounted) {
+        setState(() {
+          _future = Future<SettingsModel>.value(next);
+        });
+        widget.onSettingsChanged?.call(next);
+      }
+    });
   }
 
   // ─── Modal-G: Language ───────────────────────────────────────────────────
@@ -4158,6 +4208,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
     );
+    if (!mounted) {
+      return;
+    }
+    // Tunggu penulisan yang masih berjalan agar restore tidak disusul nilai
+    // preferensi lama dari antrean save.
+    await _saveQueue;
     if (!mounted) {
       return;
     }
@@ -5090,7 +5146,8 @@ class _SplashScreenState extends State<SplashScreen> {
 }
 ===== END FILE: lib/presentation/pages/splash_screen.dart =====
 
-===== FILE: lib/presentation/pages/stats_screen.dart (1264 baris) =====
+===== FILE: lib/presentation/pages/stats_screen.dart (1320 baris) =====
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -5229,11 +5286,12 @@ class _StatsLoader<T> extends StatefulWidget {
 
 class _StatsLoaderState<T> extends State<_StatsLoader<T>> {
   late Future<T> _future;
+  bool _inFlight = false;
 
   @override
   void initState() {
     super.initState();
-    _future = _load();
+    _future = _start();
   }
 
   Future<T> _load() async {
@@ -5244,9 +5302,27 @@ class _StatsLoaderState<T> extends State<_StatsLoader<T>> {
     return widget.load(StatisticsRepositoryImpl(db));
   }
 
+  /// `Future.sync` + listener error: kegagalan yang selesai sebelum
+  /// FutureBuilder berlangganan (mis. retry saat DB tertutup) tidak dilaporkan
+  /// sebagai unhandled, namun tetap diteruskan ke FutureBuilder.
+  Future<T> _start() {
+    final Future<T> future = Future<T>.sync(_load);
+    _inFlight = true;
+    unawaited(
+      future.then<void>(
+        (_) => _inFlight = false,
+        onError: (Object _, StackTrace _) => _inFlight = false,
+      ),
+    );
+    return future;
+  }
+
   void _retry() {
+    // Ketukan berulang saat permintaan masih berjalan diabaikan agar tidak
+    // menumpuk query dan memicu kedip spinner berulang.
+    if (_inFlight) return;
     setState(() {
-      _future = _load();
+      _future = _start();
     });
   }
 
@@ -5579,34 +5655,50 @@ class _StreakBadgeCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 16),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${streak.currentStreak}',
-                  style: Theme.of(context).textTheme.headlineMedium
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                Text(
-                  'day streak',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ],
+            Expanded(
+              flex: 3,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${streak.currentStreak}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.headlineMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    'day streak',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+              ),
             ),
-            const Spacer(),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  'Best: ${streak.longestStreak} $unit',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Longest streak all-time',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 4,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    'Best: ${streak.longestStreak} $unit',
+                    maxLines: 2,
+                    textAlign: TextAlign.end,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Longest streak all-time',
+                    maxLines: 2,
+                    textAlign: TextAlign.end,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -5777,12 +5869,17 @@ class _ScoreDistributionCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Text(
-                    '${row.count} · ${row.percent}%',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: row.color,
+                  Flexible(
+                    child: Text(
+                      '${row.count} · ${row.percent}%',
+                      maxLines: 1,
+                      textAlign: TextAlign.end,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: row.color,
+                      ),
                     ),
                   ),
                 ],
@@ -5956,11 +6053,17 @@ class _WeakItemsCard extends StatelessWidget {
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   leading: Icon(Icons.replay, color: scheme.error, size: 20),
-                  title: Text(item.title),
+                  title: Text(
+                    item.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   subtitle: Text(
                     item.surah == null
                         ? 'Evaluasi terakhir perlu diulang'
                         : '${item.surah} : ${item.ayah}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
           ],
@@ -6337,17 +6440,26 @@ class _StreakMetricCard extends StatelessWidget {
               child: Icon(icon, color: iconColor, size: 32),
             ),
             const SizedBox(width: 16),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 4),
-                Text(
-                  '$value $unit',
-                  style: Theme.of(context).textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                ),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '$value $unit',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

@@ -147,35 +147,33 @@ class StatisticsRepositoryImpl {
   Future<DailyStreakResult> getDailyStreak({
     String userId = 'default-user',
   }) async {
-    final rows = await _db.rawQuery(
-      '''
-      SELECT DISTINCT review_date
-      FROM reviews
-      WHERE user_id = ?
-      ORDER BY review_date DESC
-      ''',
-      [userId],
+    // Baca sekali, normalisasi di Dart. Kolom review_date bisa berisi waktu,
+    // nilai non-teks, atau teks rusak (mis. sisa migrasi/manual edit); dengan
+    // normalisasi + filter, agregasi tetap deterministik dan tidak melempar
+    // exception untuk ribuan baris sekalipun.
+    final List<Map<String, Object?>> rows = await _db.rawQuery(
+      'SELECT review_date FROM reviews WHERE user_id = ?',
+      <Object?>[userId],
     );
 
-    if (rows.isEmpty) {
+    final DateTime today = _todayUtc();
+    final Set<DateTime> days = <DateTime>{};
+    for (final Map<String, Object?> row in rows) {
+      final DateTime? day = _parseDateKey(row['review_date']);
+      if (day == null) continue;
+      // Tanggal di masa depan adalah data rusak; jangan menggeser streak
+      // hari ini maupun membesarkan rekor.
+      if (day.isAfter(today)) continue;
+      days.add(day);
+    }
+
+    if (days.isEmpty) {
       return const DailyStreakResult(currentStreak: 0, longestStreak: 0);
     }
 
-    final dates = rows.map((r) => r['review_date'] as String).toList();
-
-    int currentStreak = _calculateConsecutiveStreak(dates);
-
-    final allRows = await _db.rawQuery(
-      '''
-      SELECT DISTINCT review_date
-      FROM reviews
-      WHERE user_id = ?
-      ORDER BY review_date ASC
-      ''',
-      [userId],
-    );
-    final allDates = allRows.map((r) => r['review_date'] as String).toList();
-    int longestStreak = _calculateLongestStreak(allDates);
+    final List<DateTime> sorted = days.toList()..sort();
+    final int currentStreak = _countCurrentStreak(sorted, today);
+    int longestStreak = _countLongestStreak(sorted);
 
     if (longestStreak < currentStreak) {
       longestStreak = currentStreak;
@@ -230,10 +228,12 @@ class StatisticsRepositoryImpl {
 
     return rows.map((row) {
       final totalMs = row['total_ms'] as int? ?? 0;
-      final minutes = totalMs / 60000.0;
+      final double minutes = totalMs / 60000.0;
       return DailyStudyMinutes(
-        date: row['review_date'] as String,
-        studyMinutes: double.parse(minutes.toStringAsFixed(1)),
+        date: row['review_date']?.toString() ?? '',
+        studyMinutes: double.parse(
+          (minutes.isFinite ? minutes : 0.0).toStringAsFixed(1),
+        ),
       );
     }).toList();
   }
@@ -262,12 +262,14 @@ class StatisticsRepositoryImpl {
     return rows.map((row) {
       final total = row['total_reviews'] as int? ?? 0;
       final successful = row['successful_reviews'] as int? ?? 0;
-      final percent = total > 0 ? (successful * 100.0) / total : 0.0;
+      final double percent = total > 0 ? (successful * 100.0) / total : 0.0;
       return DailyRetentionPoint(
-        date: row['review_date'] as String,
+        date: row['review_date']?.toString() ?? '',
         successfulReviews: successful,
         totalReviews: total,
-        retentionPercent: double.parse(percent.toStringAsFixed(1)),
+        retentionPercent: double.parse(
+          (percent.isFinite ? percent : 0.0).toStringAsFixed(1),
+        ),
       );
     }).toList();
   }
@@ -291,78 +293,91 @@ class StatisticsRepositoryImpl {
     return rows.isNotEmpty ? (rows.first['cnt'] as int? ?? 0) : 0;
   }
 
-  int _calculateConsecutiveStreak(List<String> datesDesc) {
-    if (datesDesc.isEmpty) return 0;
+  /// Hari ini (tanggal lokal, sesuai konvensi `review_date`) yang dinormalisasi
+  /// ke UTC-date-only supaya selisih hari tidak terpengaruh DST.
+  DateTime _todayUtc() {
+    final DateTime now = DateTime.now();
+    return DateTime.utc(now.year, now.month, now.day);
+  }
 
-    final today = _todayString();
-    if (datesDesc.first != today) {
-      final yesterday = _dateString(
-        DateTime.now().subtract(const Duration(days: 1)),
-      );
-      if (datesDesc.first != yesterday) return 0;
+  int _countCurrentStreak(List<DateTime> daysAsc, DateTime today) {
+    if (daysAsc.isEmpty) return 0;
+
+    final DateTime last = daysAsc.last;
+    final DateTime yesterday = today.subtract(const Duration(days: 1));
+    if (last != today && last != yesterday) {
+      return 0;
     }
 
     int streak = 1;
-    DateTime? prev = _parseDate(datesDesc.first);
-
-    for (int i = 1; i < datesDesc.length; i++) {
-      final next = _parseDate(datesDesc[i]);
-      if (prev == null || next == null) break;
-
-      final diff = prev.difference(next).inDays;
-      if (diff == 1) {
+    DateTime expected = last;
+    for (int i = daysAsc.length - 2; i >= 0; i--) {
+      final DateTime previous = daysAsc[i];
+      expected = expected.subtract(const Duration(days: 1));
+      if (previous == expected) {
         streak++;
-        prev = next;
       } else {
         break;
       }
     }
-
     return streak;
   }
 
-  int _calculateLongestStreak(List<String> datesAsc) {
-    if (datesAsc.isEmpty) return 0;
+  int _countLongestStreak(List<DateTime> daysAsc) {
+    if (daysAsc.isEmpty) return 0;
 
     int longest = 1;
     int current = 1;
-    DateTime? prev = _parseDate(datesAsc.first);
-
-    for (int i = 1; i < datesAsc.length; i++) {
-      final currentDate = _parseDate(datesAsc[i]);
-      if (prev == null || currentDate == null) {
-        prev = currentDate;
-        current = 1;
-        continue;
-      }
-
-      final diff = currentDate.difference(prev).inDays;
+    for (int i = 1; i < daysAsc.length; i++) {
+      final int diff = daysAsc[i].difference(daysAsc[i - 1]).inDays;
       if (diff == 1) {
         current++;
-      } else if (diff > 1) {
         if (current > longest) longest = current;
+      } else if (diff > 1) {
         current = 1;
       }
-      prev = currentDate;
+      // diff == 0 tidak mungkin terjadi karena himpunan sudah unik per hari.
     }
-
-    if (current > longest) longest = current;
     return longest;
   }
 
-  String _todayString() => _dateString(DateTime.now());
-
-  String _dateString(DateTime dt) {
-    return '${dt.year.toString().padLeft(4, '0')}-'
-        '${dt.month.toString().padLeft(2, '0')}-'
-        '${dt.day.toString().padLeft(2, '0')}';
-  }
-
-  DateTime? _parseDate(String dateStr) {
-    try {
-      return DateTime.parse(dateStr);
-    } catch (_) {
-      return null;
+  /// Normalisasi nilai `review_date` menjadi tanggal UTC tanpa jam.
+  ///
+  /// Menerima `YYYY-MM-DD`, ISO-8601 dengan jam/zona, teks dengan spasi, dan
+  /// epoch detik/milidetik. Nilai kosong/rusak/kontradiktif dikembalikan
+  /// `null` agar baris dilewati, bukan menggagalkan seluruh statistik.
+  DateTime? _parseDateKey(Object? raw) {
+    if (raw is String) {
+      final String text = raw.trim();
+      // Ambil presisi tanggal di awal teks: "YYYY-MM-DD", diikuti jam/zona
+      // atau spasi. Format lain (DD-MM-YYYY, YYYY/MM/DD) dianggap rusak.
+      final RegExpMatch? match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})')
+          .firstMatch(text);
+      if (match == null) return null;
+      final int year = int.parse(match.group(1)!);
+      final int month = int.parse(match.group(2)!);
+      final int day = int.parse(match.group(3)!);
+      if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) {
+        return null;
+      }
+      final DateTime parsed = DateTime.utc(year, month, day);
+      // Tolak tanggal yang meluap (mis. 2026-02-30 -> 2 Maret).
+      if (parsed.year != year || parsed.month != month || parsed.day != day) {
+        return null;
+      }
+      return parsed;
     }
+    if (raw is num) {
+      final int value = raw.toInt();
+      if (value <= 0) return null;
+      // Heuristik satuan: nilai >= 1e11 dianggap milidetik, selain itu detik.
+      final DateTime parsed = DateTime.fromMillisecondsSinceEpoch(
+        value >= 100000000000 ? value : value * 1000,
+        isUtc: true,
+      );
+      if (parsed.year < 1 || parsed.year > 9999) return null;
+      return DateTime.utc(parsed.year, parsed.month, parsed.day);
+    }
+    return null;
   }
 }

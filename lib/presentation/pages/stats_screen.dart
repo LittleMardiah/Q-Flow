@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
@@ -136,11 +137,12 @@ class _StatsLoader<T> extends StatefulWidget {
 
 class _StatsLoaderState<T> extends State<_StatsLoader<T>> {
   late Future<T> _future;
+  bool _inFlight = false;
 
   @override
   void initState() {
     super.initState();
-    _future = _load();
+    _future = _start();
   }
 
   Future<T> _load() async {
@@ -151,9 +153,27 @@ class _StatsLoaderState<T> extends State<_StatsLoader<T>> {
     return widget.load(StatisticsRepositoryImpl(db));
   }
 
+  /// `Future.sync` + listener error: kegagalan yang selesai sebelum
+  /// FutureBuilder berlangganan (mis. retry saat DB tertutup) tidak dilaporkan
+  /// sebagai unhandled, namun tetap diteruskan ke FutureBuilder.
+  Future<T> _start() {
+    final Future<T> future = Future<T>.sync(_load);
+    _inFlight = true;
+    unawaited(
+      future.then<void>(
+        (_) => _inFlight = false,
+        onError: (Object _, StackTrace _) => _inFlight = false,
+      ),
+    );
+    return future;
+  }
+
   void _retry() {
+    // Ketukan berulang saat permintaan masih berjalan diabaikan agar tidak
+    // menumpuk query dan memicu kedip spinner berulang.
+    if (_inFlight) return;
     setState(() {
-      _future = _load();
+      _future = _start();
     });
   }
 
@@ -486,34 +506,50 @@ class _StreakBadgeCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 16),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${streak.currentStreak}',
-                  style: Theme.of(context).textTheme.headlineMedium
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                Text(
-                  'day streak',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ],
+            Expanded(
+              flex: 3,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${streak.currentStreak}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.headlineMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    'day streak',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+              ),
             ),
-            const Spacer(),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  'Best: ${streak.longestStreak} $unit',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Longest streak all-time',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 4,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    'Best: ${streak.longestStreak} $unit',
+                    maxLines: 2,
+                    textAlign: TextAlign.end,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Longest streak all-time',
+                    maxLines: 2,
+                    textAlign: TextAlign.end,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -684,12 +720,17 @@ class _ScoreDistributionCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Text(
-                    '${row.count} · ${row.percent}%',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: row.color,
+                  Flexible(
+                    child: Text(
+                      '${row.count} · ${row.percent}%',
+                      maxLines: 1,
+                      textAlign: TextAlign.end,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: row.color,
+                      ),
                     ),
                   ),
                 ],
@@ -863,11 +904,17 @@ class _WeakItemsCard extends StatelessWidget {
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   leading: Icon(Icons.replay, color: scheme.error, size: 20),
-                  title: Text(item.title),
+                  title: Text(
+                    item.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   subtitle: Text(
                     item.surah == null
                         ? 'Evaluasi terakhir perlu diulang'
                         : '${item.surah} : ${item.ayah}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
           ],
@@ -1244,17 +1291,26 @@ class _StreakMetricCard extends StatelessWidget {
               child: Icon(icon, color: iconColor, size: 32),
             ),
             const SizedBox(width: 16),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 4),
-                Text(
-                  '$value $unit',
-                  style: Theme.of(context).textTheme.headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                ),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '$value $unit',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

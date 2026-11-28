@@ -73,6 +73,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
   String? _syncError;
   int _frozenCount = 0;
   bool _forceReview = false;
+  bool _selectingQari = false;
+  int _loadToken = 0;
 
   @override
   void initState() {
@@ -88,6 +90,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   Future<void> _loadNextCard() async {
+    // Token: hanya permintaan terakhir yang boleh menulis state. Force Review
+    // yang dipicu saat submit masih berjalan tidak boleh disusul hasil lama.
+    final int token = ++_loadToken;
+    if (!mounted) return;
     setState(() {
       _loading = true;
       _revealed = false;
@@ -109,6 +115,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
     final Database? db = widget.db;
     if (db == null) {
+      if (!mounted || token != _loadToken) return;
       setState(() {
         _loading = false;
         _error = 'Database is not available.';
@@ -128,6 +135,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         frozenCount = await _getFrozenCount(db);
       }
 
+      if (!mounted || token != _loadToken) return;
       setState(() {
         _loading = false;
         _current = next;
@@ -135,6 +143,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         _forceReview = false;
       });
     } catch (e) {
+      if (!mounted || token != _loadToken) return;
       setState(() {
         _loading = false;
         _forceReview = false;
@@ -242,7 +251,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   void _onForceReview() {
-    if (_loading) {
+    // Ketukan ganda atau Force Review saat skor sedang disimpan tidak boleh
+    // memulai dua pemuatan paralel.
+    if (_loading || _submitting) {
       return;
     }
     setState(() => _forceReview = true);
@@ -294,44 +305,49 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Future<void> _onSelectQari() async {
     final _ReviewItem? current = _current;
     final Database? db = widget.db;
-    if (current == null) return;
+    if (current == null || _selectingQari) return;
 
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (BuildContext context) {
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  'Select Qari',
-                  style: Theme.of(context).textTheme.titleLarge,
+    _selectingQari = true;
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        ),
+        builder: (BuildContext context) {
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).viewInsets.bottom,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    'Select Qari',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                 ),
-              ),
-              QariSelectorWidget(
-                db: db,
-                currentQariId: current.qariId,
-                onQariSelected: (String qariId) async {
-                  Navigator.of(context).pop();
-                  await _applyQariToCard(qariId);
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        );
-      },
-    );
+                QariSelectorWidget(
+                  db: db,
+                  currentQariId: current.qariId,
+                  onQariSelected: (String qariId) async {
+                    Navigator.of(context).pop();
+                    await _applyQariToCard(qariId);
+                  },
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
+          );
+        },
+      );
+    } finally {
+      _selectingQari = false;
+    }
   }
 
   Future<void> _applyQariToCard(String qariId) async {

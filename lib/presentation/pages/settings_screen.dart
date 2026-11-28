@@ -30,6 +30,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
   double? _arabicPreview;
   double? _translationPreview;
 
+  /// Model terakhir yang sudah dikonfirmasi (dari storage atau hasil simpan).
+  /// Menjadi basis penggabungan agar perubahan cepat berturut-turut tidak
+  /// saling menimpa dengan snapshot `before` yang sudah basi.
+  SettingsModel? _lastKnown;
+
+  /// Semua penulisan preferensi dijalankan berurutan. Tanpa ini, dua toggle
+  /// cepat bisa selesai tidak berurutan sehingga nilai akhir di DB/UI bukan
+  /// ketukan terakhir.
+  Future<void> _saveQueue = Future<void>.value();
+
   @override
   void initState() {
     super.initState();
@@ -39,10 +49,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<SettingsModel> _loadSettings() async {
     final Database? db = widget.db;
     if (db == null) {
-      return const SettingsModel();
+      return _lastKnown ?? const SettingsModel();
     }
-    final SettingsRepositoryImpl repo = SettingsRepositoryImpl(db);
-    return repo.getSettings(SettingsRepositoryImpl.defaultUserId);
+    try {
+      final SettingsModel loaded = await SettingsRepositoryImpl(db)
+          .getSettings(SettingsRepositoryImpl.defaultUserId);
+      _lastKnown = loaded;
+      return loaded;
+    } catch (_) {
+      // Storage rusak/tidak terbaca tidak boleh menjatuhkan layar: pakai
+      // snapshot terakhir yang diketahui, atau default model.
+      return _lastKnown ?? const SettingsModel();
+    }
+  }
+
+  Future<void> _enqueueSave(Future<void> Function() task) {
+    final Future<void> next = _saveQueue.then((_) => task());
+    // Rantai tidak boleh berhenti karena satu kegagalan; error ditangani di
+    // dalam task (snackbar + state tetap konsisten).
+    _saveQueue = next.catchError((Object _) {});
+    return next;
   }
 
   Future<String> _loadDeviceTier() async {
@@ -67,31 +93,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required String key,
     required dynamic value,
     required SettingsModel before,
-  }) async {
-    final Database? db = widget.db;
-    if (db == null) {
-      _updateLocal(key, value, before);
-      return;
-    }
-
-    final SettingsRepositoryImpl repo = SettingsRepositoryImpl(db);
-    try {
-      await repo.updateSetting(
-        SettingsRepositoryImpl.defaultUserId,
-        key,
-        value,
-      );
-    } on Exception catch (e) {
-      if (!mounted) {
+  }) {
+    return _enqueueSave(() async {
+      final Database? db = widget.db;
+      final SettingsModel base = _lastKnown ?? before;
+      if (db == null) {
+        final SettingsModel updated = _updateLocal(key, value, base);
+        widget.onSettingsChanged?.call(updated);
         return;
       }
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Failed to save $key: $e')));
-      return;
-    }
 
-    final SettingsModel updated = _updateLocal(key, value, before);
-    widget.onSettingsChanged?.call(updated);
+      try {
+        await SettingsRepositoryImpl(db)
+            .updateSetting(SettingsRepositoryImpl.defaultUserId, key, value);
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Failed to save $key: $e')));
+        return;
+      }
+
+      final SettingsModel updated = _updateLocal(key, value, base);
+      widget.onSettingsChanged?.call(updated);
+    });
   }
 
   SettingsModel _updateLocal(String key, dynamic value, SettingsModel before) {
@@ -130,6 +154,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       default:
         next = before;
     }
+    _lastKnown = next;
     if (mounted) {
       setState(() {
         _future = Future<SettingsModel>.value(next);
@@ -141,55 +166,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _applyAudioSettings(
     SettingsModel before,
     _AudioSettingsResult draft,
-  ) async {
-    final SettingsModel next = before.copyWith(
-      audioAutoplay: draft.audioAutoplay,
-      audioRecordingBitrate: draft.audioRecordingBitrate,
-      audioWaveformDisplay: draft.audioWaveformDisplay,
-    );
+  ) {
+    return _enqueueSave(() async {
+      final SettingsModel base = _lastKnown ?? before;
+      final SettingsModel next = base.copyWith(
+        audioAutoplay: draft.audioAutoplay,
+        audioRecordingBitrate: draft.audioRecordingBitrate,
+        audioWaveformDisplay: draft.audioWaveformDisplay,
+      );
 
-    final Database? db = widget.db;
-    if (db != null) {
-      final SettingsRepositoryImpl repo = SettingsRepositoryImpl(db);
-      try {
-        if (draft.audioAutoplay != before.audioAutoplay) {
-          await repo.updateSetting(
-            SettingsRepositoryImpl.defaultUserId,
-            'audioAutoplay',
-            draft.audioAutoplay,
+      final Database? db = widget.db;
+      if (db != null) {
+        final SettingsRepositoryImpl repo = SettingsRepositoryImpl(db);
+        try {
+          if (draft.audioAutoplay != base.audioAutoplay) {
+            await repo.updateSetting(
+              SettingsRepositoryImpl.defaultUserId,
+              'audioAutoplay',
+              draft.audioAutoplay,
+            );
+          }
+          if (draft.audioRecordingBitrate != base.audioRecordingBitrate) {
+            await repo.updateSetting(
+              SettingsRepositoryImpl.defaultUserId,
+              'audioRecordingBitrate',
+              draft.audioRecordingBitrate,
+            );
+          }
+          if (draft.audioWaveformDisplay != base.audioWaveformDisplay) {
+            await repo.updateSetting(
+              SettingsRepositoryImpl.defaultUserId,
+              'audioWaveformDisplay',
+              draft.audioWaveformDisplay,
+            );
+          }
+        } catch (e) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Failed to save audio settings: $e')),
           );
-        }
-        if (draft.audioRecordingBitrate != before.audioRecordingBitrate) {
-          await repo.updateSetting(
-            SettingsRepositoryImpl.defaultUserId,
-            'audioRecordingBitrate',
-            draft.audioRecordingBitrate,
-          );
-        }
-        if (draft.audioWaveformDisplay != before.audioWaveformDisplay) {
-          await repo.updateSetting(
-            SettingsRepositoryImpl.defaultUserId,
-            'audioWaveformDisplay',
-            draft.audioWaveformDisplay,
-          );
-        }
-      } on Exception catch (e) {
-        if (!mounted) {
           return;
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to save audio settings: $e')),
-        );
-        return;
       }
-    }
 
-    if (mounted) {
-      setState(() {
-        _future = Future<SettingsModel>.value(next);
-      });
-      widget.onSettingsChanged?.call(next);
-    }
+      _lastKnown = next;
+      if (mounted) {
+        setState(() {
+          _future = Future<SettingsModel>.value(next);
+        });
+        widget.onSettingsChanged?.call(next);
+      }
+    });
   }
 
   // ─── Modal-G: Language ───────────────────────────────────────────────────
@@ -295,6 +322,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
     );
+    if (!mounted) {
+      return;
+    }
+    // Tunggu penulisan yang masih berjalan agar restore tidak disusul nilai
+    // preferensi lama dari antrean save.
+    await _saveQueue;
     if (!mounted) {
       return;
     }

@@ -2,9 +2,9 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-29 (Ketahanan navigasi lintas tab/rute & pemulihan error,
-          serta data kosong/batas ekstrem dan urutan deterministik Home/Study/
-          Backup-Restore)
+Update  : 2026-11-29 (Ketahanan worst-case Stats/Progress & Review, serta
+          Settings dan sinkronisasi preferensi: riwayat kosong/ribuan/tanggal
+          rusak, layar 320 px, toggle cepat, storage rusak, dan tab berpindah)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -52,6 +52,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-28)
   055 CLOSED (worst-case backup/restore lintas modul + study_sessions)
   056 CLOSED (worst-case audio Qari & lifecycle + query/filter/seleksi)
   057 CLOSED (navigasi tab/rute & error recovery + empty/bounds determinism)
+  058 CLOSED (worst-case Stats/Review + Settings preference sync)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -1337,6 +1338,46 @@ TD-QF-057 | Ketahanan navigasi lintas tab/rute & pemulihan setelah error,
           Status : CLOSED (2026-11-29).
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
+TD-QF-058 | Ketahanan worst-case layar Stats/Progress & Review serta Settings
+          dan sinkronisasi preferensi diperkuat 2026-11-29 tanpa perubahan skema
+          DB, format study_sessions, atau elemen UI baru.
+          Stats/Review: streak membaca satu kali lalu menormalisasi tanggal di
+          Dart (YYYY-MM-DD, ISO-8601 berjam/zona, epoch detik/milidetik; menolak
+          2026-02-30, 2026-13-45, 2026/11/29, 29-11-2026, dan tanggal masa
+          depan), men-dedupe per hari, dan mengurutkan deterministik sehingga
+          ribuan baris tidak mengubah hasil antar query. Current/longest streak
+          memakai selisih UTC-date-only (bebas DST) dan aman untuk 0 baris.
+          Persentase retensi/akurasi hanya dihitung saat total > 0 dan nilai
+          non-finite dinormalkan ke 0; tren retensi/menit belajar null-safe.
+          `_StatsLoader` memakai Future.sync + listener error (tanpa unhandled
+          saat retry gagal cepat) dan mengabaikan retry berulang selama in-flight.
+          Layout 320 px: kartu streak memakai Expanded + ellipsis, metrik streak,
+          angka distribusi, dan item lemah dibatasi barisnya. Review memakai
+          token pemuatan (hanya hasil terakhir menulis state), guard mounted
+          pasca-await (dispose saat memuat aman), Force Review diabaikan saat
+          skor disimpan, dan ikon Qari memakai guard anti dua sheet.
+          Settings: seluruh penulisan diantrekan berurutan dan digabung dari
+          model terakhir terkonfirmasi, memperbaiki lost-update saat dua toggle
+          cepat memakai snapshot `before` basi; hasil akhir = ketukan terakhir.
+          `SettingsModel.fromMap` menormalkan enum ke allowlist, menjepit angka
+          ke rentang valid, mem-parse angka/boolean dari teks legacy, dan
+          menerima alias camelCase sehingga nilai rusak (mis. font 999, bitrate
+          7, bahasa bertipe angka) tidak memicu assertion Slider/Dropdown.
+          `_loadSettings` jatuh ke snapshot terakhir/default saat storage gagal;
+          restore backup menunggu antrean simpan; dispose saat simpan berjalan
+          aman; kegagalan simpan (termasuk non-Exception) tampil sebagai SnackBar
+          tanpa mengubah nilai terlihat. TickerMode tidak diubah dan diverifikasi
+          E2E bahwa tab nonaktif tetap disabled (audio/animasi berhenti) setelah
+          badai tab saat penyimpanan berjalan.
+          Dua puluh tujuh test baru ditambahkan (13 unit, 13 widget, 1 E2E); 806
+          test lama tetap lulus tanpa dihapus, di-skip, atau dilemahkan. Total
+          833/833 test lulus pada run paralel penuh.
+          Status : CLOSED (2026-11-29).
+          Catatan: dua test E2E lama (quran_review_jump, vocabulary_category_retry)
+          sempat flake `scrollUntilVisible` pada run penuh pertama di bawah beban;
+          keduanya lulus sendiri dan pada run penuh berikutnya tanpa perubahan
+          kode. Uji perangkat T3 (TD-QF-005) tetap ditunda.
 
 ==============================================================================
 CATATAN KOREKSI DOKUMEN (2026-11-20)
