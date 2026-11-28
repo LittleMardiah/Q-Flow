@@ -79,7 +79,11 @@ class BackupRepositoryImpl {
     await QuranMemorizationStore(_db).ensureSchema();
     final Map<String, Object?> data = <String, Object?>{};
     for (final String table in <String>[...requiredLists, ...optionalLists]) {
-      data[table] = await _db.query(table);
+      // Sesi Study memakai rowid sebagai tie-break detik yang sama. Simpan
+      // urutan kronologis agar restore tidak membalik riwayat same-second.
+      data[table] = table == 'study_sessions'
+          ? await _db.query(table, orderBy: 'created_at_unix ASC, rowid ASC')
+          : await _db.query(table);
     }
     final Map<String, Object?> payload = <String, Object?>{
       'app': 'Q-Flow',
@@ -131,6 +135,9 @@ class BackupRepositoryImpl {
 
     _validateRows(users, settings, decks, cards, reviews, sessions, studyDecks);
     _validateMemoryRows(memoryMarks, verseNotes, focusVerses);
+    final List<Map<String, dynamic>> orderedSessions = _chronologicalSessions(
+      sessions,
+    );
 
     final DateTime now = DateTime.now();
     await _db.transaction((Transaction txn) async {
@@ -160,7 +167,7 @@ class BackupRepositoryImpl {
       await _insertAll(txn, 'statistics', statistics);
       await _insertAll(txn, 'audio_files', audioFiles);
       await _insertAll(txn, 'waveforms', waveforms);
-      await _insertAll(txn, 'study_sessions', sessions);
+      await _insertAll(txn, 'study_sessions', orderedSessions);
       await _insertAll(txn, 'study_decks', studyDecks);
       if (replaceMemory) {
         await _insertAll(txn, 'quran_memorization', memoryMarks);
@@ -233,6 +240,36 @@ class BackupRepositoryImpl {
       throw const BackupValidationException('Backup tidak berisi settings.');
     }
     return decoded;
+  }
+
+  /// Urutkan sesi lama->baru dengan tie-break stabil. Rowid hasil restore
+  /// mengikuti urutan ini, sehingga `created_at_unix DESC, rowid DESC` pada
+  /// riwayat tetap sama dengan urutan sebelum backup—termasuk detik sama.
+  static List<Map<String, dynamic>> _chronologicalSessions(
+    List<Map<String, dynamic>> rows,
+  ) {
+    final List<(int, Map<String, dynamic>)> indexed = rows.indexed.toList();
+    indexed.sort((
+      (int, Map<String, dynamic>) a,
+      (int, Map<String, dynamic>) b,
+    ) {
+      final int aUnix = (a.$2['created_at_unix'] as num?)?.toInt() ?? 0;
+      final int bUnix = (b.$2['created_at_unix'] as num?)?.toInt() ?? 0;
+      final int byUnix = aUnix.compareTo(bUnix);
+      if (byUnix != 0) {
+        return byUnix;
+      }
+      final String aText = a.$2['created_at'] as String? ?? '';
+      final String bText = b.$2['created_at'] as String? ?? '';
+      final int byText = aText.compareTo(bText);
+      if (byText != 0) {
+        return byText;
+      }
+      return a.$1.compareTo(b.$1);
+    });
+    return indexed
+        .map(((int, Map<String, dynamic>) row) => row.$2)
+        .toList(growable: false);
   }
 
   static List<Map<String, dynamic>> _rows(
@@ -333,7 +370,7 @@ class BackupRepositoryImpl {
           'Review merujuk user yang tidak ada di backup.',
         );
       }
-      final int? score = (row['score'] as num?)?.toInt();
+      final int? score = _asInt(row['score']);
       if (score == null || score < 0 || score > 5) {
         throw const BackupValidationException('Skor review di luar 0..5.');
       }
@@ -351,18 +388,53 @@ class BackupRepositoryImpl {
           'Sesi Study merujuk user yang tidak ada di backup.',
         );
       }
-      final int? score = (row['score'] as num?)?.toInt();
+      final String kind = row['kind'] as String;
+      if (!StudyRepositoryImpl.sessionKinds.contains(kind)) {
+        throw BackupValidationException(
+          'Jenis sesi Study tidak dikenal: $kind.',
+        );
+      }
+      final String contentKey = row['content_key'] as String;
+      if (contentKey.trim().isEmpty ||
+          contentKey.trim().length > StudyRepositoryImpl.maxContentKeyLength) {
+        throw const BackupValidationException(
+          'Kunci sesi Study harus teks 1..256 karakter.',
+        );
+      }
+      final String title = row['title'] as String;
+      if (title.trim().isEmpty ||
+          title.trim().length > StudyRepositoryImpl.maxTitleLength) {
+        throw const BackupValidationException(
+          'Judul sesi Study harus teks 1..1000 karakter.',
+        );
+      }
+      final int? score = _asInt(row['score']);
       if (score == null || score < 1 || score > 3) {
         throw const BackupValidationException('Skor sesi Study di luar 1..3.');
       }
-      if (row['juz'] != null && row['juz'] is! num) {
-        throw const BackupValidationException('Juz sesi Study tidak valid.');
+      if (row['juz'] != null) {
+        final int? juz = _asInt(row['juz']);
+        if (juz == null || juz < 1 || juz > 30) {
+          throw const BackupValidationException(
+            'Juz sesi Study di luar 1..30.',
+          );
+        }
       }
-      if (row['surah'] != null && row['surah'] is! String) {
-        throw const BackupValidationException('Surah sesi Study tidak valid.');
+      if (row['surah'] != null) {
+        final Object? surah = row['surah'];
+        if (surah is! String ||
+            surah.trim().isEmpty ||
+            surah.trim().length > StudyRepositoryImpl.maxSurahLength) {
+          throw const BackupValidationException(
+            'Surah sesi Study tidak valid.',
+          );
+        }
       }
-      if (row['ayah'] != null && row['ayah'] is! num) {
-        throw const BackupValidationException('Ayah sesi Study tidak valid.');
+      if (row['ayah'] != null) {
+        final int? ayah = _asInt(row['ayah']);
+        if (ayah == null || ayah < 1) {
+          throw const BackupValidationException('Ayah sesi Study tidak valid.');
+        }
       }
       _requireTimestamp(row, 'study_sessions');
     }
@@ -374,6 +446,16 @@ class BackupRepositoryImpl {
       _requireString(row, 'user_id', 'study_decks');
       _requireString(row, 'name', 'study_decks');
       _requireString(row, 'verse_id', 'study_decks');
+      final String deckName = row['name'] as String;
+      final String verseId = row['verse_id'] as String;
+      if (deckName.trim().isEmpty ||
+          deckName.trim().length > StudyRepositoryImpl.maxTitleLength ||
+          verseId.trim().isEmpty ||
+          verseId.trim().length > StudyRepositoryImpl.maxContentKeyLength) {
+        throw const BackupValidationException(
+          'Nama/ayat deck murojaah tidak valid.',
+        );
+      }
       if (!userIds.contains(row['user_id'])) {
         throw const BackupValidationException(
           'Deck murojaah merujuk user yang tidak ada di backup.',
@@ -406,13 +488,20 @@ class BackupRepositoryImpl {
     _requireUniqueIds(marks, 'verse_id', 'quran_memorization');
     for (final Map<String, dynamic> row in marks) {
       _requireString(row, 'verse_id', 'quran_memorization');
-      final int? status = (row['status'] as num?)?.toInt();
+      final String verseId = row['verse_id'] as String;
+      if (verseId.trim().isEmpty ||
+          verseId.trim().length > StudyRepositoryImpl.maxContentKeyLength) {
+        throw const BackupValidationException(
+          'Id ayat penanda hafalan tidak valid.',
+        );
+      }
+      final int? status = _asInt(row['status']);
       if (status == null || status < 0 || status > 2) {
         throw const BackupValidationException(
           'Status hafalan harus bernilai 0..2.',
         );
       }
-      if ((row['updated_at_unix'] as num?) == null) {
+      if (_asInt(row['updated_at_unix']) == null) {
         throw const BackupValidationException(
           'Waktu penanda hafalan tidak valid.',
         );
@@ -422,13 +511,18 @@ class BackupRepositoryImpl {
     _requireUniqueIds(notes, 'verse_id', 'quran_verse_notes');
     for (final Map<String, dynamic> row in notes) {
       _requireString(row, 'verse_id', 'quran_verse_notes');
+      final String verseId = row['verse_id'] as String;
+      if (verseId.trim().isEmpty ||
+          verseId.trim().length > StudyRepositoryImpl.maxContentKeyLength) {
+        throw const BackupValidationException('Id ayat catatan tidak valid.');
+      }
       final Object? note = row['note'];
       if (note is! String || note.trim().isEmpty || note.trim().length > 2000) {
         throw const BackupValidationException(
           'Catatan ayat harus berupa teks 1..2000 karakter.',
         );
       }
-      if ((row['updated_at_unix'] as num?) == null) {
+      if (_asInt(row['updated_at_unix']) == null) {
         throw const BackupValidationException(
           'Waktu catatan ayat tidak valid.',
         );
@@ -438,13 +532,22 @@ class BackupRepositoryImpl {
     _requireUniqueIds(focusVerses, 'verse_id', 'quran_focus_verses');
     for (final Map<String, dynamic> row in focusVerses) {
       _requireString(row, 'verse_id', 'quran_focus_verses');
-      if ((row['updated_at_unix'] as num?) == null) {
+      final String verseId = row['verse_id'] as String;
+      if (verseId.trim().isEmpty ||
+          verseId.trim().length > StudyRepositoryImpl.maxContentKeyLength) {
+        throw const BackupValidationException(
+          'Id ayat penanda penting tidak valid.',
+        );
+      }
+      if (_asInt(row['updated_at_unix']) == null) {
         throw const BackupValidationException(
           'Waktu penanda ayat penting tidak valid.',
         );
       }
     }
   }
+
+  static int? _asInt(Object? value) => value is num ? value.toInt() : null;
 
   static void _requireUniqueIds(
     List<Map<String, dynamic>> rows,

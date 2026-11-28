@@ -53,9 +53,24 @@ class _MainScaffoldState extends State<MainScaffold>
           _selectTab(1);
         },
         onOpenSession: (StudySessionEntry session) {
-          _studyFlowRequest.value = session.kind == 'vocabulary'
-              ? StudyRouteRequest.vocabulary(session.title)
-              : StudyRouteRequest.quran(verseId: session.contentKey);
+          switch (session.kind) {
+            case 'vocabulary':
+              _studyFlowRequest.value = StudyRouteRequest.vocabulary(
+                session.title,
+              );
+            case 'tajwid':
+              const String prefix = 'tajwid:';
+              final String key = session.contentKey.trim();
+              _studyFlowRequest.value = StudyRouteRequest.tajwid(
+                verseId: key.startsWith(prefix)
+                    ? key.substring(prefix.length)
+                    : key,
+              );
+            default:
+              _studyFlowRequest.value = StudyRouteRequest.quran(
+                verseId: session.contentKey,
+              );
+          }
           _selectTab(1);
         },
         onReviewCompleted: () => _studyRevision.value++,

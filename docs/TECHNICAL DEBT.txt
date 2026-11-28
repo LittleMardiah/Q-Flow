@@ -2,8 +2,9 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-28 (Ketahanan worst-case catatan/status/fokus Quran +
-          handoff lintas-deck & penghentian audio service bersama)
+Update  : 2026-11-28 (Ketahanan worst-case backup/restore berulang,
+          sinkronisasi state lintas modul, serta pencatatan/pembacaan
+          study_sessions pada batas teks dan detik yang sama)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -48,6 +49,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-28)
   052 CLOSED (worst-case kuis/retry Vocabulary + lompat/murojaah Quran)
   053 CLOSED (worst-case alur/kuis Tajwid + backup-restore & riwayat sesi)
   054 CLOSED (worst-case catatan/status/fokus Quran + handoff & TickerMode)
+  055 CLOSED (worst-case backup/restore lintas modul + study_sessions)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -1212,6 +1214,49 @@ TD-QF-054 | Ketahanan worst-case catatan/status/fokus Quran serta handoff
           lama tetap lulus tanpa dihapus, di-skip, atau dilemahkan. Total
           755 test; run paralel penuh 754/755 dengan satu E2E lama yang
           berputar dan lulus standalone (flake paralel yang sudah tercatat).
+          Status : CLOSED (2026-11-28).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
+TD-QF-055 | Ketahanan worst-case backup/restore berulang, sinkronisasi state
+          lintas modul, serta pencatatan/pembacaan study_sessions diperkuat
+          2026-11-28 tanpa perubahan skema DB, format korpus, atau format
+          kind study_sessions.
+          Backup: validasi sebelum transaksi kini menolak kind selain quran/
+          tajwid/vocabulary, content_key kosong/>256, title kosong/>1000,
+          surah kosong/>120, juz di luar 1..30, ayah <1, serta id ayat
+          hafalan/catatan/fokus kosong/>256 dan nama/ayat deck murojaah yang
+          tidak valid. Konversi angka memakai helper aman sehingga tipe salah
+          menghasilkan BackupValidationException, bukan TypeError. Ekspor
+          study_sessions berurutan kronologis (created_at_unix, rowid) dan
+          restore menyisipkan sesi dengan urutan kronologis stabil; rowid
+          hasil restore tidak lagi membalik riwayat pada detik yang sama.
+          Impor tetap satu transaksi dan payload kosong/rusak ditolak tanpa
+          mengubah data lama. Layar Backup & Restore memakai guard _busy agar
+          ekspor dan impor tidak berjalan tumpang tindih dari UI. Setelah
+          restore, StudyScreen menutup flow aktif, mereset parameter awal,
+          lalu memuat ulang statistik/deck supaya state pra-restore tidak
+          menulis ke database baru. Item riwayat Tajwid kini berlabel Tajwid
+          dan melanjutkan flow Tajwid pada ayat asal (prefix 'tajwid:'
+          dilepas), bukan Vocabulary/Quran.
+          Sessions: recordSession menormalkan dan memvalidasi kind/contentKey/
+          title/surah serta juz/ayah sebelum INSERT. Query item lemah memilih
+          baris terbaru per content_key dengan (created_at_unix DESC, rowid
+          DESC) sebelum filter score=1, memperbaiki kasus skor 1 lama pada
+          detik yang sama dengan evaluasi terbaru skor 2/3. Pembacaan sesi
+          memakai fallback created_at_unix bila ISO rusak dan meng-clamp skor
+          1..3, sehingga Home/History/Stats tidak gagal total karena satu
+          baris lama. Urutan/filter riwayat tetap created_at_unix DESC, rowid
+          DESC di semua halaman; judul panjang dipotong satu baris di kartu
+          Home.
+          Batas: batas teks adalah validasi aplikasi, bukan kolom baru; backup
+          format 2 lama tetap diterima dan file tanpa kunci memori tidak
+          menghapus data lokal. Snapshot berurutan tetap bergantung pada
+          SQLite untuk dua impor yang benar-benar paralel dari luar UI.
+          Lima belas test baru ditambahkan (6 unit, 3 unit backup, 3 widget,
+          1 E2E backup, 1 E2E dense history, 2 E2E backup lintas modul);
+          755 test lama tetap lulus tanpa dihapus, di-skip, atau dilemahkan.
+          Total 770/770 test lulus pada run paralel penuh.
           Status : CLOSED (2026-11-28).
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.

@@ -3,7 +3,7 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-28, ulang per kategori + ringkasan fokus sesi:
+Snapshot : 2026-11-28, ulang backup/restore lintas modul + riwayat sesi:
            korpus 114 surah / 6.236 ayat / 30 juz,
            anotasi 6.219 ayat / 114 surah / 12 hukum (17 ayat bersih),
            200 kosakata pada 10 topik dengan akar kata, Mode Hafalan + catatan
@@ -546,6 +546,24 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
 
 
 
+- Audit 2026-11-28: worst-case backup/restore lintas modul. Restore
+  memvalidasi kind sesi kanonik, batas teks, juz/ayah, dan id ayat memori
+  sebelum transaksi; tipe angka yang salah menjadi pesan validasi, bukan
+  TypeError. Sesi diekspor kronologis dan disisipkan ulang dengan urutan
+  stabil, sehingga riwayat same-second tidak berbalik setelah restore
+  berulang. Restore/ekspor bersamaan menghasilkan satu snapshot atomik;
+  tombol Backup dan Restore saling menonaktifkan selama operasi. Setelah
+  restore, flow Study yang terbuka ditutup dan hub dimuat ulang agar state
+  pra-restore tidak menulis ke data baru. Riwayat Tajwid berlabel Tajwid dan
+  melanjutkan flow Tajwid pada ayat asal. Tidak ada kartu/badge/tombol baru.
+- Audit 2026-11-28: worst-case study_sessions. Pencatatan menormalkan kind/
+  teks dan menolak nilai kosong/terlalu panjang/juz/ayah di luar batas.
+  Item lemah memilih evaluasi terbaru per item dengan created_at_unix lalu
+  rowid sebelum filter skor 1, sehingga evaluasi skor 2/3 pada detik yang
+  sama tidak lagi memunculkan item lemah palsu. Riwayat 75 jawaban same-second
+  terbagi 30/30/15 tanpa overlap dan filter per kind deterministik; judul
+  Arab panjang dipotong satu baris di Home tanpa overflow.
+
 
 
 CATATAN PEMBACAAN
@@ -693,7 +711,8 @@ class QFlowPageRoute<T> extends PageRouteBuilder<T> {
 }
 ===== END FILE: lib/presentation/navigation/qflow_route.dart =====
 
-===== FILE: lib/presentation/pages/backup_restore_screen.dart (328 baris) =====
+===== FILE: lib/presentation/pages/backup_restore_screen.dart (336 baris) =====
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -722,10 +741,15 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   String? _lastPath;
   BackupRestoreResult? _restored;
 
+  bool get _busy => _exporting || _restoring;
+
   Future<void> _export() async {
     final Database? db = widget.db;
     if (db == null) {
       _show('Database tidak tersedia.');
+      return;
+    }
+    if (_busy) {
       return;
     }
     setState(() => _exporting = true);
@@ -767,6 +791,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     final Database? db = widget.db;
     if (db == null) {
       _show('Database tidak tersedia.');
+      return;
+    }
+    if (_busy) {
       return;
     }
     setState(() => _restoring = true);
@@ -922,7 +949,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                   ),
                   const SizedBox(height: 12),
                   FilledButton.icon(
-                    onPressed: _exporting ? null : _export,
+                    onPressed: _busy ? null : _export,
                     icon: _exporting
                         ? const SizedBox(
                             width: 16,
@@ -969,7 +996,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
-                    onPressed: _restoring ? null : _pickAndRestore,
+                    onPressed: _busy ? null : _pickAndRestore,
                     icon: _restoring
                         ? const SizedBox(
                             width: 16,
@@ -1022,9 +1049,11 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     );
   }
 }
+
 ===== END FILE: lib/presentation/pages/backup_restore_screen.dart =====
 
-===== FILE: lib/presentation/pages/home_screen.dart (1148 baris) =====
+===== FILE: lib/presentation/pages/home_screen.dart (1151 baris) =====
+
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -1386,10 +1415,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       ),
-                      title: Text(session.title),
+                      title: Text(
+                        session.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       subtitle: Text(
-                        '${session.scoreLabel} · '
-                        '${session.kind == 'quran' ? 'Quran' : 'Vocabulary'}',
+                        '${session.scoreLabel} · ${session.kindLabel}',
                       ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: widget.onOpenSession == null
@@ -2173,6 +2205,7 @@ class _CategoryTag extends StatelessWidget {
     );
   }
 }
+
 ===== END FILE: lib/presentation/pages/home_screen.dart =====
 
 ===== FILE: lib/presentation/pages/import_export_screen.dart (502 baris) =====
@@ -10305,7 +10338,8 @@ class _ScoreButton extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/quran_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/study_screen.dart (734 baris) =====
+===== FILE: lib/presentation/pages/study/study_screen.dart (758 baris) =====
+
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -10338,6 +10372,10 @@ class StudyRouteRequest {
   const StudyRouteRequest.vocabulary(this.query)
     : flow = StudyFlow.vocabulary,
       verseId = null;
+
+  const StudyRouteRequest.tajwid({this.verseId})
+    : flow = StudyFlow.tajwid,
+      query = null;
 }
 
 class StudyScreen extends StatefulWidget {
@@ -10391,7 +10429,7 @@ class _StudyScreenState extends State<StudyScreen> {
     _settings = widget.settingsListenable?.value ?? const SettingsModel();
     widget.settingsListenable?.addListener(_onSettingsChanged);
     widget.flowRequest?.addListener(_onFlowRequested);
-    widget.restoreListenable?.addListener(_load);
+    widget.restoreListenable?.addListener(_onRestored);
     _load();
   }
 
@@ -10399,7 +10437,7 @@ class _StudyScreenState extends State<StudyScreen> {
   void dispose() {
     widget.settingsListenable?.removeListener(_onSettingsChanged);
     widget.flowRequest?.removeListener(_onFlowRequested);
-    widget.restoreListenable?.removeListener(_load);
+    widget.restoreListenable?.removeListener(_onRestored);
     super.dispose();
   }
 
@@ -10419,7 +10457,27 @@ class _StudyScreenState extends State<StudyScreen> {
       _openVocabularyFromSearch(query);
       return;
     }
+    if (requested.flow == StudyFlow.tajwid && verseId.isNotEmpty) {
+      _openTajwidFromSearch(verseId: verseId);
+      return;
+    }
     _openFlow(requested.flow);
+  }
+
+  /// Restore mengganti isi database di bawah flow yang mungkin masih terbuka.
+  /// Kembali ke hub agar state sesi/kartu pra-restore tidak menimpa data baru.
+  void _onRestored() {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _flow = null;
+      _quranInitialVerseId = null;
+      _vocabularyInitialQuery = '';
+      _tajwidInitialLaw = null;
+      _tajwidInitialVerse = null;
+    });
+    _load();
   }
 
   void _onSettingsChanged() {
@@ -11040,6 +11098,7 @@ class _StudyCategoryCard extends StatelessWidget {
     );
   }
 }
+
 ===== END FILE: lib/presentation/pages/study/study_screen.dart =====
 
 ===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (1687 baris) =====
@@ -15443,7 +15502,8 @@ abstract final class QFlowTheme {
 }
 ===== END FILE: lib/presentation/theme/qflow_theme.dart =====
 
-===== FILE: lib/presentation/widgets/main_scaffold.dart (272 baris) =====
+===== FILE: lib/presentation/widgets/main_scaffold.dart (287 baris) =====
+
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -15499,9 +15559,24 @@ class _MainScaffoldState extends State<MainScaffold>
           _selectTab(1);
         },
         onOpenSession: (StudySessionEntry session) {
-          _studyFlowRequest.value = session.kind == 'vocabulary'
-              ? StudyRouteRequest.vocabulary(session.title)
-              : StudyRouteRequest.quran(verseId: session.contentKey);
+          switch (session.kind) {
+            case 'vocabulary':
+              _studyFlowRequest.value = StudyRouteRequest.vocabulary(
+                session.title,
+              );
+            case 'tajwid':
+              const String prefix = 'tajwid:';
+              final String key = session.contentKey.trim();
+              _studyFlowRequest.value = StudyRouteRequest.tajwid(
+                verseId: key.startsWith(prefix)
+                    ? key.substring(prefix.length)
+                    : key,
+              );
+            default:
+              _studyFlowRequest.value = StudyRouteRequest.quran(
+                verseId: session.contentKey,
+              );
+          }
           _selectTab(1);
         },
         onReviewCompleted: () => _studyRevision.value++,
@@ -15716,6 +15791,7 @@ class _TabTransitionStack extends StatelessWidget {
     );
   }
 }
+
 ===== END FILE: lib/presentation/widgets/main_scaffold.dart =====
 
 ===== FILE: lib/presentation/widgets/qari_playback_widget.dart (247 baris) =====

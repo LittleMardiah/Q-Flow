@@ -26,10 +26,15 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
   String? _lastPath;
   BackupRestoreResult? _restored;
 
+  bool get _busy => _exporting || _restoring;
+
   Future<void> _export() async {
     final Database? db = widget.db;
     if (db == null) {
       _show('Database tidak tersedia.');
+      return;
+    }
+    if (_busy) {
       return;
     }
     setState(() => _exporting = true);
@@ -71,6 +76,9 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     final Database? db = widget.db;
     if (db == null) {
       _show('Database tidak tersedia.');
+      return;
+    }
+    if (_busy) {
       return;
     }
     setState(() => _restoring = true);
@@ -226,7 +234,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                   ),
                   const SizedBox(height: 12),
                   FilledButton.icon(
-                    onPressed: _exporting ? null : _export,
+                    onPressed: _busy ? null : _export,
                     icon: _exporting
                         ? const SizedBox(
                             width: 16,
@@ -273,7 +281,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
-                    onPressed: _restoring ? null : _pickAndRestore,
+                    onPressed: _busy ? null : _pickAndRestore,
                     icon: _restoring
                         ? const SizedBox(
                             width: 16,

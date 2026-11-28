@@ -359,10 +359,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       ),
-                      title: Text(session.title),
+                      title: Text(
+                        session.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       subtitle: Text(
-                        '${session.scoreLabel} · '
-                        '${session.kind == 'quran' ? 'Quran' : 'Vocabulary'}',
+                        '${session.scoreLabel} · ${session.kindLabel}',
                       ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: widget.onOpenSession == null

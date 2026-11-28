@@ -30,6 +30,10 @@ class StudyRouteRequest {
   const StudyRouteRequest.vocabulary(this.query)
     : flow = StudyFlow.vocabulary,
       verseId = null;
+
+  const StudyRouteRequest.tajwid({this.verseId})
+    : flow = StudyFlow.tajwid,
+      query = null;
 }
 
 class StudyScreen extends StatefulWidget {
@@ -83,7 +87,7 @@ class _StudyScreenState extends State<StudyScreen> {
     _settings = widget.settingsListenable?.value ?? const SettingsModel();
     widget.settingsListenable?.addListener(_onSettingsChanged);
     widget.flowRequest?.addListener(_onFlowRequested);
-    widget.restoreListenable?.addListener(_load);
+    widget.restoreListenable?.addListener(_onRestored);
     _load();
   }
 
@@ -91,7 +95,7 @@ class _StudyScreenState extends State<StudyScreen> {
   void dispose() {
     widget.settingsListenable?.removeListener(_onSettingsChanged);
     widget.flowRequest?.removeListener(_onFlowRequested);
-    widget.restoreListenable?.removeListener(_load);
+    widget.restoreListenable?.removeListener(_onRestored);
     super.dispose();
   }
 
@@ -111,7 +115,27 @@ class _StudyScreenState extends State<StudyScreen> {
       _openVocabularyFromSearch(query);
       return;
     }
+    if (requested.flow == StudyFlow.tajwid && verseId.isNotEmpty) {
+      _openTajwidFromSearch(verseId: verseId);
+      return;
+    }
     _openFlow(requested.flow);
+  }
+
+  /// Restore mengganti isi database di bawah flow yang mungkin masih terbuka.
+  /// Kembali ke hub agar state sesi/kartu pra-restore tidak menimpa data baru.
+  void _onRestored() {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _flow = null;
+      _quranInitialVerseId = null;
+      _vocabularyInitialQuery = '';
+      _tajwidInitialLaw = null;
+      _tajwidInitialVerse = null;
+    });
+    _load();
   }
 
   void _onSettingsChanged() {

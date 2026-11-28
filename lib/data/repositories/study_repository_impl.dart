@@ -24,6 +24,17 @@ class StudySessionEntry {
     required this.createdAt,
   });
 
+  String get kindLabel {
+    switch (kind) {
+      case 'tajwid':
+        return 'Tajwid';
+      case 'vocabulary':
+        return 'Vocabulary';
+      default:
+        return 'Quran';
+    }
+  }
+
   String get scoreLabel {
     switch (score) {
       case 3:
@@ -102,6 +113,14 @@ class StudyProgressStats {
 /// migrasi yang merusak. Tabel ini tidak mengubah skema review/FSRS.
 class StudyRepositoryImpl {
   static const String defaultUserId = 'default-user';
+  static const Set<String> sessionKinds = <String>{
+    'quran',
+    'tajwid',
+    'vocabulary',
+  };
+  static const int maxContentKeyLength = 256;
+  static const int maxTitleLength = 1000;
+  static const int maxSurahLength = 120;
   static const String _sessionsTable = 'study_sessions';
   static const String _decksTable = 'study_decks';
 
@@ -162,28 +181,72 @@ class StudyRepositoryImpl {
     if (score < 1 || score > 3) {
       throw ArgumentError.value(score, 'score', 'Must be 1, 2, or 3.');
     }
+    final String normalizedKind = kind.trim();
+    if (!sessionKinds.contains(normalizedKind)) {
+      throw ArgumentError.value(
+        kind,
+        'kind',
+        'Must be quran, tajwid, or vocabulary.',
+      );
+    }
+    final String normalizedKey = contentKey.trim();
+    if (normalizedKey.isEmpty) {
+      throw ArgumentError.value(contentKey, 'contentKey', 'Must not be empty.');
+    }
+    if (normalizedKey.length > maxContentKeyLength) {
+      throw ArgumentError.value(
+        contentKey,
+        'contentKey',
+        'Must be at most $maxContentKeyLength characters.',
+      );
+    }
+    final String normalizedTitle = title.trim();
+    if (normalizedTitle.isEmpty) {
+      throw ArgumentError.value(title, 'title', 'Must not be empty.');
+    }
+    if (normalizedTitle.length > maxTitleLength) {
+      throw ArgumentError.value(
+        title,
+        'title',
+        'Must be at most $maxTitleLength characters.',
+      );
+    }
+    final String? normalizedSurah = surah?.trim();
+    if (normalizedSurah != null && normalizedSurah.length > maxSurahLength) {
+      throw ArgumentError.value(
+        surah,
+        'surah',
+        'Must be at most $maxSurahLength characters.',
+      );
+    }
+    if (juz != null && (juz < 1 || juz > 30)) {
+      throw ArgumentError.value(juz, 'juz', 'Must be between 1 and 30.');
+    }
+    if (ayah != null && ayah < 1) {
+      throw ArgumentError.value(ayah, 'ayah', 'Must be positive.');
+    }
     final DateTime now = DateTime.now();
     final String id = const Uuid().v4();
     await _db.insert(_sessionsTable, <String, Object?>{
       'id': id,
       'user_id': defaultUserId,
-      'kind': kind,
-      'content_key': contentKey,
-      'title': title,
+      'kind': normalizedKind,
+      'content_key': normalizedKey,
+      'title': normalizedTitle,
       'score': score,
       'juz': juz,
-      'surah': surah,
+      'surah': normalizedSurah,
       'ayah': ayah,
       'created_at': now.toIso8601String(),
       'created_at_unix': now.millisecondsSinceEpoch ~/ 1000,
     });
     return StudySessionEntry(
       id: id,
-      kind: kind,
-      contentKey: contentKey,
-      title: title,
+      kind: normalizedKind,
+      contentKey: normalizedKey,
+      title: normalizedTitle,
       score: score,
-      surah: surah,
+      surah: normalizedSurah,
       ayah: ayah,
       createdAt: now,
     );
@@ -252,14 +315,14 @@ class StudyRepositoryImpl {
         SELECT s.content_key, s.kind, s.title, s.surah, s.ayah, s.created_at,
                s.created_at_unix
         FROM $_sessionsTable s
-        INNER JOIN (
-          SELECT content_key, MAX(created_at_unix) AS latest_unix
-          FROM $_sessionsTable
-          GROUP BY content_key
-        ) latest
-          ON latest.content_key = s.content_key
-         AND latest.latest_unix = s.created_at_unix
         WHERE s.score = 1
+          AND s.rowid = (
+            SELECT latest.rowid
+            FROM $_sessionsTable latest
+            WHERE latest.content_key = s.content_key
+            ORDER BY latest.created_at_unix DESC, latest.rowid DESC
+            LIMIT 1
+          )
         ORDER BY s.created_at_unix DESC, s.rowid DESC
       ''');
       final Map<String, StudyWeakItem> weakByKey = <String, StudyWeakItem>{};
@@ -388,15 +451,23 @@ class StudyRepositoryImpl {
   }
 
   static StudySessionEntry _sessionFromRow(Map<String, Object?> row) {
+    final String kind = row['kind'] as String? ?? 'quran';
+    final int unix = (row['created_at_unix'] as num?)?.toInt() ?? 0;
+    // Baris valid selalu punya ISO; jatuh ke Unix agar riwayat lama/terdampak
+    // korupsi eksternal tidak membuat Home/History gagal total dibaca.
+    final DateTime created =
+        DateTime.tryParse(row['created_at'] as String? ?? '') ??
+        DateTime.fromMillisecondsSinceEpoch(unix * 1000);
+    final int rawScore = (row['score'] as num?)?.toInt() ?? 1;
     return StudySessionEntry(
-      id: row['id'] as String,
-      kind: row['kind'] as String? ?? 'quran',
-      contentKey: row['content_key'] as String,
+      id: row['id'] as String? ?? '',
+      kind: kind.isEmpty ? 'quran' : kind,
+      contentKey: row['content_key'] as String? ?? '',
       title: row['title'] as String? ?? '',
-      score: (row['score'] as num?)?.toInt() ?? 1,
+      score: rawScore.clamp(1, 3).toInt(),
       surah: row['surah'] as String?,
-      ayah: row['ayah'] as int?,
-      createdAt: DateTime.parse(row['created_at'] as String),
+      ayah: (row['ayah'] as num?)?.toInt(),
+      createdAt: created,
     );
   }
 }

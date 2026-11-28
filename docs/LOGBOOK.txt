@@ -9418,3 +9418,140 @@ LABOR   :
         - Handoff dan Mode Tes Tajwid tetap; tidak ada kartu/badge/tombol baru.
         - Uji perangkat T3, memori, FPS, cold start, dan playback audio native
           belum diukur (TD-QF-005).
+
+
+RINGKASAN PUTARAN 55
+KETAHANAN WORST-CASE BACKUP/RESTORE LINTAS MODUL + PENCATATAN & PEMBACAAN study_sessions
+Tanggal : 2026-11-28
+Status  : SELESAI
+Ruang   : lib/data/repositories/backup_repository_impl.dart,
+          lib/data/repositories/study_repository_impl.dart,
+          lib/presentation/pages/backup_restore_screen.dart,
+          lib/presentation/pages/home_screen.dart,
+          lib/presentation/pages/study/study_screen.dart,
+          lib/presentation/widgets/main_scaffold.dart,
+          test/domain, test/widget, test/integration (file baru)
+Aturan  : tanpa perubahan skema DB, format korpus, atau format kind
+          study_sessions ('quran', 'tajwid', 'vocabulary'); tanpa kartu
+          besar/badge/tombol baru
+
+1. TASK 55.1 — BACKUP/RESTORE BERULANG & SINKRONISASI LINTAS MODUL
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Validasi restore diperketat SEBELUM transaksi: kind sesi wajib
+          salah satu dari tiga nilai kanonik; content_key 1..256 karakter;
+          title 1..1000; surah 1..120; juz 1..30; ayah >= 1; id ayat
+          hafalan/catatan/fokus wajib teks tidak kosong dan <= 256; nama/ayat
+          deck murojaah divalidasi. Konversi angka memakai helper aman,
+          sehingga field bertipe salah menjadi BackupValidationException,
+          bukan TypeError yang tidak tertangani.
+        - Ekspor study_sessions kini berurutan kronologis
+          (created_at_unix ASC, rowid ASC). Restore menyusun ulang sesi
+          kronologis dengan tie-break stabil sebelum batch insert. Rowid
+          hasil restore mengikuti urutan itu, jadi riwayat same-second tidak
+          berbalik arah setelah backup/restore berulang.
+        - Impor tetap satu transaksi; payload kosong/rusak/sebagian invalid
+          ditolak tanpa menghapus data lama. Pengujian 8 siklus restore A/B
+          bergantian memastikan deck, sesi, riwayat, statistik, hafalan,
+          catatan, dan fokus selalu berasal dari satu snapshot utuh, tidak
+          campur. Restore dan ekspor bersamaan menghasilkan snapshot atomik.
+        - UI Backup & Restore memakai guard _busy: tombol Backup dan Restore
+          sama-sama nonaktif saat salah satu berjalan, sehingga ekspor/impor
+          cepat berulang tidak memulai operasi tumpang tindih dari layar.
+        - Sinkronisasi state aktif: saat restore selesai, StudyScreen
+          menghentikan flow Quran/Tajwid/Vocabulary yang mungkin masih
+          terbuka, mereset parameter awal (ayat/hukum/query), lalu memuat
+          ulang statistik/deck. Ini mencegah flow pra-restore menulis skor,
+          catatan, atau status ke database yang sudah diganti. Revisi
+          Home/Stats/Study dari MainScaffold tetap dipertahankan.
+        - Item riwayat kind 'tajwid' kini diberi label Tajwid dan dibuka ke
+          flow Tajwid pada ayat asal (prefix 'tajwid:' dilepas), bukan lagi
+          diperlakukan sebagai Vocabulary/Quran. Tidak ada kontrol baru.
+
+2. TASK 55.2 — PENCATATAN & PEMBACAAN study_sessions
+STATUS: SELESAI [x]
+
+LABOR   :
+        - recordSession menormalkan kind/contentKey/title/surah (trim) dan
+          menolak kind tak dikenal, teks kosong, teks melebihi batas,
+          juz di luar 1..30, atau ayah < 1 sebelum INSERT. Dengan demikian
+          setiap baris yang tersimpan dapat dibaca ulang dan dirutekan ke
+          modul yang benar.
+        - Query item lemah diperbaiki: sebelumnya MAX(created_at_unix) lalu
+          filter score=1 bisa menghitung baris skor 1 lama bila evaluasi
+          terbaru pada detik yang sama berskor 2/3. Kini baris terbaru dipilih
+          per content_key dengan (created_at_unix DESC, rowid DESC), baru
+          difilter score=1—konsisten dengan urutan riwayat.
+        - Pembacaan sesi tahan baris lama/terdampak korupsi eksternal:
+          created_at yang tidak dapat diparse jatuh ke created_at_unix;
+          skor di-clamp 1..3; field teks kosong tidak melempar cast error.
+          Baris valid tidak berubah.
+        - Urutan/filter riwayat memakai created_at_unix DESC, rowid DESC
+          untuk semua halaman; uji 75 jawaban pada detik yang sama memastikan
+          tiga halaman 30/30/15 tidak tumpang tindih dan identik saat diulang,
+          termasuk filter tiap kind. Judul panjang/karakter khusus dipotong
+          satu baris di kartu Home tanpa overflow.
+        - Mode Tes Tajwid, kuis identifikasi hukum, handoff Quran<->Tajwid,
+          dan penghentian audio saat TickerMode nonaktif tidak diubah dan
+          tetap tercakup test lama.
+
+3. TEST BARU (15 test; tidak ada test lama dihapus/di-skip/dilemahkan)
+------------------------------------------------------------------------------
+        - study_repository_worst_case_test.dart (+6 unit): validasi kind/teks/
+          juz/ayah tanpa menulis; normalisasi kind + teks Arab/karakter
+          khusus; urutan same-second + pagination tanpa overlap; item lemah
+          memakai baris terbaru pada detik sama; fallback timestamp rusak +
+          clamp skor; 30 tulisan cepat campuran kind tercatat tepat sekali.
+        - backup_cross_module_worst_case_test.dart (+3 unit): 3 siklus
+          restore A/B bergantian menjaga riwayat/deck/hafalan/catatan/fokus;
+          kind tak dikenal dan teks batas ditolak sebelum mutasi; tabel
+          opsional kosong yang hadir membersihkan, kunci memori yang absen
+          mempertahankan data lokal.
+        - restore_sync_worst_case_test.dart (+3 widget): restore menutup flow
+          Quran yang terbuka lalu memuat sesi baru; judul Tajwid panjang
+          berlabel benar dan tidak overflow; item riwayat Tajwid melanjutkan
+          flow Tajwid, bukan Quran.
+        - backup_restore_cross_module_e2e_test.dart (+2 E2E): 8 restore
+          bergantian tidak mencampur state lintas modul; restore+restore+
+          export bersamaan menghasilkan satu snapshot atomik.
+        - study_session_dense_history_e2e_test.dart (+1 E2E): 75 sesi pada
+          detik yang sama, judul Arab panjang, pagination/filter deterministik
+          dan statistik all-time konsisten.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (182,0 dtk).
+        - flutter test --no-pub --concurrency=4: 770/770 lulus, exit 0
+          (5m06s). Tidak ada flake pada run penuh ini.
+        - dart format --output=none --set-exit-if-changed .: exit 0, 310 file,
+          0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/TECHNICAL DEBT.txt: TD-QF-055 ditambahkan (CLOSED) dan
+          ringkasan status kanonik diperbarui per 2026-11-28.
+        - docs/UI_UX_SNAPSHOT.txt: audit backup/restore + riwayat sesi
+          ditambahkan dan blok sumber backup_restore_screen.dart,
+          home_screen.dart, study_screen.dart, serta main_scaffold.dart
+          disegarkan.
+        - Status TD: TD-QF-055 CLOSED; TD-QF-053/054 CLOSED; TD-QF-029
+          PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025 PARTIAL
+          (0 audio berlisensi); TD-QF-005 tetap OPEN dan ditunda ke tahap
+          paling akhir.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Tidak ada kolom/tabel/migrasi baru. Batas panjang teks adalah
+          validasi aplikasi, bukan perubahan skema; data lama yang sudah
+          valid tetap terbaca.
+        - Backup format 2 lama tetap diterima. File tanpa kunci memori tidak
+          menghapus hafalan/catatan/fokus lokal; file dengan kunci memori
+          kosong tetap mengganti bagian itu dengan kosong.
+        - Guard _busy berlaku pada layar Backup & Restore; pemanggil
+          repository lain yang benar-benar paralel tetap aman karena impor
+          satu transaksi, tetapi urutan pemenang ditentukan SQLite.
+        - Restore mengembalikan Study ke hub, bukan mempertahankan posisi
+          ayat/kartu pra-restore; ini disengaja agar state lama tidak korup.
+        - Uji perangkat T3, memori, FPS, cold start, dan playback audio native
+          belum diukur (TD-QF-005).
