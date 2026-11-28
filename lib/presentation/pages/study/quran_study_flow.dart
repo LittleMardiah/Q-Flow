@@ -44,6 +44,9 @@ class QuranStudyFlow extends StatefulWidget {
   /// Service yang dapat diinjeksi test. Bila null, flow memiliki service sendiri.
   final QariAudioService? audioService;
 
+  /// Store penanda yang dapat diinjeksi test. Bila null, memakai [db].
+  final QuranMemorizationStore? memorization;
+
   const QuranStudyFlow({
     super.key,
     required this.db,
@@ -56,6 +59,7 @@ class QuranStudyFlow extends StatefulWidget {
     this.initialVerseId,
     this.onOpenTajwid,
     this.audioService,
+    this.memorization,
   });
 
   @override
@@ -121,7 +125,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   void initState() {
     super.initState();
     _corpus = widget.corpus ?? QuranCorpusRepository(db: widget.db);
-    _memorization = QuranMemorizationStore(widget.db);
+    _memorization = widget.memorization ?? QuranMemorizationStore(widget.db);
     _translationVisible = widget.settings.showTranslation;
     _ownsAudio = widget.audioService == null;
     _qariAudio = widget.audioService ?? QariAudioService();
@@ -216,23 +220,25 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     _resetSessionScroll();
   }
 
+  /// Memuat pilihan juz secara commit-on-success.
+  ///
+  /// Pilihan lama tidak dikosongkan lebih dulu: bila query gagal (korpus
+  /// sedang sibuk, DB error, data juz kosong), dropdown, chip, dan daftar ayat
+  /// tetap menunjuk pilihan yang benar-benar termuat, bukan gabungan juz baru
+  /// dengan ayat lama/sementara.
   Future<void> _loadJuz(int juz) async {
     final int token = ++_loadToken;
-    setState(() {
-      _juz = juz;
-      _surah = null;
-      _surahs = <String>[];
-      _surahVerses = <QuranVerse>[];
-      _selectionNotes = <String, String>{};
-      _loadingSelection = true;
-    });
+    setState(() => _loadingSelection = true);
     try {
       final List<String> surahs = await _corpus.surahsForJuz(juz);
       if (!mounted || token != _loadToken) {
         return;
       }
       if (surahs.isEmpty) {
-        setState(() => _loadingSelection = false);
+        setState(() {
+          _loadingSelection = false;
+          _corpusWarning = 'Juz $juz tidak memiliki surah pada korpus aktif.';
+        });
         return;
       }
       final String surah = surahs.first;
@@ -244,14 +250,19 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         return;
       }
       setState(() {
+        _juz = juz;
         _surahs = surahs;
         _surah = surah;
         _surahVerses = verses;
         _fromAyah = verses.isEmpty ? 1 : verses.first.ayah;
         _toAyah = verses.isEmpty ? 1 : verses.last.ayah;
+        _selectionNotes = <String, String>{};
+        // Peringatan kegagalan pilihan sebelumnya tidak boleh tertinggal
+        // setelah pemuatan berikutnya berhasil.
+        _corpusWarning = _corpus.error;
         _loadingSelection = false;
       });
-      await _refreshSelectionMarks(verses);
+      await _refreshSelectionMarks(verses, token: token);
     } catch (e) {
       if (mounted && token == _loadToken) {
         setState(() {
@@ -262,21 +273,33 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     }
   }
 
-  Future<void> _refreshSelectionMarks(List<QuranVerse> verses) async {
+  /// Penanda/fokus/catatan hanya boleh masuk bila permintaan pemuatan yang
+  /// memicunya masih yang terbaru. Tanpa token, respons lambat surah lama bisa
+  /// menimpa penanda surah yang baru dipilih (ayat tampak tidak bertanda).
+  Future<void> _refreshSelectionMarks(
+    List<QuranVerse> verses, {
+    required int token,
+  }) async {
     if (!_memorization.isAvailable) {
       return;
     }
     final Iterable<String> ids = verses.map((QuranVerse verse) => verse.id);
     final Map<String, QuranMemoryStatus> marks = await _memorization
         .statusesFor(ids);
+    if (!mounted || token != _loadToken) {
+      return;
+    }
     final Set<String> focused = await _memorization.focusVerseIds(ids);
+    if (!mounted || token != _loadToken) {
+      return;
+    }
     Map<String, String> notes = <String, String>{};
     try {
       notes = await _memorization.notesFor(ids);
     } catch (_) {
       // Metrik catatan bersifat pelengkap; status dan fokus tetap tampil.
     }
-    if (!mounted) {
+    if (!mounted || token != _loadToken) {
       return;
     }
     setState(() {
@@ -316,14 +339,13 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     }
   }
 
+  /// Sama seperti [_loadJuz]: surah baru baru dipasang setelah ayatnya benar-
+  /// benar termuat, sehingga kegagalan tidak menyisakan pilihan setengah jadi
+  /// yang tidak dapat diulang dari dropdown (nilai yang sama tidak memicu
+  /// `onChanged` lagi).
   Future<void> _loadSurah(String surah) async {
     final int token = ++_loadToken;
-    setState(() {
-      _surah = surah;
-      _surahVerses = <QuranVerse>[];
-      _selectionNotes = <String, String>{};
-      _loadingSelection = true;
-    });
+    setState(() => _loadingSelection = true);
     try {
       final List<QuranVerse> verses = await _corpus.versesFor(
         juz: _juz,
@@ -333,12 +355,15 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         return;
       }
       setState(() {
+        _surah = surah;
         _surahVerses = verses;
         _fromAyah = verses.isEmpty ? 1 : verses.first.ayah;
         _toAyah = verses.isEmpty ? 1 : verses.last.ayah;
+        _selectionNotes = <String, String>{};
+        _corpusWarning = _corpus.error;
         _loadingSelection = false;
       });
-      await _refreshSelectionMarks(verses);
+      await _refreshSelectionMarks(verses, token: token);
     } catch (e) {
       if (mounted && token == _loadToken) {
         setState(() {
@@ -1551,8 +1576,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text(
-              'Korpus penuh belum termuat; memakai sampel. '
-              '${_corpusWarning!}',
+              _fullCorpus
+                  ? _corpusWarning!
+                  : 'Korpus penuh belum termuat; memakai sampel. '
+                        '${_corpusWarning!}',
               style: TextStyle(
                 fontSize: 11.5,
                 height: 1.4,

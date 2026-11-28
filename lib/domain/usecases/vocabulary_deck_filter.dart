@@ -27,8 +27,12 @@ class VocabularyDeckFilter {
       query = root,
       root = root;
 
+  /// Kategori dibandingkan setelah trim sehingga spasi tak sengaja dari chip
+  /// atau deep-link tidak mengubah hasil filter menjadi kosong.
+  String get _normalizedCategory => category.trim();
+
   bool get hasCategory =>
-      category.trim().isNotEmpty && category != allCategories;
+      _normalizedCategory.isNotEmpty && _normalizedCategory != allCategories;
 
   bool get hasQuery => query.trim().isNotEmpty;
 
@@ -41,7 +45,7 @@ class VocabularyDeckFilter {
     return items
         .where(
           (VocabularyItem item) =>
-              (!hasCategory || item.category == category) &&
+              (!hasCategory || item.category.trim() == _normalizedCategory) &&
               item.matches(query) &&
               (!hasRoot ||
                   (item.hasRoot &&

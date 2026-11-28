@@ -9555,3 +9555,126 @@ LABOR   :
           ayat/kartu pra-restore; ini disengaja agar state lama tidak korup.
         - Uji perangkat T3, memori, FPS, cold start, dan playback audio native
           belum diukur (TD-QF-005).
+
+RINGKASAN PUTARAN 56
+KETAHANAN WORST-CASE AUDIO QARI & LIFECYCLE SESI + PENCARIAN, FILTER & SINKRONISASI SELEKSI
+Tanggal : 2026-11-29
+Status  : SELESAI
+Ruang   : lib/data/audio/qari_audio_service.dart,
+          lib/domain/entities/qflow_content.dart,
+          lib/domain/usecases/vocabulary_deck_filter.dart,
+          lib/presentation/pages/study/quran_study_flow.dart,
+          lib/presentation/pages/study/tajwid_study_flow.dart,
+          test/domain, test/widget, test/integration (file baru)
+Aturan  : tanpa perubahan skema DB, format korpus, format manifest audio,
+          atau format kind study_sessions; tanpa kartu besar/badge/tombol baru
+
+1. TASK 56.1 — AUDIO QARI & LIFECYCLE SESI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - QariAudioService tidak lagi memasang status "playing" bila player
+          sudah dilepas saat `play()` masih berjalan. Audio yang selesai atau
+          gagal secara sinkron (berkas sangat pendek / decoder langsung
+          menolak) kini berakhir di status completed/error yang jujur; tombol
+          menampilkan "Putar Ulang"/"Coba Lagi", bukan "Hentikan" yang macet.
+        - _pause/_resume menormalkan state ke idle bila tidak ada player aktif,
+          sehingga indikator tidak dapat menampilkan "Hentikan" tanpa playback
+          yang bisa dihentikan.
+        - Badai toggle/stop berulang tetap diserialisasi oleh token + satu
+          future pelepasan. Pengujian 20 permintaan play tanpa await
+          menyisakan tepat satu player hidup dan status mengikuti permintaan
+          terakhir; 10 stop bersamaan memanggil stop satu kali dan service
+          masih dapat dipakai sesudahnya.
+        - Berkas/manifest kosong atau tidak tersedia tetap dilaporkan missing
+          tanpa membuat player. Toggle missing berulang, termasuk burst tanpa
+          await, tidak pernah membuat player atau menampilkan audio palsu.
+        - Kuis Tajwid: `_nextQuizQuestion` menghentikan murottal sebelum soal
+          berikutnya/akhir kuis. Sebelumnya audio soal lama dapat berlanjut
+          ke soal lain tanpa indikator yang menyertainya.
+        - Mode Tes Tajwid, kuis identifikasi hukum, handoff Quran<->Tajwid,
+          dan penghentian audio saat TickerMode nonaktif tidak diubah dan
+          tetap lulus test lifecycle yang ada.
+
+2. TASK 56.2 — PENCARIAN, FILTER & SINKRONISASI SELEKSI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `_loadJuz`/`_loadSurah` kini commit-on-success. Pilihan juz/surah,
+          daftar ayat, rentang, dan catatan baru dipasang setelah query
+          benar-benar berhasil; kegagalan mempertahankan pilihan terakhir yang
+          valid beserta ringkasannya, dan peringatan lama dibersihkan saat
+          pemuatan berikutnya berhasil. Dropdown tidak lagi tersangkut pada
+          nilai gagal yang tidak dapat dipilih ulang (nilai sama tidak memicu
+          onChanged).
+        - Peringatan korpus tidak lagi selalu diawali "Korpus penuh belum
+          termuat" saat korpus penuh memang aktif; prefix itu hanya muncul
+          bila korpus penuh benar-benar tidak tersedia.
+        - `_refreshSelectionMarks` memakai token pemuatan. Respons penanda/
+          fokus/catatan surah lama yang datang terlambat tidak dapat menimpa
+          surah aktif, sehingga ayat tidak tampak "tidak bertanda" dan
+          ringkasan surah tetap sesuai pilihan.
+        - Pencarian Vocabulary menormalkan kedua sisi: spasi/tab/newline
+          berlebih dirapatkan, harakat/tatweel serta karakter tak terlihat
+          (zero-width/BOM/arah) dibuang. Query yang hanya berisi harakat tidak
+          cocok dengan apa pun (bukan seluruh korpus), query sangat panjang
+          tetap berakhir kosong secara deterministik, dan hasilnya sama untuk
+          input yang setara.
+        - Filter kategori membandingkan kategori setelah trim, sehingga spasi
+          tak sengaja dari chip/deep-link tidak mengubah hasil menjadi kosong;
+          "Semua" dengan spasi tetap berarti seluruh korpus.
+
+3. TEST BARU (19 test; tidak ada test lama dihapus/di-skip/dilemahkan)
+------------------------------------------------------------------------------
+        - qari_audio_worst_case_test.dart (+5 unit): 20 toggle cepat menyisakan
+          satu player; 10 stop bersamaan idempoten dan service tetap hidup;
+          completion sinkron saat play tidak melaporkan player mati; error
+          sinkron menjadi state error yang bisa dicoba ulang; toggle missing
+          berulang/burst tidak membuat player.
+        - vocabulary_query_extremes_test.dart (+6 unit): spasi/tab/newline,
+          harakat + karakter tak terlihat, query harakat saja, query 4.000
+          karakter, kategori dengan spasi, dan kombinasi kategori+akar+query
+          yang deterministik.
+        - audio_indicator_worst_case_test.dart (+3 widget): completion instan
+          menampilkan "Putar Ulang"; double tap saat loading hanya membuat satu
+          player; tap berulang pada "Audio Belum Ada" tidak membuat player.
+        - quran_selection_worst_case_test.dart (+2 widget): surah gagal tidak
+          terpasang setengah jalan dan dapat dicoba ulang; penanda surah lama
+          yang terlambat tidak menimpa ringkasan surah aktif.
+        - study_filter_audio_worst_case_e2e_test.dart (+3 E2E): deck
+          Vocabulary dengan query ekstrem + ganti kategori + reset; pencarian
+          General pulih dari query spasi/2000 karakter ke 65 hasil; memulai
+          sesi Quran baru menghentikan audio yang sedang berjalan.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found!
+        - flutter test --no-pub --concurrency=4: 789/789 lulus, exit 0
+          (5m14s). Tidak ada flake pada run penuh ini.
+        - dart format --output=none --set-exit-if-changed .: exit 0, 315 file,
+          0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/TECHNICAL DEBT.txt: TD-QF-056 ditambahkan (CLOSED) dan
+          ringkasan status kanonik diperbarui per 2026-11-29.
+        - docs/UI_UX_SNAPSHOT.txt: catatan ketahanan audio/seleksi ditambahkan
+          dan blok sumber quran_study_flow.dart serta tajwid_study_flow.dart
+          disegarkan.
+        - Status TD: TD-QF-056 CLOSED; TD-QF-053/054/055 CLOSED; TD-QF-029
+          PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025 PARTIAL
+          (0 audio berlisensi); TD-QF-005 tetap OPEN dan ditunda ke tahap
+          paling akhir.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Tidak ada perubahan manifest audio, skema DB, korpus, atau format
+          kind. Perubahan audio hanya pada state machine service dan lifecycle
+          pemutaran; format berkas tetap divalidasi seperti sebelumnya.
+        - Perpindahan surah/juz saat pemuatan tetap ditahan (kontrol nonaktif)
+          selama `_loadingSelection`; yang berubah adalah jaminan bahwa pilihan
+          yang tampil selalu pilihan yang benar-benar termuat.
+        - Normalisasi query adalah aturan pencarian aplikasi, bukan perubahan
+          isi korpus; teks yang ditampilkan tetap utuh.
+        - Uji perangkat T3 (FPS, memori, cold start, playback audio native)
+          belum diukur (TD-QF-005).

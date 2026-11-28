@@ -189,7 +189,11 @@ class QariAudioService extends ChangeNotifier {
       });
 
       await activePlayer.play();
-      if (!_isCurrent(token)) {
+      // Player dapat menyelesaikan/mengalami error secara sinkron saat
+      // `play()` dipanggil (berkas sangat pendek atau decoder langsung gagal).
+      // Handler sudah melepas player pada kasus itu; jangan menimpa status
+      // akhirnya dengan "playing" yang menunjuk player yang sudah dibuang.
+      if (!_isCurrent(token) || !identical(_player, activePlayer)) {
         if (identical(_player, activePlayer)) {
           await _releasePlayer();
         }
@@ -230,6 +234,9 @@ class QariAudioService extends ChangeNotifier {
     final int token = _token;
     final QariAudioPlayer? player = _player;
     if (player == null) {
+      // Status tidak boleh menjanjikan playback yang tidak punya player;
+      // indikator harus kembali netral agar tombol tidak macet di "Hentikan".
+      _setState(const QariAudioState());
       return const QariAudioResult(QariAudioStatus.idle);
     }
     try {
@@ -258,6 +265,7 @@ class QariAudioService extends ChangeNotifier {
     final int token = _token;
     final QariAudioPlayer? player = _player;
     if (player == null) {
+      _setState(const QariAudioState());
       return const QariAudioResult(QariAudioStatus.idle);
     }
     try {

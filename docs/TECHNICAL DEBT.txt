@@ -2,9 +2,8 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-28 (Ketahanan worst-case backup/restore berulang,
-          sinkronisasi state lintas modul, serta pencatatan/pembacaan
-          study_sessions pada batas teks dan detik yang sama)
+Update  : 2026-11-29 (Ketahanan worst-case audio Qari & lifecycle sesi, serta
+          pencarian/filter ekstrem dan sinkronisasi seleksi Quran/Vocabulary)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -50,6 +49,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-28)
   053 CLOSED (worst-case alur/kuis Tajwid + backup-restore & riwayat sesi)
   054 CLOSED (worst-case catatan/status/fokus Quran + handoff & TickerMode)
   055 CLOSED (worst-case backup/restore lintas modul + study_sessions)
+  056 CLOSED (worst-case audio Qari & lifecycle + query/filter/seleksi)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -1258,6 +1258,43 @@ TD-QF-055 | Ketahanan worst-case backup/restore berulang, sinkronisasi state
           755 test lama tetap lulus tanpa dihapus, di-skip, atau dilemahkan.
           Total 770/770 test lulus pada run paralel penuh.
           Status : CLOSED (2026-11-28).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
+TD-QF-056 | Ketahanan worst-case audio Qari & lifecycle sesi, serta
+          pencarian/filter ekstrem dan sinkronisasi seleksi diperkuat
+          2026-11-29 tanpa perubahan skema DB, korpus, format manifest audio,
+          atau format kind study_sessions.
+          Audio: `QariAudioService` tidak lagi memasang status playing bila
+          player sudah dilepas selama `play()` berjalan (completion/error
+          sinkron pada berkas sangat pendek atau decoder yang langsung gagal).
+          Status akhir menjadi completed/error yang jujur dan dapat diputar
+          ulang. `_pause`/`_resume` menormalkan state ke idle bila tidak ada
+          player, sehingga indikator tidak macet di "Hentikan". Badai toggle
+          dan stop berulang tetap diserialisasi oleh token + satu future
+          pelepasan; burst 20 play menyisakan tepat satu player dan 10 stop
+          bersamaan memanggil stop sekali. Manifest/berkas kosong tetap
+          dilaporkan missing tanpa membuat player. Kuis Tajwid menghentikan
+          murottal sebelum soal berikutnya/akhir kuis agar audio soal lama
+          tidak berlanjut tanpa indikator.
+          Pencarian/seleksi: pemuatan juz/surah di setup Quran bersifat
+          commit-on-success. Kegagalan mempertahankan pilihan terakhir yang
+          valid beserta ringkasan ayat/penandanya, membersihkan peringatan
+          saat pemuatan berikutnya berhasil, dan tidak menyisakan dropdown
+          pada nilai gagal yang tidak dapat dipilih ulang. Prefix peringatan
+          "Korpus penuh belum termuat" hanya muncul bila korpus penuh memang
+          tidak tersedia. `_refreshSelectionMarks` memakai token sehingga
+          respons penanda/fokus/catatan surah lama yang terlambat tidak
+          menimpa surah aktif. Pencarian Vocabulary merapatkan spasi/tab/
+          newline, membuang harakat/tatweel/karakter tak terlihat, menolak
+          query harakat-saja (bukan seluruh korpus), dan tetap deterministik
+          untuk query sangat panjang; kategori dibandingkan setelah trim.
+          Batas: normalisasi adalah aturan pencarian aplikasi, bukan perubahan
+          isi korpus; kontrol juz/surah tetap nonaktif selama pemuatan.
+          Sembilan belas test baru ditambahkan (11 unit, 5 widget, 3 E2E);
+          770 test lama tetap lulus tanpa dihapus, di-skip, atau dilemahkan.
+          Total 789/789 test lulus pada run paralel penuh.
+          Status : CLOSED (2026-11-29).
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
 

@@ -188,10 +188,23 @@ class VocabularyItem {
 
   bool get hasRoot => root.trim().isNotEmpty;
 
-  /// Membuang harakat, tanwin, sukun, dan tatweel agar pencarian Arab tetap
-  /// cocok saat pengguna mengetik tanpa tanda baca.
+  /// Karakter tak terlihat (zero-width/BOM/arah) dan tanda baca Arab.
+  /// Karakter ini sering ikut tersalin dari clipboard, tetapi tidak pernah
+  /// mengubah kata yang dimaksud, sehingga dibuang dari kedua sisi pencarian.
+  static final RegExp _arabicNoise = RegExp(
+    r'[\u064B-\u065F\u0670\u0640\u200B-\u200F\u202A-\u202E\uFEFF]',
+  );
+
+  /// Merapatkan spasi/tab/newline berlebih agar "ك  ت  ب" setara "ك ت ب".
+  static String _collapseSpaces(String value) {
+    return value.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  /// Membuang harakat, tanwin, sukun, tatweel, dan karakter tak terlihat agar
+  /// pencarian Arab tetap cocok saat pengguna mengetik tanpa tanda baca.
+  /// Spasi berlebih juga dirapatkan supaya query ekstrem tetap deterministik.
   static String normalizeArabic(String value) {
-    return value.replaceAll(RegExp(r'[\u064B-\u065F\u0670\u0640]'), '');
+    return _collapseSpaces(value.replaceAll(_arabicNoise, ''));
   }
 
   /// Akar kata diketik bebas: `ك ت ب`, `ك-ت-ب`, dan `كتب` harus setara.
@@ -200,19 +213,23 @@ class VocabularyItem {
   }
 
   bool matches(String query) {
-    final String needle = query.trim().toLowerCase();
-    if (needle.isEmpty) {
+    // Query ekstrem (spasi berlebih, harakat saja, teks sangat panjang) dinorma-
+    // lisasi dengan aturan yang sama di kedua sisi agar hasil tidak bergantung
+    // pada bentuk mentah input.
+    final String collapsed = _collapseSpaces(query);
+    if (collapsed.isEmpty) {
       return true;
     }
+    final String needle = collapsed.toLowerCase();
     if (word.toLowerCase().contains(needle) ||
         exampleTranslation.toLowerCase().contains(needle)) {
       return true;
     }
-    final String arabicNeedle = normalizeArabic(query.trim());
+    final String arabicNeedle = normalizeArabic(collapsed);
     if (arabicNeedle.isEmpty) {
       return false;
     }
-    final String rootNeedle = normalizeRoot(query.trim());
+    final String rootNeedle = normalizeRoot(collapsed);
     return normalizeArabic(arabic).contains(arabicNeedle) ||
         normalizeArabic(exampleArabic).contains(arabicNeedle) ||
         (hasRoot &&

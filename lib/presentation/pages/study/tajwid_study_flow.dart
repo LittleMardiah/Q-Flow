@@ -608,6 +608,9 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     if (_quizChoice == null || _quizSaving) {
       return;
     }
+    // Soal berikutnya memakai ayat lain; murottal soal lama tidak boleh
+    // berlanjut tanpa indikator yang menyertainya.
+    _stopAudio();
     if (_quizIndex >= _quizQuestions.length - 1) {
       setState(() => _quizFinished = true);
       return;
