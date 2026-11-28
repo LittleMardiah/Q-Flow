@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -71,10 +73,19 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  /// Future disimpan agar rebuild biasa (mis. banner/snackbar) tidak memicu
+  /// query baru; hanya refresh yang benar-benar meminta data yang memuat ulang.
+  late Future<_HomeData> _future;
+  _HomeData? _lastData;
+  bool _openingDeck = false;
+  bool _openingHistory = false;
+  bool _creatingDeck = false;
+
   @override
   void initState() {
     super.initState();
     widget.refreshListenable?.addListener(_onRefreshRequested);
+    _future = _tracked(_loadHomeData);
   }
 
   @override
@@ -85,8 +96,31 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _onRefreshRequested() {
     if (mounted) {
-      setState(() {});
+      _reload();
     }
+  }
+
+  /// Muat ulang tanpa mengosongkan data yang sudah tampil. Bila permintaan
+  /// lama selesai belakangan, FutureBuilder hanya memakai future terbaru.
+  void _reload() {
+    setState(() {
+      _future = _tracked(_loadHomeData);
+    });
+  }
+
+  /// Future.sync menangkap kegagalan yang dilempar sinkron (mis. koneksi DB
+  /// tertutup) agar tidak lolos sebagai exception tak tertangani dari setState.
+  Future<_HomeData> _tracked(Future<_HomeData> Function() load) {
+    final Future<_HomeData> future = Future<_HomeData>.sync(load)
+        .then((_HomeData data) {
+          _lastData = data;
+          return data;
+        });
+    // FutureBuilder baru berlangganan pada frame berikutnya. Listener ini
+    // mencegah error cepat (mis. DB tertutup) dilaporkan sebagai unhandled;
+    // FutureBuilder tetap menerima error yang sama untuk menampilkan retry.
+    unawaited(future.then<void>((_) {}, onError: (Object _, StackTrace _) {}));
+    return future;
   }
 
   Future<_HomeData> _loadHomeData() async {
@@ -98,7 +132,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final List<Map<String, Object?>> rows = await db.query(
       'decks',
       where: 'is_deleted = 0',
-      orderBy: 'created_at_unix ASC',
+      // Tie-break rowid: deck pada detik yang sama tidak bertukar posisi saat
+      // Home dimuat ulang berulang kali.
+      orderBy: 'created_at_unix ASC, rowid ASC',
     );
 
     final ReviewService reviewService = ReviewService(db);
@@ -175,12 +211,21 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _onDeckTap(_DeckRow deck) async {
-    await Navigator.of(context).push(
-      QFlowPageRoute<void>(
-        builder: (_) =>
-            ReviewScreen(db: widget.db, deckId: deck.id, deckName: deck.name),
-      ),
-    );
+    // Ketukan ganda tidak boleh menumpuk dua rute ReviewScreen.
+    if (_openingDeck) {
+      return;
+    }
+    _openingDeck = true;
+    try {
+      await Navigator.of(context).push(
+        QFlowPageRoute<void>(
+          builder: (_) =>
+              ReviewScreen(db: widget.db, deckId: deck.id, deckName: deck.name),
+        ),
+      );
+    } finally {
+      _openingDeck = false;
+    }
     if (!mounted) {
       return;
     }
@@ -188,31 +233,36 @@ class _HomeScreenState extends State<HomeScreen> {
     // Callback MainScaffold juga menyegarkan tab lain yang menyimpan cache.
     widget.onReviewCompleted?.call();
     if (mounted) {
-      setState(() {});
+      _reload();
     }
   }
 
   Future<void> _openSessionHistory() async {
     final Database? db = widget.db;
-    if (db == null) {
+    if (db == null || _openingHistory) {
       return;
     }
-    final StudySessionEntry? selected =
-        await showModalBottomSheet<StudySessionEntry>(
-          context: context,
-          isScrollControlled: true,
-          useSafeArea: true,
-          showDragHandle: true,
-          builder: (BuildContext context) => FractionallySizedBox(
-            heightFactor: 0.86,
-            child: _SessionHistorySheet(
-              db: db,
-              onOpenSession: widget.onOpenSession,
+    _openingHistory = true;
+    try {
+      final StudySessionEntry? selected =
+          await showModalBottomSheet<StudySessionEntry>(
+            context: context,
+            isScrollControlled: true,
+            useSafeArea: true,
+            showDragHandle: true,
+            builder: (BuildContext context) => FractionallySizedBox(
+              heightFactor: 0.86,
+              child: _SessionHistorySheet(
+                db: db,
+                onOpenSession: widget.onOpenSession,
+              ),
             ),
-          ),
-        );
-    if (selected != null && mounted) {
-      widget.onOpenSession?.call(selected);
+          );
+      if (selected != null && mounted) {
+        widget.onOpenSession?.call(selected);
+      }
+    } finally {
+      _openingHistory = false;
     }
   }
 
@@ -224,20 +274,25 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       return;
     }
-    final _NewDeckDraft? draft = await showDialog<_NewDeckDraft>(
-      context: context,
-      builder: (_) => const _CreateDeckDialog(),
-    );
-    if (draft == null || !mounted) {
+    // Ketukan ganda pada FAB tidak boleh membuka dua dialog/INSERT.
+    if (_creatingDeck) {
       return;
     }
+    _creatingDeck = true;
     try {
+      final _NewDeckDraft? draft = await showDialog<_NewDeckDraft>(
+        context: context,
+        builder: (_) => const _CreateDeckDialog(),
+      );
+      if (draft == null || !mounted) {
+        return;
+      }
       await DeckRepositoryImpl(db)
           .createDeck(name: draft.name, category: draft.category);
       if (!mounted) {
         return;
       }
-      setState(() {});
+      _reload();
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Deck "${draft.name}" dibuat.')));
@@ -246,6 +301,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('Gagal membuat deck: $e')));
       }
+    } finally {
+      _creatingDeck = false;
     }
   }
 
@@ -259,19 +316,22 @@ class _HomeScreenState extends State<HomeScreen> {
         label: const Text('Create New Deck'),
       ),
       body: FutureBuilder<_HomeData>(
-        future: _loadHomeData(),
+        future: _future,
         builder: (BuildContext context, AsyncSnapshot<_HomeData> snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          // Data terakhir dipertahankan saat refresh berjalan agar ringkasan
+          // tidak berkedip menjadi spinner pada pembaruan beruntun.
+          final _HomeData? current = snapshot.data ?? _lastData;
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              current == null) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
+          if (snapshot.hasError && current == null) {
+            return _HomeErrorState(onRetry: _reload);
           }
 
           final _HomeData data =
-              snapshot.data ??
-              const _HomeData(decks: <_DeckRow>[], frozenCards: 0);
+              current ?? const _HomeData(decks: <_DeckRow>[], frozenCards: 0);
           final List<_DeckRow> decks = data.decks;
           final int totalDue = decks.fold<int>(
             0,
@@ -720,14 +780,18 @@ class _TodayHero extends StatelessWidget {
                 color: scheme.onPrimary.withValues(alpha: 0.9),
               ),
               const SizedBox(width: 6),
-              Text(
-                activeDays == 0
-                    ? 'Mulai istiqamah hari ini'
-                    : '$activeDays hari aktif · $sessions sesi',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onPrimary.withValues(alpha: 0.9),
+              Expanded(
+                child: Text(
+                  activeDays == 0
+                      ? 'Mulai istiqamah hari ini'
+                      : '$activeDays hari aktif · $sessions sesi',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onPrimary.withValues(alpha: 0.9),
+                  ),
                 ),
               ),
             ],
@@ -745,22 +809,30 @@ class _TodayHero extends StatelessWidget {
           const SizedBox(height: 13),
           Row(
             children: <Widget>[
-              _HeroMetric(
-                value: '$deckCount',
-                label: 'Deck aktif',
-                color: scheme.onPrimary,
+              // Angka batas ekstrem tidak boleh membuat Row meluber di layar
+              // sempit; setiap metrik melebar dan memotong dengan ellipsis.
+              Expanded(
+                child: _HeroMetric(
+                  value: '$deckCount',
+                  label: 'Deck aktif',
+                  color: scheme.onPrimary,
+                ),
               ),
-              const SizedBox(width: 26),
-              _HeroMetric(
-                value: '$dueCount',
-                label: 'Kartu due',
-                color: scheme.onPrimary,
+              const SizedBox(width: 12),
+              Expanded(
+                child: _HeroMetric(
+                  value: '$dueCount',
+                  label: 'Kartu due',
+                  color: scheme.onPrimary,
+                ),
               ),
-              const SizedBox(width: 26),
-              _HeroMetric(
-                value: '$sessions',
-                label: 'Sesi selesai',
-                color: scheme.onPrimary,
+              const SizedBox(width: 12),
+              Expanded(
+                child: _HeroMetric(
+                  value: '$sessions',
+                  label: 'Sesi selesai',
+                  color: scheme.onPrimary,
+                ),
               ),
             ],
           ),
@@ -788,6 +860,8 @@ class _HeroMetric extends StatelessWidget {
       children: <Widget>[
         Text(
           value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
@@ -796,6 +870,8 @@ class _HeroMetric extends StatelessWidget {
         ),
         Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 10.5,
             color: color.withValues(alpha: 0.82),
@@ -1116,6 +1192,44 @@ class _CreateDeckDialogState extends State<_CreateDeckDialog> {
         ),
         FilledButton(onPressed: _submit, child: const Text('Create')),
       ],
+    );
+  }
+}
+
+/// Kegagalan muat Home tidak boleh menampilkan exception mentah tanpa jalan
+/// pulih. Data lokal tidak diubah; pengguna dapat mencoba lagi.
+class _HomeErrorState extends StatelessWidget {
+  final VoidCallback onRetry;
+
+  const _HomeErrorState({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Center(
+      key: const ValueKey<String>('home-error'),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(Icons.cloud_off_outlined, color: scheme.error, size: 30),
+            const SizedBox(height: 10),
+            Text(
+              'Data Home belum dapat dimuat. Data lokal tetap aman di '
+              'perangkat.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: scheme.onSurfaceVariant, height: 1.45),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Coba lagi'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

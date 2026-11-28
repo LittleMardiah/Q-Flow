@@ -72,6 +72,11 @@ class _StudyScreenState extends State<StudyScreen> {
   List<StudyDeckEntry> _decks = <StudyDeckEntry>[];
   bool _loading = true;
   String? _error;
+  // Token terpisah: muat penuh, statistik, dan deck dapat selesai tidak
+  // berurutan (restore + refresh progres). Hanya penulis terbaru yang menang.
+  int _loadToken = 0;
+  int _statsToken = 0;
+  int _decksToken = 0;
 
   StudyRepositoryImpl? get _repository {
     final Database? db = widget.db;
@@ -156,6 +161,9 @@ class _StudyScreenState extends State<StudyScreen> {
       }
       return;
     }
+    final int token = ++_loadToken;
+    final int statsToken = ++_statsToken;
+    final int decksToken = ++_decksToken;
     try {
       if (!mounted) {
         return;
@@ -178,17 +186,21 @@ class _StudyScreenState extends State<StudyScreen> {
         recentLimit: 1,
       );
       final List<StudyDeckEntry> decks = await repository.getDecks();
-      if (!mounted) {
+      if (!mounted || token != _loadToken) {
         return;
       }
       setState(() {
         _settings = loaded;
-        _stats = stats;
-        _decks = decks;
+        if (statsToken == _statsToken) {
+          _stats = stats;
+        }
+        if (decksToken == _decksToken) {
+          _decks = decks;
+        }
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) {
+      if (!mounted || token != _loadToken) {
         return;
       }
       setState(() {
@@ -203,11 +215,12 @@ class _StudyScreenState extends State<StudyScreen> {
     if (repository == null) {
       return;
     }
+    final int token = ++_statsToken;
     try {
       final StudyProgressStats stats = await repository.getStats(
         recentLimit: 1,
       );
-      if (mounted) {
+      if (mounted && token == _statsToken) {
         setState(() => _stats = stats);
       }
     } catch (_) {
@@ -221,9 +234,10 @@ class _StudyScreenState extends State<StudyScreen> {
     if (repository == null) {
       return;
     }
+    final int token = ++_decksToken;
     try {
       final List<StudyDeckEntry> decks = await repository.getDecks();
-      if (mounted) {
+      if (mounted && token == _decksToken) {
         setState(() => _decks = decks);
       }
     } catch (_) {}
@@ -638,11 +652,17 @@ class _StudyScreenState extends State<StudyScreen> {
               child: ListTile(
                 dense: true,
                 leading: Icon(Icons.replay, color: scheme.error, size: 20),
-                title: Text(item.title),
+                title: Text(
+                  item.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 subtitle: Text(
                   item.surah == null
                       ? 'Evaluasi terakhir: Masih Tidak Ingat'
                       : '${item.surah} : ${item.ayah} · perlu diulang',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _openWeakItem(item),

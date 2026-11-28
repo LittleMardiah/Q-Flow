@@ -386,22 +386,18 @@ class StudyRepositoryImpl {
     return rows.map(_sessionFromRow).toList();
   }
 
+  /// Deck murojaah terbaru lebih dulu, dengan tie-break rowid agar dua deck
+  /// yang dibuat pada detik yang sama tidak bertukar urutan antar query.
   Future<List<StudyDeckEntry>> getDecks() async {
     await ensureSchema();
     final List<Map<String, Object?>> rows = await _db.query(
       _decksTable,
-      orderBy: 'created_at_unix DESC',
+      orderBy: 'created_at_unix DESC, rowid DESC',
     );
     return rows
-        .map(
-          (Map<String, Object?> row) => StudyDeckEntry(
-            id: row['id'] as String,
-            name: row['name'] as String,
-            verseId: row['verse_id'] as String,
-            createdAt: DateTime.parse(row['created_at'] as String),
-          ),
-        )
-        .toList();
+        .map(_deckFromRow)
+        .whereType<StudyDeckEntry>()
+        .toList(growable: false);
   }
 
   /// Simpan ayat hasil pencarian sebagai deck murojaah. Idempotent per ayat.
@@ -414,13 +410,10 @@ class StudyRepositoryImpl {
       limit: 1,
     );
     if (existing.isNotEmpty) {
-      final Map<String, Object?> row = existing.first;
-      return StudyDeckEntry(
-        id: row['id'] as String,
-        name: row['name'] as String,
-        verseId: row['verse_id'] as String,
-        createdAt: DateTime.parse(row['created_at'] as String),
-      );
+      final StudyDeckEntry? deck = _deckFromRow(existing.first);
+      if (deck != null) {
+        return deck;
+      }
     }
 
     final DateTime now = DateTime.now();
@@ -447,6 +440,29 @@ class StudyRepositoryImpl {
       _decksTable,
       where: 'id = ?',
       whereArgs: <Object?>[deckId],
+    );
+  }
+
+  /// Baris deck yang rusak (id/ayat kosong atau tanggal tak terbaca) tidak
+  /// boleh menggagalkan seluruh daftar. Tanggal jatuh ke created_at_unix; baris
+  /// tanpa id/ayat dilewati karena tidak dapat dipetakan kembali ke korpus.
+  static StudyDeckEntry? _deckFromRow(Map<String, Object?> row) {
+    final String id = row['id'] as String? ?? '';
+    final String verseId = row['verse_id'] as String? ?? '';
+    if (id.trim().isEmpty || verseId.trim().isEmpty) {
+      return null;
+    }
+    final int unix = (row['created_at_unix'] as num?)?.toInt() ?? 0;
+    final DateTime created =
+        DateTime.tryParse(row['created_at'] as String? ?? '') ??
+        DateTime.fromMillisecondsSinceEpoch(unix * 1000);
+    return StudyDeckEntry(
+      id: id,
+      name: (row['name'] as String? ?? '').trim().isEmpty
+          ? 'Murojaah $verseId'
+          : row['name'] as String,
+      verseId: verseId,
+      createdAt: created,
     );
   }
 

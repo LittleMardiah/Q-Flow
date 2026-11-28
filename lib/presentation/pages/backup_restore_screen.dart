@@ -141,6 +141,12 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
       if (confirmed != true) {
         return;
       }
+      if (!mounted) {
+        return;
+      }
+      // Ringkasan restore sebelumnya tidak boleh tetap tampil bila percobaan
+      // berikutnya gagal; kartu sukses hanya mewakili restore terakhir.
+      setState(() => _restored = null);
       final BackupRestoreResult result = await BackupRepositoryImpl(db)
           .restoreFromJson(json);
       widget.onRestored?.call();

@@ -2,8 +2,9 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-29 (Ketahanan worst-case audio Qari & lifecycle sesi, serta
-          pencarian/filter ekstrem dan sinkronisasi seleksi Quran/Vocabulary)
+Update  : 2026-11-29 (Ketahanan navigasi lintas tab/rute & pemulihan error,
+          serta data kosong/batas ekstrem dan urutan deterministik Home/Study/
+          Backup-Restore)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -50,6 +51,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-28)
   054 CLOSED (worst-case catatan/status/fokus Quran + handoff & TickerMode)
   055 CLOSED (worst-case backup/restore lintas modul + study_sessions)
   056 CLOSED (worst-case audio Qari & lifecycle + query/filter/seleksi)
+  057 CLOSED (navigasi tab/rute & error recovery + empty/bounds determinism)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -1294,6 +1296,44 @@ TD-QF-056 | Ketahanan worst-case audio Qari & lifecycle sesi, serta
           Sembilan belas test baru ditambahkan (11 unit, 5 widget, 3 E2E);
           770 test lama tetap lulus tanpa dihapus, di-skip, atau dilemahkan.
           Total 789/789 test lulus pada run paralel penuh.
+          Status : CLOSED (2026-11-29).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
+TD-QF-057 | Ketahanan navigasi lintas tab/rute & pemulihan setelah error,
+          serta penanganan data kosong/batas ekstrem dan urutan deterministik
+          lintas Home/Study/Backup-Restore diperkuat 2026-11-29 tanpa perubahan
+          skema DB, format korpus, atau format study_sessions.
+          Navigasi/recovery: Home menyimpan future data di state (tidak memicu
+          query tiap rebuild), mempertahankan data terakhir saat refresh,
+          memakai Future.sync + listener error agar kegagalan sinkron tidak
+          menjadi unhandled, dan menampilkan panduan “Coba lagi” hanya saat
+          gagal-muat tanpa data. Ketukan ganda tidak menumpuk rute/overlay untuk
+          deck (ReviewScreen), sheet Riwayat Belajar, dan FAB Create New Deck.
+          StudyScreen memakai token terpisah untuk muat penuh, statistik, dan
+          deck sehingga respons lama tidak menimpa state terbaru saat restore
+          dan refresh progres tumpang tindih. Backup & Restore membersihkan
+          ringkasan restore sebelumnya saat percobaan baru dimulai, sehingga
+          kegagalan berikutnya tidak menyisakan kartu sukses kedaluwarsa.
+          Badai perpindahan tab tetap berakhir pada satu tab aktif; TickerMode,
+          penghentian audio Qari saat tab nonaktif, Mode Tes/kuis Tajwid, dan
+          handoff Quran<->Tajwid dipertahankan.
+          Data kosong/batas: `getDecks` memakai `created_at_unix DESC, rowid
+          DESC` (same-second tidak bertukar urutan) dan query deck Home memakai
+          tie-break rowid. Baris deck bertanggal rusak jatuh ke created_at_unix,
+          baris tanpa id/ayat dilewati, nama kosong memakai label deterministik,
+          dan addVerseAsDeck memakai dekoder yang sama. Baris metrik hero Home
+          memakai Expanded + ellipsis (memperbaiki overflow 40 px yang terbukti
+          pada lebar 320) dan judul item lemah Study dibatasi dua baris.
+          Keadaan kosong tetap informatif: Home “DECKS (0)” + panduan, Study
+          “Mulai satu ayat hari ini.” + “0 hari aktif · 0 sesi”, dan backup DB
+          kosong tetap sah untuk ekspor/restore tanpa menambah data.
+          Batas: fallback tanggal/filter baris hanya berlaku saat membaca; guard
+          ketukan ganda berlaku per layar Home; kegagalan refresh setelah data
+          tampil tidak menghapus ringkasan yang sudah ada.
+          Tujuh belas test baru ditambahkan (6 unit, 8 widget, 3 E2E); 789 test
+          lama tetap lulus tanpa dihapus, di-skip, atau dilemahkan. Total
+          806/806 test lulus pada run paralel penuh.
           Status : CLOSED (2026-11-29).
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.

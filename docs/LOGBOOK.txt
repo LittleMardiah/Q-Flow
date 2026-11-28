@@ -9678,3 +9678,117 @@ LABOR   :
           isi korpus; teks yang ditampilkan tetap utuh.
         - Uji perangkat T3 (FPS, memori, cold start, playback audio native)
           belum diukur (TD-QF-005).
+
+
+RINGKASAN PUTARAN 57
+KETAHANAN NAVIGASI LINTAS TAB/RUTE & PEMULIHAN SETELAH ERROR + DATA KOSONG, BATAS EKSTREM & URUTAN DETERMINISTIK
+Tanggal : 2026-11-29
+Status  : SELESAI
+Ruang   : lib/data/repositories/study_repository_impl.dart,
+          lib/presentation/pages/home_screen.dart,
+          lib/presentation/pages/study/study_screen.dart,
+          lib/presentation/pages/backup_restore_screen.dart,
+          test/domain, test/widget, test/integration (file baru)
+Aturan  : tanpa perubahan skema DB, format korpus, atau format study_sessions;
+          tanpa kartu besar/badge/tombol baru yang menambah kepadatan layar
+
+1. TASK 57.1 — NAVIGASI LINTAS TAB/RUTE & PEMULIHAN SETELAH ERROR
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Home menyimpan future datanya di state (bukan membuat future baru di
+          setiap build), sehingga rebuild ringan tidak memicu query baru.
+          Saat refresh diminta, data terakhir tetap tampil sampai hasil baru
+          siap (tidak berkedip menjadi spinner), dan FutureBuilder hanya
+          memakai future terbaru bila beberapa pembaruan datang beruntun.
+        - Home kini memiliki keadaan gagal-muat yang dapat dipulihkan: pesan
+          panduan singkat + aksi “Coba lagi” (hanya muncul saat gagal), bukan
+          exception mentah. `Future.sync` + listener error mencegah kegagalan
+          sinkron (mis. DB tertutup) dilaporkan sebagai unhandled sebelum
+          FutureBuilder berlangganan.
+        - Ketukan ganda tidak lagi menumpuk rute/overlay: membuka deck
+          (ReviewScreen), membuka sheet Riwayat Belajar, dan FAB Create New
+          Deck masing-masing memakai guard yang dilepas pada `finally`.
+        - StudyScreen memakai token terpisah untuk muat penuh, statistik, dan
+          deck. Hasil query lama (restore + refresh progres yang tumpang
+          tindih) tidak dapat menimpa state yang lebih baru; data yang dilepas
+          tetap deterministik mengikuti permintaan terakhir.
+        - Backup & Restore membersihkan ringkasan “Restore selesai” saat
+          percobaan restore baru benar-benar dimulai, sehingga kegagalan
+          berikutnya tidak meninggalkan kartu sukses yang sudah kedaluwarsa.
+        - Badai perpindahan tab (Stats/Study/Settings/Home berulang tanpa
+          menunggu animasi) tetap berakhir pada satu tab aktif dengan judul,
+          ringkasan, dan daftar yang konsisten. TickerMode, penghentian audio
+          Qari saat tab nonaktif, Mode Tes Tajwid, kuis hukum Tajwid, dan
+          handoff Quran<->Tajwid tidak diubah dan tetap lulus test lamanya.
+
+2. TASK 57.2 — DATA KOSONG, BATAS EKSTREM & URUTAN DETERMINISTIK
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `getDecks` memakai urutan `created_at_unix DESC, rowid DESC`. Dua
+          deck murojaah yang dibuat pada detik yang sama tidak lagi bertukar
+          posisi antar query. Query deck Home juga memakai tie-break rowid.
+        - Baris deck rusak tidak lagi menggagalkan seluruh Study hub/ringkasan
+          Home: `created_at` yang tidak terbaca jatuh ke `created_at_unix`,
+          baris tanpa id/ayat dilewati, dan nama kosong memakai label
+          deterministik “Murojaah <verse_id>”. `addVerseAsDeck` memakai
+          dekoder yang sama saat menemukan baris lama.
+        - Batas ekstrem tidak memicu overflow: baris metrik hero Home memakai
+          Expanded + ellipsis (ditemukan overflow nyata 40 px pada lebar 320
+          dengan teks bawaan), dan judul item lemah Study dibatasi dua baris.
+        - Keadaan kosong tetap informatif dan deterministik: Home menampilkan
+          “DECKS (0)” + panduan membuat deck, Study menampilkan “Mulai satu
+          ayat hari ini.” + “0 hari aktif · 0 sesi”, dan backup database kosong
+          tetap sah untuk diekspor/direstore tanpa menambah data.
+
+3. TEST BARU (17 test; tidak ada test lama dihapus/di-skip/dilemahkan)
+------------------------------------------------------------------------------
+        - study_deck_ordering_worst_case_test.dart (+6 unit): tabel kosong,
+          urutan same-second stabil, fallback tanggal rusak, baris tanpa
+          id/ayat dilewati, nama kosong deterministik, dan addVerseAsDeck
+          memakai ulang baris lama yang rusak tanpa duplikat.
+        - home_navigation_worst_case_test.dart (+5 widget): panduan DB kosong,
+          double-tap deck membuka satu ReviewScreen, double-tap riwayat
+          membuka satu sheet, nama/kategori ekstrem tanpa overflow, dan
+          keadaan gagal-muat dengan retry.
+        - study_data_worst_case_test.dart (+3 widget): deck bertanggal rusak
+          tidak merusak hub, judul sesi ekstrem tanpa overflow, dan 12
+          pemberitahuan restore beruntun berakhir pada data terbaru.
+        - navigation_empty_data_worst_case_e2e_test.dart (+3 E2E): badai tab
+          tiga putaran berakhir konsisten, DB kosong menampilkan panduan di
+          Home/Study tanpa error, serta siklus backup/restore kosong dan data
+          batas (dua deck same-second + judul sesi panjang) menjaga urutan dan
+          ringkasan.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (183,8 dtk).
+        - flutter test --no-pub --concurrency=4: 806/806 lulus, exit 0
+          (5m13s). Tidak ada flake pada run penuh ini.
+        - dart format --output=none --set-exit-if-changed .: exit 0, 319 file,
+          0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/TECHNICAL DEBT.txt: TD-QF-057 ditambahkan (CLOSED) dan
+          ringkasan status kanonik diperbarui per 2026-11-29.
+        - docs/UI_UX_SNAPSHOT.txt: catatan ketahanan navigasi/empty-state
+          ditambahkan dan blok sumber home_screen.dart, study_screen.dart,
+          serta backup_restore_screen.dart disegarkan.
+        - Status TD: TD-QF-057 CLOSED; TD-QF-053/054/055/056 CLOSED;
+          TD-QF-029 PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025
+          PARTIAL (0 audio berlisensi); TD-QF-005 tetap OPEN dan ditunda ke
+          tahap paling akhir.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Tidak ada perubahan skema/kolom. Fallback tanggal dan filter baris
+          rusak hanya berlaku saat membaca; data valid tidak diubah.
+        - Guard ketukan ganda berlaku per layar Home; pemanggil Navigator lain
+          di luar layar ini tetap bertanggung jawab atas rutenya.
+        - Keadaan gagal-muat Home hanya menggantikan tampilan bila belum ada
+          data sama sekali; kegagalan refresh setelah data tampil tidak
+          menghapus ringkasan yang sudah ada.
+        - Uji perangkat T3 (FPS, memori, cold start, playback audio native)
+          belum diukur (TD-QF-005).
