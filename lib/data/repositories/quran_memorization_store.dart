@@ -168,9 +168,11 @@ class QuranMemorizationStore {
   }
 
   /// Menyimpan status terbaru; status [QuranMemoryStatus.none] menghapus baris.
+  /// Id kosong diabaikan agar ringkasan tidak menghitung baris orphan yang
+  /// tidak pernah bisa dipetakan kembali ke korpus.
   Future<void> setStatus(String verseId, QuranMemoryStatus status) async {
     final Database? db = _db;
-    if (db == null) {
+    if (db == null || verseId.trim().isEmpty) {
       return;
     }
     await ensureSchema();
@@ -274,9 +276,10 @@ class QuranMemorizationStore {
   }
 
   /// Menyimpan catatan; teks kosong menghapus catatan ayat tersebut.
+  /// Id kosong diabaikan; catatan tanpa ayat tidak boleh masuk ringkasan.
   Future<void> setNote(String verseId, String note) async {
     final Database? db = _db;
-    if (db == null) {
+    if (db == null || verseId.trim().isEmpty) {
       return;
     }
     await ensureSchema();
@@ -372,10 +375,10 @@ class QuranMemorizationStore {
         .toList(growable: false);
   }
 
-  /// Menambah/menghapus penanda penting untuk satu ayat.
+  /// Menambah/menghapus penanda penting untuk satu ayat. Id kosong diabaikan.
   Future<void> setFocused(String verseId, bool focused) async {
     final Database? db = _db;
-    if (db == null) {
+    if (db == null || verseId.trim().isEmpty) {
       return;
     }
     await ensureSchema();

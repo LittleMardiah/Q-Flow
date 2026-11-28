@@ -2,8 +2,8 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-28 (Ketahanan worst-case alur/kuis Tajwid + validasi
-          backup-restore & batas riwayat sesi)
+Update  : 2026-11-28 (Ketahanan worst-case catatan/status/fokus Quran +
+          handoff lintas-deck & penghentian audio service bersama)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -47,6 +47,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-28)
   051 CLOSED (ringkasan Terhafal sesi Quran + Lihat di deck per akar)
   052 CLOSED (worst-case kuis/retry Vocabulary + lompat/murojaah Quran)
   053 CLOSED (worst-case alur/kuis Tajwid + backup-restore & riwayat sesi)
+  054 CLOSED (worst-case catatan/status/fokus Quran + handoff & TickerMode)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -1181,6 +1182,36 @@ TD-QF-053 | Ketahanan worst-case alur/kuis Tajwid serta backup-restore dan
           Dua belas test baru ditambahkan (5 unit, 3 widget, 4 E2E); 734 test
           lama tetap lulus tanpa dihapus, di-skip, atau dilemahkan. Total
           746/746 test lulus.
+          Status : CLOSED (2026-11-28).
+          Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
+          PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.
+
+TD-QF-054 | Ketahanan worst-case catatan/status/fokus Quran serta handoff
+          lintas-deck dan penghentian audio diperkuat 2026-11-28 tanpa
+          perubahan skema DB, format korpus, atau format study_sessions.
+          Quran: setNote/setStatus/setFocused mengabaikan verseId kosong/spasi
+          sehingga tidak ada baris orphan yang dihitung summary() tetapi
+          tersaring dari daftar id. _refreshMemoryOverview memakai token agar
+          respons summary/latestMark lama tidak menimpa ringkasan terbaru.
+          _toggleFocus hanya menambah ayat ke _sessionFocusIds bila ayat masih
+          berada di sesi aktif, sehingga sesi baru yang dimulai saat simpan
+          berjalan tidak mewarisi penanda sesi lama. _saveNote hanya memperbarui
+          peta _notes lokal untuk ayat yang masih ada di sesi; teks kosong tetap
+          menghapus baris. Batas maxNoteLength 200 dan validasi backup 2000
+          karakter tidak berubah.
+          Handoff: QuranStudyFlow.dispose dan TajwidStudyFlow.dispose kini
+          selalu menghentikan audio—dispose bila service dimiliki, stop bila
+          service diinjeksi bersama—sehingga audio Qari tidak berlanjut setelah
+          handoff/tutup flow. Perilaku TickerMode nonaktif (audio berhenti,
+          state kuis/sesi tetap, tidak auto-resume) dipertahankan. Handoff
+          berulang tidak menulis study_sessions dan flow baru dibangun dengan
+          initialVerseId/initialLaw deterministik.
+          Batas: stop pada dispose tidak mengambil alih kepemilikan service
+          bersama; ringkasan sesi tetap dihitung dari id sesi aktif.
+          Sembilan test baru ditambahkan (5 unit, 3 widget, 1 E2E); 746 test
+          lama tetap lulus tanpa dihapus, di-skip, atau dilemahkan. Total
+          755 test; run paralel penuh 754/755 dengan satu E2E lama yang
+          berputar dan lulus standalone (flake paralel yang sudah tercatat).
           Status : CLOSED (2026-11-28).
           Catatan: 17 ayat Tajwid bersih, 0 audio berlisensi (TD-QF-025
           PARTIAL), dan uji perangkat T3 (TD-QF-005) tetap ditunda.

@@ -84,9 +84,9 @@ DAFTAR ISI (path + jumlah baris)
 9. lib/presentation/pages/splash_screen.dart                168 baris
 10. lib/presentation/pages/stats_screen.dart                 1264 baris
 11. lib/presentation/pages/study/general_search_flow.dart    682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart       3397 baris
+12. lib/presentation/pages/study/quran_study_flow.dart       3420 baris
 13. lib/presentation/pages/study/study_screen.dart           734 baris
-14. lib/presentation/pages/study/tajwid_study_flow.dart      1632 baris
+14. lib/presentation/pages/study/tajwid_study_flow.dart      1687 baris
 15. lib/presentation/pages/study/vocabulary_study_flow.dart  1991 baris
 16. lib/presentation/pages/tutorial_screen.dart              255 baris
 17. lib/presentation/pages/welcome_screen.dart               166 baris
@@ -516,6 +516,22 @@ TITIK UI MASIH TERBATAS (BUKAN KLAIM SELESAI)
   TickerMode nonaktif menghentikan audio Qari, sorotan soal aktif bertahan
   saat tab kembali, lalu hilang pada soal berikutnya. Mode Tes tetap
   menghentikan audio dan tidak membawa feedback kuis.
+- Audit 2026-11-28: worst-case catatan/status/fokus Quran. Id ayat kosong
+  atau berisi spasi tidak lagi membuat baris di quran_verse_notes,
+  quran_memorization, atau quran_focus_verses, sehingga ringkasan tidak
+  menghitung data yang tak dapat dipetakan ke ayat. Ringkasan perangkat
+  memakai token urutan agar respons lama tidak menimpa angka terbaru.
+  Simpan catatan ganda tetap satu baris; hapus teks kosong menghapus baris.
+  Fokus yang disimpan saat sesi berganti tidak masuk ke daftar fokus sesi
+  baru, dan catatan sesi lama tidak mengisi editor/peta sesi baru. Batas 200
+  karakter dan tampilan kartu catatan tidak berubah.
+- Audit 2026-11-28: worst-case handoff/TickerMode. Handoff Quran<->Tajwid
+  berulang membangun flow baru dengan ayat/hukum awal deterministik tanpa
+  menulis study_sessions. Saat flow ditutup/handoff, audio Qari selalu
+  dihentikan; service audio bersama hanya di-stop, bukan di-dispose, sehingga
+  tidak ada playback yatim. TickerMode nonaktif tetap menghentikan audio,
+  mempertahankan state sesi/kuis di tree, dan tidak melanjutkan audio saat tab
+  kembali aktif. Tidak ada kartu, badge, atau tombol baru.
 - Audit 2026-11-28: worst-case backup/riwayat. getRecentSessions menolak limit
   <1 atau >200 sehingga limit negatif tidak menjadi tanpa batas. Restore
   memvalidasi study_sessions (kind/content_key/title, skor 1..3, tipe
@@ -6866,7 +6882,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3406 baris) =====
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3420 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6978,6 +6994,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   bool _fullCorpus = false;
   String? _corpusWarning;
   int _loadToken = 0;
+  int _overviewToken = 0;
   List<int> _juzOptions = const <int>[1];
   List<String> _surahs = <String>[];
   List<QuranVerse> _surahVerses = <QuranVerse>[];
@@ -7160,6 +7177,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     if (!_memorization.isAvailable) {
       return;
     }
+    // Beberapa simpan catatan/fokus dapat selesai tidak berurutan. Hanya
+    // permintaan terbaru yang boleh menimpa ringkasan agar angka tidak mundur.
+    final int token = ++_overviewToken;
     try {
       final QuranMemorySummary summary = await _memorization.summary();
       final QuranMemoryMark? latest = await _memorization.latestMark();
@@ -7167,7 +7187,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       if (latest != null) {
         latestVerse = await _corpus.verseById(latest.verseId);
       }
-      if (!mounted) {
+      if (!mounted || token != _overviewToken) {
         return;
       }
       setState(() {
@@ -7221,6 +7241,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     _sessionScroll.dispose();
     if (_ownsAudio) {
       _qariAudio.dispose();
+    } else {
+      // Service milik pemanggil tidak boleh di-dispose, tetapi handoff/tutup
+      // flow tetap harus menghentikan murottal yang sedang berjalan.
+      unawaited(_qariAudio.stop());
     }
     super.dispose();
   }
@@ -8274,7 +8298,11 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       }
       setState(() {
         if (focused) {
-          _sessionFocusIds.add(verse.id);
+          // Sesi bisa diganti saat penyimpanan berjalan; penanda ayat lama
+          // tidak boleh bocor ke daftar fokus sesi yang baru.
+          if (_verses.any((QuranVerse item) => item.id == verse.id)) {
+            _sessionFocusIds.add(verse.id);
+          }
           if (_surahVerses.any((QuranVerse item) => item.id == verse.id)) {
             _selectionFocusIds.add(verse.id);
           }
@@ -8320,7 +8348,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       setState(() {
         if (text.isEmpty) {
           _notes.remove(verse.id);
-        } else {
+        } else if (_verses.any((QuranVerse item) => item.id == verse.id)) {
+          // Catatan tersimpan tetap di DB; peta lokal sesi baru tidak diisi
+          // entri ayat dari sesi lama.
           _notes[verse.id] = text;
         }
       });
@@ -11012,7 +11042,7 @@ class _StudyCategoryCard extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/study_screen.dart =====
 
-===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (1683 baris) =====
+===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (1687 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11330,6 +11360,10 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     _quizScroll.dispose();
     if (_ownsAudio) {
       _qariAudio.dispose();
+    } else {
+      // Handoff/tutup flow dengan service bersama harus menghentikan audio
+      // tanpa mengambil alih kepemilikan service tersebut.
+      unawaited(_qariAudio.stop());
     }
     super.dispose();
   }

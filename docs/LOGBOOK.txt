@@ -9296,3 +9296,125 @@ LABOR   :
         - 17 ayat Tajwid bersih tetap memerlukan keputusan kaidah baru.
         - Memori, FPS, cold start, dan playback audio native belum diukur di
           perangkat T3 (TD-QF-005).
+
+RINGKASAN PUTARAN 54
+KETAHANAN WORST-CASE CATATAN/HAFALAN/FOKUS QURAN + HANDOFF & TICKERMODE STUDY HUB
+Tanggal : 2026-11-28
+Status  : SELESAI
+Ruang   : lib/data/repositories/quran_memorization_store.dart,
+          lib/presentation/pages/study/quran_study_flow.dart,
+          lib/presentation/pages/study/tajwid_study_flow.dart,
+          test/domain, test/widget, test/integration (file baru)
+Aturan  : tanpa skema DB, format korpus, atau format study_sessions baru;
+          tanpa kartu besar/badge/tombol baru
+==============================================================================
+
+1. TARGET
+------------------------------------------------------------------------------
+        a. Quran: simpan/hapus catatan kosong atau berulang cepat, ubah status
+           hafalan/fokus saat berpindah ayat atau memulai sesi, serta id/teks
+           batas tidak boleh membuat ringkasan, state sesi, dan tabel
+           quran_verse_notes/quran_memorization/quran_focus_verses berbeda.
+        b. Study Hub: handoff Quran<->Tajwid berulang, perpindahan tab saat
+           audio Qari/kuis berjalan, dan TickerMode nonaktif->aktif harus
+           menghentikan audio dengan bersih tanpa membocorkan state antar-modul
+           dan tanpa menulis study_sessions tambahan.
+
+2. TASK 54.1 — KETAHANAN CATATAN/STATUS/FOKUS QURAN
+STATUS: SELESAI [x]
+
+LABOR   :
+        - QuranMemorizationStore.setNote, setStatus, dan setFocused kini
+          mengabaikan verseId kosong/spasi sebelum ensureSchema dan sebelum
+          query. Sebelumnya baris orphan dapat dibuat, dihitung summary(),
+          tetapi tersaring dari daftar id sehingga angka ringkasan tidak dapat
+          dipetakan kembali ke ayat.
+        - _refreshMemoryOverview memakai token urutan. Respons summary/
+          latestMark lama yang selesai belakangan tidak lagi menimpa ringkasan
+          yang lebih baru; angka “Terhafal/Perlu diulang/Catatan/Fokus” tidak
+          mundur setelah simpan cepat berurutan.
+        - _toggleFocus hanya menambahkan ayat ke _sessionFocusIds bila ayat itu
+          masih ada di sesi aktif. Sesi baru yang dimulai saat penyimpanan
+          berjalan tidak mewarisi penanda ayat sesi lama; penghapusan fokus
+          tetap dibatasi per id.
+        - _saveNote hanya mengisi peta _notes lokal bila ayat masih ada di
+          sesi aktif; catatan tetap tersimpan di DB. Simpan catatan kosong
+          tetap menghapus baris tanpa menyisakan teks kosong.
+        - Tidak ada perubahan skema atau query baru; batas 200 karakter
+          (maxNoteLength) dan validasi backup 2000 karakter tetap.
+
+3. TASK 54.2 — HANDOFF & TICKERMODE STUDY HUB
+STATUS: SELESAI [x]
+
+LABOR   :
+        - QuranStudyFlow.dispose dan TajwidStudyFlow.dispose kini selalu
+          menghentikan audio Qari. Bila flow memiliki service sendiri, dispose
+          tetap dipakai; bila audioService diinjeksi bersama (mis. host Study
+          atau test), dispose memanggil stop tanpa mengambil alih kepemilikan
+          service. Sebelumnya service bersama dapat terus berbunyi setelah
+          handoff/tutup flow.
+        - Perilaku TickerMode nonaktif yang sudah ada dipertahankan: audio
+          berhenti, sesi/kuis tetap hidup di tree, dan tidak ada audio yang
+          otomatis dilanjutkan saat tab kembali.
+        - Handoff berulang tidak menulis study_sessions; state kuis/skor tidak
+          dibawa antar-flow karena flow baru dibangun dengan key dan parameter
+          awal yang deterministik (initialVerseId/initialLaw).
+        - Tidak ada tombol, kartu, badge, atau perubahan navigasi baru.
+
+4. TEST BARU (9 test; tidak ada test lama dihapus/di-skip/dilemahkan)
+------------------------------------------------------------------------------
+        - quran_memorization_store_worst_case_test.dart (+5 unit): id kosong/
+          spasi tidak membuat baris; catatan cepat lalu dihapus menyisakan 0
+          baris; status berulang hanya nilai terakhir; fokus idempoten dan
+          penghapusan terbatas; bulk read men-dedup id + toleran id kosong.
+        - quran_note_race_worst_case_test.dart (+2 widget): simpan ganda
+          menulis satu baris dan hapus mengosongkan DB; simpan catatan sambil
+          mengubah fokus menyimpan keduanya tanpa duplikasi.
+        - study_handoff_ticker_worst_case_test.dart (+1 widget): tiga kali
+          handoff Quran<->Tajwid dengan QariAudioService bersama selalu
+          menghentikan playback (player.stop dipanggil, state idle) dan tidak
+          melempar exception.
+        - quran_memorization_race_e2e_test.dart (+1 E2E): DB nyata; catatan
+          ganda, fokus dua ayat, status Terhafal, lalu hapus catatan ayat kedua
+          menghasilkan 1 catatan, 2 fokus, 1 status, 1 sesi, dan summary yang
+          sama dengan tabel; tidak ada baris duplikat/yatim.
+        - Kuis Tajwid + TickerMode sudah tercakup test lama
+          (tajwid_worst_case_test.dart) dan tetap lulus tanpa diubah.
+
+5. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (186,0 dtk).
+        - flutter test --no-pub --concurrency=4: 754/755 lulus, exit 1
+          (4m52s). Satu-satunya kegagalan adalah E2E Quran lama
+          (quran_review_jump_e2e_test.dart) di dalam scrollUntilVisible
+          (“Bad state: No element”), bukan assertion; test itu lulus saat
+          dijalankan standalone. Dua run penuh berikutnya menandai satu E2E
+          Vocabulary lama yang berbeda (vocabulary_mode_recap, lalu
+          vocabulary_quiz_category_recap); keduanya juga lulus standalone.
+          Pola flake paralel ini sudah tercatat pada putaran sebelumnya dan
+          tidak melibatkan file yang diubah putaran ini.
+        - dart format --output=none --set-exit-if-changed .: exit 0, 305 file,
+          0 berubah (setelah 3 file test baru diformat).
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/TECHNICAL DEBT.txt: TD-QF-054 ditambahkan (CLOSED) dan ringkasan
+          status kanonik diperbarui per 2026-11-28.
+        - docs/UI_UX_SNAPSHOT.txt: catatan audit worst-case Quran/handoff dan
+          blok sumber quran_study_flow.dart + tajwid_study_flow.dart disegarkan.
+        - Status TD: TD-QF-054 CLOSED; TD-QF-053 s/d 043 CLOSED; TD-QF-029
+          PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025 PARTIAL
+          (0 audio berlisensi); TD-QF-005 tetap OPEN dan ditunda ke tahap
+          paling akhir.
+        - Tidak ada commit/push.
+
+6. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Tidak ada perubahan skema DB, format korpus, atau format
+          study_sessions; status/fokus tetap satu baris per ayat.
+        - Ringkasan sesi tetap dihitung dari id sesi aktif; token hanya
+          mencegah respons lama menimpa respons baru, bukan menambah query.
+        - Penghentian audio pada dispose tidak menghentikan audio milik flow
+          lain; service bersama hanya di-stop, tidak di-dispose.
+        - Handoff dan Mode Tes Tajwid tetap; tidak ada kartu/badge/tombol baru.
+        - Uji perangkat T3, memori, FPS, cold start, dan playback audio native
+          belum diukur (TD-QF-005).

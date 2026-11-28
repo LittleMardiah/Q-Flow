@@ -109,6 +109,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   bool _fullCorpus = false;
   String? _corpusWarning;
   int _loadToken = 0;
+  int _overviewToken = 0;
   List<int> _juzOptions = const <int>[1];
   List<String> _surahs = <String>[];
   List<QuranVerse> _surahVerses = <QuranVerse>[];
@@ -291,6 +292,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     if (!_memorization.isAvailable) {
       return;
     }
+    // Beberapa simpan catatan/fokus dapat selesai tidak berurutan. Hanya
+    // permintaan terbaru yang boleh menimpa ringkasan agar angka tidak mundur.
+    final int token = ++_overviewToken;
     try {
       final QuranMemorySummary summary = await _memorization.summary();
       final QuranMemoryMark? latest = await _memorization.latestMark();
@@ -298,7 +302,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       if (latest != null) {
         latestVerse = await _corpus.verseById(latest.verseId);
       }
-      if (!mounted) {
+      if (!mounted || token != _overviewToken) {
         return;
       }
       setState(() {
@@ -352,6 +356,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     _sessionScroll.dispose();
     if (_ownsAudio) {
       _qariAudio.dispose();
+    } else {
+      // Service milik pemanggil tidak boleh di-dispose, tetapi handoff/tutup
+      // flow tetap harus menghentikan murottal yang sedang berjalan.
+      unawaited(_qariAudio.stop());
     }
     super.dispose();
   }
@@ -1405,7 +1413,11 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       }
       setState(() {
         if (focused) {
-          _sessionFocusIds.add(verse.id);
+          // Sesi bisa diganti saat penyimpanan berjalan; penanda ayat lama
+          // tidak boleh bocor ke daftar fokus sesi yang baru.
+          if (_verses.any((QuranVerse item) => item.id == verse.id)) {
+            _sessionFocusIds.add(verse.id);
+          }
           if (_surahVerses.any((QuranVerse item) => item.id == verse.id)) {
             _selectionFocusIds.add(verse.id);
           }
@@ -1451,7 +1463,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       setState(() {
         if (text.isEmpty) {
           _notes.remove(verse.id);
-        } else {
+        } else if (_verses.any((QuranVerse item) => item.id == verse.id)) {
+          // Catatan tersimpan tetap di DB; peta lokal sesi baru tidak diisi
+          // entri ayat dari sesi lama.
           _notes[verse.id] = text;
         }
       });

@@ -315,6 +315,10 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     _quizScroll.dispose();
     if (_ownsAudio) {
       _qariAudio.dispose();
+    } else {
+      // Handoff/tutup flow dengan service bersama harus menghentikan audio
+      // tanpa mengambil alih kepemilikan service tersebut.
+      unawaited(_qariAudio.stop());
     }
     super.dispose();
   }
