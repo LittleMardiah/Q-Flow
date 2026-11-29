@@ -55,10 +55,10 @@ class _SplashScreenState extends State<SplashScreen> {
       return;
     }
 
-    // Tanpa database tidak bisa cek first_run -> degradasi lembut ke
-    // MainScaffold (konsisten dengan perilaku app sebelumnya).
-    if (db == null) {
-      _navigate(db, false);
+    // Tanpa database (atau koneksinya sudah tertutup) tidak bisa cek
+    // first_run -> degradasi lembut ke MainScaffold.
+    if (db == null || !db.isOpen) {
+      _navigate(null, false);
       return;
     }
 

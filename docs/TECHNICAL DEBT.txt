@@ -2,16 +2,17 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-29 (Ketahanan worst-case Stats/Progress & Review, serta
-          Settings dan sinkronisasi preferensi: riwayat kosong/ribuan/tanggal
-          rusak, layar 320 px, toggle cepat, storage rusak, dan tab berpindah)
+Update  : 2026-11-29 (Ketahanan worst-case inisialisasi SQLite, siklus
+          close/reopen, integritas koneksi, serta pemuatan korpus offline dan
+          lookup batas Quran/Tajwid/Vocabulary: pembukaan bersamaan, koneksi
+          tertutup, aset gagal, juz/surah/id/halaman di luar rentang)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-11-28)
+RINGKASAN STATUS KANONIK (per 2026-11-29)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -53,6 +54,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-28)
   056 CLOSED (worst-case audio Qari & lifecycle + query/filter/seleksi)
   057 CLOSED (navigasi tab/rute & error recovery + empty/bounds determinism)
   058 CLOSED (worst-case Stats/Review + Settings preference sync)
+  059 CLOSED (lifecycle SQLite close/reopen + pemuatan korpus & lookup batas)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -1820,4 +1822,55 @@ CHECKLIST RINGKAS UJI T3 (TD-QF-005) — BELUM DIJALANKAN
  10. Sanity jadwal 20 kartu (bukan klaim FSRS-4.5) + soak 30 menit;
      0 crash/ANR, 0 error SQLite berulang. Simpan logcat/gfxinfo/DB sebagai
      bukti di docs/t3_evidence/ dan update status TD hanya setelah ada bukti.
+==============================================================================
+
+TD-QF-059 | Ketahanan worst-case inisialisasi SQLite (pembukaan bersamaan,
+          close/reopen, koneksi tertutup) serta pemuatan korpus offline dan
+          lookup batas Quran/Tajwid/Vocabulary diperkuat 2026-11-29 tanpa
+          perubahan skema DB, format korpus, atau elemen UI baru.
+          Inisialisasi: `initDatabase()` kini single-flight — pemanggil
+          bersamaan menerima satu future/instance yang sama sehingga
+          `openDatabase`, PRAGMA, `integrity_check`, dan seeding default
+          user/settings/sample deck tidak berjalan dua kali (sebelumnya hanya
+          memeriksa `_database != null` sebelum await). Kegagalan di tengah
+          pembukaan menutup koneksi setengah jadi, mengosongkan state, dan
+          mencatat `lastOpenError` sehingga percobaan berikutnya fresh.
+          Siklus hidup: `closeDatabase()` idempotent dan diserialisasi lewat
+          mutex `Completer` (close saat pembukaan berjalan menunggu seeding
+          selesai; tidak menutup di tengah transaksi), `reopenDatabase()`
+          menjalankan close+open secara eksklusif, `isOpen`/`current` hanya
+          melaporkan koneksi hidup, dan `withDatabase(action)` membuka ulang
+          SEKALI lalu mengulang aksi bila handle tertutup atau query melempar
+          `DatabaseException(database_closed)` (error SQL biasa tetap
+          diteruskan). `main.dart`/`splash_screen.dart` memeriksa `db.isOpen`
+          sebelum membaca settings/first_run agar startup tidak menghasilkan
+          unhandled `database_closed`. PRAGMA (WAL, foreign_keys,
+          busy_timeout 5000, indeks idempotent) tidak berubah dan
+          diverifikasi aktif setelah reopen.
+          Korpus: `QuranCorpusRepository.initialize()` tetap single-flight,
+          tetapi kegagalan (aset rusak/koneksi tertutup) tidak lagi disimpan
+          permanen — percobaan berikutnya mengulang, dan `reset()` membuang
+          status + cache Tajwid; cache `loadTajwidStudyData()` yang sempat
+          dibangun dari korpus sampel dibuang saat inisialisasi akhirnya
+          penuh. Lookup batas kini aman: juz di luar 1..30 dan surah kosong
+          mengembalikan daftar kosong tanpa query, rentang ayat terbalik
+          kosong, `limit`/`offset` negatif dinormalkan (konsisten dengan
+          `LIMIT -1` SQLite), id kosong/spasi → null/kosong, `versesByIds`
+          men-trim + dedupe, `juzOptions` jatuh ke daftar kanonik bila tabel
+          kosong. `searchPage` menjepit pageSize 1..100 (sebelumnya 0 memicu
+          pembagian nol di `pageCount` dan RangeError di `_slice`), page < 1
+          menjadi 1, halaman terlalu jauh dijepit ke halaman terakhir, dan
+          query kosong mengembalikan halaman kosong valid.
+          Dua puluh tujuh test baru ditambahkan (19 unit, 4 widget, 4 E2E);
+          833 test lama tetap lulus tanpa dihapus, di-skip, atau dilemahkan.
+          Total 860/860 test lulus pada run paralel penuh.
+          Status : CLOSED (2026-11-29).
+          Catatan: `closeDatabase()` bersifat otoritatif (pembukaan yang
+          sedang berjalan tetap diselesaikan lalu ditutup); guard `isOpen`
+          hanya di titik masuk main/splash, bukan recovery penuh per layar.
+          Satu flake `scrollUntilVisible` pada vocabulary_quiz_flow_e2e_test
+          muncul di run yang masih menyunting file; lulus sendiri dan pada
+          run penuh bersih berikutnya. Uji perangkat T3 (TD-QF-005) tetap
+          ditunda.
+
 ==============================================================================

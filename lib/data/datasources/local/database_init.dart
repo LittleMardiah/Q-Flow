@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart';
@@ -16,50 +18,232 @@ class DatabaseInit {
 
   static Database? _database;
 
-  static Future<Database> initDatabase() async {
-    if (_database != null) {
-      return _database!;
+  /// Future pembukaan yang sedang berjalan.
+  ///
+  /// Sebelum audit putaran 59 jalur ini hanya memeriksa `_database != null`
+  /// lalu meng-`await` pembukaan. Dua pemanggil bersamaan (main + splash,
+  /// atau splash dibuka ulang cepat) sama-sama melihat `null`, lalu
+  /// mengeksekusi `openDatabase`, PRAGMA, `integrity_check`, dan seeding
+  /// default user/deck DUA kali. Memo future membuatnya single-flight.
+  static Future<Database>? _opening;
+
+  /// Kunci operasi buka/tutup agar tidak pernah tumpang-tindih.
+  ///
+  /// `closeDatabase()` saat pembukaan masih berjalan dulu menunggu kunci ini
+  /// lepas; tanpa itu koneksi bisa ditutup di tengah seeding.
+  static Completer<void>? _lock;
+
+  /// Error pembukaan terakhir (null bila sukses). Dipakai layar/pengujian
+  /// untuk membedakan "belum dibuka" dari "gagal dibuka".
+  static Object? _lastOpenError;
+
+  static Object? get lastOpenError => _lastOpenError;
+
+  /// Koneksi yang benar-benar masih terbuka.
+  static Database? get current {
+    final Database? db = _database;
+    return (db != null && db.isOpen) ? db : null;
+  }
+
+  static bool get isOpen => current != null;
+
+  /// Membuka database sekali saja, walaupun dipanggil bersamaan.
+  ///
+  /// [databasePath] hanya dipakai pengujian (file sementara) supaya tidak
+  /// menyentuh database produksi; jalur aplikasi selalu memakai default.
+  static Future<Database> initDatabase({String? databasePath}) {
+    final Database? open = current;
+    if (open != null) {
+      return Future<Database>.value(open);
+    }
+    final Future<Database>? inFlight = _opening;
+    if (inFlight != null) {
+      return inFlight;
+    }
+    final Completer<Database> completer = Completer<Database>();
+    // Didaftarkan sebelum pembukaan dimulai supaya pemanggil bersamaan
+    // langsung memakai future yang sama.
+    _opening = completer.future;
+    _startOpen(completer, databasePath);
+    return completer.future;
+  }
+
+  /// Menutup koneksi. Idempotent dan aman dipanggil saat pembukaan berjalan.
+  static Future<void> closeDatabase() {
+    return _serialized<void>(_closeLocked);
+  }
+
+  /// Menutup lalu membuka ulang dalam satu operasi berurutan.
+  ///
+  /// Dipakai setelah kondisi yang memaksa koneksi dihentikan (mis. database
+  /// dikunci proses lain) agar tidak ada celah bagi pembukaan lain untuk
+  /// menyelip di antara close dan open.
+  static Future<Database> reopenDatabase({String? databasePath}) {
+    final Completer<Database> completer = Completer<Database>();
+    _opening = completer.future;
+    _startOpen(completer, databasePath, closeFirst: true);
+    return completer.future;
+  }
+
+  /// Menjalankan [action] pada koneksi hidup.
+  ///
+  /// Bila koneksi ternyata sudah tertutup (skenario sqflite menutup koneksi
+  /// sendiri setelah error fatal), koneksi dibuka ulang SEKALI lalu aksi
+  /// diulang. Error lain tetap diteruskan agar bug tidak tersembunyi.
+  static Future<T> withDatabase<T>(
+    Future<T> Function(Database db) action, {
+    String? databasePath,
+  }) async {
+    Database db = await initDatabase(databasePath: databasePath);
+    if (!db.isOpen) {
+      db = await reopenDatabase(databasePath: databasePath);
+    }
+    try {
+      return await action(db);
+    } on DatabaseException catch (error) {
+      if (!error.isDatabaseClosedError()) {
+        rethrow;
+      }
+      final Database reopened = await reopenDatabase(
+        databasePath: databasePath,
+      );
+      return action(reopened);
+    }
+  }
+
+  /// Menjalankan [action] secara eksklusif. Bila operasi lain sedang berjalan,
+  /// pemanggil menunggu sampai kunci dilepas.
+  ///
+  /// Kunci dilepas di `finally` pada zona async yang sama; tidak ada rantai
+  /// future statis yang bisa tertinggal antar-siklus hidup aplikasi/pengujian.
+  static Future<T> _serialized<T>(Future<T> Function() action) async {
+    while (_lock != null) {
+      final Completer<void> held = _lock!;
+      try {
+        await held.future;
+      } catch (_) {
+        // Kunci selalu dilepas; kegagalan pemegang sebelumnya diabaikan.
+      }
+    }
+    final Completer<void> lock = Completer<void>();
+    _lock = lock;
+    try {
+      return await action();
+    } finally {
+      if (identical(_lock, lock)) {
+        _lock = null;
+      }
+      if (!lock.isCompleted) {
+        lock.complete();
+      }
+    }
+  }
+
+  static void _startOpen(
+    Completer<Database> completer,
+    String? databasePath, {
+    bool closeFirst = false,
+  }) {
+    _serialized<Database>(() async {
+      if (closeFirst) {
+        await _closeLocked();
+      }
+      return _openLocked(databasePath);
+    }).then<void>(
+      (Database db) {
+        if (identical(_opening, completer.future)) {
+          _opening = null;
+        }
+        if (!completer.isCompleted) {
+          completer.complete(db);
+        }
+      },
+      onError: (Object error, StackTrace stack) {
+        if (identical(_opening, completer.future)) {
+          _opening = null;
+        }
+        if (!completer.isCompleted) {
+          completer.completeError(error, stack);
+        }
+      },
+    );
+  }
+
+  static Future<void> _closeLocked() async {
+    final Database? db = _database;
+    _database = null;
+    if (db == null || !db.isOpen) {
+      return;
+    }
+    try {
+      await db.close();
+    } catch (error) {
+      // Menutup koneksi yang sudah rusak tidak boleh menjatuhkan aplikasi.
+      debugPrint('DatabaseInit: close diabaikan: $error');
+    }
+  }
+
+  static Future<Database> _openLocked(String? databasePath) async {
+    final Database? cached = current;
+    if (cached != null) {
+      return cached;
     }
 
-    final String databasesPath = await getDatabasesPath();
-    final String dbPath = join(databasesPath, _databaseName);
+    Database? opened;
+    try {
+      final String dbPath =
+          databasePath ?? join(await getDatabasesPath(), _databaseName);
 
-    final Database db = await openDatabase(
-      dbPath,
-      version: 1,
-      onCreate: _onCreate,
-    );
+      final Database db = await openDatabase(
+        dbPath,
+        version: 1,
+        onCreate: _onCreate,
+      );
+      opened = db;
 
-    // Fase 1 Day 3-4: PRAGMA per device tier WAJIB diterapkan di jalur
-    // produksi. Sebelum audit 2026-11-20 jalur ini tidak pernah memanggil
-    // DatabaseClient, sehingga WAL/cache/busy_timeout tidak aktif walau
-    // didokumentasikan (TD-QF-006).
-    final String deviceTier = await DeviceInfoService.detectDeviceTier();
-    debugPrint('Detected device tier: $deviceTier');
-    final DatabaseClient client = DatabaseClient(db);
-    await client.applyPragma(deviceTier);
-    // Idempotent (IF NOT EXISTS). Schema V001 sudah membuat indeks, tetapi
-    // jalur ini menjaga DB lama yang dibuat sebelum indeks lengkap.
-    await client.createIndexes();
+      // Fase 1 Day 3-4: PRAGMA per device tier WAJIB diterapkan di jalur
+      // produksi. Sebelum audit 2026-11-20 jalur ini tidak pernah memanggil
+      // DatabaseClient, sehingga WAL/cache/busy_timeout tidak aktif walau
+      // didokumentasikan (TD-QF-006).
+      final String deviceTier = await DeviceInfoService.detectDeviceTier();
+      debugPrint('Detected device tier: $deviceTier');
+      final DatabaseClient client = DatabaseClient(db);
+      await client.applyPragma(deviceTier);
+      // Idempotent (IF NOT EXISTS). Schema V001 sudah membuat indeks, tetapi
+      // jalur ini menjaga DB lama yang dibuat sebelum indeks lengkap.
+      await client.createIndexes();
 
-    await db.execute('PRAGMA foreign_keys = ON');
+      await db.execute('PRAGMA foreign_keys = ON');
 
-    // F015: kolom first_run_completed diperkenalkan setelah V001 dirilis.
-    // Bagi DB lama (tanpa kolom) tambahkan lewat ALTER TABLE idempotent.
-    await _ensureSettingsFirstRunColumn(db);
-    await _ensureStudyDisplayColumns(db);
+      // F015: kolom first_run_completed diperkenalkan setelah V001 dirilis.
+      // Bagi DB lama (tanpa kolom) tambahkan lewat ALTER TABLE idempotent.
+      await _ensureSettingsFirstRunColumn(db);
+      await _ensureStudyDisplayColumns(db);
 
-    final List<Map<String, Object?>> result = await db.rawQuery(
-      'PRAGMA integrity_check',
-    );
-    debugPrint('PRAGMA integrity_check: ${result.first.values.first}');
+      final List<Map<String, Object?>> result = await db.rawQuery(
+        'PRAGMA integrity_check',
+      );
+      debugPrint('PRAGMA integrity_check: ${result.first.values.first}');
 
-    await createDefaultUser(db, deviceTier);
-    await createSampleDeck(db);
-    await createDefaultSettings(db);
+      await createDefaultUser(db, deviceTier);
+      await createSampleDeck(db);
+      await createDefaultSettings(db);
 
-    _database = db;
-    return db;
+      _database = db;
+      _lastOpenError = null;
+      return db;
+    } catch (error) {
+      // Jangan tinggalkan koneksi setengah jadi: bila PRAGMA/seeding gagal,
+      // koneksi ditutup agar percobaan berikutnya benar-benar fresh.
+      if (opened != null && opened.isOpen) {
+        try {
+          await opened.close();
+        } catch (_) {}
+      }
+      _database = null;
+      _lastOpenError = error;
+      rethrow;
+    }
   }
 
   /// F015: pastikan kolom `first_run_completed` ada di tabel settings.

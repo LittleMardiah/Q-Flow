@@ -9925,3 +9925,162 @@ LABOR   :
           repository masing-masing.
         - Uji perangkat T3 (FPS, memori, cold start, playback audio native)
           belum diukur (TD-QF-005).
+
+==============================================================================
+RINGKASAN PUTARAN 59
+KETAHANAN WORST-CASE INISIALISASI SQLITE & SIKLUS CLOSE/REOPEN
+SERTA PEMUATAN KORPUS OFFLINE & LOOKUP BATAS
+Tanggal : 2026-11-29
+Status  : SELESAI
+Ruang   : lib/data/datasources/local/database_init.dart,
+          lib/data/repositories/quran_corpus_repository.dart,
+          lib/main.dart,
+          lib/presentation/pages/splash_screen.dart,
+          test/domain, test/widget, test/integration (file baru)
+Aturan  : tanpa perubahan skema DB atau format korpus; tanpa elemen UI baru
+          (tidak ada kartu besar/badge/tombol tambahan)
+
+1. TASK 59.1 — INISIALISASI SQLITE, SIKLUS CLOSE/REOPEN & INTEGRITAS
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Bug nyata: `initDatabase()` hanya memeriksa `_database != null`
+          sebelum `await`. Dua jalur yang memanggil bersamaan (main lalu
+          splash saat pemanggilan pertama belum selesai) sama-sama melihat
+          null, lalu mengeksekusi `openDatabase`, PRAGMA, `integrity_check`,
+          dan seeding default user/deck DUA kali — sumber "database is
+          locked" dan baris default ganda. Pembukaan kini single-flight:
+          lima pemanggil bersamaan menerima instance yang sama dan seeding
+          berjalan tepat sekali (users=1, settings=1, decks=1, cards=5).
+        - Bug nyata: kegagalan di tengah pembukaan (PRAGMA/ALTER/seeding)
+          meninggalkan koneksi setengah jadi yang tetap terpakai. Sekarang
+          koneksi ditutup di blok catch, `_database` dikosongkan,
+          `lastOpenError` dicatat, dan percobaan berikutnya benar-benar
+          fresh. Kegagalan tidak lagi dipakai ulang dari state statis.
+        - Close/reopen kini berurutan lewat mutex `Completer` (bukan rantai
+          future statis yang bisa tertinggal): `closeDatabase()` saat
+          pembukaan berjalan menunggu seeding selesai, bukan menutup di
+          tengah transaksi; `closeDatabase()` idempotent dan tidak melempar
+          error pada handle yang sudah tertutup/rusak; `reopenDatabase()`
+          menjalankan close+open dalam satu operasi eksklusif sehingga tidak
+          ada pembukaan lain menyelip di antaranya; `isOpen`/`current`
+          hanya melaporkan koneksi yang benar-benar terbuka.
+        - `withDatabase(action)` menjalankan pekerjaan pada koneksi hidup:
+          bila handle sudah tertutup, atau query melempar
+          `DatabaseException(database_closed)`, koneksi dibuka ulang SEKALI
+          lalu aksi diulang; error SQL biasa (mis. tabel tidak ada) tetap
+          diteruskan tanpa diulang agar bug tidak tersembunyi.
+        - `main.dart` dan `splash_screen.dart` memeriksa `db.isOpen` sebelum
+          membaca settings/first_run, sehingga koneksi yang ditutup sqflite
+          sendiri tidak menjadi unhandled async error saat startup; tema
+          jatuh ke default dan aplikasi tetap masuk ke MainScaffold.
+        - Skema dan PRAGMA tidak berubah: WAL, `foreign_keys = ON`,
+          `busy_timeout = 5000`, indeks idempotent, dan `integrity_check`
+          tetap sama, serta diverifikasi ulang aktif setelah reopen.
+
+2. TASK 59.2 — PEMUATAN KORPUS OFFLINE & LOOKUP BATAS
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `QuranCorpusRepository.initialize()` tetap single-flight (tiga
+          pemanggilan bersamaan = satu pemuatan aset/seeding), tetapi
+          kegagalan tidak lagi disimpan permanen: percobaan berikutnya
+          mengulang, sehingga korpus dapat pulih setelah koneksi dibuka
+          ulang atau aset diperbaiki tanpa membuat repository baru.
+          `reset()` membuang status inisialisasi + cache Tajwid.
+        - Cache `loadTajwidStudyData()` tetap satu future per repository.
+          Saat inisialisasi akhirnya mencapai korpus penuh, cache yang
+          terlanjur dibangun dari korpus sampel dibuang (`_markFull`) agar
+          satu sesi tidak mencampur dua sumber data.
+        - Lookup batas Quran: juz di luar 1..30 dan nama surah kosong
+          langsung mengembalikan daftar kosong tanpa query; rentang ayat
+          terbalik (from > to) kosong; `limit`/`offset` negatif dinormalkan
+          (SQLite memperlakukan `LIMIT -1` sebagai tanpa batas, jalur
+          fallback Dart kini konsisten); id kosong/spasi → null atau daftar
+          kosong; `versesByIds` men-trim dan men-dedupe id; `juzOptions`
+          jatuh ke daftar kanonik bila tabel kosong/rusak.
+        - `searchPage` sebelumnya bisa membagi nol (`pageSize: 0`) dan
+          memicu RangeError pada `_slice` untuk offset negatif. Sekarang
+          pageSize dijepit 1..100, halaman < 1 menjadi 1, halaman terlalu
+          jauh dijepit ke halaman terakhir, query kosong mengembalikan
+          halaman kosong yang valid, dan `QuranSearchPage.pageCount`
+          defensif untuk pageSize <= 0.
+        - Vocabulary/Tajwid: lookup kategori/akar/hukum yang tidak ada sudah
+          null-safe; putaran ini menambah kontrak batas untuk indeks jelajah
+          Tajwid (juz negatif/999, surah null/kosong/asing, item kosong) dan
+          untuk korpus sampel saat database tidak tersedia.
+        - Tidak ada perubahan format korpus, katalog Tajwid, atau elemen UI.
+
+3. TEST BARU (27 test; tidak ada test lama dihapus/di-skip/dilemahkan)
+------------------------------------------------------------------------------
+        - database_lifecycle_worst_case_test.dart (+8 unit): lima pembukaan
+          bersamaan → satu koneksi tanpa duplikasi seeding; pembukaan gagal
+          tidak menyisakan koneksi dan bisa diulang; close lalu reopen
+          mempertahankan data; close idempotent + aman saat pembukaan
+          berjalan; reopen menutup instance lama dan menerapkan PRAGMA lagi;
+          withDatabase membuka ulang setelah koneksi ditutup; retry tepat
+          sekali untuk `database_closed`; error non-koneksi tidak diulang.
+        - quran_corpus_boundary_worst_case_test.dart (+11 unit): initialize
+          dan cache Tajwid single-flight; kegagalan aset bisa diulang dan
+          tidak permanen (hitung pemuatan 1 → 2); juz/surah di luar rentang;
+          rentang ayat terbalik/negatif; limit/offset negatif; id kosong/
+          asing; pageSize/page ekstrem; fallback tanpa database; data Tajwid
+          sampel; indeks jelajah Tajwid batas.
+        - corpus_boundary_widget_test.dart (+2 widget): korpus gagal dimuat
+          (koneksi tertutup) tetap menampilkan bahan sampel di layar 320 px
+          dengan notice deep-link; ID ayat 999:999 pada korpus penuh
+          menampilkan penjelasan fallback tanpa exception.
+        - database_lifecycle_widget_test.dart (+2 widget): `QFlowApp` dan
+          `SplashScreen` dengan handle database tertutup tetap sampai ke
+          MainScaffold tanpa unhandled error.
+        - database_lifecycle_e2e_test.dart (+4 E2E): preferensi + deck
+          bertahan setelah close/reopen dan repository (settings, statistik)
+          langsung dipakai; backup/restore tetap konsisten setelah reopen
+          dan restore kedua tidak menggandakan baris; repository pada
+          koneksi tertutup pulih lewat withDatabase; empat pembukaan
+          bersamaan setelah close tidak menggandakan data dan PRAGMA aktif.
+
+4. VERIFIKASI
+------------------------------------------------------------------------------
+        - flutter analyze --no-pub: exit 0, No issues found! (189,2 dtk).
+        - flutter test --no-pub --concurrency=4: 860/860 lulus, exit 0
+          (6m54s).
+        - dart format --output=none --set-exit-if-changed .: exit 0, 330
+          file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/TECHNICAL DEBT.txt: TD-QF-059 ditambahkan (CLOSED) dan
+          ringkasan status kanonik diperbarui per 2026-11-29.
+        - docs/UI_UX_SNAPSHOT.txt: catatan ketahanan DB/korpus ditambahkan;
+          blok `lib/main.dart` (90 baris) dan
+          `lib/presentation/pages/splash_screen.dart` (168 baris)
+          disegarkan dan diverifikasi identik dengan sumber
+          (26 file, 16.895 baris kode).
+        - Status TD: TD-QF-059 CLOSED; TD-QF-053..058 CLOSED; TD-QF-029
+          PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025 PARTIAL
+          (0 audio berlisensi); TD-QF-005 tetap OPEN dan ditunda ke tahap
+          paling akhir.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Tidak ada kolom/tabel baru dan tidak ada perubahan format backup,
+          study_sessions, maupun korpus.
+        - `closeDatabase()` bersifat otoritatif: bila dipanggil saat ada
+          pembukaan berjalan, pembukaan itu tetap bisa selesai lalu langsung
+          ditutup. Pemanggil yang membutuhkan koneksi hidup sebaiknya
+          memakai `withDatabase`/`reopenDatabase`.
+        - Pemeriksaan `db.isOpen` hanya menjaga titik masuk (main/splash).
+          Layar lain tetap menerima handle yang dipegang saat build; recovery
+          penuh per layar belum dilakukan dan tidak diperlukan selama
+          koneksi tidak ditutup manual.
+        - Retry `initialize()` korpus hanya untuk kegagalan inisialisasi;
+          query yang gagal di tengah sesi tetap mengembalikan fallback
+          sampel tanpa mengubah tabel `quran_*`.
+        - Flake yang terlihat: `vocabulary_quiz_flow_e2e_test` gagal
+          `scrollUntilVisible` ("Bad state: No element") pada satu run
+          paralel penuh ketika file masih disunting di tengah run; test itu
+          lulus sendiri (14 dtk) dan lulus pada run penuh bersih berikutnya
+          tanpa perubahan kode. Pola yang sama sudah tercatat di putaran 58.
+        - Uji perangkat T3 (FPS, memori, cold start, playback audio native)
+          belum diukur (TD-QF-005).

@@ -40,12 +40,20 @@ class _QFlowAppState extends State<QFlowApp> {
 
   Future<void> _loadPersistedTheme() async {
     final Database? db = widget.db;
-    if (db == null) {
+    // Koneksi yang sudah tertutup (mis. sqflite menutupnya setelah error
+    // fatal) tidak boleh dipakai: query akan melempar database_closed dan
+    // menjadi unhandled async error saat startup.
+    if (db == null || !db.isOpen) {
       return;
     }
-    final SettingsModel settings = await SettingsRepositoryImpl(db)
-        .getSettings(SettingsRepositoryImpl.defaultUserId);
-    _applyThemeFromSettings(settings, force: true);
+    try {
+      final SettingsModel settings = await SettingsRepositoryImpl(db)
+          .getSettings(SettingsRepositoryImpl.defaultUserId);
+      _applyThemeFromSettings(settings, force: true);
+    } catch (_) {
+      // Tema tetap memakai default; startup tidak boleh gagal karena
+      // preferensi yang tidak terbaca.
+    }
   }
 
   void _handleSettingsChanged(SettingsModel settings) {

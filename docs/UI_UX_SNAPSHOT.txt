@@ -3,7 +3,8 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Snapshot : 2026-11-29, ulang Stats/Review + Settings & preferensi:
+Snapshot : 2026-11-29, ulang lifecycle SQLite (close/reopen) + korpus
+           offline & lookup batas, setelah Stats/Review + Settings:
            korpus 114 surah / 6.236 ayat / 30 juz,
            anotasi 6.219 ayat / 114 surah / 12 hukum (17 ayat bersih),
            200 kosakata pada 10 topik dengan akar kata, Mode Hafalan + catatan
@@ -84,6 +85,15 @@ Snapshot : 2026-11-29, ulang Stats/Review + Settings & preferensi:
            penyimpanan (hasil = ketukan terakhir), menormalkan preferensi rusak
            ke default/rentang valid, dan tetap menyimpan saat tab berpindah;
            TickerMode tab nonaktif tetap mematikan audio/animasi.
+           Ketahanan DB & korpus (2026-11-29): pembukaan database bersamaan
+           kini single-flight (satu koneksi, satu seeding), close/reopen
+           berurutan tanpa error koneksi tertutup, dan `withDatabase` membuka
+           ulang sekali bila handle sudah ditutup; startup (main/splash)
+           melewati handle yang tidak terbuka agar tidak muncul unhandled
+           `database_closed`. Pemuatan korpus tetap satu kali per sesi Study
+           (kegagalan aset bisa dicoba ulang), sementara lookup juz/surah/id/
+           halaman di luar rentang mengembalikan fallback kosong yang aman
+           tanpa mengubah korpus atau menambah elemen UI.
            Snapshot sumber verbatim, bukan screenshot.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
            tanpa ringkasan dan tanpa perubahan kode. File hanya dipisahkan
@@ -117,7 +127,7 @@ DAFTAR ISI (path + jumlah baris)
 24. lib/presentation/widgets/settings_tile.dart               41 baris
 25. lib/presentation/widgets/study_flow_header.dart           54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart  109 baris
-TOTAL: 26 file, 16887 baris kode; 17563 baris snapshot, 611007 byte.
+TOTAL: 26 file, 16895 baris kode; 17581 baris snapshot, 612110 byte.
 
 
 PETA NAVIGASI LAYAR
@@ -597,7 +607,7 @@ CATATAN PEMBACAAN
 
 ==============================================================================
 
-===== FILE: lib/main.dart (82 baris) =====
+===== FILE: lib/main.dart (90 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -640,12 +650,20 @@ class _QFlowAppState extends State<QFlowApp> {
 
   Future<void> _loadPersistedTheme() async {
     final Database? db = widget.db;
-    if (db == null) {
+    // Koneksi yang sudah tertutup (mis. sqflite menutupnya setelah error
+    // fatal) tidak boleh dipakai: query akan melempar database_closed dan
+    // menjadi unhandled async error saat startup.
+    if (db == null || !db.isOpen) {
       return;
     }
-    final SettingsModel settings = await SettingsRepositoryImpl(db)
-        .getSettings(SettingsRepositoryImpl.defaultUserId);
-    _applyThemeFromSettings(settings, force: true);
+    try {
+      final SettingsModel settings = await SettingsRepositoryImpl(db)
+          .getSettings(SettingsRepositoryImpl.defaultUserId);
+      _applyThemeFromSettings(settings, force: true);
+    } catch (_) {
+      // Tema tetap memakai default; startup tidak boleh gagal karena
+      // preferensi yang tidak terbaca.
+    }
   }
 
   void _handleSettingsChanged(SettingsModel settings) {
@@ -5033,10 +5051,10 @@ class _SplashScreenState extends State<SplashScreen> {
       return;
     }
 
-    // Tanpa database tidak bisa cek first_run -> degradasi lembut ke
-    // MainScaffold (konsisten dengan perilaku app sebelumnya).
-    if (db == null) {
-      _navigate(db, false);
+    // Tanpa database (atau koneksinya sudah tertutup) tidak bisa cek
+    // first_run -> degradasi lembut ke MainScaffold.
+    if (db == null || !db.isOpen) {
+      _navigate(null, false);
       return;
     }
 

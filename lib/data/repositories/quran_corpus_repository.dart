@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -30,7 +31,10 @@ class QuranSearchPage {
     required this.pageSize,
   });
 
-  int get pageCount => total == 0 ? 1 : ((total + pageSize - 1) ~/ pageSize);
+  /// `pageSize` bisa datang dari slider/CTA; nilai 0 atau negatif akan
+  /// membuat pembagian di sini melempar error, jadi dijaga eksplisit.
+  int get pageCount =>
+      pageSize <= 0 || total == 0 ? 1 : ((total + pageSize - 1) ~/ pageSize);
   bool get hasPrevious => page > 1;
   bool get hasNext => page < pageCount;
 }
@@ -214,11 +218,59 @@ class QuranCorpusRepository {
   bool get hasFullCorpus => _full;
   String? get error => _error;
 
+  /// Menyiapkan korpus sekali saja, walaupun dipanggil bersamaan.
+  ///
+  /// Kegagalan (aset rusak, koneksi tertutup) tidak lagi disimpan permanen:
+  /// pemanggilan berikutnya mencoba lagi, sehingga corpus yang sempat jatuh
+  /// ke fallback sampel dapat pulih tanpa membuat repository baru.
   Future<void> initialize() {
-    if (_initialized) {
+    if (_initialized && _error == null) {
       return Future<void>.value();
     }
-    return _initialization ??= _initialize();
+    final Future<void>? inFlight = _initialization;
+    if (inFlight != null) {
+      return inFlight;
+    }
+    final Completer<void> completer = Completer<void>();
+    // Didaftarkan sebelum pekerjaan dimulai supaya pemanggil bersamaan
+    // memakai future yang sama, dan dibersihkan di zona async yang sama agar
+    // tidak ada future basi yang tertinggal.
+    _initialization = completer.future;
+    _startInitialize(completer);
+    return completer.future;
+  }
+
+  void _startInitialize(Completer<void> completer) {
+    _initialize().then<void>(
+      (_) {
+        if (identical(_initialization, completer.future)) {
+          _initialization = null;
+        }
+        if (!completer.isCompleted) {
+          completer.complete();
+        }
+      },
+      onError: (Object error, StackTrace stack) {
+        if (identical(_initialization, completer.future)) {
+          _initialization = null;
+        }
+        if (!completer.isCompleted) {
+          completer.completeError(error, stack);
+        }
+      },
+    );
+  }
+
+  /// Melupakan status inisialisasi dan cache Tajwid.
+  ///
+  /// Dipakai setelah koneksi database dibuka ulang atau isi korpus diganti,
+  /// agar pemanggilan berikutnya memvalidasi ulang tabel `quran_*`.
+  void reset() {
+    _initialized = false;
+    _full = false;
+    _error = null;
+    _initialization = null;
+    _tajwidStudyData = null;
   }
 
   Future<void> _initialize() async {
@@ -227,24 +279,34 @@ class QuranCorpusRepository {
       _initialized = true;
       return;
     }
+    final bool wasFull = _full;
     try {
       await _ensureSchema(database);
       if (await _isComplete(database)) {
-        _full = true;
-        _initialized = true;
+        _markFull(wasFull: wasFull);
         return;
       }
       final String json =
           await (loadAssetJson ?? () => rootBundle.loadString(assetPath))();
       final _QuranCorpusData corpus = _parseAndValidate(json);
       await _seed(database, corpus);
-      _full = true;
       _error = null;
+      _markFull(wasFull: wasFull);
     } catch (e) {
       _error = e is QuranCorpusException ? e.message : e.toString();
       _full = false;
+      _initialized = true;
     }
+  }
+
+  void _markFull({required bool wasFull}) {
+    _full = true;
     _initialized = true;
+    if (!wasFull) {
+      // Data Tajwid yang terlanjur dibangun dari korpus sampel (saat init
+      // gagal) tidak boleh dipakai sebagai cache korpus penuh.
+      _tajwidStudyData = null;
+    }
   }
 
   Future<void> _ensureSchema(Database database) async {
@@ -505,10 +567,18 @@ class QuranCorpusRepository {
     final List<Map<String, Object?>> rows = await database.rawQuery(
       'SELECT DISTINCT juz FROM quran_ayahs ORDER BY juz',
     );
-    return rows.map((row) => (row['juz'] as num).toInt()).toList();
+    final List<int> values = rows
+        .map((row) => (row['juz'] as num?)?.toInt() ?? 0)
+        .where((juz) => juz >= 1 && juz <= expectedJuz)
+        .toList();
+    // Tabel kosong/rusak tidak boleh membuat layar tanpa pilihan juz.
+    return values.isEmpty ? QFlowCorpus.juzOptions : values;
   }
 
   Future<List<String>> surahsForJuz(int juz) async {
+    if (juz < 1 || juz > expectedJuz) {
+      return const <String>[];
+    }
     final Database? database = db;
     if (!_full || database == null) {
       return QFlowCorpus.surahsForJuz(juz);
@@ -535,17 +605,30 @@ class QuranCorpusRepository {
     int? limit,
     int? offset,
   }) async {
+    if (offset != null && offset < 0) {
+      offset = 0;
+    }
+    if (limit != null && limit < 0) {
+      limit = null;
+    }
+    if (fromAyah != null && toAyah != null && fromAyah > toAyah) {
+      return const <QuranVerse>[];
+    }
+    final String trimmedSurah = surah.trim();
+    if (juz < 1 || juz > expectedJuz || trimmedSurah.isEmpty) {
+      return const <QuranVerse>[];
+    }
     final Database? database = db;
     if (!_full || database == null) {
       final List<QuranVerse> fallback = QFlowCorpus.versesFor(
         juz: juz,
-        surah: surah,
+        surah: trimmedSurah,
         fromAyah: fromAyah,
         toAyah: toAyah,
       );
       return _slice(fallback, limit: limit, offset: offset);
     }
-    final List<Object?> args = <Object?>[juz, surah];
+    final List<Object?> args = <Object?>[juz, trimmedSurah];
     final StringBuffer where = StringBuffer('a.juz = ? AND s.name = ?');
     if (fromAyah != null) {
       where.write(' AND a.ayah >= ?');
@@ -568,6 +651,10 @@ class QuranCorpusRepository {
   }
 
   Future<QuranVerse?> verseById(String id) async {
+    final String needle = id.trim();
+    if (needle.isEmpty) {
+      return null;
+    }
     final Database? database = db;
     if (!_full || database == null) {
       return QFlowCorpus.verseById(id);
@@ -580,7 +667,7 @@ class QuranCorpusRepository {
       WHERE a.id = ?
       LIMIT 1
       ''',
-      <Object?>[id],
+      <Object?>[needle],
     );
     return rows.isEmpty ? null : _verseFromRow(rows.first);
   }
@@ -590,8 +677,9 @@ class QuranCorpusRepository {
   Future<List<QuranVerse>> versesByIds(Iterable<String> ids) async {
     final List<String> wanted = <String>[];
     final Set<String> seen = <String>{};
-    for (final String id in ids) {
-      if (seen.add(id)) {
+    for (final String raw in ids) {
+      final String id = raw.trim();
+      if (id.isNotEmpty && seen.add(id)) {
         wanted.add(id);
       }
     }
@@ -664,19 +752,28 @@ class QuranCorpusRepository {
   }) async {
     final String needle = query.trim();
     final int safePage = page < 1 ? 1 : page;
+    // pageSize 0/negatif/ekstrem pernah menjadi sumber RangeError dan
+    // pembagian nol; nilai dibatasi ke rentang yang aman untuk UI.
+    final int safePageSize = pageSize < 1
+        ? 1
+        : (pageSize > 100 ? 100 : pageSize);
     final Database? database = db;
     if (!_full || database == null) {
       final List<QuranVerse> all = QFlowCorpus.search(needle);
       final int total = all.length;
       final int pageCount = total == 0
           ? 1
-          : ((total + pageSize - 1) ~/ pageSize);
+          : ((total + safePageSize - 1) ~/ safePageSize);
       final int safe = safePage.clamp(1, pageCount);
       return QuranSearchPage(
-        verses: _slice(all, limit: pageSize, offset: (safe - 1) * pageSize),
+        verses: _slice(
+          all,
+          limit: safePageSize,
+          offset: (safe - 1) * safePageSize,
+        ),
         total: total,
         page: safe,
-        pageSize: pageSize,
+        pageSize: safePageSize,
       );
     }
     if (needle.isEmpty) {
@@ -684,7 +781,7 @@ class QuranCorpusRepository {
         verses: const <QuranVerse>[],
         total: 0,
         page: 1,
-        pageSize: pageSize,
+        pageSize: safePageSize,
       );
     }
     final String like = '%${_escapeLike(needle)}%';
@@ -696,7 +793,9 @@ class QuranCorpusRepository {
       args,
     );
     final int total = (countRows.first['c'] as num?)?.toInt() ?? 0;
-    final int pageCount = total == 0 ? 1 : ((total + pageSize - 1) ~/ pageSize);
+    final int pageCount = total == 0
+        ? 1
+        : ((total + safePageSize - 1) ~/ safePageSize);
     final int safe = safePage.clamp(1, pageCount);
     final List<Map<String, Object?>> rows = await database.rawQuery(
       '''
@@ -707,13 +806,13 @@ class QuranCorpusRepository {
       ORDER BY a.surah_number, a.ayah
       LIMIT ? OFFSET ?
       ''',
-      <Object?>[...args, pageSize, (safe - 1) * pageSize],
+      <Object?>[...args, safePageSize, (safe - 1) * safePageSize],
     );
     return QuranSearchPage(
       verses: rows.map(_verseFromRow).toList(),
       total: total,
       page: safe,
-      pageSize: pageSize,
+      pageSize: safePageSize,
     );
   }
 
@@ -751,23 +850,28 @@ class QuranCorpusRepository {
     int? limit,
     int? offset,
   }) {
-    final int start = offset ?? 0;
+    final int start = offset == null || offset < 0 ? 0 : offset;
     if (start >= values.length) {
       return <QuranVerse>[];
     }
     if (limit == null) {
       return values.sublist(start);
     }
+    if (limit <= 0) {
+      return <QuranVerse>[];
+    }
     return values.sublist(start, (start + limit).clamp(0, values.length));
   }
 
   static String _limitClause({int? limit, int? offset}) {
-    if (limit == null && offset == null) {
+    // SQLite memperlakukan LIMIT negatif sebagai "tanpa batas"; samakan di
+    // sini agar hasil fallback dan hasil SQL tidak berbeda diam-diam.
+    final int? safeLimit = (limit == null || limit < 0) ? null : limit;
+    final int safeOffset = (offset == null || offset < 0) ? 0 : offset;
+    if (safeLimit == null && safeOffset == 0) {
       return '';
     }
-    final int safeLimit = limit ?? -1;
-    final int safeOffset = offset ?? 0;
-    return 'LIMIT $safeLimit OFFSET $safeOffset';
+    return 'LIMIT ${safeLimit ?? -1} OFFSET $safeOffset';
   }
 
   static String _escapeLike(String value) {
