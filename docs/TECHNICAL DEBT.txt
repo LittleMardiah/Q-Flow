@@ -2,17 +2,17 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-29 (Ketahanan worst-case inisialisasi SQLite, siklus
-          close/reopen, integritas koneksi, serta pemuatan korpus offline dan
-          lookup batas Quran/Tajwid/Vocabulary: pembukaan bersamaan, koneksi
-          tertutup, aset gagal, juz/surah/id/halaman di luar rentang)
+Update  : 2026-11-30 (Presisi sorotan Tajwid per huruf pemicu — Qalqalah,
+          Ikhfa/Ikhfa Syafawi, Idgham/Iqlab, Izhar, Mad — serta palet warna
+          standar Al-Quran Indonesia di TextSpan, chip jumlah segmen, lencana
+          hukum aktif, dan legenda; Mode Tes tetap menyembunyikan seluruh warna)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-11-29)
+RINGKASAN STATUS KANONIK (per 2026-11-30)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -55,6 +55,8 @@ RINGKASAN STATUS KANONIK (per 2026-11-29)
   057 CLOSED (navigasi tab/rute & error recovery + empty/bounds determinism)
   058 CLOSED (worst-case Stats/Review + Settings preference sync)
   059 CLOSED (lifecycle SQLite close/reopen + pemuatan korpus & lookup batas)
+  060 CLOSED (antrean review/kartu/deck + transisi kuis & sesi latihan)
+  061 CLOSED (sorotan Tajwid per huruf + palet warna Al-Quran Indonesia)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -1872,5 +1874,89 @@ TD-QF-059 | Ketahanan worst-case inisialisasi SQLite (pembukaan bersamaan,
           muncul di run yang masih menyunting file; lulus sendiri dan pada
           run penuh bersih berikutnya. Uji perangkat T3 (TD-QF-005) tetap
           ditunda.
+
+TD-QF-060 | Ketahanan worst-case repository kartu/deck/alur review dan
+          transisi kuis/sesi latihan diperkuat 2026-11-29 tanpa perubahan
+          skema DB, format `study_sessions`/backup/korpus, atau elemen UI baru.
+          Antrean review: `ReviewService.getDueCards` mengurutkan
+          `next_review_at_unix ASC, id ASC` sehingga kartu berjadwal sama tidak
+          bertukar urutan antar query; `limit` opsional dijepit (non-positif →
+          1); `getNextCard` hanya membaca satu baris alih-alih menarik seluruh
+          antrean (antrean 1.200 kartu tetap ringan); deck id kosong/spasi
+          mengembalikan kosong/0 tanpa query; baris ber-id kosong disaring di
+          SQL (`TRIM(id) <> ''`) agar tidak menghabiskan `LIMIT 1`, dan dekode
+          baris toleran (id kosong dilewati, nilai FSRS null memakai fallback
+          1.0/0.5/0.95/0, unix numerik/teks diparse aman).
+          Submit review: skor di luar 0..5 dan id kartu kosong ditolak sebelum
+          menulis; kartu `is_deleted = 1` ditolak sehingga tidak ada review
+          yatim; pembacaan kartu, hitung backlog, insert `reviews`, update
+          FSRS, dan hitung ulang statistik deck kini berada dalam SATU
+          transaksi — dua submit berdekatan diterapkan berurutan (tidak ada
+          lost update nilai FSRS) dan kegagalan di tengah tidak meninggalkan
+          state parsial. Statistik deck tidak membatalkan review bila
+          `deck_id` kosong.
+          Deck/kartu: `addVerseAsDeck` memangkas id ayat, menolak id kosong,
+          dan tetap idempotent saat dipanggil paralel — balapan cek-lalu-tulis
+          ditangkap lewat `isUniqueConstraintError` lalu baris pemenang
+          dikembalikan (baris rusak ber-id kosong diperbaiki di tempat).
+          `createDeck` menghitung panjang nama per rune (emoji = 1 karakter),
+          menolak nama yang hanya berisi whitespace/karakter zero-width, dan
+          tetap membatasi 2..80 karakter.
+          Statistik Study: baris item lemah tanpa `content_key` dilewati
+          (tidak lagi menyatu pada kunci kosong), `kind` kosong jatuh ke
+          `quran`, dan `created_at` rusak jatuh ke `created_at_unix`.
+          Kuis/sesi: `VocabularyQuizSession` mendapat `canRestartMissed` dan
+          `tryRestartMissed()` yang mengembalikan null alih-alih melempar saat
+          tidak ada jawaban salah atau soal ulang tidak dapat dibentuk; UI
+          memakai jalur aman itu sehingga layar hasil tidak setengah berubah.
+          `TajwidQuizBuilder` menjepit `limit` ke maksimal 8, menormalkan label
+          hukum (trim + dedupe) agar empat opsi tidak pernah tampil sama, dan
+          melewati item ber-`verseId` kosong. Jawaban ganda, `next()` berulang,
+          serta retry deterministik tetap seperti sebelumnya.
+          Tiga puluh enam test baru ditambahkan (29 unit, 2 widget, 5 E2E);
+          860 test lama tetap lulus tanpa dihapus, di-skip, atau dilemahkan.
+          Total 896/896 test lulus pada run paralel penuh (5m23s).
+          Status : CLOSED (2026-11-29).
+          Catatan: validasi skor berada di repository (UI memang hanya
+          mengirim 0..5); transaksi review memakai `DatabaseExecutor` sehingga
+          hitung backlog ikut atomik. `TD-QF-005` (uji perangkat fisik) tetap
+          OPEN dan ditunda ke tahap paling akhir; `TD-QF-025` tetap PARTIAL
+          (0 audio berlisensi). Tidak ada commit/push.
+
+TD-QF-061 | Presisi sorotan Tajwid per huruf dan palet warna standar
+          Al-Quran Indonesia diterapkan 2026-11-30 tanpa perubahan skema DB,
+          korpus, format backup/study_sessions, atau elemen UI baru.
+          Sorotan: `TajwidHighlightRefiner` memecah klaster huruf+harakat dan
+          menyempitkan tag katalog yang menutup kata/frasa penuh ke pemicu —
+          Qalqalah hanya huruf qalqalah bersukun (`بْ` pada `سَبْعَ`), Ikhfa
+          hanya nun sukun/tanwin/mim sukun + huruf berikutnya (`تٍ` + `طِ`,
+          `ن` + `تَ`), Idgham/Iqlab hanya sumber + huruf sasaran (`قًا` +
+          `مَّ`, alif ortografis tanwin ikut sumber), Izhar hanya nun sukun/
+          tanwin + huruf halqi (`نْ` + `عَ`), dan Mad hanya huruf mad + huruf
+          berharakat pemanjangnya. `QuranVerse.tajwidSegments` memakai refiner
+          setelah markup tervalidasi, sehingga cuplikan kuis, latihan hafalan,
+          dan rincian hukum ikut presisi. Pemecahan memakai `TextSpan` murni
+          pada batas klaster (tanpa `WidgetSpan`/padding/background) agar
+          ligatur Arab tetap menyambung. Anotasi yang sudah dimulai tepat pada
+          pemicu dan pemicu yang tidak ditemukan dibiarkan sesuai markup;
+          teks ayat tidak pernah berubah.
+          Palet: Ikhfa merah (#EF4444/#F43F5E), Qalqalah hijau (#16A34A/
+          #22C55E), Idgham Bighunnah ungu (#A855F7/#C084FC), Idgham
+          Bilaghunnah abu-abu biru (#64748B/#94A3B8), Iqlab biru muda (#06B6D4/
+          #38BDF8), Mad oranye-emas (#F59E0B/#FB923C), Izhar biru/tosca
+          (#0EA5E9/#2DD4BF), Ghunnah pink (#DB2777/#F9A8D4). Warna yang sama
+          dipakai chip jumlah segmen, lencana hukum aktif, dan legenda melalui
+          `ruleForLaw`/`colorForLaw`; Mode Tes tetap menyembunyikan seluruh
+          warna dan memulihkannya saat dimatikan.
+          Empat belas test baru ditambahkan (9 unit, 3 widget, 2 E2E); 896
+          test lama tetap lulus tanpa dihapus, di-skip, atau dilemahkan. Total
+          910/910 test lulus pada run paralel penuh (5m43s).
+          Status : CLOSED (2026-11-30).
+          Catatan: refiner konservatif — anotasi presisi tidak dipecah dan
+          pemicu yang tidak terdeteksi mempertahankan segmen asli; kasus
+          ortografi Utsmani yang ambigu tetap mengikuti markup tervalidasi.
+          `TD-QF-005` (uji perangkat fisik) tetap OPEN dan ditunda ke tahap
+          paling akhir; `TD-QF-025` tetap PARTIAL (0 audio berlisensi).
+          Tidak ada commit/push.
 
 ==============================================================================

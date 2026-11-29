@@ -305,10 +305,8 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     if (session == null || session.missed.isEmpty || _saving) {
       return;
     }
-    final VocabularyQuizSession retry;
-    try {
-      retry = session.restartMissed();
-    } on ArgumentError {
+    final VocabularyQuizSession? retry = session.tryRestartMissed();
+    if (retry == null) {
       // Penjaga terakhir: retry tidak boleh menyisakan petunjuk atau feedback
       // soal lama ketika pilihan soal tidak lagi dapat dibentuk.
       setState(() {

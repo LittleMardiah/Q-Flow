@@ -8,15 +8,28 @@ class DeckRepositoryImpl {
 
   static const String defaultUserId = 'default-user';
 
+  /// Karakter format tak terlihat (zero-width) tidak dihitung sebagai isi
+  /// nama dan dibuang saat menilai keterbacaan.
+  static final RegExp _invisibleCharacters = RegExp(r'[\u200B-\u200D\uFEFF]');
+
   /// Membuat deck kosong yang langsung tampil di Home.
+  ///
+  /// Panjang nama dihitung per rune, bukan per code unit UTF-16, sehingga satu
+  /// emoji tidak dianggap dua karakter dan batas 80 konsisten untuk teks
+  /// non-ASCII. Nama yang hanya berisi whitespace/karakter tak terlihat tetap
+  /// ditolak karena akan tampil kosong di daftar deck.
   Future<String> createDeck({
     required String name,
     required String category,
   }) async {
     final String cleanName = name.trim();
-    if (cleanName.length < 2 || cleanName.length > 80) {
+    final int nameLength = cleanName.runes.length;
+    final String visibleName = cleanName
+        .replaceAll(_invisibleCharacters, '')
+        .trim();
+    if (nameLength < 2 || nameLength > 80 || visibleName.runes.length < 2) {
       throw ArgumentError(
-        'Deck name must contain 2..80 characters after trimming.',
+        'Deck name must contain 2..80 visible characters after trimming.',
       );
     }
     if (!const <String>{

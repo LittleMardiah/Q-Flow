@@ -10084,3 +10084,300 @@ LABOR   :
           tanpa perubahan kode. Pola yang sama sudah tercatat di putaran 58.
         - Uji perangkat T3 (FPS, memori, cold start, playback audio native)
           belum diukur (TD-QF-005).
+
+
+==============================================================================
+RINGKASAN PUTARAN 60
+KETAHANAN WORST-CASE ANTREAN REVIEW, KARTU & DECK
+SERTA TRANSISI KUIS & SESI LATIHAN (VOCABULARY/TAJWID/QURAN)
+Tanggal : 2026-11-29
+Status  : SELESAI
+Ruang   : lib/domain/usecases/review_service.dart,
+          lib/data/repositories/review_repository_impl.dart,
+          lib/data/repositories/deck_repository_impl.dart,
+          lib/data/repositories/study_repository_impl.dart,
+          lib/domain/services/vocabulary_quiz.dart,
+          lib/domain/usecases/tajwid_quiz_builder.dart,
+          lib/presentation/pages/study/vocabulary_study_flow.dart,
+          test/domain, test/widget, test/integration (file baru)
+Aturan  : tanpa perubahan skema DB atau format study_sessions/backup/korpus;
+          tanpa elemen UI baru (tidak ada kartu besar/badge/tombol tambahan)
+
+1. TASK 60.1 — ANTREAN REVIEW, SUBMIT REVIEW & REPOSITORY KARTU/DECK
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Bug nyata: `getNextCard()` menarik SELURUH kartu due lalu mengambil
+          yang pertama. Pada antrean besar (uji 1.200 kartu) ini membangun
+          ribuan objek Card untuk satu kartu yang ditampilkan. Sekarang
+          `getDueCards` menerima `limit` opsional (non-positif dijepit ke 1)
+          dan `getNextCard` membaca SATU baris saja; hitungan due tetap
+          terpisah lewat `getCardsDueCount`.
+        - Bug nyata: urutan `next_review_at_unix ASC` tanpa tie-break membuat
+          kartu berjadwal sama bertukar urutan antar query. Ditambahkan
+          `id ASC` sehingga antrean deterministik; diuji dua query berurutan
+          dan 200 kartu berjadwal identik di widget test.
+        - Bug nyata: baris kartu rusak (id kosong) dapat menghabiskan
+          `LIMIT 1` sehingga `getNextCard` mengembalikan null padahal ada
+          kartu valid. Filter `TRIM(id) <> ''` sekarang ada di SQL (query
+          antrean dan hitungan), dengan penyaringan Dart sebagai lapis kedua.
+        - Dekode baris tidak lagi melempar untuk data korup: id kosong
+          dilewati, `user_id` kosong jatuh ke default-user, nilai FSRS null
+          memakai fallback 1.0/0.5/0.95/0, dan tanggal unix numerik/teks
+          diparse aman (tidak terbaca → null).
+        - Deck id kosong/spasi pada `getDueCards`/`getNextCard`/
+          `getCardsDueCount` mengembalikan kosong/null/0 tanpa query; id
+          ber-spasi di-trim sehingga tetap mengenai deck yang benar.
+        - Bug nyata: `submitReview` membaca kartu di luar transaksi, sehingga
+          dua submit berdekatan sama-sama menghitung FSRS dari nilai lama
+          (lost update) dan kartu yang di-soft-delete di tengah proses masih
+          bisa menghasilkan review. Sekarang baca kartu, hitung backlog,
+          insert `reviews`, update FSRS, dan hitung ulang statistik deck
+          berjalan dalam SATU transaksi; dua submit paralel diterapkan
+          berurutan dan nilai akhirnya identik dengan dua submit sekuensial
+          (diuji dengan `Future.wait`).
+        - Validasi sebelum menulis: skor di luar 0..5 atau id kartu kosong
+          langsung `ReviewSubmissionError` tanpa menyentuh DB; kartu
+          `is_deleted = 1` ditolak sebagai "Card not found" sehingga tidak
+          ada review yatim. `_countOverdueCards`/`_updateDeckStats` aman untuk
+          `deck_id` kosong (no-op, review tetap tercatat) dan memakai
+          `DatabaseExecutor` agar ikut transaksi.
+        - `StudyRepositoryImpl.addVerseAsDeck` tetap idempotent saat dipanggil
+          paralel: cek-lalu-tulis yang kalah balapan ditangkap lewat
+          `isUniqueConstraintError`, lalu baris pemenang dikembalikan. Baris
+          lama ber-id kosong diperbaiki di tempat agar ayat itu tetap punya
+          deck yang dapat dibuka. Id ayat kosong ditolak (`ArgumentError`).
+        - `DeckRepositoryImpl.createDeck` menghitung panjang nama per rune,
+          bukan code unit UTF-16, sehingga satu emoji tidak dihitung dua
+          karakter dan batas 80 konsisten untuk teks non-ASCII; nama yang
+          hanya berisi whitespace/karakter zero-width ditolak karena akan
+          tampil kosong di daftar deck.
+        - `StudyRepositoryImpl.getStats` tidak lagi menyatukan baris item
+          lemah rusak: `content_key` kosong dilewati (sebelumnya semua baris
+          rusak masuk ke satu kunci kosong), `kind` kosong jatuh ke `quran`,
+          `ayah` non-int dinormalkan, dan `created_at` tak terbaca jatuh ke
+          `created_at_unix`.
+
+2. TASK 60.2 — TRANSISI KUIS & SESI LATIHAN (VOCABULARY/TAJWID/QURAN)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Vocabulary: `VocabularyQuizSession` mendapat `canRestartMissed`
+          dan `tryRestartMissed()` yang mengembalikan null alih-alih melempar
+          ketika tidak ada jawaban salah atau soal ulang tidak dapat dibentuk
+          (pengecoh/akar kurang). `restartMissed()` tetap ada dan kini gagal
+          lebih awal dengan pesan jelas bila tidak ada kata salah. Layar hasil
+          memakai jalur aman itu sehingga feedback/petunjuk lama dibersihkan
+          dan sesi tidak pernah tertinggal setengah berubah; pesan bantuan
+          yang tampil tetap sama. Retry tetap deterministik karena seed
+          diturunkan dari sesi/himpunan kata salah, bukan waktu.
+        - Vocabulary (sudah ada, diverifikasi ulang): jawaban ganda pada soal
+          yang sama mengembalikan null (tidak ada skor ganda), `next()` tanpa
+          jawaban dan `next()` berulang tidak melompati soal, dan indeks opsi
+          di luar rentang diabaikan.
+        - Tajwid: `TajwidQuizBuilder` menjepit `limit` ke maksimal 8 (kontrak
+          kelas) walau pemanggil meminta 50/99, menormalkan label hukum
+          (trim + dedupe) sehingga empat opsi tidak pernah menampilkan label
+          yang sama secara visual, dan melewati item dengan `verseId` kosong.
+          Hukum yang tersisa < 4 setelah trim mengembalikan kuis kosong, bukan
+          opsi ganda. Soal/opsi tetap deterministik per seed.
+        - Tajwid (diverifikasi ulang): `_answerQuiz` menolak jawaban kedua
+          selama penyimpanan berjalan, `_nextQuizQuestion` menghentikan audio
+          sebelum pindah soal, `_exitQuiz`/`_startQuiz` menghentikan audio,
+          dan ulang-salah memakai soal yang sama persis (tanpa acak ulang).
+        - Quran (diverifikasi ulang di E2E baru): sesi 1–3 ayat, indeks di
+          luar rentang (`QuranSessionPosition` menjepit), lompat Terhafal/
+          prioritas di ujung daftar mengembalikan null tanpa melempar, dan
+          daftar kosong aman. Penyimpanan `study_sessions` tetap satu baris
+          per ayat yang dinilai, tanpa duplikasi saat pemanggilan cepat.
+        - Handoff Quran<->Tajwid, Mode Tes Tajwid, kuis identifikasi hukum,
+          serta penghentian audio saat tab nonaktif (`TickerMode`) tidak
+          diubah dan tetap tercakup test lama.
+
+3. TEST BARU (36 test; tidak ada test lama yang dihapus/di-skip)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - test/domain/usecases/review_queue_worst_case_test.dart (12):
+          antrean kosong, deck id kosong/spasi, urutan seri stabil, antrean
+          1.200 kartu + limit, baris tanpa id, FSRS null, skor di luar 0..5,
+          id kosong, kartu soft-deleted, trim id, submit paralel vs
+          sekuensial, dan skor 0 mereset repetisi.
+        - test/domain/usecases/study_deck_review_boundary_test.dart (9):
+          sebelas `addVerseAsDeck` paralel → satu deck, id ayat kosong,
+          perbaikan baris deck rusak, deck dihapus lalu dibuat ulang, nama
+          deck tak terlihat/emoji/81 karakter, content_key kosong, dan kind/
+          timestamp korup pada statistik.
+        - test/domain/usecases/quiz_transition_worst_case_test.dart (8):
+          limit Tajwid 50 → 8, label hukum ber-spasi/dobel, hukum < 4,
+          verseId kosong, jawaban ganda/indeks luar rentang, next berulang,
+          sesi tanpa jawaban salah, dan retry deterministik.
+        - test/widget/review_queue_worst_case_widget_test.dart (2): antrean
+          200 kartu berjadwal sama tampil q-000 lalu q-001 setelah dinilai;
+          baris tanpa id dilewati dan kartu valid tetap dapat direview.
+        - test/integration/review_and_quiz_transition_worst_case_e2e_test.dart
+          (5): 60 kartu terkuras tanpa duplikat + statistik deck konsisten,
+          kartu soft-deleted/tidak ada tidak menambah review, Vocabulary
+          (jawaban ganda satu sesi + retry hanya kata salah), Tajwid (kuis +
+          ulang salah deterministik), dan Quran (sesi pendek + lompatan
+          batas + riwayat satu baris per ayat).
+
+4. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - flutter analyze --no-pub (setelah semua edit): exit 0,
+          "No issues found!" (181,3 dtk).
+        - flutter test --no-pub --concurrency=4 (penuh): 896/896 lulus,
+          exit 0 (5m23s, log /tmp/qflow_full_round60.log).
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          335 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/TECHNICAL DEBT.txt: TD-QF-060 ditambahkan (CLOSED), header
+          Update dan ringkasan status kanonik diperbarui per 2026-11-29.
+        - docs/UI_UX_SNAPSHOT.txt: catatan ketahanan antrean review &
+          transisi kuis ditambahkan; blok
+          `lib/presentation/pages/study/vocabulary_study_flow.dart`
+          (2.019 baris) disegarkan dan seluruh 26 blok diverifikasi identik
+          dengan sumber (16.893 baris kode; 17.590 baris snapshot;
+          612.981 byte).
+        - Status TD: TD-QF-060 CLOSED; TD-QF-053..059 CLOSED; TD-QF-029
+          PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-025 PARTIAL
+          (0 audio berlisensi); TD-QF-005 tetap OPEN dan ditunda ke tahap
+          paling akhir.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Tidak ada kolom/tabel baru dan tidak ada perubahan format backup,
+          study_sessions, maupun korpus.
+        - Validasi skor review berada di repository karena UI memang hanya
+          mengirim 0..5; pemanggil lain (import/backup) tidak menyentuh
+          `submitReview`.
+        - Transaksi review memakai `DatabaseExecutor` sehingga hitung backlog
+          ikut atomik; nilai backlog yang dilaporkan adalah kondisi tepat
+          sebelum kartu dijadwalkan ulang.
+        - `getDueCards` tanpa `limit` tetap mengembalikan seluruh antrean
+          (dipakai test/analytics); hanya `getNextCard` yang dijamin satu
+          baris.
+        - Baris dengan id berisi karakter non-spasi tetapi tidak valid tetap
+          dapat lolos filter SQL; `_cardFromRow` hanya melewati id yang kosong
+          setelah trim.
+        - Uji perangkat T3 (FPS, memori, cold start, playback audio native)
+          belum diukur (TD-QF-005).
+
+==============================================================================
+RINGKASAN PUTARAN 61
+==============================================================================
+TANGGAL : 2026-11-30
+FOKUS   : Presisi sorotan Tajwid per huruf + palet warna Al-Quran Indonesia
+STATUS  : SELESAI (belum commit/push)
+
+1. TASK 61.1 — SOROTAN TAJWID PER HURUF PEMICU
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/domain/services/tajwid_highlight_refiner.dart` ditambahkan.
+          Refiner membaca teks ayat aktif, memecahnya menjadi klaster
+          huruf+harakat, lalu menyempitkan setiap segmen berwarna ke klaster
+          pemicu. Aturan yang diterapkan:
+          * Qalqalah hanya huruf ق ط ب ج د yang bersukun (mis. `بْ` pada
+            `سَبْعَ`, bukan seluruh kata).
+          * Ikhfa/Ikhfa Syafawi hanya nun sukun/tanwin/mim sukun + huruf
+            berikutnya (mis. `تٍ` + `طِ`, `ن` + `تَ`); spasi dan tanda waqaf
+            di antaranya tetap tanpa warna.
+          * Idgham Bighunnah/Bilaghunnah dan Iqlab hanya sumber + huruf
+            sasaran (mis. `قًا` + `مَّ`); alif ortografis setelah tanwin fatha
+            ikut pada rentang sumber, bukan dianggap huruf sasaran.
+          * Izhar Halqi hanya nun sukun/tanwin + huruf halqi (`نْ` + `عَ`).
+          * Mad hanya huruf mad (ا و ي / alif khanjariyah / maddah) + huruf
+            berharakat pemanjangnya; kata lain di sebelahnya tidak berwarna.
+        - Anotasi yang sudah presisi (pemicu tepat di awal segmen) dibiarkan
+          utuh, sehingga 6.219 markup generator tidak berubah bentuk. Refiner
+          hanya aktif bila tag menutup huruf sebelum pemicu (kata/frasa penuh).
+        - Pemecahan memakai `TextSpan` murni pada batas klaster huruf; tidak
+          ada `WidgetSpan`, spasi sisipan, padding, atau background, sehingga
+          ligatur/penyambungan huruf Arab tetap utuh.
+        - `QuranVerse.tajwidSegments` memanggil refiner setelah markup lolos
+          validasi rekonstruksi teks. Dengan demikian TextSpan ayat, cuplikan
+          soal kuis, latihan hafalan aktif, dan rincian hukum memakai jalur
+          yang sama tanpa duplikasi logika.
+        - Bila teks tidak dapat dipetakan atau pemicu tidak ditemukan, segmen
+          asli dipertahankan; teks ayat tidak pernah berubah dan tidak ada
+          warna yang hilang karena anotasi yang tidak lazim.
+
+2. TASK 61.2 — PALET WARNA STANDAR AL-QURAN INDONESIA
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `TajwidPalette.colorFor` memakai skema baru pada tema terang/gelap:
+          Ikhfa & Ikhfa Syafawi merah (#EF4444 / #F43F5E), Qalqalah hijau
+          (#16A34A / #22C55E), Idgham Bighunnah ungu (#A855F7 / #C084FC),
+          Idgham Bilaghunnah abu-abu biru (#64748B / #94A3B8), Iqlab biru muda
+          (#06B6D4 / #38BDF8), Mad (Thabi'i/Lazim/Badal/Munfasil) oranye-emas
+          (#F59E0B / #FB923C), Izhar Halqi biru/tosca (#0EA5E9 / #2DD4BF).
+          Ghunnah memakai pink (#DB2777 / #F9A8D4) agar tetap terbedakan dari
+          Idgham Bighunnah dan Mad.
+        - `TajwidPalette.ruleForLaw`/`colorForLaw` memetakan 12 label katalog
+          ke aturan warna yang sama. Chip jumlah segmen
+          (`_TajwidLawCountChip`) kini memakai latar, border, dan teks warna
+          hukum; lencana hukum aktif pada kartu ayat juga memakai warna yang
+          sama. Legenda memakai `colorFor` sehingga seluruh titik konsisten.
+        - Mode Tes Tajwid tidak berubah: `showTajwid: false` tetap
+          menghasilkan satu span bersih tanpa warna, dan chip/lencana
+          penjelasan tetap tersembunyi sampai mode dimatikan.
+
+3. TEST BARU (14 test; tidak ada test lama yang dihapus/di-skip)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - test/domain/usecases/tajwid_highlight_refiner_test.dart (9):
+          qalqalah `سَبْعَ` → `بْ`; ikhfa frasa `سَمَاوَاتٍ طِبَاقًا` →
+          `تٍ`/`طِ`; ikhfa `مِن تَفَاوُتٍ` → `ن`/`تَ`; idgham
+          `طِبَاقًا ۖ مَّا` → `قًا`/`مَّ`; izhar `أَنْعَمْتَ` → `نْعَ`;
+          mad `قَالَ` → `قَا`; anotasi presisi tidak dipecah; teks utuh tanpa
+          segmen kosong; markup rusak tetap jatuh ke satu span bersih.
+        - test/widget/tajwid_highlight_granularity_test.dart (3): warna
+         light/dark persis untuk Ikhfa, Qalqalah, Idgham Bighunnah, Idgham
+          Bilaghunnah, Iqlab, Mad, Izhar; TextSpan murni tanpa background;
+          Mode Tes menyembunyikan semua warna lalu memulihkannya.
+        - test/integration/tajwid_highlight_precision_e2e_test.dart (2):
+          ayat nyata 2:6 dari DB + korpus penuh hanya mewarnai `نذَ`/`نذِ`
+          (bukan `ءَأَنذَرۡتَهُمۡ`) dan chip Ikhfa memakai merah; toggle Mode
+          Tes menyembunyikan warna lalu memulihkannya.
+
+4. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - flutter analyze --no-pub: exit 0, "No issues found!" (179,9 dtk).
+        - flutter test --no-pub --concurrency=4 (penuh): 910/910 lulus,
+          exit 0 (5m43s, log /tmp/qflow_full_round61.log; 0 [E], 0 skip).
+          896 test lama tetap lulus tanpa dihapus/di-skip/dilemahkan.
+        - dart format --output=none --set-exit-if-changed .: exit 0,
+          339 file, 0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/UI_UX_SNAPSHOT.txt: blok tajwid_study_flow.dart (1.712 baris)
+          dan quran_study_widgets.dart (662 baris) disegarkan; seluruh 26 blok
+          diverifikasi identik dengan sumber (16.952 baris kode; 17.664 baris
+          snapshot; 615.759 byte).
+        - Status TD: TD-QF-061 CLOSED; TD-QF-060 dan TD-QF-053..059 CLOSED;
+          TD-QF-029 PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih);
+          TD-QF-025 PARTIAL (0 audio berlisensi); TD-QF-005 tetap OPEN dan
+          ditunda ke tahap paling akhir.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Tidak ada perubahan skema DB, format backup/study_sessions, korpus,
+          kartu, badge, atau tombol baru.
+        - Refiner sengaja konservatif: anotasi yang sudah dimulai tepat pada
+          pemicu tidak dipecah, dan pemicu yang tidak ditemukan mempertahankan
+          segmen asli. Kasus mad/qalqalah yang sangat ambigu karena ortografi
+          Utsmani tetap mengikuti anotasi tervalidasi, bukan deteksi baru.
+        - Sorotan per huruf bergantung pada markup tervalidasi; 17 ayat tanpa
+          pola aman tetap tampil bersih tanpa warna.
+        - Uji perangkat T3 (FPS, memori, cold start, playback audio native)
+          belum diukur (TD-QF-005).

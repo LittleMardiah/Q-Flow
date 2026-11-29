@@ -5,6 +5,8 @@
 /// pengisian korpus penuh. Tidak ada teks yang diambil dari jaringan.
 library;
 
+import '../services/tajwid_highlight_refiner.dart';
+
 enum TajwidRule {
   none,
   mad,
@@ -92,7 +94,7 @@ class QuranVerse {
     if (markup.isEmpty) {
       return <TajwidSegment>[TajwidSegment(arabic, TajwidRule.none)];
     }
-    return _parseMarkup(markup);
+    return TajwidHighlightRefiner.refine(arabic, _parseMarkup(markup));
   }
 
   /// True bila seluruh teks di dalam markup merekonstruksi [arabic] persis.

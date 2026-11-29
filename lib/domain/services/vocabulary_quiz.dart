@@ -322,10 +322,33 @@ class VocabularyQuizSession {
     _answered = false;
   }
 
+  /// Apakah sesi ini punya kata salah yang dapat diulang.
+  bool get canRestartMissed => _missed.isNotEmpty;
+
+  /// Versi aman untuk UI: `null` bila tidak ada kata salah atau soal ulang
+  /// tidak dapat dibentuk (mis. akar kata unik kurang dari empat). Tidak
+  /// pernah melempar sehingga transisi layar hasil tidak berakhir setengah
+  /// jalan saat kandidat/filter terbatas.
+  VocabularyQuizSession? tryRestartMissed() {
+    if (!canRestartMissed) {
+      return null;
+    }
+    try {
+      return restartMissed();
+    } on ArgumentError {
+      return null;
+    }
+  }
+
   /// Sesi baru hanya berisi kata yang salah pada sesi ini. Mode diteruskan
   /// agar aturan soal tetap sama. Bila sesi awal tidak punya seed, retry tetap
   /// deterministik dari himpunan id kata salah + mode.
   VocabularyQuizSession restartMissed() {
+    if (!canRestartMissed) {
+      throw ArgumentError(
+        'Tidak ada jawaban salah pada sesi ini untuk diulang.',
+      );
+    }
     final int nextSeed = seed == null
         ? stableRetrySeed(_missed, mode)
         : seed! + 1;

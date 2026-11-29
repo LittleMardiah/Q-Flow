@@ -327,13 +327,25 @@ class StudyRepositoryImpl {
       ''');
       final Map<String, StudyWeakItem> weakByKey = <String, StudyWeakItem>{};
       for (final Map<String, Object?> row in weakRows) {
+        // Baris tanpa content_key tidak dapat dipetakan ke korpus; bila tidak
+        // dilewati, semua baris rusak akan menyatu pada satu kunci kosong dan
+        // menampilkan item lemah palsu.
+        final String contentKey = (row['content_key'] as String? ?? '').trim();
+        if (contentKey.isEmpty) {
+          continue;
+        }
+        final String rawKind = (row['kind'] as String? ?? '').trim();
+        final int unix = (row['created_at_unix'] as num?)?.toInt() ?? 0;
+        final DateTime created =
+            DateTime.tryParse(row['created_at'] as String? ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(unix * 1000);
         final StudyWeakItem item = StudyWeakItem(
-          contentKey: row['content_key'] as String,
-          kind: row['kind'] as String? ?? 'quran',
+          contentKey: contentKey,
+          kind: rawKind.isEmpty ? 'quran' : rawKind,
           title: row['title'] as String? ?? '',
           surah: row['surah'] as String?,
-          ayah: row['ayah'] as int?,
-          lastReviewedAt: DateTime.parse(row['created_at'] as String),
+          ayah: (row['ayah'] as num?)?.toInt(),
+          lastReviewedAt: created,
         );
         weakByKey.putIfAbsent(item.contentKey, () => item);
       }
@@ -401,37 +413,70 @@ class StudyRepositoryImpl {
   }
 
   /// Simpan ayat hasil pencarian sebagai deck murojaah. Idempotent per ayat.
+  ///
+  /// Cek-lalu-tulis dapat dilalui dua permintaan paralel; indeks unik
+  /// `verse_id` menjadi penjaga terakhir. Bila insert kalah balapan, baris yang
+  /// sudah ada dikembalikan (atau diperbaiki bila rusak) agar pemanggil tidak
+  /// menerima exception untuk deck yang sebenarnya sudah dibuat.
   Future<StudyDeckEntry> addVerseAsDeck(QuranVerse verse) async {
+    final String verseId = verse.id.trim();
+    if (verseId.isEmpty) {
+      throw ArgumentError.value(verse.id, 'verse.id', 'Must not be empty.');
+    }
     await ensureSchema();
-    final List<Map<String, Object?>> existing = await _db.query(
-      _decksTable,
-      where: 'verse_id = ?',
-      whereArgs: <Object?>[verse.id],
-      limit: 1,
-    );
-    if (existing.isNotEmpty) {
-      final StudyDeckEntry? deck = _deckFromRow(existing.first);
-      if (deck != null) {
-        return deck;
-      }
+    final StudyDeckEntry? existing = await _deckByVerseId(verseId);
+    if (existing != null) {
+      return existing;
     }
 
     final DateTime now = DateTime.now();
     final StudyDeckEntry deck = StudyDeckEntry(
       id: const Uuid().v4(),
       name: 'Murojaah ${verse.reference}',
-      verseId: verse.id,
+      verseId: verseId,
       createdAt: now,
     );
-    await _db.insert(_decksTable, <String, Object?>{
+    final Map<String, Object?> row = <String, Object?>{
       'id': deck.id,
       'user_id': defaultUserId,
       'name': deck.name,
       'verse_id': deck.verseId,
       'created_at': now.toIso8601String(),
       'created_at_unix': now.millisecondsSinceEpoch ~/ 1000,
-    });
+    };
+    try {
+      await _db.insert(_decksTable, row);
+    } on DatabaseException catch (error) {
+      if (!error.isUniqueConstraintError()) {
+        rethrow;
+      }
+      final StudyDeckEntry? raced = await _deckByVerseId(verseId);
+      if (raced != null) {
+        return raced;
+      }
+      // Baris lama ada tetapi tidak dapat dipetakan (mis. id kosong). Perbaiki
+      // di tempat agar ayat ini tetap punya deck yang dapat dibuka.
+      await _db.update(
+        _decksTable,
+        row,
+        where: 'verse_id = ?',
+        whereArgs: <Object?>[verseId],
+      );
+    }
     return deck;
+  }
+
+  Future<StudyDeckEntry?> _deckByVerseId(String verseId) async {
+    final List<Map<String, Object?>> rows = await _db.query(
+      _decksTable,
+      where: 'verse_id = ?',
+      whereArgs: <Object?>[verseId],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      return null;
+    }
+    return _deckFromRow(rows.first);
   }
 
   Future<void> deleteDeck(String deckId) async {

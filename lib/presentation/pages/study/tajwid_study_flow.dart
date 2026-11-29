@@ -1091,6 +1091,10 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
         !_testMode && item != null && verse != null
         ? _lawCountsFor(item, verse)
         : const <TajwidLawCount>[];
+    final String? activeLawLabel = item == null ? null : _activeLaw ?? item.law;
+    final Color? activeLawColor = activeLawLabel == null
+        ? null
+        : TajwidPalette.colorForLaw(scheme, activeLawLabel);
 
     if (_quizStarted) {
       return _buildQuiz(scheme);
@@ -1354,17 +1358,19 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                         decoration: BoxDecoration(
                           color: _testMode
                               ? scheme.errorContainer
-                              : scheme.primaryContainer,
+                              : (activeLawColor ?? scheme.primary).withValues(
+                                  alpha: 0.16,
+                                ),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          _testMode ? 'MODE TES' : (_activeLaw ?? item.law),
+                          _testMode ? 'MODE TES' : activeLawLabel!,
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                             color: _testMode
                                 ? scheme.onErrorContainer
-                                : scheme.onPrimaryContainer,
+                                : activeLawColor ?? scheme.primary,
                           ),
                         ),
                       ),
@@ -1450,23 +1456,9 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                         runSpacing: 6,
                         children: <Widget>[
                           for (final TajwidLawCount count in lawCounts)
-                            Chip(
-                              key: ValueKey<String>(
-                                'tajwid-law-count-${count.law}',
-                              ),
-                              visualDensity: VisualDensity.compact,
-                              backgroundColor:
-                                  count.law == (_activeLaw ?? item.law)
-                                  ? scheme.primaryContainer.withValues(
-                                      alpha: 0.55,
-                                    )
-                                  : scheme.surfaceContainerHighest.withValues(
-                                      alpha: 0.5,
-                                    ),
-                              label: Text(
-                                count.label,
-                                style: const TextStyle(fontSize: 11),
-                              ),
+                            _TajwidLawCountChip(
+                              count: count,
+                              active: count.law == (_activeLaw ?? item.law),
                             ),
                         ],
                       ),
@@ -1598,6 +1590,36 @@ class _TajwidDropdown<T> extends StatelessWidget {
               onChanged(next);
             }
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// Chip jumlah segmen yang memakai warna hukum yang sama dengan ayat.
+class _TajwidLawCountChip extends StatelessWidget {
+  final TajwidLawCount count;
+  final bool active;
+
+  const _TajwidLawCountChip({required this.count, required this.active});
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = TajwidPalette.colorForLaw(
+      Theme.of(context).colorScheme,
+      count.law,
+    );
+    return Chip(
+      key: ValueKey<String>('tajwid-law-count-${count.law}'),
+      visualDensity: VisualDensity.compact,
+      backgroundColor: color.withValues(alpha: active ? 0.22 : 0.12),
+      side: BorderSide(color: color.withValues(alpha: active ? 0.65 : 0.3)),
+      label: Text(
+        count.label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+          color: color,
         ),
       ),
     );

@@ -36,6 +36,22 @@ class ReviewSubmissionError implements Exception {
   String toString() => 'ReviewSubmissionError: $message';
 }
 
+/// Hasil tulis review di dalam satu transaksi, sebelum dipetakan kembali ke
+/// [ReviewUpdateResult] di luar transaksi.
+class _ReviewWriteResult {
+  final String reviewId;
+  final FSRSUpdateResult fsrsResult;
+  final int? frozenUntilUnix;
+  final int backlogCount;
+
+  const _ReviewWriteResult({
+    required this.reviewId,
+    required this.fsrsResult,
+    required this.frozenUntilUnix,
+    required this.backlogCount,
+  });
+}
+
 class ReviewRepositoryImpl {
   final Map<String, String> _expectedAnswers;
 
@@ -66,6 +82,14 @@ class ReviewRepositoryImpl {
 
   String? expectedAnswerOf(Card card) => _expectedAnswers[card.id];
 
+  /// Menyimpan satu review secara atomik.
+  ///
+  /// Pembacaan kartu, hitung backlog, tulis `reviews`, update FSRS kartu, dan
+  /// hitung ulang statistik deck berada dalam satu transaksi. Dengan begitu dua
+  /// submit yang berdekatan tidak saling menimpa nilai FSRS lama (lost update),
+  /// dan kartu yang di-soft-delete di tengah proses tidak menghasilkan review
+  /// yatim. Skor di luar 0..5 ditolak sebelum menyentuh database agar state
+  /// FSRS tidak pernah korup.
   Future<ReviewUpdateResult> submitReview({
     required String cardId,
     required int userScore,
@@ -79,48 +103,64 @@ class ReviewRepositoryImpl {
         'a review.',
       );
     }
+    final String normalizedCardId = cardId.trim();
+    if (normalizedCardId.isEmpty) {
+      throw const ReviewSubmissionError('Card id must not be empty.');
+    }
+    if (userScore < 0 || userScore > 5) {
+      throw ReviewSubmissionError(
+        'Score must be between 0 and 5 (got $userScore).',
+      );
+    }
+
+    final DateTime now = DateTime.now();
 
     try {
-      final List<Map<String, Object?>> cardRows = await db.query(
-        'cards',
-        where: 'id = ?',
-        whereArgs: <Object?>[cardId],
-        limit: 1,
-      );
-      if (cardRows.isEmpty) {
-        throw ReviewSubmissionError('Card not found: $cardId');
-      }
-
-      final Map<String, Object?> cardRow = cardRows.first;
-      final String deckId = cardRow['deck_id'] as String;
-      final String userId = cardRow['user_id'] as String;
-      final Card card = _cardFromRow(cardRow);
-
-      final DateTime now = DateTime.now();
-      final int nowUnix = now.millisecondsSinceEpoch ~/ 1000;
-      final String nowIso = now.toIso8601String();
-
-      final FSRSUpdateResult fsrsResult = _computeFSUPdate(
-        card,
-        now,
-        userScore,
-      );
-
-      final int backlogCount = await _countOverdueCards(db, deckId, nowUnix);
-      int? frozenUntilUnix;
-      if (backlogCount > 50) {
-        frozenUntilUnix = AmortisationService.calculateFrozenUntil(
-          backlogCount,
-          now,
+      final _ReviewWriteResult
+      written = await db.transaction<_ReviewWriteResult>((
+        Transaction txn,
+      ) async {
+        final List<Map<String, Object?>> cardRows = await txn.query(
+          'cards',
+          where: 'id = ? AND is_deleted = 0',
+          whereArgs: <Object?>[normalizedCardId],
+          limit: 1,
         );
-      }
+        if (cardRows.isEmpty) {
+          throw ReviewSubmissionError('Card not found: $normalizedCardId');
+        }
 
-      final String reviewId = const Uuid().v4();
+        final Map<String, Object?> cardRow = cardRows.first;
+        final String deckId = cardRow['deck_id'] as String? ?? '';
+        final String userId =
+            (cardRow['user_id'] as String? ?? '').trim().isEmpty
+            ? 'default-user'
+            : cardRow['user_id'] as String;
+        final Card card = _cardFromRow(cardRow);
 
-      await db.transaction((Transaction txn) async {
+        final int nowUnix = now.millisecondsSinceEpoch ~/ 1000;
+        final String nowIso = now.toIso8601String();
+
+        final FSRSUpdateResult fsrsResult = _computeFSUPdate(
+          card,
+          now,
+          userScore,
+        );
+
+        final int backlogCount = await _countOverdueCards(txn, deckId, nowUnix);
+        int? frozenUntilUnix;
+        if (backlogCount > 50) {
+          frozenUntilUnix = AmortisationService.calculateFrozenUntil(
+            backlogCount,
+            now,
+          );
+        }
+
+        final String reviewId = const Uuid().v4();
+
         await txn.insert('reviews', <String, Object?>{
           'id': reviewId,
-          'card_id': cardId,
+          'card_id': normalizedCardId,
           'deck_id': deckId,
           'user_id': userId,
           'review_date': _toReviewDate(now),
@@ -172,18 +212,25 @@ class ReviewRepositoryImpl {
             'updated_at_unix': nowUnix,
           },
           where: 'id = ?',
-          whereArgs: <Object?>[cardId],
+          whereArgs: <Object?>[normalizedCardId],
         );
 
         await _updateDeckStats(txn, deckId, nowIso, nowUnix);
+
+        return _ReviewWriteResult(
+          reviewId: reviewId,
+          fsrsResult: fsrsResult,
+          frozenUntilUnix: frozenUntilUnix,
+          backlogCount: backlogCount,
+        );
       });
 
       return ReviewUpdateResult(
-        reviewId: reviewId,
-        cardId: cardId,
-        fsrsResult: fsrsResult,
-        frozenUntilUnix: frozenUntilUnix,
-        backlogCount: backlogCount,
+        reviewId: written.reviewId,
+        cardId: normalizedCardId,
+        fsrsResult: written.fsrsResult,
+        frozenUntilUnix: written.frozenUntilUnix,
+        backlogCount: written.backlogCount,
         userAnswer: userAnswer,
         textMatchResult: textMatchResult,
       );
@@ -238,10 +285,13 @@ class ReviewRepositoryImpl {
   }
 
   Future<int> _countOverdueCards(
-    Database db,
+    DatabaseExecutor db,
     String deckId,
     int nowUnix,
   ) async {
+    if (deckId.trim().isEmpty) {
+      return 0;
+    }
     final List<Map<String, Object?>> result = await db.rawQuery(
       '''
       SELECT COUNT(*) as cnt FROM cards
@@ -261,6 +311,11 @@ class ReviewRepositoryImpl {
     String nowIso,
     int nowUnix,
   ) async {
+    // Deck yang hilang/rusak tidak boleh membatalkan review yang sudah tercatat;
+    // update tanpa baris cocok cukup menjadi no-op.
+    if (deckId.trim().isEmpty) {
+      return;
+    }
     // Audit 2026-11-20: sebelumnya kolom ini diisi TOTAL review sepanjang
     // masa (bukan hari ini). Sekarang hanya review dengan review_date hari
     // ini, dan counter denormalisasi deck dihitung ulang dari cards.
@@ -336,17 +391,28 @@ class ReviewRepositoryImpl {
 
   static Card _cardFromRow(Map<String, Object?> row) {
     return Card(
-      id: row['id'] as String,
-      userId: row['user_id'] as String,
+      id: row['id'] as String? ?? '',
+      userId: (row['user_id'] as String? ?? '').trim().isEmpty
+          ? 'default-user'
+          : row['user_id'] as String,
       stability: (row['fsrs_stability_days'] as num?)?.toDouble() ?? 1.0,
       difficulty: (row['fsrs_difficulty'] as num?)?.toDouble() ?? 0.5,
       retention: (row['fsrs_retention_prob'] as num?)?.toDouble() ?? 0.95,
-      repetitions: row['fsrs_reps'] as int? ?? 0,
-      dueDate: row['next_review_at_unix'] != null
-          ? DateTime.fromMillisecondsSinceEpoch(
-              (row['next_review_at_unix'] as int) * 1000,
-            )
-          : null,
+      repetitions: (row['fsrs_reps'] as num?)?.toInt() ?? 0,
+      dueDate: _parseUnix(row['next_review_at_unix']),
     );
+  }
+
+  static DateTime? _parseUnix(Object? raw) {
+    if (raw is num) {
+      return DateTime.fromMillisecondsSinceEpoch(raw.toInt() * 1000);
+    }
+    if (raw is String) {
+      final int? parsed = int.tryParse(raw.trim());
+      if (parsed != null) {
+        return DateTime.fromMillisecondsSinceEpoch(parsed * 1000);
+      }
+    }
+    return null;
   }
 }

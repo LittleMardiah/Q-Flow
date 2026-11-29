@@ -229,38 +229,75 @@ class QuranActiveRecallText extends StatelessWidget {
   }
 }
 
-/// Warna potongan tajwid yang tetap terbaca pada tema terang dan gelap.
+/// Warna potongan tajwid yang mengikuti standar aplikasi Al-Quran Indonesia.
+///
+/// Ikhfa merah, Qalqalah hijau, Idgham Bighunnah ungu, Idgham Bilaghunnah
+/// abu-abu biru, Iqlab biru muda, Mad oranye/emas, dan Izhar biru/tosca.
+/// Seluruh warna tetap terbaca pada tema terang maupun gelap.
 class TajwidPalette {
   TajwidPalette._();
 
   static Color colorFor(ColorScheme scheme, TajwidRule rule) {
     final bool dark = scheme.brightness == Brightness.dark;
     switch (rule) {
-      case TajwidRule.mad:
-        return scheme.primary;
-      case TajwidRule.madBadal:
-        return dark ? const Color(0xFFFDBA74) : const Color(0xFFC2410C);
-      case TajwidRule.madMunfasil:
-        return dark ? const Color(0xFFA5B4FC) : const Color(0xFF4338CA);
-      case TajwidRule.ghunnah:
-        return dark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
       case TajwidRule.ikhfa:
-        return dark ? const Color(0xFF7DD3FC) : const Color(0xFF0369A1);
-      case TajwidRule.izharHalqi:
-        return dark ? const Color(0xFFFDA4AF) : const Color(0xFF9F1239);
       case TajwidRule.ikhfaSyafawi:
-        return dark ? const Color(0xFFBEF264) : const Color(0xFF4D7C0F);
+        return dark ? const Color(0xFFF43F5E) : const Color(0xFFEF4444);
       case TajwidRule.qalqalah:
-        return dark ? const Color(0xFFFDA4AF) : const Color(0xFFBE123C);
-      case TajwidRule.idgham:
-        return dark ? const Color(0xFFD8B4FE) : const Color(0xFF7E22CE);
+        return dark ? const Color(0xFF22C55E) : const Color(0xFF16A34A);
       case TajwidRule.idghamBighunnah:
-        return dark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E);
+        return dark ? const Color(0xFFC084FC) : const Color(0xFFA855F7);
+      case TajwidRule.idgham:
+        return dark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
       case TajwidRule.iqlab:
-        return dark ? const Color(0xFF86EFAC) : const Color(0xFF15803D);
+        return dark ? const Color(0xFF38BDF8) : const Color(0xFF06B6D4);
+      case TajwidRule.mad:
+      case TajwidRule.madBadal:
+      case TajwidRule.madMunfasil:
+        return dark ? const Color(0xFFFB923C) : const Color(0xFFF59E0B);
+      case TajwidRule.izharHalqi:
+        return dark ? const Color(0xFF2DD4BF) : const Color(0xFF0EA5E9);
+      case TajwidRule.ghunnah:
+        return dark ? const Color(0xFFF9A8D4) : const Color(0xFFDB2777);
       case TajwidRule.none:
         return scheme.onSurface;
     }
+  }
+
+  /// Memetakan label hukum katalog ke aturan warna yang sama dengan TextSpan.
+  static TajwidRule ruleForLaw(String law) {
+    switch (law.trim()) {
+      case 'Mad Thabi’i':
+      case 'Mad Lazim':
+        return TajwidRule.mad;
+      case 'Mad Badal':
+        return TajwidRule.madBadal;
+      case 'Mad Munfasil':
+        return TajwidRule.madMunfasil;
+      case 'Ghunnah':
+        return TajwidRule.ghunnah;
+      case 'Ikhfa':
+        return TajwidRule.ikhfa;
+      case 'Izhar Halqi':
+        return TajwidRule.izharHalqi;
+      case 'Ikhfa Syafawi':
+        return TajwidRule.ikhfaSyafawi;
+      case 'Qalqalah':
+        return TajwidRule.qalqalah;
+      case 'Idgham Bilaghunnah':
+        return TajwidRule.idgham;
+      case 'Idgham Bighunnah':
+        return TajwidRule.idghamBighunnah;
+      case 'Iqlab':
+        return TajwidRule.iqlab;
+      default:
+        return TajwidRule.none;
+    }
+  }
+
+  /// Warna label hukum untuk chip, lencana, dan legenda.
+  static Color colorForLaw(ColorScheme scheme, String law) {
+    return colorFor(scheme, ruleForLaw(law));
   }
 }
 

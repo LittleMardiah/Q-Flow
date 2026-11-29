@@ -45,23 +45,34 @@ class TajwidQuizBuilder {
     if (limit < 1) {
       throw ArgumentError.value(limit, 'limit', 'Must be >= 1.');
     }
-    final List<String> supportedLaws = (laws ?? TajwidCatalog.supportedLaws)
-        .where((String law) => law.trim().isNotEmpty)
-        .toSet()
-        .toList(growable: false);
+    // Batas delapan soal adalah kontrak kelas; limit pemanggil yang lebih besar
+    // dijepit agar kuis tidak pernah membengkak tanpa kendali.
+    final int effectiveLimit = limit > maxQuestions ? maxQuestions : limit;
+    // Label hukum dinormalisasi (trim) dan didedupe agar empat opsi tidak
+    // pernah menampilkan label yang sama secara visual.
+    final Set<String> supportedLaws = <String>{
+      for (final String law in laws ?? TajwidCatalog.supportedLaws)
+        if (law.trim().isNotEmpty) law.trim(),
+    };
     if (supportedLaws.length < optionCount) {
       return const <TajwidQuizQuestion>[];
     }
 
     final Map<String, TajwidItem> candidates = <String, TajwidItem>{};
+    final Map<String, String> candidateLaws = <String, String>{};
     for (final TajwidItem item in items) {
-      if (!availableVerseIds.contains(item.verseId) ||
+      if (item.verseId.trim().isEmpty ||
+          !availableVerseIds.contains(item.verseId) ||
           candidates.containsKey(item.verseId)) {
         continue;
       }
-      final List<String> derived = TajwidCatalog.lawsForVerse(item.verseId);
+      final List<String> derived = <String>[
+        for (final String law in TajwidCatalog.lawsForVerse(item.verseId))
+          if (law.trim().isNotEmpty) law.trim(),
+      ];
       if (derived.length == 1 && supportedLaws.contains(derived.single)) {
         candidates[item.verseId] = item;
+        candidateLaws[item.verseId] = derived.single;
       }
     }
     if (candidates.isEmpty) {
@@ -71,11 +82,13 @@ class TajwidQuizBuilder {
     final List<String> pool = candidates.keys.toList(growable: false)..sort();
     final Random random = Random(seed);
     pool.shuffle(random);
-    final int questionCount = limit < pool.length ? limit : pool.length;
+    final int questionCount = effectiveLimit < pool.length
+        ? effectiveLimit
+        : pool.length;
     final List<TajwidQuizQuestion> result = <TajwidQuizQuestion>[];
     for (final String verseId in pool.take(questionCount)) {
       final TajwidItem item = candidates[verseId]!;
-      final String law = TajwidCatalog.lawsForVerse(verseId).single;
+      final String law = candidateLaws[verseId]!;
       final List<String> distractors =
           supportedLaws
               .where((String candidate) => candidate != law)
