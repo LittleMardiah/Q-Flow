@@ -131,11 +131,13 @@ class ReviewRepositoryImpl {
         }
 
         final Map<String, Object?> cardRow = cardRows.first;
-        final String deckId = cardRow['deck_id'] as String? ?? '';
-        final String userId =
-            (cardRow['user_id'] as String? ?? '').trim().isEmpty
+        // Data legacy/restore rusak tidak boleh melempar TypeError sebelum
+        // transaksi sempat memberi error yang bisa ditampilkan UI.
+        final String deckId = _stringOr(cardRow['deck_id'], '');
+        final String rawUserId = _stringOr(cardRow['user_id'], '');
+        final String userId = rawUserId.trim().isEmpty
             ? 'default-user'
-            : cardRow['user_id'] as String;
+            : rawUserId;
         final Card card = _cardFromRow(cardRow);
 
         final int nowUnix = now.millisecondsSinceEpoch ~/ 1000;
@@ -390,17 +392,35 @@ class ReviewRepositoryImpl {
   }
 
   static Card _cardFromRow(Map<String, Object?> row) {
+    final String userId = _stringOr(row['user_id'], '');
     return Card(
-      id: row['id'] as String? ?? '',
-      userId: (row['user_id'] as String? ?? '').trim().isEmpty
-          ? 'default-user'
-          : row['user_id'] as String,
-      stability: (row['fsrs_stability_days'] as num?)?.toDouble() ?? 1.0,
-      difficulty: (row['fsrs_difficulty'] as num?)?.toDouble() ?? 0.5,
-      retention: (row['fsrs_retention_prob'] as num?)?.toDouble() ?? 0.95,
-      repetitions: (row['fsrs_reps'] as num?)?.toInt() ?? 0,
+      id: _stringOr(row['id'], ''),
+      userId: userId.trim().isEmpty ? 'default-user' : userId,
+      stability: _finiteDouble(row['fsrs_stability_days'], 1.0),
+      difficulty: _finiteDouble(row['fsrs_difficulty'], 0.5),
+      retention: _finiteDouble(row['fsrs_retention_prob'], 0.95),
+      repetitions: _finiteInt(row['fsrs_reps'], 0),
       dueDate: _parseUnix(row['next_review_at_unix']),
     );
+  }
+
+  static String _stringOr(Object? value, String fallback) {
+    return value is String ? value : fallback;
+  }
+
+  static double _finiteDouble(Object? value, double fallback) {
+    if (value is! num) {
+      return fallback;
+    }
+    final double parsed = value.toDouble();
+    return parsed.isFinite ? parsed : fallback;
+  }
+
+  static int _finiteInt(Object? value, int fallback) {
+    if (value is! num || !value.isFinite) {
+      return fallback;
+    }
+    return value.toInt();
   }
 
   static DateTime? _parseUnix(Object? raw) {

@@ -2,10 +2,10 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-30 (Ketahanan worst-case audio Qari: stop/dispose saat
-          lookup tertunda, event basi, kegagalan cleanup, TickerMode, dan Mode
-          Tes Tajwid; integritas handoff Study lewat token flow; pencarian
-          rujukan `surah:ayah` yang konsisten di korpus penuh dan sampel;
+Update  : 2026-12-01 (Ketahanan backup/restore lintas modul: audit bentuk
+          tabel via PRAGMA, tipe/NOT NULL/nilai finite, tanggal review dan
+          jadwal kartu, serta serialisasi ekspor-restore per database;
+          sanitasi statistik/FSRS/review untuk data legacy non-finite;
           tanpa elemen UI baru)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
@@ -13,7 +13,7 @@ Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-11-30)
+RINGKASAN STATUS KANONIK (per 2026-12-01)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -61,6 +61,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-30)
   062 CLOSED (ortografi Utsmani + kontras/geometri 320 px lintas tema)
   063 CLOSED (teks 200% @320 px + kontras UI non-Tajwid + regresi markup)
   064 CLOSED (dispose/lookup audio + token handoff Study + rujukan ayat)
+  065 CLOSED (validasi bentuk backup + numerik statistik/FSRS + serialisasi)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -2093,3 +2094,38 @@ TD-QF-064 | Race navigasi Study dan inkonsistensi pencarian rujukan ayat
           audio worst-case sudah diaudit); `TD-QF-005` (uji perangkat fisik)
           tetap OPEN dan ditunda ke tahap paling akhir.
           Tidak ada commit/push.
+
+==============================================================================
+
+TD-QF-065 | Ekspor/restore backup dan metrik statistik belum tahan terhadap
+          payload bertipe salah maupun data legacy non-finite diterapkan
+          2026-12-01 tanpa perubahan skema DB, korpus, format backup, kartu,
+          badge, atau tombol baru.
+          Backup/restore: `BackupRepositoryImpl` kini mengaudit setiap tabel
+          lewat `PRAGMA table_info` sebelum transaksi. Kolom asing, kolom NOT
+          NULL yang hilang, tipe deklarasi yang tidak cocok, nilai non-skalar,
+          dan nilai non-finite ditolak sebagai `BackupValidationException`
+          sehingga data aktif tidak berubah. Tabel opsional ikut diaudit dan
+          tanggal review/jadwal kartu divalidasi semantik. Ekspor dan restore
+          pada objek `Database` yang sama diserialkan (Expando + Completer)
+          agar ekspor tidak menyela di antara dua restore dan menghasilkan
+          snapshot campuran.
+          Statistik/review: `_safeLookback()` membatasi 0..36500, agregat
+          memakai cast `num` + guard finite, dan baris trend bertanggal rusak
+          dilewati. `FSRSCalculator` menyanitasi stability/difficulty/
+          retention non-finite dan interval Infinity menjadi 1.
+          `ReviewRepositoryImpl` memakai fallback aman untuk baris legacy
+          bertipe teks/REAL. Riwayat kosong, timestamp batas, sesi besar, dan
+          interval ekstrem tetap finite serta konsisten antara Home, Review,
+          dan Stats.
+          Empat belas test baru ditambahkan (6 unit bentuk payload, 5 unit
+          batas numerik, 2 widget restore korup/Stats legacy, 1 E2E refresh
+          Home/Study/Stats/Review). 963 test lama tetap lulus tanpa
+          dihapus/di-skip/dilemahkan. Total 977/977 lulus pada run paralel
+          penuh (5m58s).
+          Status : CLOSED (2026-12-01).
+          Catatan: `TD-QF-029` tetap PARTIAL 6.219/6.236 ayat (99,73%; 17 ayat
+          bersih); `TD-QF-025` tetap PARTIAL (0 audio berlisensi); `TD-QF-005`
+          (uji perangkat fisik) tetap OPEN dan ditunda ke tahap paling akhir.
+          Serialisasi backup hanya berlaku dalam satu proses. Tidak ada
+          commit/push.

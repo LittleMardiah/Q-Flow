@@ -23,6 +23,14 @@ class FSRSCalculator {
     double difficulty,
     double retention,
   ) {
+    // Nilai non-finite dari data legacy/restore korup tidak boleh menyebar
+    // menjadi NaN di kolom FSRS maupun UI.
+    if (!difficulty.isFinite) {
+      difficulty = 0.5;
+    }
+    if (!retention.isFinite) {
+      retention = 0.95;
+    }
     double multiplier;
     switch (score) {
       case 5:
@@ -46,7 +54,7 @@ class FSRSCalculator {
         break;
     }
 
-    if (stability < 0) {
+    if (!stability.isFinite || stability < 0) {
       return _clamp(
         _defaultInitialStability * multiplier,
         _minStability,
@@ -58,6 +66,9 @@ class FSRSCalculator {
   }
 
   static double calculateDifficulty(double difficulty, int score) {
+    if (!difficulty.isFinite) {
+      difficulty = 0.5;
+    }
     double delta;
     switch (score) {
       case 5:
@@ -89,7 +100,10 @@ class FSRSCalculator {
     double elapsedDays,
     double stability,
   ) {
-    if (stability <= 0) {
+    if (!retention.isFinite) {
+      retention = 0.95;
+    }
+    if (!elapsedDays.isFinite || !stability.isFinite || stability <= 0) {
       return retention;
     }
 
@@ -102,16 +116,21 @@ class FSRSCalculator {
   static int calculateInterval(int score, double stability) {
     int interval;
 
-    if (score < 3) {
+    if (score < 3 || !stability.isFinite) {
       interval = 1;
     } else {
-      interval = max(1, stability.round());
+      // `round()` melempar pada Infinity; jepit dulu ke batas aman.
+      final double safe = stability.clamp(_minStability, _maxStability);
+      interval = max(1, safe.round());
     }
 
     return interval;
   }
 
   static double _clamp<T extends num>(T value, T min, T max) {
+    if (value is double && value.isNaN) {
+      return min.toDouble();
+    }
     return value.clamp(min, max).toDouble();
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:sqflite/sqflite.dart';
@@ -68,9 +69,29 @@ class BackupRepositoryImpl {
 
   final Database _db;
 
-  const BackupRepositoryImpl(this._db);
+  /// Ekspor dan restore pada database yang sama dijalankan berurutan.
+  /// Tanpa ini, validasi skema yang asinkron dapat membuat ekspor menyela di
+  /// antara dua restore dan menghasilkan snapshot yang bukan kondisi akhir.
+  static final Expando<Future<void>> _locks = Expando<Future<void>>();
 
-  Future<String> exportBackupJson() async {
+  BackupRepositoryImpl(this._db);
+
+  Future<T> _serialized<T>(Future<T> Function() action) {
+    final Future<void> previous = _locks[_db] ?? Future<void>.value();
+    final Completer<void> gate = Completer<void>();
+    _locks[_db] = gate.future;
+    return previous.then((_) => action()).whenComplete(() {
+      if (!gate.isCompleted) {
+        gate.complete();
+      }
+    });
+  }
+
+  Future<String> exportBackupJson() {
+    return _serialized(_exportBackupJson);
+  }
+
+  Future<String> _exportBackupJson() async {
     // Tabel progres Study bersifat aditif; pastikan ada sebelum membaca agar
     // backup tetap berhasil pada database yang baru dibuka/uji.
     await StudyRepositoryImpl(_db).ensureSchema();
@@ -96,11 +117,20 @@ class BackupRepositoryImpl {
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
 
-  Future<BackupRestoreResult> restoreFromJson(String jsonString) async {
+  Future<BackupRestoreResult> restoreFromJson(String jsonString) {
+    return _serialized(() => _restoreFromJson(jsonString));
+  }
+
+  Future<BackupRestoreResult> _restoreFromJson(String jsonString) async {
     await StudyRepositoryImpl(_db).ensureSchema();
     await QuranMemorizationStore(_db).ensureSchema();
     final Map<String, dynamic> payload = _decodeAndValidate(jsonString);
     final Map<String, dynamic> data = payload['data'] as Map<String, dynamic>;
+    // Bentuk kolom diverifikasi terhadap skema nyata sebelum satu baris pun
+    // dihapus/ditulis. Tanpa ini, kolom asing atau NOT NULL yang hilang baru
+    // meledak di tengah transaksi (rollback memang aman, tetapi pesannya
+    // bukan penolakan backup yang bersih).
+    await _validateTableShape(data);
 
     // Backup lama (format 2 sebelum fitur hafalan) tidak memuat kunci ini.
     // Dalam kasus itu data lokal tidak dihapus; hanya backup yang benar-benar
@@ -350,6 +380,17 @@ class BackupRepositoryImpl {
           'Kartu merujuk user yang tidak ada di backup.',
         );
       }
+      // Jadwal kartu diparse UI/Review; tanggal rusak tidak boleh masuk lalu
+      // membuat antrean tampak kosong atau melempar saat dibaca.
+      for (final String key in <String>[
+        'next_review_at',
+        'last_review_at',
+        'frozen_until',
+      ]) {
+        if (row[key] != null) {
+          _requireDate(row, key, 'cards', allowTime: true);
+        }
+      }
       cardIds.add(row['id'] as String);
     }
 
@@ -359,6 +400,22 @@ class BackupRepositoryImpl {
       _requireString(row, 'card_id', 'reviews');
       _requireString(row, 'deck_id', 'reviews');
       _requireString(row, 'user_id', 'reviews');
+      // Review streak/retensi membaca tanggal ini; teks bertipe benar tetapi
+      // tidak bisa diparse akan menghasilkan label grafik kosong.
+      _requireDate(row, 'review_date', 'reviews', allowTime: true);
+      _requireDate(row, 'review_datetime', 'reviews', allowTime: true);
+      if (_asInt(row['review_datetime_unix']) == null) {
+        throw const BackupValidationException(
+          'Waktu Unix review.review_datetime_unix tidak valid.',
+        );
+      }
+      final Object? timeTaken = row['time_taken_ms'];
+      if (timeTaken != null &&
+          (_asInt(timeTaken) == null || _asInt(timeTaken)! < 0)) {
+        throw const BackupValidationException(
+          'Durasi review.time_taken_ms tidak valid.',
+        );
+      }
       if (!cardIds.contains(row['card_id']) ||
           !deckIds.contains(row['deck_id'])) {
         throw const BackupValidationException(
@@ -549,6 +606,97 @@ class BackupRepositoryImpl {
 
   static int? _asInt(Object? value) => value is num ? value.toInt() : null;
 
+  static void _requireDate(
+    Map<String, dynamic> row,
+    String key,
+    String table, {
+    required bool allowTime,
+  }) {
+    final Object? value = row[key];
+    if (value is! String || value.trim().isEmpty) {
+      throw BackupValidationException('Tanggal $table.$key wajib berupa teks.');
+    }
+    final String text = value.trim();
+    if (!allowTime && !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(text)) {
+      throw BackupValidationException(
+        'Tanggal $table.$key harus berformat YYYY-MM-DD.',
+      );
+    }
+    if (DateTime.tryParse(text) == null) {
+      throw BackupValidationException('Tanggal $table.$key tidak valid.');
+    }
+  }
+
+  /// Validasi generik terhadap `PRAGMA table_info`: kolom asing, kolom wajib
+  /// yang hilang, tipe deklarasi yang tidak cocok, dan nilai non-skalar atau
+  /// non-finite ditolak sebelum transaksi. Tabel opsional ikut diaudit agar
+  /// `statistics`/`audio_files`/`waveforms` tidak menjadi celah.
+  Future<void> _validateTableShape(Map<String, dynamic> data) async {
+    for (final String table in <String>[...requiredLists, ...optionalLists]) {
+      final Object? raw = data[table];
+      if (raw is! List) {
+        continue;
+      }
+      final List<Map<String, Object?>> columns = await _db.rawQuery(
+        'PRAGMA table_info($table)',
+      );
+      if (columns.isEmpty) {
+        throw BackupValidationException('Tabel $table tidak dikenal.');
+      }
+      final Map<String, _ColumnShape> shape = <String, _ColumnShape>{
+        for (final Map<String, Object?> column in columns)
+          column['name'] as String: _ColumnShape(
+            name: column['name'] as String,
+            type: (column['type'] as String? ?? '').trim(),
+            required:
+                ((column['notnull'] as num?)?.toInt() ?? 0) == 1 ||
+                ((column['pk'] as num?)?.toInt() ?? 0) == 1,
+            hasDefault: column['dflt_value'] != null,
+          ),
+      };
+      for (final Object? item in raw) {
+        if (item is! Map<String, dynamic>) {
+          // Dilempar oleh _rows dengan pesan yang lebih spesifik.
+          continue;
+        }
+        for (final MapEntry<String, dynamic> entry in item.entries) {
+          final _ColumnShape? column = shape[entry.key];
+          if (column == null) {
+            throw BackupValidationException(
+              'Kolom $table.${entry.key} tidak dikenal oleh skema.',
+            );
+          }
+          final Object? value = entry.value;
+          if (value is Map || value is List) {
+            throw BackupValidationException(
+              'Nilai $table.${entry.key} harus skalar.',
+            );
+          }
+          if (value is num && !value.isFinite) {
+            throw BackupValidationException(
+              'Nilai $table.${entry.key} harus angka finite.',
+            );
+          }
+          if (value != null && !column.accepts(value)) {
+            throw BackupValidationException(
+              'Tipe nilai $table.${entry.key} tidak cocok dengan skema.',
+            );
+          }
+        }
+        for (final _ColumnShape column in shape.values) {
+          if (!column.required || column.hasDefault) {
+            continue;
+          }
+          if (!item.containsKey(column.name) || item[column.name] == null) {
+            throw BackupValidationException(
+              'Kolom wajib $table.${column.name} tidak boleh kosong.',
+            );
+          }
+        }
+      }
+    }
+  }
+
   static void _requireUniqueIds(
     List<Map<String, dynamic>> rows,
     String key,
@@ -594,5 +742,42 @@ class BackupRepositoryImpl {
       batch.insert(table, row, conflictAlgorithm: ConflictAlgorithm.replace);
     }
     await batch.commit(noResult: true);
+  }
+}
+
+/// Bentuk kolom dari `PRAGMA table_info` untuk validasi payload.
+class _ColumnShape {
+  final String name;
+  final String type;
+  final bool required;
+  final bool hasDefault;
+
+  const _ColumnShape({
+    required this.name,
+    required this.type,
+    required this.required,
+    required this.hasDefault,
+  });
+
+  /// Cocokkan nilai JSON dengan tipe deklarasi SQLite. Afinitas NUMERIC
+  /// diperlakukan sebagai angka agar kolom REAL/INTEGER tidak menerima teks
+  /// yang nanti gagal di-cast oleh Dart.
+  bool accepts(Object value) {
+    final String t = type.toUpperCase();
+    if (t.contains('INT') ||
+        t.contains('REAL') ||
+        t.contains('FLOA') ||
+        t.contains('DOUB') ||
+        t.contains('NUM') ||
+        t.contains('DEC')) {
+      return value is num;
+    }
+    if (t.contains('TEXT') || t.contains('CHAR') || t.contains('CLOB')) {
+      return value is String;
+    }
+    if (t.contains('BLOB')) {
+      return value is List<int>;
+    }
+    return false;
   }
 }

@@ -3,6 +3,8 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
+Audit    : 2026-12-01 (Putaran 65) — 27/27 blok verbatim diverifikasi ulang;
+           tidak ada perubahan UI; total 17.101 baris kode.
 Snapshot : 2026-11-30, presisi sorotan Tajwid per huruf + palet warna
            Al-Quran Indonesia, setelah antrean review/kartu/deck + transisi
            kuis & sesi latihan, lifecycle SQLite + korpus offline & lookup
@@ -199,7 +201,7 @@ DAFTAR ISI (path + jumlah baris)
 25. lib/presentation/widgets/settings_tile.dart                 41 baris
 26. lib/presentation/widgets/study_flow_header.dart             54 baris
 27. lib/presentation/widgets/waveform_visualizer_widget.dart   109 baris
-TOTAL: 27 file, 17101 baris kode; 17860 baris snapshot, 624617 byte.
+TOTAL: 27 file, 17101 baris kode; 17862 baris snapshot, 624756 byte.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------

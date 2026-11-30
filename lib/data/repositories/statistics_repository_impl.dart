@@ -74,12 +74,16 @@ class StatisticsRepositoryImpl {
 
   const StatisticsRepositoryImpl(this._db);
 
+  /// Batas lookback agar perkalian/binding Unix tidak melewati rentang int64
+  /// SQLite saat UI/test mengirim nilai ekstrem.
+  static int _safeLookback(int lookbackDays) => lookbackDays.clamp(0, 36500);
+
   Future<RetentionRateResult> getRetentionRate({
     String userId = 'default-user',
     int lookbackDays = 30,
   }) async {
     final nowUnix = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final sinceUnix = nowUnix - (lookbackDays * 86400);
+    final sinceUnix = nowUnix - (_safeLookback(lookbackDays) * 86400);
 
     final rows = await _db.rawQuery(
       '''
@@ -100,9 +104,10 @@ class StatisticsRepositoryImpl {
       );
     }
 
-    final total = rows.first['total_reviews'] as int? ?? 0;
-    final successful = rows.first['successful_reviews'] as int? ?? 0;
-    final percent = total > 0 ? (successful * 100.0) / total : 0.0;
+    final int total = (rows.first['total_reviews'] as num?)?.toInt() ?? 0;
+    final int successful =
+        (rows.first['successful_reviews'] as num?)?.toInt() ?? 0;
+    final double percent = total > 0 ? (successful * 100.0) / total : 0.0;
 
     return RetentionRateResult(
       successfulReviews: successful,
@@ -116,7 +121,7 @@ class StatisticsRepositoryImpl {
     int lookbackDays = 30,
   }) async {
     final nowUnix = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final sinceUnix = nowUnix - (lookbackDays * 86400);
+    final sinceUnix = nowUnix - (_safeLookback(lookbackDays) * 86400);
 
     final rows = await _db.rawQuery(
       '''
@@ -131,7 +136,9 @@ class StatisticsRepositoryImpl {
     int hard = 0;
 
     for (final row in rows) {
-      final score = row['score'] as int? ?? 0;
+      // Skor legacy dapat tersimpan sebagai REAL/teks; cast `as int` akan
+      // melempar dan menggagalkan seluruh histogram.
+      final int score = (row['score'] as num?)?.toInt() ?? 0;
       if (score >= 4) {
         easy++;
       } else if (score == 3) {
@@ -211,7 +218,7 @@ class StatisticsRepositoryImpl {
     int lookbackDays = 30,
   }) async {
     final nowUnix = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final sinceUnix = nowUnix - (lookbackDays * 86400);
+    final sinceUnix = nowUnix - (_safeLookback(lookbackDays) * 86400);
 
     final rows = await _db.rawQuery(
       '''
@@ -227,8 +234,12 @@ class StatisticsRepositoryImpl {
     );
 
     return rows.map((row) {
-      final totalMs = row['total_ms'] as int? ?? 0;
-      final double minutes = totalMs / 60000.0;
+      // SUM dapat kembali REAL pada data legacy (time_taken_ms REAL) sehingga
+      // cast int langsung berisiko TypeError.
+      final double totalMs = (row['total_ms'] as num?)?.toDouble() ?? 0.0;
+      final double minutes = totalMs.isFinite && totalMs > 0
+          ? totalMs / 60000.0
+          : 0.0;
       return DailyStudyMinutes(
         date: row['review_date']?.toString() ?? '',
         studyMinutes: double.parse(
@@ -243,7 +254,7 @@ class StatisticsRepositoryImpl {
     int lookbackDays = 30,
   }) async {
     final nowUnix = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final sinceUnix = nowUnix - (lookbackDays * 86400);
+    final sinceUnix = nowUnix - (_safeLookback(lookbackDays) * 86400);
 
     final rows = await _db.rawQuery(
       '''
@@ -259,19 +270,27 @@ class StatisticsRepositoryImpl {
       [userId, sinceUnix],
     );
 
-    return rows.map((row) {
-      final total = row['total_reviews'] as int? ?? 0;
-      final successful = row['successful_reviews'] as int? ?? 0;
-      final double percent = total > 0 ? (successful * 100.0) / total : 0.0;
-      return DailyRetentionPoint(
-        date: row['review_date']?.toString() ?? '',
-        successfulReviews: successful,
-        totalReviews: total,
-        retentionPercent: double.parse(
-          (percent.isFinite ? percent : 0.0).toStringAsFixed(1),
-        ),
-      );
-    }).toList();
+    return rows
+        .where((Map<String, Object?> row) {
+          // Baris dengan tanggal rusak tidak boleh menjadi titik grafik tanpa
+          // label; streak sudah melewatinya, trend harus konsisten.
+          return _parseDateKey(row['review_date']) != null;
+        })
+        .map((row) {
+          final int total = (row['total_reviews'] as num?)?.toInt() ?? 0;
+          final int successful =
+              (row['successful_reviews'] as num?)?.toInt() ?? 0;
+          final double percent = total > 0 ? (successful * 100.0) / total : 0.0;
+          return DailyRetentionPoint(
+            date: row['review_date']?.toString() ?? '',
+            successfulReviews: successful,
+            totalReviews: total,
+            retentionPercent: double.parse(
+              (percent.isFinite ? percent : 0.0).toStringAsFixed(1),
+            ),
+          );
+        })
+        .toList();
   }
 
   Future<int> _countDueCards(String userId, int untilUnix) async {
