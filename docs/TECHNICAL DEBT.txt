@@ -2,10 +2,11 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-30 (Aksesibilitas skala teks 200% pada 320 px di tujuh
-          layar utama; kontras WCAG AA komponen non-Tajwid lintas tema lewat
-          palet semantik; regresi markup Tajwid seluruh 6.236 ayat korpus
-          SQLite; tanpa elemen UI baru)
+Update  : 2026-11-30 (Ketahanan worst-case audio Qari: stop/dispose saat
+          lookup tertunda, event basi, kegagalan cleanup, TickerMode, dan Mode
+          Tes Tajwid; integritas handoff Study lewat token flow; pencarian
+          rujukan `surah:ayah` yang konsisten di korpus penuh dan sampel;
+          tanpa elemen UI baru)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -59,6 +60,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-30)
   061 CLOSED (sorotan Tajwid per huruf + palet warna Al-Quran Indonesia)
   062 CLOSED (ortografi Utsmani + kontras/geometri 320 px lintas tema)
   063 CLOSED (teks 200% @320 px + kontras UI non-Tajwid + regresi markup)
+  064 CLOSED (dispose/lookup audio + token handoff Study + rujukan ayat)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -343,6 +345,22 @@ TD-QF-025 | Repo belum menyertakan berkas murottal Qari berlisensi. Jalur
           play/pause/resume/replay/stop/error/fallback tetap dicakup test
           service dan widget lama. Tidak ada klaim audio penuh: 0 rekaman
           berlisensi masih menjadi blocker konten.
+          Audit boundary 2026-11-30 (Putaran 64): `dispose()` sebelumnya
+          meninggalkan `_state` di `loading` sehingga permintaan yang masih
+          menunggu berkas mengembalikan status loading dari service yang sudah
+          mati. State kini direset ke idle tanpa notify. Diverifikasi ulang:
+          stop/dispose saat lookup tertunda tidak membuat player; event
+          completed/error setelah player dilepas diabaikan lewat token +
+          identitas player; kegagalan stop()/dispose() player tetap menjadi
+          status error yang retryable; error stream asinkron melepas player.
+          TickerMode menghentikan playback dan membatalkan pemuatan tanpa
+          player yatim; masuk/keluar Mode Tes Tajwid menghentikan audio.
+          Kondisi 0 berkas berlisensi menampilkan "Coba Lagi"/"Audio Belum
+          Ada" tanpa exception dan tanpa status "Memuat…" tersisa. Lima unit
+          test baru (qari_audio_disposal_resilience_test) dan tiga widget test
+          baru (qari_ticker_disposal_worst_case_test) menutup kasus ini; satu
+          E2E memverifikasi tombol Qari pada bottom sheet General Search.
+          Sisa pekerjaan tetap konten berlisensi + playback native T3.
           Verifikasi 2026-11-23: aturan ekstensi AAC/M4A/MP3/OGG/WAV dipusatkan
           di lib/data/audio/qari_audio_format.dart dan dipakai validator,
           katalog, serta cache. Katalog menolak .txt/.flac sebelum playback
@@ -2039,4 +2057,39 @@ TD-QF-063 | Aksesibilitas skala teks 200%, kontras UI non-Tajwid lintas tema,
           Catatan: `TD-QF-029` tetap PARTIAL 6.219/6.236 ayat (99,73%; 17 ayat
           bersih); `TD-QF-025` tetap PARTIAL (0 audio berlisensi); `TD-QF-005`
           (uji perangkat fisik) tetap OPEN dan ditunda ke tahap paling akhir.
+          Tidak ada commit/push.
+
+==============================================================================
+
+TD-QF-064 | Race navigasi Study dan inkonsistensi pencarian rujukan ayat
+          diterapkan 2026-11-30 tanpa perubahan skema DB, korpus, format
+          backup/study_sessions, kartu, badge, atau tombol baru.
+          Navigasi: `_openFlow()` menunggu `_refreshDecks()` sebelum menulis
+          `_flow`, sehingga ketukan beruntun "Deck Quran" lalu "Vocabulary"
+          dapat berakhir di Quran dan tombol kembali dapat membuka kembali
+          flow yang masih tertunda. `_flowToken` sekarang dipakai di
+          `_openFlow`, `_openQuranFromSearch`, `_openQuranAtVerse`, pembuka
+          Vocabulary/Tajwid sinkron, restore, dan tombol kembali; hanya
+          permintaan terbaru yang boleh menulis `_flow` dan target deep-link.
+          Deep-link Quran tertunda tidak lagi menimpa handoff Tajwid, dan
+          deep-link `114:6` tetap membuka An-Nas : 6.
+          Pencarian: korpus penuh sebelumnya hanya mencocokkan teks
+          Arab/terjemahan, sedangkan korpus sampel punya jalur rujukan.
+          `searchPage` kini menormalkan `1:1` / ` 1 : 1 ` (spasi di sekitar
+          titik dua), memvalidasi surah 1..114 dan ayah terhadap
+          `expectedAyahCounts`, lalu mencocokkan id ayat; korpus sampel
+          mencocokkan `audioKey`. `114:7`, `999:1`, `1:0`, kueri kosong, dan
+          kueri hanya spasi tetap tanpa hasil. Kueri harakat penuh dari ayat
+          nyata dan kueri berspasi tepi memakai hasil yang sama seperti teks
+          trim; hasil pencarian tetap dapat di-handoff ke Deck Tajwid dengan
+          id ayat yang benar.
+          Tujuh test baru ditambahkan (4 E2E handoff/pencarian, 3 unit
+          pencarian rujukan). 948 test lama tetap lulus tanpa
+          dihapus/di-skip/dilemahkan. Total 963/963 lulus pada run paralel
+          penuh (5m46s).
+          Status : CLOSED (2026-11-30).
+          Catatan: `TD-QF-029` tetap PARTIAL 6.219/6.236 ayat (99,73%; 17 ayat
+          bersih); `TD-QF-025` tetap PARTIAL (0 audio berlisensi, boundary
+          audio worst-case sudah diaudit); `TD-QF-005` (uji perangkat fisik)
+          tetap OPEN dan ditunda ke tahap paling akhir.
           Tidak ada commit/push.

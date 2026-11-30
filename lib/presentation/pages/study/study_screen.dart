@@ -77,6 +77,10 @@ class _StudyScreenState extends State<StudyScreen> {
   int _loadToken = 0;
   int _statsToken = 0;
   int _decksToken = 0;
+  // Permintaan pindah flow dapat selesai tidak berurutan (mis. Deck Quran
+  // menunggu refresh deck lebih lama daripada Deck Vocabulary). Hanya
+  // permintaan terbaru yang boleh menulis `_flow` dan target deep-link.
+  int _flowToken = 0;
 
   StudyRepositoryImpl? get _repository {
     final Database? db = widget.db;
@@ -133,6 +137,7 @@ class _StudyScreenState extends State<StudyScreen> {
     if (!mounted) {
       return;
     }
+    _flowToken++;
     setState(() {
       _flow = null;
       _quranInitialVerseId = null;
@@ -244,6 +249,7 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   Future<void> _openFlow(StudyFlow flow) async {
+    final int token = ++_flowToken;
     _quranInitialVerseId = null;
     _vocabularyInitialQuery = '';
     _tajwidInitialLaw = null;
@@ -251,12 +257,16 @@ class _StudyScreenState extends State<StudyScreen> {
     if (flow == StudyFlow.quran) {
       await _refreshDecks();
     }
-    if (mounted) {
-      setState(() => _flow = flow);
+    // Ketukan berikutnya sudah memilih flow lain selama refresh deck; jangan
+    // menimpanya dengan tujuan lama.
+    if (!mounted || token != _flowToken) {
+      return;
     }
+    setState(() => _flow = flow);
   }
 
   void _openVocabularyFromSearch(String query) {
+    _flowToken++;
     setState(() {
       _quranInitialVerseId = null;
       _vocabularyInitialQuery = query;
@@ -267,6 +277,7 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   void _openTajwidFromSearch({String? law, String? verseId}) {
+    _flowToken++;
     setState(() {
       _quranInitialVerseId = null;
       _vocabularyInitialQuery = '';
@@ -277,20 +288,23 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   Future<void> _openQuranFromSearch() async {
+    final int token = ++_flowToken;
     await _refreshDecks();
-    if (mounted) {
-      setState(() {
-        _quranInitialVerseId = null;
-        _flow = StudyFlow.quran;
-      });
+    if (!mounted || token != _flowToken) {
+      return;
     }
+    setState(() {
+      _quranInitialVerseId = null;
+      _flow = StudyFlow.quran;
+    });
   }
 
   /// Membuka Deck Quran tepat pada ayat dari kartu item lemah atau tautan
   /// Deck Tajwid. Ini menghilangkan langkah memilih juz/surah/rentang lagi.
   Future<void> _openQuranAtVerse(String verseId) async {
+    final int token = ++_flowToken;
     await _refreshDecks();
-    if (!mounted) {
+    if (!mounted || token != _flowToken) {
       return;
     }
     setState(() {
@@ -389,6 +403,9 @@ class _StudyScreenState extends State<StudyScreen> {
 
   Widget _buildFlow(StudyFlow flow) {
     void back() {
+      // Permintaan flow yang masih menunggu refresh deck tidak boleh membuka
+      // layar lagi setelah pengguna menekan kembali.
+      _flowToken++;
       setState(() => _flow = null);
       _load();
     }

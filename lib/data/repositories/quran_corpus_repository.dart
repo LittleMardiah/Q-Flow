@@ -785,9 +785,15 @@ class QuranCorpusRepository {
       );
     }
     final String like = '%${_escapeLike(needle)}%';
-    final List<Object?> args = <Object?>[like, like];
-    final String where =
-        "(a.translation LIKE ? ESCAPE '\\' OR a.arabic LIKE ? ESCAPE '\\')";
+    // Kueri "surah:ayah" (termasuk spasi di sekitar titik dua) harus membuka
+    // ayat yang sama pada korpus penuh seperti pencarian korpus sampel;
+    // sebelumnya nomor rujukan hanya cocok lewat LIKE teks terjemahan/arab.
+    final String? reference = _referenceId(needle);
+    final String where = reference == null
+        ? "(a.translation LIKE ? ESCAPE '\\' OR a.arabic LIKE ? ESCAPE '\\')"
+        : "(a.id = ? OR a.translation LIKE ? ESCAPE '\\' "
+              "OR a.arabic LIKE ? ESCAPE '\\')";
+    final List<Object?> args = <Object?>[?reference, like, like];
     final List<Map<String, Object?>> countRows = await database.rawQuery(
       'SELECT COUNT(*) AS c FROM quran_ayahs a WHERE $where',
       args,
@@ -814,6 +820,26 @@ class QuranCorpusRepository {
       page: safe,
       pageSize: safePageSize,
     );
+  }
+
+  /// Normalisasi "1:1"/" 1 : 1 " menjadi id ayat kanonik, atau null bila
+  /// bukan rujukan surah:ayat yang valid. Rentang surah/ayat dibatasi agar
+  /// kueri ekstrem tidak menjadi SQL tak terduga.
+  static String? _referenceId(String needle) {
+    final RegExpMatch? match = RegExp(r'^(\d{1,3})\s*:\s*(\d{1,3})$')
+        .firstMatch(needle);
+    if (match == null) {
+      return null;
+    }
+    final int surah = int.parse(match.group(1)!);
+    final int ayah = int.parse(match.group(2)!);
+    if (surah < 1 ||
+        surah > expectedSurahs ||
+        ayah < 1 ||
+        ayah > expectedAyahCounts[surah - 1]) {
+      return null;
+    }
+    return '$surah:$ayah';
   }
 
   Future<int> totalVerses() async {

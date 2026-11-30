@@ -10617,3 +10617,122 @@ LABOR   :
           selalu menetralkan waqaf dan memindahkan tanda ke huruf induk.
         - Uji perangkat T3 (FPS, memori, cold start, playback audio native)
           belum diukur (TD-QF-005).
+
+==============================================================================
+RINGKASAN PUTARAN 64
+==============================================================================
+Tanggal : 2026-11-30
+Fokus   : Ketahanan worst-case audio Qari (0 aset berlisensi, berkas gagal,
+          dispose/TickerMode) dan integritas navigasi, handoff lintas flow,
+          serta pencarian ayat pada kueri ekstrem. Tanpa skema DB baru, kartu
+          besar, badge baru, atau tombol baru.
+
+1. TASK 64.1 — AUDIT WORST-CASE AUDIO QARI & DISPOSE
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Audit `QariAudioService` pada Quran, Tajwid, dan Vocabulary.
+          Vocabulary tidak memiliki pemutaran Qari; kontroler yang dipakai
+          bersama Quran/Tajwid tetap menjadi satu-satunya pemilik playback.
+        - Ditemukan satu celah nyata: `dispose()` membatalkan token dan
+          melepas player, tetapi `_state` dibiarkan `loading`. Permintaan yang
+          masih menunggu berkas lalu mengembalikan status "loading" dari
+          service yang sudah mati. `dispose()` kini mereset state ke idle tanpa
+          notify, sehingga tidak ada status loading menggantung dan tidak ada
+          `setState` setelah dispose.
+        - Diverifikasi ulang: `stop()` saat lookup tertunda membatalkan tanpa
+          membuat player; event `completed`/`error` dari player lama diabaikan
+          lewat token + identitas player; kegagalan `stop()`/`dispose()` player
+          tetap berujung status error yang bisa dicoba ulang; error stream
+          asinkron melepas player dan tombol kembali ke "Coba Lagi".
+        - TickerMode: tab nonaktif menghentikan playback dan membuang player;
+          tab nonaktif saat permintaan masih loading membatalkan permintaan
+          tanpa player yatim dan tanpa indikator loading tersisa; tab aktif
+          kembali dapat memutar ayat yang sama dengan player baru.
+        - Mode Tes Tajwid: masuk dan keluar mode menghentikan murottal ayat
+          lama; service tetap dapat dipakai setelahnya.
+        - Kondisi manifest 0 berkas berlisensi (TD-QF-025): tombol Qari pada
+          bottom sheet General Search berubah dari "Dengar Qari" menjadi
+          "Coba Lagi"/"Audio Belum Ada" tanpa exception, tanpa snackbar
+          berulang, dan tanpa status "Memuat…" yang nyangkut.
+
+2. TASK 64.2 — INTEGRITAS NAVIGASI, HANDOFF & PENCARIAN AYAT
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Ditemukan race nyata di `StudyScreen`: `_openFlow()` menunggu
+          `_refreshDecks()` sebelum menulis `_flow`. Ketukan "Deck Quran" lalu
+          "Vocabulary" dapat berakhir di Quran karena refresh deck yang lambat
+          menimpa pilihan terbaru; tombol kembali juga dapat membuka kembali
+          flow yang masih tertunda. Ditambahkan `_flowToken` yang dipakai
+          `_openFlow`, `_openQuranFromSearch`, `_openQuranAtVerse`, pembuka
+          Vocabulary/Tajwid sinkron, restore, dan tombol kembali. Hanya
+          permintaan terbaru yang boleh menulis `_flow` dan target deep-link.
+        - Deep-link Quran yang tertunda tidak lagi menimpa handoff Tajwid;
+          deep-link batas `114:6` tetap membuka satu ayat An-Nas : 6.
+        - Pencarian rujukan: korpus penuh sebelumnya hanya mencocokkan teks
+          Arab/terjemahan, sedangkan korpus sampel memiliki jalur rujukan.
+          `QuranCorpusRepository.searchPage` kini menormalkan `1:1` dan
+          ` 1 : 1 ` (spasi di sekitar titik dua), memvalidasi batas surah/ayat
+          terhadap `expectedAyahCounts`, dan mencocokkan id ayat; korpus sampel
+          mencocokkan `audioKey`. Dengan begitu `1:1`, ` 114 : 6 `, dan
+          `1:1` pada halaman di luar batas memberi hasil yang sama di kedua
+          jalur, sementara `114:7`, `999:1`, `1:0`, dan kueri kosong/spasi
+          tetap jujur tanpa hasil.
+        - Kueri harakat penuh dari ayat nyata (potongan `114:6`) ditemukan apa
+          adanya tanpa mengubah korpus; kueri spasi berlebih memakai hasil
+          yang sama dengan kueri trim; hasil pencarian tetap dapat di-handoff
+          ke Deck Tajwid dengan id ayat yang benar.
+        - Indeks ayat, surah terpilih, filter hukum Tajwid, dan sesi tidak
+          berubah: handoff dua arah Quran<->Tajwid, Mode Tes, kuis hukum,
+          serta penghentian audio via TickerMode tetap berjalan.
+
+3. TEST BARU (15 test; tidak ada test lama yang dihapus/di-skip)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - test/domain/usecases/qari_audio_disposal_resilience_test.dart (5):
+          stop saat lookup tertunda, dispose saat lookup tertunda tanpa notify
+          atau player, completion/error basi setelah stop, kegagalan cleanup
+          tetap retryable, dan error stream asinkron.
+        - test/widget/qari_ticker_disposal_worst_case_test.dart (3):
+          TickerMode saat playing, TickerMode saat loading, dan masuk/keluar
+          Mode Tes Tajwid; semuanya memeriksa stop, dispose player, dan
+          ketiadaan loading tersisa.
+        - test/integration/quran_search_handoff_extremes_e2e_test.dart (4):
+          race kartu Study, deep-link Quran tertunda vs handoff Tajwid,
+          pencarian rujukan/harakat/spasi/tanpa hasil + handoff Tajwid, dan
+          tombol Qari tanpa aset berlisensi.
+        - test/domain/usecases/quran_reference_search_test.dart (3):
+          normalisasi rujukan pada korpus sampel, kueri di luar batas/kosong,
+          serta batas pagination dan pageSize.
+        - 948 test lama tetap lulus tanpa dihapus/di-skip/dilemahkan.
+
+4. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - flutter analyze --no-pub: exit 0, "No issues found!" (166,3 dtk).
+        - flutter test --no-pub --concurrency=4 (penuh): 963/963 lulus,
+          exit 0 (5m46s, log /tmp/qflow_round64_full.log; 0 [E], 0 skip).
+        - dart format --output=none --set-exit-if-changed .: exit 0, 350 file,
+          0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/UI_UX_SNAPSHOT.txt: 27/27 blok verbatim diverifikasi; total
+          17.101 baris kode; 17.860 baris snapshot; 624.617 byte.
+        - Status TD: TD-QF-064 CLOSED; TD-QF-063 dan 053..062 CLOSED;
+          TD-QF-029 PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih);
+          TD-QF-025 PARTIAL (0 audio berlisensi, boundary worst-case sudah
+          diaudit); TD-QF-005 tetap OPEN dan ditunda ke tahap paling akhir.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Tidak ada perubahan skema DB, korpus, format backup/study_sessions,
+          kartu, badge, atau tombol baru. Perubahan kode hanya state service,
+          token flow, dan normalisasi kueri rujukan.
+        - Playback audio native, rekaman berlisensi, dan performa perangkat T3
+          belum diukur (TD-QF-025 konten, TD-QF-005 perangkat).
+        - Penanganan 0 aset tetap berupa umpan balik non-blocking; tidak ada
+          audio palsu/placeholder yang diputar.

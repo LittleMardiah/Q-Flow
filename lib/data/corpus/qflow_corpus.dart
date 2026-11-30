@@ -2104,8 +2104,12 @@ class QFlowCorpus {
     if (needle.isEmpty) {
       return const <QuranVerse>[];
     }
+    // Rujukan "1:1" / " 1 : 1 " juga membuka ayat yang sama seperti pada
+    // korpus penuh, bukan hanya cocok dengan teks terjemahan.
+    final String reference = needle.replaceAll(RegExp(r'\s+'), '');
     return verses.where((QuranVerse verse) {
-      return verse.arabic.contains(query.trim()) ||
+      return verse.audioKey == reference ||
+          verse.arabic.contains(query.trim()) ||
           verse.translation.toLowerCase().contains(needle) ||
           verse.reference.toLowerCase().contains(needle) ||
           verse.location.toLowerCase().contains(needle);

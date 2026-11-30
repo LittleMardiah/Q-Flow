@@ -412,6 +412,10 @@ class QariAudioService extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _token++;
+    // Pemanggil yang masih menunggu permintaan tertunda membaca state ini.
+    // Setelah service dibuang, status tidak boleh tetap "loading" seolah
+    // pemutaran masih berjalan.
+    _state = const QariAudioState();
     final StreamSubscription<void>? completion = _completionSubscription;
     _completionSubscription = null;
     if (completion != null) {

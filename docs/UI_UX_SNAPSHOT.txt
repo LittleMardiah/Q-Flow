@@ -150,6 +150,21 @@ Snapshot : 2026-11-30, presisi sorotan Tajwid per huruf + palet warna
            dan indikator progres memakai shade terang/gelap yang lolos
            WCAG AA >= 4,5:1; teks sekunder `onSurfaceVariant` sedikit
            digelapkan/diterangkan agar lolos di semua permukaan kontainer.
+           Ketahanan audio Qari & integritas handoff (2026-11-30, Putaran 64):
+           service audio mereset status ke idle saat dispose sehingga
+           permintaan yang masih menunggu berkas tidak kembali sebagai
+           "loading"; stop/dispose membatalkan lookup, event completed/error
+           basi diabaikan lewat token + identitas player, dan kegagalan
+           cleanup tetap menghasilkan status error yang bisa dicoba ulang.
+           Tab nonaktif (TickerMode) menghentikan playback dan membatalkan
+           pemuatan tanpa player yatim; masuk/keluar Mode Tes Tajwid juga
+           menghentikan audio. Pergantian flow Study memakai token sehingga
+           refresh deck yang lambat tidak menimpa pilihan layar terbaru atau
+           membuka kembali flow setelah tombol kembali. Pencarian ayat
+           mengenali rujukan `1:1`/`114:6` (termasuk spasi di sekitar titik
+           dua) secara konsisten di korpus penuh maupun sampel, sementara
+           kueri harakat, spasi berlebih, dan rujukan di luar batas tetap
+           jujur tanpa hasil. Tidak ada kartu, badge, atau tombol baru.
            Snapshot sumber verbatim, bukan screenshot.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
            tanpa ringkasan dan tanpa perubahan kode. File hanya dipisahkan
@@ -169,13 +184,13 @@ DAFTAR ISI (path + jumlah baris)
 10. lib/presentation/pages/stats_screen.dart                  1323 baris
 11. lib/presentation/pages/study/general_search_flow.dart      682 baris
 12. lib/presentation/pages/study/quran_study_flow.dart        3454 baris
-13. lib/presentation/pages/study/study_screen.dart             782 baris
+13. lib/presentation/pages/study/study_screen.dart             799 baris
 14. lib/presentation/pages/study/tajwid_study_flow.dart       1715 baris
 15. lib/presentation/pages/study/vocabulary_study_flow.dart   2029 baris
 16. lib/presentation/pages/tutorial_screen.dart                255 baris
 17. lib/presentation/pages/welcome_screen.dart                 166 baris
-18. lib/presentation/theme/qflow_theme.dart                    262 baris
-19. lib/presentation/theme/qflow_semantic_colors.dart           72 baris
+18. lib/presentation/theme/qflow_semantic_colors.dart           72 baris
+19. lib/presentation/theme/qflow_theme.dart                    262 baris
 20. lib/presentation/widgets/main_scaffold.dart                287 baris
 21. lib/presentation/widgets/qari_playback_widget.dart         247 baris
 22. lib/presentation/widgets/qari_selector_widget.dart         121 baris
@@ -184,7 +199,7 @@ DAFTAR ISI (path + jumlah baris)
 25. lib/presentation/widgets/settings_tile.dart                 41 baris
 26. lib/presentation/widgets/study_flow_header.dart             54 baris
 27. lib/presentation/widgets/waveform_visualizer_widget.dart   109 baris
-TOTAL: 27 file, 17084 baris kode; 17828 baris snapshot, 622744 byte.
+TOTAL: 27 file, 17101 baris kode; 17860 baris snapshot, 624617 byte.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -10712,7 +10727,7 @@ class _ScoreButton extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/quran_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/study_screen.dart (782 baris) =====
+===== FILE: lib/presentation/pages/study/study_screen.dart (799 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -10792,6 +10807,10 @@ class _StudyScreenState extends State<StudyScreen> {
   int _loadToken = 0;
   int _statsToken = 0;
   int _decksToken = 0;
+  // Permintaan pindah flow dapat selesai tidak berurutan (mis. Deck Quran
+  // menunggu refresh deck lebih lama daripada Deck Vocabulary). Hanya
+  // permintaan terbaru yang boleh menulis `_flow` dan target deep-link.
+  int _flowToken = 0;
 
   StudyRepositoryImpl? get _repository {
     final Database? db = widget.db;
@@ -10848,6 +10867,7 @@ class _StudyScreenState extends State<StudyScreen> {
     if (!mounted) {
       return;
     }
+    _flowToken++;
     setState(() {
       _flow = null;
       _quranInitialVerseId = null;
@@ -10959,6 +10979,7 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   Future<void> _openFlow(StudyFlow flow) async {
+    final int token = ++_flowToken;
     _quranInitialVerseId = null;
     _vocabularyInitialQuery = '';
     _tajwidInitialLaw = null;
@@ -10966,12 +10987,16 @@ class _StudyScreenState extends State<StudyScreen> {
     if (flow == StudyFlow.quran) {
       await _refreshDecks();
     }
-    if (mounted) {
-      setState(() => _flow = flow);
+    // Ketukan berikutnya sudah memilih flow lain selama refresh deck; jangan
+    // menimpanya dengan tujuan lama.
+    if (!mounted || token != _flowToken) {
+      return;
     }
+    setState(() => _flow = flow);
   }
 
   void _openVocabularyFromSearch(String query) {
+    _flowToken++;
     setState(() {
       _quranInitialVerseId = null;
       _vocabularyInitialQuery = query;
@@ -10982,6 +11007,7 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   void _openTajwidFromSearch({String? law, String? verseId}) {
+    _flowToken++;
     setState(() {
       _quranInitialVerseId = null;
       _vocabularyInitialQuery = '';
@@ -10992,20 +11018,23 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   Future<void> _openQuranFromSearch() async {
+    final int token = ++_flowToken;
     await _refreshDecks();
-    if (mounted) {
-      setState(() {
-        _quranInitialVerseId = null;
-        _flow = StudyFlow.quran;
-      });
+    if (!mounted || token != _flowToken) {
+      return;
     }
+    setState(() {
+      _quranInitialVerseId = null;
+      _flow = StudyFlow.quran;
+    });
   }
 
   /// Membuka Deck Quran tepat pada ayat dari kartu item lemah atau tautan
   /// Deck Tajwid. Ini menghilangkan langkah memilih juz/surah/rentang lagi.
   Future<void> _openQuranAtVerse(String verseId) async {
+    final int token = ++_flowToken;
     await _refreshDecks();
-    if (!mounted) {
+    if (!mounted || token != _flowToken) {
       return;
     }
     setState(() {
@@ -11104,6 +11133,9 @@ class _StudyScreenState extends State<StudyScreen> {
 
   Widget _buildFlow(StudyFlow flow) {
     void back() {
+      // Permintaan flow yang masih menunggu refresh deck tidak boleh membuka
+      // layar lagi setelah pengguna menekan kembali.
+      _flowToken++;
       setState(() => _flow = null);
       _load();
     }
@@ -15674,6 +15706,81 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 }
 ===== END FILE: lib/presentation/pages/welcome_screen.dart =====
 
+===== FILE: lib/presentation/theme/qflow_semantic_colors.dart (72 baris) =====
+import 'package:flutter/material.dart';
+
+/// Warna semantik non-Tajwid (skor, lencana status, label FSRS, retensi).
+///
+/// Nilai terang dan gelap dipilih agar setiap warna tetap lolos WCAG AA
+/// (>= 4,5:1) sebagai teks di atas `surface` maupun `surfaceContainerHighest`,
+/// termasuk saat dipakai sebagai isi indikator progres. Identitas visual tetap
+/// hijau/amber/merah yang sama seperti palet Verdant Sanctuary.
+@immutable
+class QFlowSemanticColors extends ThemeExtension<QFlowSemanticColors> {
+  final Color success;
+  final Color warning;
+  final Color danger;
+  final Color info;
+
+  const QFlowSemanticColors({
+    required this.success,
+    required this.warning,
+    required this.danger,
+    required this.info,
+  });
+
+  static const QFlowSemanticColors light = QFlowSemanticColors(
+    success: Color(0xFF166534),
+    warning: Color(0xFF92400E),
+    danger: Color(0xFFB4232C),
+    info: Color(0xFF155E75),
+  );
+
+  static const QFlowSemanticColors dark = QFlowSemanticColors(
+    success: Color(0xFF34D399),
+    warning: Color(0xFFFBBF24),
+    danger: Color(0xFFFDA4AF),
+    info: Color(0xFF7DD3FC),
+  );
+
+  static QFlowSemanticColors of(BuildContext context) {
+    return Theme.of(context).extension<QFlowSemanticColors>() ??
+        (Theme.of(context).brightness == Brightness.dark ? dark : light);
+  }
+
+  @override
+  QFlowSemanticColors copyWith({
+    Color? success,
+    Color? warning,
+    Color? danger,
+    Color? info,
+  }) {
+    return QFlowSemanticColors(
+      success: success ?? this.success,
+      warning: warning ?? this.warning,
+      danger: danger ?? this.danger,
+      info: info ?? this.info,
+    );
+  }
+
+  @override
+  QFlowSemanticColors lerp(
+    covariant ThemeExtension<QFlowSemanticColors>? other,
+    double t,
+  ) {
+    if (other is! QFlowSemanticColors) {
+      return this;
+    }
+    return QFlowSemanticColors(
+      success: Color.lerp(success, other.success, t)!,
+      warning: Color.lerp(warning, other.warning, t)!,
+      danger: Color.lerp(danger, other.danger, t)!,
+      info: Color.lerp(info, other.info, t)!,
+    );
+  }
+}
+===== END FILE: lib/presentation/theme/qflow_semantic_colors.dart =====
+
 ===== FILE: lib/presentation/theme/qflow_theme.dart (262 baris) =====
 import 'package:flutter/material.dart';
 
@@ -15938,81 +16045,6 @@ abstract final class QFlowTheme {
   }
 }
 ===== END FILE: lib/presentation/theme/qflow_theme.dart =====
-
-===== FILE: lib/presentation/theme/qflow_semantic_colors.dart (72 baris) =====
-import 'package:flutter/material.dart';
-
-/// Warna semantik non-Tajwid (skor, lencana status, label FSRS, retensi).
-///
-/// Nilai terang dan gelap dipilih agar setiap warna tetap lolos WCAG AA
-/// (>= 4,5:1) sebagai teks di atas `surface` maupun `surfaceContainerHighest`,
-/// termasuk saat dipakai sebagai isi indikator progres. Identitas visual tetap
-/// hijau/amber/merah yang sama seperti palet Verdant Sanctuary.
-@immutable
-class QFlowSemanticColors extends ThemeExtension<QFlowSemanticColors> {
-  final Color success;
-  final Color warning;
-  final Color danger;
-  final Color info;
-
-  const QFlowSemanticColors({
-    required this.success,
-    required this.warning,
-    required this.danger,
-    required this.info,
-  });
-
-  static const QFlowSemanticColors light = QFlowSemanticColors(
-    success: Color(0xFF166534),
-    warning: Color(0xFF92400E),
-    danger: Color(0xFFB4232C),
-    info: Color(0xFF155E75),
-  );
-
-  static const QFlowSemanticColors dark = QFlowSemanticColors(
-    success: Color(0xFF34D399),
-    warning: Color(0xFFFBBF24),
-    danger: Color(0xFFFDA4AF),
-    info: Color(0xFF7DD3FC),
-  );
-
-  static QFlowSemanticColors of(BuildContext context) {
-    return Theme.of(context).extension<QFlowSemanticColors>() ??
-        (Theme.of(context).brightness == Brightness.dark ? dark : light);
-  }
-
-  @override
-  QFlowSemanticColors copyWith({
-    Color? success,
-    Color? warning,
-    Color? danger,
-    Color? info,
-  }) {
-    return QFlowSemanticColors(
-      success: success ?? this.success,
-      warning: warning ?? this.warning,
-      danger: danger ?? this.danger,
-      info: info ?? this.info,
-    );
-  }
-
-  @override
-  QFlowSemanticColors lerp(
-    covariant ThemeExtension<QFlowSemanticColors>? other,
-    double t,
-  ) {
-    if (other is! QFlowSemanticColors) {
-      return this;
-    }
-    return QFlowSemanticColors(
-      success: Color.lerp(success, other.success, t)!,
-      warning: Color.lerp(warning, other.warning, t)!,
-      danger: Color.lerp(danger, other.danger, t)!,
-      info: Color.lerp(info, other.info, t)!,
-    );
-  }
-}
-===== END FILE: lib/presentation/theme/qflow_semantic_colors.dart =====
 
 ===== FILE: lib/presentation/widgets/main_scaffold.dart (287 baris) =====
 import 'package:flutter/material.dart';
