@@ -10381,3 +10381,115 @@ LABOR   :
           pola aman tetap tampil bersih tanpa warna.
         - Uji perangkat T3 (FPS, memori, cold start, playback audio native)
           belum diukur (TD-QF-005).
+
+==============================================================================
+RINGKASAN PUTARAN 62
+==============================================================================
+Tanggal : 2026-11-30
+Fokus   : Kasus batas ortografi Utsmani + keamanan grapheme cluster pada
+          TajwidHighlightRefiner; audit kontras palet Tajwid lintas tema dan
+          geometri/sentuh 320 px pada tujuh layar Study. Tanpa skema DB baru,
+          kartu besar, badge baru, atau tombol baru.
+
+1. TASK 62.1 — KETAHANAN ORTOGRAFI UTSMANI & GRAPHEME CLUSTER
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `TajwidHighlightRefiner._clusters` memisahkan tanda waqaf Utsmani
+          (ۖ ۗ ۘ ۙ ۚ ۛ ۜ) sebagai klaster netral walau menempel pada huruf
+          sebelumnya, sehingga `رَّبِّهِمۡۖ` tidak lagi mewarnai `ۖ`.
+        - Sanitasi `_append` membuang waqaf dan spasi tepi dari setiap segmen
+          berwarna, termasuk anotasi yang sudah presisi; `_joinSplitClusters`
+          memindahkan tanda lanjutan (harakat/alif khanjariyah/maddah) ke huruf
+          induk sebelumnya agar batas `TextSpan` tidak pernah membelah klaster.
+        - Pemindai menangani surrogate pair, hamzah washal (ٱ), alif maqsurah
+          (ى), maddah (ٓ), dan tasydid+harakat bertumpuk. `_nextTarget` menolak
+          sasaran bertatweel yang melewati batas anotasi dan memotong sasaran
+          bermarkah dengan aman; kasus 6:5 tidak lagi menduplikasi `ـٰٓ`.
+        - `QuranVerse.tajwidSegments` tetap menjadi satu jalur untuk ayat, kuis,
+          recall, dan rincian. Teks hasil refinement selalu identik 100% dengan
+          `arabic`.
+
+2. TASK 62.2 — KONTRAS PALET LINTAS TEMA
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Shade tema terang digelapkan agar semua warna >= 4,5:1 (WCAG AA) di
+          atas surface dan tint chip/lencana: Ikhfa #B91C1C, Qalqalah #166534,
+          Idgham Bighunnah #7E22CE, Idgham Bilaghunnah #475569, Iqlab #155E75,
+          Mad #92400E, Izhar #0369A1, Ghunnah #BE185D. Varian gelap tetap
+          #F43F5E, #22C55E, #C084FC, #94A3B8, #38BDF8, #FB923C, #2DD4BF,
+          #F9A8D4.
+        - Chip memakai latar aktif 0,10 / nonaktif 0,06; lencana hukum 0,10.
+          Border dan bobot label tetap membedakan keadaan aktif tanpa menambah
+          elemen visual. Mode Tes Tajwid tetap menyembunyikan seluruh warna.
+
+3. TASK 62.3 — GEOMETRI & AREA SENTUH 320 PX
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Study: baris `hari aktif · sesi` memakai `Expanded` + ellipsis.
+        - Vocabulary: aksi `Cari kata seakar` / `Latih kata ini` memakai
+          `Wrap` agar tidak overflow 137 px pada 320 px.
+        - Review: header `CURRENT CARD` + `RTL · Harakat` memakai
+          `Expanded`/`Flexible` + ellipsis.
+        - Settings: kontrol Show Translation memakai `Wrap`.
+        - Test 320 px memeriksa Study, Quran, Tajwid, Vocabulary, Review, Stats,
+          Settings (termasuk tema gelap) tanpa exception overflow dan kontrol
+          utama FilledButton/OutlinedButton/IconButton >= 44 px. Tidak ada
+          elemen UI baru.
+
+4. TEST BARU (19 test; tidak ada test lama yang dihapus/di-skip)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - test/domain/usecases/tajwid_highlight_refiner_test.dart (+10):
+          waqaf menempel pada tanwin, waqaf + spasi ganda pada Iqlab, waqaf
+          pada Ikhfa, waqaf kecil setelah sukun, superscript alef, hamzah
+          washal/alif maqsurah, tasydid+maddah bertumpuk, surrogate pair,
+          anotasi yang berakhir sebelum mark, dan regresi duplikasi 6:5.
+        - test/integration/uthmani_orthography_corpus_e2e_test.dart (2):
+          audit seluruh 6.236 ayat SQLite (teks utuh, batas klaster aman,
+          waqaf tidak berwarna) dan sampel nyata 1:1, 2:2, 2:5, 2:19, 2:61,
+          67:3, 75:27 termasuk idgham `طِبَاقٗاۖ مَّا`.
+        - test/widget/tajwid_contrast_theme_test.dart (5): rasio semua aturan
+          di tema terang/gelap pada surface, chip 6%, chip 10%, lencana, label
+          hukum, serta teks Arab 320 px di kedua tema.
+        - test/widget/narrow_tajwid_geometry_test.dart (2): tujuh layar pada
+          320 px, Review setelah reveal, tema gelap, dan touch target utama.
+        - test/widget/tajwid_highlight_granularity_test.dart dan
+          test/integration/tajwid_highlight_precision_e2e_test.dart
+          diperbarui ke palet aksesibel baru; test/widget/tajwid_rendering_test
+          .dart diperbarui ke span Mad presisi `ي` + `مٌ` (5 span).
+
+5. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - flutter analyze --no-pub: exit 0, "No issues found!" (162,7 dtk).
+        - flutter test --no-pub --concurrency=4 (penuh): 929/929 lulus,
+          exit 0 (5m17s, log /tmp/qflow_full_round62b.log; 0 [E], 0 skip).
+          910 test lama tetap lulus tanpa dihapus/di-skip/dilemahkan.
+        - dart format --output=none --set-exit-if-changed .: exit 0, 342 file,
+          0 berubah setelah format diterapkan.
+        - dart run tool/validate_qari_audio.dart: exit 0; manifest valid,
+          0 berkas audio terdaftar dan 0 ditemukan di disk.
+        - docs/UI_UX_SNAPSHOT.txt: 26/26 blok verbatim diverifikasi; 6 blok
+          presentasi yang berubah disegarkan; total 16.979 baris kode;
+          17.706 baris snapshot; 618.156 byte.
+        - Status TD: TD-QF-062 CLOSED; TD-QF-061 dan 053..060 CLOSED;
+          TD-QF-029 PARTIAL (6.219/6.236, 99,73%, 17 ayat bersih);
+          TD-QF-025 PARTIAL (0 audio berlisensi); TD-QF-005 tetap OPEN dan
+          ditunda ke tahap paling akhir.
+        - Tidak ada commit/push.
+
+6. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Tidak ada perubahan skema DB, format backup/study_sessions, korpus,
+          kartu, badge, atau tombol baru.
+        - Deteksi tetap konservatif dan mengikuti markup tervalidasi; 17 ayat
+          tanpa pola aman tetap tampil bersih tanpa warna.
+        - Refiner tidak menebak hukum baru; ia hanya mempersempit/menjaga
+          klaster dan menetralkan waqaf.
+        - Uji perangkat T3 (FPS, memori, cold start, playback audio native)
+          belum diukur (TD-QF-005).

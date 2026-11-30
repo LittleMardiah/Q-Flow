@@ -534,12 +534,16 @@ class _StudyScreenState extends State<StudyScreen> {
                     color: scheme.onPrimary.withValues(alpha: 0.9),
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    '$activeDays hari aktif · $sessions sesi',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: scheme.onPrimary.withValues(alpha: 0.9),
+                  Expanded(
+                    child: Text(
+                      '$activeDays hari aktif · $sessions sesi',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onPrimary.withValues(alpha: 0.9),
+                      ),
                     ),
                   ),
                 ],

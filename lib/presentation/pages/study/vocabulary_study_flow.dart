@@ -1860,7 +1860,11 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                         ),
                       ],
                       const SizedBox(height: 6),
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: <Widget>[
                           if (item.hasRoot)
                             TextButton.icon(
@@ -1882,7 +1886,6 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                                 style: TextStyle(fontSize: 11.5),
                               ),
                             ),
-                          const Spacer(),
                           Text(
                             'Latih kata ini →',
                             style: TextStyle(

@@ -60,7 +60,7 @@ void main() {
 
     expect(
       TajwidPalette.colorFor(light, TajwidRule.ikhfa),
-      const Color(0xFFEF4444),
+      const Color(0xFFB91C1C),
     );
     expect(
       TajwidPalette.colorFor(dark, TajwidRule.ikhfa),
@@ -68,11 +68,11 @@ void main() {
     );
     expect(
       TajwidPalette.colorFor(light, TajwidRule.ikhfaSyafawi),
-      const Color(0xFFEF4444),
+      const Color(0xFFB91C1C),
     );
     expect(
       TajwidPalette.colorFor(light, TajwidRule.qalqalah),
-      const Color(0xFF16A34A),
+      const Color(0xFF166534),
     );
     expect(
       TajwidPalette.colorFor(dark, TajwidRule.qalqalah),
@@ -80,7 +80,7 @@ void main() {
     );
     expect(
       TajwidPalette.colorFor(light, TajwidRule.idghamBighunnah),
-      const Color(0xFFA855F7),
+      const Color(0xFF7E22CE),
     );
     expect(
       TajwidPalette.colorFor(dark, TajwidRule.idghamBighunnah),
@@ -88,11 +88,11 @@ void main() {
     );
     expect(
       TajwidPalette.colorFor(light, TajwidRule.idgham),
-      const Color(0xFF64748B),
+      const Color(0xFF475569),
     );
     expect(
       TajwidPalette.colorFor(light, TajwidRule.iqlab),
-      const Color(0xFF06B6D4),
+      const Color(0xFF155E75),
     );
     expect(
       TajwidPalette.colorFor(dark, TajwidRule.iqlab),
@@ -100,7 +100,7 @@ void main() {
     );
     expect(
       TajwidPalette.colorFor(light, TajwidRule.mad),
-      const Color(0xFFF59E0B),
+      const Color(0xFF92400E),
     );
     expect(
       TajwidPalette.colorFor(dark, TajwidRule.madMunfasil),
@@ -108,34 +108,34 @@ void main() {
     );
     expect(
       TajwidPalette.colorFor(light, TajwidRule.izharHalqi),
-      const Color(0xFF0EA5E9),
+      const Color(0xFF0369A1),
     );
     expect(
       TajwidPalette.colorFor(dark, TajwidRule.izharHalqi),
       const Color(0xFF2DD4BF),
     );
 
-    expect(TajwidPalette.colorForLaw(light, 'Ikhfa'), const Color(0xFFEF4444));
+    expect(TajwidPalette.colorForLaw(light, 'Ikhfa'), const Color(0xFFB91C1C));
     expect(
       TajwidPalette.colorForLaw(light, 'Qalqalah'),
-      const Color(0xFF16A34A),
+      const Color(0xFF166534),
     );
     expect(
       TajwidPalette.colorForLaw(light, 'Idgham Bighunnah'),
-      const Color(0xFFA855F7),
+      const Color(0xFF7E22CE),
     );
     expect(
       TajwidPalette.colorForLaw(light, 'Idgham Bilaghunnah'),
-      const Color(0xFF64748B),
+      const Color(0xFF475569),
     );
-    expect(TajwidPalette.colorForLaw(light, 'Iqlab'), const Color(0xFF06B6D4));
+    expect(TajwidPalette.colorForLaw(light, 'Iqlab'), const Color(0xFF155E75));
     expect(
       TajwidPalette.colorForLaw(light, 'Mad Lazim'),
-      const Color(0xFFF59E0B),
+      const Color(0xFF92400E),
     );
     expect(
       TajwidPalette.colorForLaw(light, 'Izhar Halqi'),
-      const Color(0xFF0EA5E9),
+      const Color(0xFF0369A1),
     );
   });
 
@@ -151,7 +151,7 @@ void main() {
     );
     final List<String> colored = <String>[
       for (final TextSpan span in spans)
-        if (span.style?.color == const Color(0xFFA855F7)) span.text ?? '',
+        if (span.style?.color == const Color(0xFF7E22CE)) span.text ?? '',
     ];
     expect(colored, <String>['قًا', 'مَّ']);
     expect(colored.join(), isNot(_coarse.arabic));
@@ -173,7 +173,7 @@ void main() {
     expect(restored.length, visible.length);
     expect(
       restored.where(
-        (TextSpan span) => span.style?.color == const Color(0xFFA855F7),
+        (TextSpan span) => span.style?.color == const Color(0xFF7E22CE),
       ),
       hasLength(2),
     );

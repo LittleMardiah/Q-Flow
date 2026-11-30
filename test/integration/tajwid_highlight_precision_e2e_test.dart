@@ -9,7 +9,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../widget/db_test_utils.dart';
 
-const Color _ikhfaRed = Color(0xFFEF4444);
+const Color _ikhfaRed = Color(0xFFB91C1C);
 
 List<TextSpan> _leaves(InlineSpan span) {
   if (span is! TextSpan) {

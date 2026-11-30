@@ -105,7 +105,7 @@ class TajwidHighlightRefiner {
         start,
         end,
       );
-      if (spans.isEmpty || _coversAllLetters(clusters, start, end, spans)) {
+      if (spans.isEmpty) {
         _append(result, segment.text, segment.rule);
         continue;
       }
@@ -121,15 +121,88 @@ class TajwidHighlightRefiner {
         _append(result, text.substring(cursor, end), TajwidRule.none);
       }
     }
-    return List<TajwidSegment>.unmodifiable(result);
+    return List<TajwidSegment>.unmodifiable(_joinSplitClusters(result));
+  }
+
+  /// Anotasi katalog kadang berakhir di tengah klaster (mis. sebelum alif
+  /// khanjariyah). Pindahkan tanda lanjutan ke segmen sebelumnya agar batas
+  /// `TextSpan` tidak pernah memisahkan harakat dari huruf induknya.
+  static List<TajwidSegment> _joinSplitClusters(List<TajwidSegment> segments) {
+    final List<TajwidSegment> normalized = <TajwidSegment>[];
+    for (final TajwidSegment segment in segments) {
+      String text = segment.text;
+      if (normalized.isNotEmpty) {
+        int continuation = 0;
+        while (continuation < text.length &&
+            _isClusterContinuation(text.codeUnitAt(continuation))) {
+          continuation++;
+        }
+        if (continuation > 0) {
+          final TajwidSegment previous = normalized.removeLast();
+          normalized.add(
+            TajwidSegment(
+              previous.text + text.substring(0, continuation),
+              previous.rule,
+            ),
+          );
+          text = text.substring(continuation);
+        }
+      }
+      if (text.isNotEmpty) {
+        normalized.add(TajwidSegment(text, segment.rule));
+      }
+    }
+    return normalized;
+  }
+
+  static bool _isClusterContinuation(int code) {
+    if (_isMark(code)) {
+      return true;
+    }
+    // Low surrogate yang mengikuti high surrogate di segmen sebelumnya.
+    return code >= 0xDC00 && code <= 0xDFFF;
   }
 
   static void _append(
     List<TajwidSegment> target,
     String text,
-    TajwidRule rule,
-  ) {
+    TajwidRule rule, {
+    bool sanitize = true,
+  }) {
     if (text.isEmpty) {
+      return;
+    }
+    // Tanda waqaf dan spasi tepi tidak pernah boleh berwarna, termasuk saat
+    // anotasi sudah presisi dan tidak perlu dipersempit lagi.
+    if (rule != TajwidRule.none && sanitize) {
+      int first = 0;
+      while (first < text.length && !_isLetter(text.codeUnitAt(first))) {
+        first++;
+      }
+      if (first == text.length) {
+        _append(target, text, TajwidRule.none);
+        return;
+      }
+      int last = text.length;
+      while (last > first) {
+        final int code = text.codeUnitAt(last - 1);
+        if (_isLetter(code) || _isMark(code) || _isWaqfMark(code)) {
+          break;
+        }
+        last--;
+      }
+      _append(target, text.substring(0, first), TajwidRule.none);
+      int cursor = first;
+      for (int index = first; index < last; index++) {
+        if (!_isWaqfMark(text.codeUnitAt(index))) {
+          continue;
+        }
+        _append(target, text.substring(cursor, index), rule);
+        _append(target, text.substring(index, index + 1), TajwidRule.none);
+        cursor = index + 1;
+      }
+      _append(target, text.substring(cursor, last), rule, sanitize: false);
+      _append(target, text.substring(last), TajwidRule.none);
       return;
     }
     if (target.isNotEmpty && target.last.rule == rule) {
@@ -155,8 +228,7 @@ class TajwidHighlightRefiner {
           (_Cluster cluster) =>
               _qalqalahLetters.contains(cluster.letter) && cluster.hasSukun,
         );
-        // Pemicu tepat di awal segmen berarti anotasi sudah presisi.
-        if (letter == null || letter.start <= start) {
+        if (letter == null) {
           return const <_Span>[];
         }
         return <_Span>[_Span(letter.start, letter.end)];
@@ -169,7 +241,7 @@ class TajwidHighlightRefiner {
               (cluster.letter == _nun || cluster.letter == _mim) &&
               cluster.hasShadda,
         );
-        if (letter == null || letter.start <= start) {
+        if (letter == null) {
           return const <_Span>[];
         }
         return <_Span>[_Span(letter.start, letter.end)];
@@ -192,7 +264,7 @@ class TajwidHighlightRefiner {
               cluster.letter == _mim &&
               (cluster.hasSukun || cluster.isBareLetter),
         );
-        if (source == null || source.start <= start) {
+        if (source == null) {
           return const <_Span>[];
         }
         final _Cluster? target = _nextTarget(clusters, source, end);
@@ -201,7 +273,7 @@ class TajwidHighlightRefiner {
         }
         return <_Span>[
           _Span(source.start, source.end),
-          _Span(target.start, target.end),
+          _Span(target.start, target.end <= end ? target.end : end),
         ];
       case TajwidRule.mad:
       case TajwidRule.madBadal:
@@ -232,10 +304,6 @@ class TajwidHighlightRefiner {
       if (!isSource) {
         continue;
       }
-      // Hindari menandai ulang sumber yang memang berada di awal segmen.
-      if (source.start <= start) {
-        return const <_Span>[];
-      }
       final _Cluster? target = _nextTarget(clusters, source, end);
       if (target == null || !targets.contains(target.letter)) {
         return const <_Span>[];
@@ -243,7 +311,7 @@ class TajwidHighlightRefiner {
       final int sourceEnd = _tanwinAlefEnd(clusters, source, target);
       return <_Span>[
         _Span(source.start, sourceEnd),
-        _Span(target.start, target.end),
+        _Span(target.start, target.end <= end ? target.end : end),
       ];
     }
     return const <_Span>[];
@@ -259,10 +327,6 @@ class TajwidHighlightRefiner {
       }
       if (!_isMadLetter(cluster)) {
         continue;
-      }
-      // Mad yang menjadi pembuka segmen sudah dianggap presisi.
-      if (cluster.start <= start) {
-        return const <_Span>[];
       }
       int spanStart = cluster.start;
       if (index > 0) {
@@ -329,6 +393,12 @@ class TajwidHighlightRefiner {
         return null;
       }
       if (candidate.isLetter) {
+        // Tanda yang menempel boleh melewati batas anotasi dan akan disatukan
+        // kembali oleh _joinSplitClusters. Tatweel tidak boleh dipotong karena
+        // akan memisahkan sambungan huruf; biarkan anotasi utuh.
+        if (candidate.end > end && candidate.hasTatweel) {
+          return null;
+        }
         return candidate;
       }
     }
@@ -377,31 +447,29 @@ class TajwidHighlightRefiner {
     return null;
   }
 
-  static bool _coversAllLetters(
-    List<_Cluster> clusters,
-    int start,
-    int end,
-    List<_Span> spans,
-  ) {
-    for (final _Cluster cluster in clusters) {
-      if (!cluster.isLetter || cluster.start < start || cluster.end > end) {
-        continue;
-      }
-      final bool covered = spans.any(
-        (_Span span) => cluster.start >= span.start && cluster.end <= span.end,
-      );
-      if (!covered) {
-        return false;
-      }
-    }
-    return true;
-  }
-
   static List<_Cluster> _clusters(String text) {
     final List<_Cluster> clusters = <_Cluster>[];
     _Cluster? current;
     for (int index = 0; index < text.length; index++) {
       final int code = text.codeUnitAt(index);
+      // Jangan pernah membelah surrogate pair. Karakter di luar BMP tidak
+      // pernah menjadi pemicu, jadi cukup disimpan sebagai klaster netral.
+      if (code >= 0xD800 && code <= 0xDBFF && index + 1 < text.length) {
+        final int low = text.codeUnitAt(index + 1);
+        if (low >= 0xDC00 && low <= 0xDFFF) {
+          current = null;
+          clusters.add(_Cluster.neutral(index, index + 2));
+          index++;
+          continue;
+        }
+      }
+      // Tanda waqaf tetap netral walau menempel pada huruf sebelumnya, agar
+      // tidak ikut berwarna saat pemicu berada tepat sebelum tanda tersebut.
+      if (_isWaqfMark(code)) {
+        current = null;
+        clusters.add(_Cluster.neutral(index, index + 1));
+        continue;
+      }
       if (_isMark(code)) {
         if (current != null) {
           current.end = index + 1;
@@ -414,6 +482,7 @@ class TajwidHighlightRefiner {
       if (code == 0x0640 && current != null) {
         // Tatweel menyambung huruf sebelumnya; jangan memecah klaster.
         current.end = index + 1;
+        current.hasTatweel = true;
         continue;
       }
       if (_isLetter(code)) {
@@ -438,8 +507,16 @@ class TajwidHighlightRefiner {
     return (code >= 0x0610 && code <= 0x061A) ||
         (code >= 0x064B && code <= 0x065F) ||
         code == _superscriptAlef ||
-        (code >= 0x06D6 && code <= 0x06ED) ||
+        (code >= 0x06D6 && code <= 0x06ED && !_isWaqfMark(code)) ||
         (code >= 0x08D3 && code <= 0x08FF);
+  }
+
+  /// Tanda baca/waqaf Utsmani yang harus tetap netral, termasuk saat
+  /// menempel langsung pada huruf sebelumnya (`رَّبِّهِمۡۖ`).
+  static bool _isWaqfMark(int code) {
+    return (code >= 0x06D6 && code <= 0x06DC) ||
+        code == 0x06DE ||
+        (code >= 0x06E9 && code <= 0x06ED);
   }
 }
 
@@ -459,6 +536,7 @@ class _Cluster {
   int end;
   final int letter;
   final bool isLetter;
+  bool hasTatweel = false;
   final Set<int> marks = <int>{};
 
   bool get hasFatha => marks.contains(0x064E);

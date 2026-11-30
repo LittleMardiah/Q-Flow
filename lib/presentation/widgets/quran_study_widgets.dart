@@ -240,25 +240,28 @@ class TajwidPalette {
   static Color colorFor(ColorScheme scheme, TajwidRule rule) {
     final bool dark = scheme.brightness == Brightness.dark;
     switch (rule) {
+      // Varian terang memakai shade lebih gelap dari palet 500 agar teks
+      // kecil (chip/lencana) tetap >= 4.5:1 di atas surface terang. Varian
+      // gelap sudah >= 4.5:1 di atas surface gelap.
       case TajwidRule.ikhfa:
       case TajwidRule.ikhfaSyafawi:
-        return dark ? const Color(0xFFF43F5E) : const Color(0xFFEF4444);
+        return dark ? const Color(0xFFF43F5E) : const Color(0xFFB91C1C);
       case TajwidRule.qalqalah:
-        return dark ? const Color(0xFF22C55E) : const Color(0xFF16A34A);
+        return dark ? const Color(0xFF22C55E) : const Color(0xFF166534);
       case TajwidRule.idghamBighunnah:
-        return dark ? const Color(0xFFC084FC) : const Color(0xFFA855F7);
+        return dark ? const Color(0xFFC084FC) : const Color(0xFF7E22CE);
       case TajwidRule.idgham:
-        return dark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+        return dark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
       case TajwidRule.iqlab:
-        return dark ? const Color(0xFF38BDF8) : const Color(0xFF06B6D4);
+        return dark ? const Color(0xFF38BDF8) : const Color(0xFF155E75);
       case TajwidRule.mad:
       case TajwidRule.madBadal:
       case TajwidRule.madMunfasil:
-        return dark ? const Color(0xFFFB923C) : const Color(0xFFF59E0B);
+        return dark ? const Color(0xFFFB923C) : const Color(0xFF92400E);
       case TajwidRule.izharHalqi:
-        return dark ? const Color(0xFF2DD4BF) : const Color(0xFF0EA5E9);
+        return dark ? const Color(0xFF2DD4BF) : const Color(0xFF0369A1);
       case TajwidRule.ghunnah:
-        return dark ? const Color(0xFFF9A8D4) : const Color(0xFFDB2777);
+        return dark ? const Color(0xFFF9A8D4) : const Color(0xFFBE185D);
       case TajwidRule.none:
         return scheme.onSurface;
     }

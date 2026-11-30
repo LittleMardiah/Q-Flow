@@ -2,10 +2,10 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-30 (Presisi sorotan Tajwid per huruf pemicu — Qalqalah,
-          Ikhfa/Ikhfa Syafawi, Idgham/Iqlab, Izhar, Mad — serta palet warna
-          standar Al-Quran Indonesia di TextSpan, chip jumlah segmen, lencana
-          hukum aktif, dan legenda; Mode Tes tetap menyembunyikan seluruh warna)
+Update  : 2026-11-30 (Ketahanan ortografi Utsmani kompleks + keamanan
+          grapheme cluster pada refiner Tajwid; audit kontras palet lintas tema
+          dan geometri/sentuh 320 px pada Study, Quran, Tajwid, Vocabulary,
+          Review, Stats, Settings; tanpa elemen UI baru)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -57,6 +57,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-30)
   059 CLOSED (lifecycle SQLite close/reopen + pemuatan korpus & lookup batas)
   060 CLOSED (antrean review/kartu/deck + transisi kuis & sesi latihan)
   061 CLOSED (sorotan Tajwid per huruf + palet warna Al-Quran Indonesia)
+  062 CLOSED (ortografi Utsmani + kontras/geometri 320 px lintas tema)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -1957,6 +1958,45 @@ TD-QF-061 | Presisi sorotan Tajwid per huruf dan palet warna standar
           ortografi Utsmani yang ambigu tetap mengikuti markup tervalidasi.
           `TD-QF-005` (uji perangkat fisik) tetap OPEN dan ditunda ke tahap
           paling akhir; `TD-QF-025` tetap PARTIAL (0 audio berlisensi).
+          Tidak ada commit/push.
+
+TD-QF-062 | Ketahanan ortografi Utsmani kompleks, keutuhan grapheme cluster,
+          audit kontras palet lintas tema, dan geometri 320 px diterapkan
+          2026-11-30 tanpa perubahan skema DB, korpus, format backup/
+          study_sessions, atau elemen UI baru.
+          Refiner: tanda waqaf Utsmani (ۖ ۗ ۘ ۙ ۚ ۛ ۜ) kini selalu netral walau
+          menempel langsung pada huruf pemicu, termasuk saat anotasi sudah
+          presisi; spasi ganda dan waqaf di antara sumber-sasaran tidak ikut
+          berwarna. Pemindai klaster menangani alif khanjariyah/superscript
+          alef, hamzah washal, alif maqsurah, maddah, tasydid+harakat bertumpuk,
+          dan surrogate pair tanpa membelahnya. Sasaran yang klasternya melewati
+          batas anotasi dipotong aman atau dibiarkan utuh bila mengandung
+          tatweel, sehingga tidak ada teks ganda; tanda lanjutan di awal segmen
+          dipindahkan ke huruf induk sebelumnya (`_joinSplitClusters`). Teks
+          akhir selalu identik 100% dengan input.
+          Palet: shade tema terang digelapkan agar teks Arab, chip, dan lencana
+          >= 4,5:1 (WCAG AA) di atas surface terang dan tint 6–10%: Ikhfa
+          #B91C1C, Qalqalah #166534, Idgham Bighunnah #7E22CE, Idgham
+          Bilaghunnah #475569, Iqlab #155E75, Mad #92400E, Izhar #0369A1,
+          Ghunnah #BE185D. Varian gelap tetap #F43F5E, #22C55E, #C084FC,
+          #94A3B8, #38BDF8, #FB923C, #2DD4BF, #F9A8D4. Latar chip aktif 0,10,
+          nonaktif 0,06, dan lencana 0,10 agar rasio tetap lolos tanpa
+          menghilangkan identitas warna.
+          Geometri 320 px: baris statistik Study memakai `Expanded`; aksi akar/
+          latih Vocabulary memakai `Wrap`; header kartu Review memakai
+          `Expanded`/`Flexible`; kontrol Show Translation Settings memakai
+          `Wrap`. Tidak ada clipping/overflow pada tujuh layar, dan kontrol
+          utama tetap >= 44 px. Mode Tes Tajwid, kuis hukum, handoff
+          Quran<->Tajwid, serta penghentian audio via `TickerMode` tidak berubah.
+          Sembilan belas test baru ditambahkan (10 unit refiner, 5 unit/widget
+          kontras, 2 E2E korpus penuh, 2 widget geometri 320 px). Dua test
+          regresi presisi (granularitas dan E2E 2:6) diperbarui ke palet baru.
+          910 test lama tetap lulus tanpa dihapus/di-skip/dilemahkan. Total
+          929/929 lulus pada run paralel penuh (5m17s).
+          Status : CLOSED (2026-11-30).
+          Catatan: `TD-QF-029` tetap PARTIAL 6.219/6.236 ayat (99,73%; 17 ayat
+          bersih); `TD-QF-025` tetap PARTIAL (0 audio berlisensi); `TD-QF-005`
+          (uji perangkat fisik) tetap OPEN dan ditunda ke tahap paling akhir.
           Tidak ada commit/push.
 
 ==============================================================================

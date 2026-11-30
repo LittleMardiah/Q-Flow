@@ -427,11 +427,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Row(
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: <Widget>[
-                          const Icon(Icons.translate, size: 20),
-                          const SizedBox(width: 10),
-                          const Expanded(child: Text('Show Translation')),
+                          const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(Icons.translate, size: 20),
+                              SizedBox(width: 10),
+                              Text('Show Translation'),
+                            ],
+                          ),
                           SegmentedButton<bool>(
                             segments: const <ButtonSegment<bool>>[
                               ButtonSegment<bool>(

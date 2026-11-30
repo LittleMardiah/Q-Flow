@@ -53,7 +53,7 @@ void main() {
       showTajwid: true,
     );
 
-    expect(light, hasLength(4));
+    expect(light, hasLength(5));
     expect(light.map((TextSpan span) => span.text).join(), _verse.arabic);
     expect(
       light.every((TextSpan span) => span.style?.backgroundColor == null),
@@ -61,13 +61,14 @@ void main() {
     );
     expect(light[1].style?.color, isNot(light[0].style?.color));
     expect(light[3].style?.color, isNot(light[0].style?.color));
+    expect(light[4].style?.color, light[0].style?.color);
 
     final List<TextSpan> dark = await pump(
       tester,
       theme: QFlowTheme.dark,
       showTajwid: true,
     );
-    expect(dark, hasLength(4));
+    expect(dark, hasLength(5));
     expect(
       dark.every((TextSpan span) => span.style?.backgroundColor == null),
       isTrue,

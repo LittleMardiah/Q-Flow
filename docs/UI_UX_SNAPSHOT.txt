@@ -121,6 +121,21 @@ Snapshot : 2026-11-30, presisi sorotan Tajwid per huruf + palet warna
            oranye/emas, Izhar biru/tosca; warna yang sama dipakai chip jumlah
            segmen, lencana hukum aktif, dan legenda. Mode Tes Tajwid tetap
            menyembunyikan seluruh warna dan memulihkannya saat dimatikan.
+           Ketahanan ortografi Utsmani & audit lintas tema (2026-11-30):
+           `TajwidHighlightRefiner` kini menetralkan tanda waqaf walau
+           menempel pada huruf pemicu, mempertahankan klaster huruf+harakat
+           (termasuk alif khanjariyah, hamzah washal, alif maqsurah, maddah,
+           tasydid bertumpuk, dan surrogate pair), serta tidak lagi memotong
+           klaster sasaran yang melewati batas anotasi. Seluruh 6.236 ayat
+           korpus SQLite diaudit: teks identik 100%, tidak ada batas yang
+           membelah harakat, dan tidak ada tanda waqaf berwarna. Palet tema
+           terang memakai shade lebih gelap (Ikhfa merah, Qalqalah hijau,
+           Idgham Bighunnah ungu, Idgham Bilaghunnah abu-abu biru, Iqlab biru,
+           Mad oranye-emas, Izhar biru, Ghunnah pink) agar teks Arab, chip,
+           dan lencana tetap >= 4,5:1 di tema terang maupun gelap. Layar
+           Study, Quran, Tajwid, Vocabulary, Review, Stats, dan Settings
+           diuji pada 320 px tanpa overflow; kontrol utama tetap >= 44 px.
+           Tidak ada kartu, badge, atau tombol baru.
            Snapshot sumber verbatim, bukan screenshot.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
            tanpa ringkasan dan tanpa perubahan kode. File hanya dipisahkan
@@ -134,27 +149,27 @@ DAFTAR ISI (path + jumlah baris)
 4. lib/presentation/pages/home_screen.dart                    1265 baris
 5. lib/presentation/pages/import_export_screen.dart            502 baris
 6. lib/presentation/pages/language_selection_screen.dart       114 baris
-7. lib/presentation/pages/review_screen.dart                   916 baris
-8. lib/presentation/pages/settings_screen.dart                1089 baris
+7. lib/presentation/pages/review_screen.dart                   925 baris
+8. lib/presentation/pages/settings_screen.dart                1097 baris
 9. lib/presentation/pages/splash_screen.dart                   168 baris
 10. lib/presentation/pages/stats_screen.dart                   1320 baris
 11. lib/presentation/pages/study/general_search_flow.dart       682 baris
 12. lib/presentation/pages/study/quran_study_flow.dart         3447 baris
-13. lib/presentation/pages/study/study_screen.dart              778 baris
+13. lib/presentation/pages/study/study_screen.dart              782 baris
 14. lib/presentation/pages/study/tajwid_study_flow.dart        1712 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart    2019 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart    2022 baris
 16. lib/presentation/pages/tutorial_screen.dart                 255 baris
 17. lib/presentation/pages/welcome_screen.dart                  166 baris
 18. lib/presentation/theme/qflow_theme.dart                     257 baris
 19. lib/presentation/widgets/main_scaffold.dart                 287 baris
 20. lib/presentation/widgets/qari_playback_widget.dart          247 baris
 21. lib/presentation/widgets/qari_selector_widget.dart          121 baris
-22. lib/presentation/widgets/quran_study_widgets.dart           662 baris
+22. lib/presentation/widgets/quran_study_widgets.dart           665 baris
 23. lib/presentation/widgets/recording_widget.dart              265 baris
 24. lib/presentation/widgets/settings_tile.dart                  41 baris
 25. lib/presentation/widgets/study_flow_header.dart              54 baris
 26. lib/presentation/widgets/waveform_visualizer_widget.dart    109 baris
-TOTAL: 26 file, 16952 baris kode; 17664 baris snapshot, 615759 byte.
+TOTAL: 26 file, 16979 baris kode; 17706 baris snapshot, 618156 byte.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -3008,7 +3023,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
 }
 ===== END FILE: lib/presentation/pages/language_selection_screen.dart =====
 
-===== FILE: lib/presentation/pages/review_screen.dart (916 baris) =====
+===== FILE: lib/presentation/pages/review_screen.dart (925 baris) =====
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:sqflite/sqflite.dart';
@@ -3565,29 +3580,38 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 children: <Widget>[
                   Row(
                     children: <Widget>[
-                      Text(
-                        'CURRENT CARD',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          letterSpacing: 0.9,
+                      Expanded(
+                        child: Text(
+                          'CURRENT CARD',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                letterSpacing: 0.9,
+                              ),
                         ),
                       ),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: scheme.primary.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          'RTL · Harakat',
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.primary,
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.primary.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            'RTL · Harakat',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.primary,
+                            ),
                           ),
                         ),
                       ),
@@ -3927,7 +3951,7 @@ class _FrozenReviewBanner extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/review_screen.dart =====
 
-===== FILE: lib/presentation/pages/settings_screen.dart (1089 baris) =====
+===== FILE: lib/presentation/pages/settings_screen.dart (1097 baris) =====
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:sqflite/sqflite.dart';
@@ -4357,11 +4381,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Row(
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: <Widget>[
-                          const Icon(Icons.translate, size: 20),
-                          const SizedBox(width: 10),
-                          const Expanded(child: Text('Show Translation')),
+                          const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(Icons.translate, size: 20),
+                              SizedBox(width: 10),
+                              Text('Show Translation'),
+                            ],
+                          ),
                           SegmentedButton<bool>(
                             segments: const <ButtonSegment<bool>>[
                               ButtonSegment<bool>(
@@ -10648,7 +10680,7 @@ class _ScoreButton extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/quran_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/study_screen.dart (778 baris) =====
+===== FILE: lib/presentation/pages/study/study_screen.dart (782 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -11185,12 +11217,16 @@ class _StudyScreenState extends State<StudyScreen> {
                     color: scheme.onPrimary.withValues(alpha: 0.9),
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    '$activeDays hari aktif · $sessions sesi',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: scheme.onPrimary.withValues(alpha: 0.9),
+                  Expanded(
+                    child: Text(
+                      '$activeDays hari aktif · $sessions sesi',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onPrimary.withValues(alpha: 0.9),
+                      ),
                     ),
                   ),
                 ],
@@ -12791,7 +12827,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                           color: _testMode
                               ? scheme.errorContainer
                               : (activeLawColor ?? scheme.primary).withValues(
-                                  alpha: 0.16,
+                                  alpha: 0.10,
                                 ),
                           borderRadius: BorderRadius.circular(999),
                         ),
@@ -13044,8 +13080,8 @@ class _TajwidLawCountChip extends StatelessWidget {
     return Chip(
       key: ValueKey<String>('tajwid-law-count-${count.law}'),
       visualDensity: VisualDensity.compact,
-      backgroundColor: color.withValues(alpha: active ? 0.22 : 0.12),
-      side: BorderSide(color: color.withValues(alpha: active ? 0.65 : 0.3)),
+      backgroundColor: color.withValues(alpha: active ? 0.10 : 0.06),
+      side: BorderSide(color: color.withValues(alpha: active ? 0.75 : 0.28)),
       label: Text(
         count.label,
         style: TextStyle(
@@ -13144,7 +13180,7 @@ class _TajwidLegend extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (2019 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (2022 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -15007,7 +15043,11 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                         ),
                       ],
                       const SizedBox(height: 6),
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: <Widget>[
                           if (item.hasRoot)
                             TextButton.icon(
@@ -15029,7 +15069,6 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                                 style: TextStyle(fontSize: 11.5),
                               ),
                             ),
-                          const Spacer(),
                           Text(
                             'Latih kata ini →',
                             style: TextStyle(
@@ -16517,7 +16556,7 @@ class _QariEntry {
 }
 ===== END FILE: lib/presentation/widgets/qari_selector_widget.dart =====
 
-===== FILE: lib/presentation/widgets/quran_study_widgets.dart (662 baris) =====
+===== FILE: lib/presentation/widgets/quran_study_widgets.dart (665 baris) =====
 import 'dart:async';
 import 'dart:io';
 
@@ -16760,25 +16799,28 @@ class TajwidPalette {
   static Color colorFor(ColorScheme scheme, TajwidRule rule) {
     final bool dark = scheme.brightness == Brightness.dark;
     switch (rule) {
+      // Varian terang memakai shade lebih gelap dari palet 500 agar teks
+      // kecil (chip/lencana) tetap >= 4.5:1 di atas surface terang. Varian
+      // gelap sudah >= 4.5:1 di atas surface gelap.
       case TajwidRule.ikhfa:
       case TajwidRule.ikhfaSyafawi:
-        return dark ? const Color(0xFFF43F5E) : const Color(0xFFEF4444);
+        return dark ? const Color(0xFFF43F5E) : const Color(0xFFB91C1C);
       case TajwidRule.qalqalah:
-        return dark ? const Color(0xFF22C55E) : const Color(0xFF16A34A);
+        return dark ? const Color(0xFF22C55E) : const Color(0xFF166534);
       case TajwidRule.idghamBighunnah:
-        return dark ? const Color(0xFFC084FC) : const Color(0xFFA855F7);
+        return dark ? const Color(0xFFC084FC) : const Color(0xFF7E22CE);
       case TajwidRule.idgham:
-        return dark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+        return dark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
       case TajwidRule.iqlab:
-        return dark ? const Color(0xFF38BDF8) : const Color(0xFF06B6D4);
+        return dark ? const Color(0xFF38BDF8) : const Color(0xFF155E75);
       case TajwidRule.mad:
       case TajwidRule.madBadal:
       case TajwidRule.madMunfasil:
-        return dark ? const Color(0xFFFB923C) : const Color(0xFFF59E0B);
+        return dark ? const Color(0xFFFB923C) : const Color(0xFF92400E);
       case TajwidRule.izharHalqi:
-        return dark ? const Color(0xFF2DD4BF) : const Color(0xFF0EA5E9);
+        return dark ? const Color(0xFF2DD4BF) : const Color(0xFF0369A1);
       case TajwidRule.ghunnah:
-        return dark ? const Color(0xFFF9A8D4) : const Color(0xFFDB2777);
+        return dark ? const Color(0xFFF9A8D4) : const Color(0xFFBE185D);
       case TajwidRule.none:
         return scheme.onSurface;
     }

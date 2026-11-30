@@ -1359,7 +1359,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                           color: _testMode
                               ? scheme.errorContainer
                               : (activeLawColor ?? scheme.primary).withValues(
-                                  alpha: 0.16,
+                                  alpha: 0.10,
                                 ),
                           borderRadius: BorderRadius.circular(999),
                         ),
@@ -1612,8 +1612,8 @@ class _TajwidLawCountChip extends StatelessWidget {
     return Chip(
       key: ValueKey<String>('tajwid-law-count-${count.law}'),
       visualDensity: VisualDensity.compact,
-      backgroundColor: color.withValues(alpha: active ? 0.22 : 0.12),
-      side: BorderSide(color: color.withValues(alpha: active ? 0.65 : 0.3)),
+      backgroundColor: color.withValues(alpha: active ? 0.10 : 0.06),
+      side: BorderSide(color: color.withValues(alpha: active ? 0.75 : 0.28)),
       label: Text(
         count.label,
         style: TextStyle(
