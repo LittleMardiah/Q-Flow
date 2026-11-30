@@ -7,6 +7,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../data/repositories/statistics_repository_impl.dart';
 import '../../data/repositories/study_repository_impl.dart';
+import '../theme/qflow_semantic_colors.dart';
 
 class StatsScreen extends StatefulWidget {
   final Database? db;
@@ -295,15 +296,18 @@ class _RetentionRateCard extends StatelessWidget {
 
   const _RetentionRateCard({required this.data});
 
-  Color _retentionColor(double percent) {
-    if (percent > 70) return const Color(0xFF2E7D32);
-    if (percent >= 50) return const Color(0xFFF9A825);
-    return const Color(0xFFE53935);
+  Color _retentionColor(double percent, QFlowSemanticColors semantic) {
+    if (percent > 70) return semantic.success;
+    if (percent >= 50) return semantic.warning;
+    return semantic.danger;
   }
 
   @override
   Widget build(BuildContext context) {
-    final Color color = _retentionColor(data.retentionPercent);
+    final Color color = _retentionColor(
+      data.retentionPercent,
+      QFlowSemanticColors.of(context),
+    );
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -676,6 +680,7 @@ class _ScoreDistributionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowSemanticColors semantic = QFlowSemanticColors.of(context);
     final List<_DistributionRow> rows = <_DistributionRow>[
       _DistributionRow(
         label: '3 · Sangat Ingat',
@@ -687,13 +692,13 @@ class _ScoreDistributionCard extends StatelessWidget {
         label: '2 · Cukup Ingat',
         count: stats.fairlyStrong,
         percent: stats.percentOf(stats.fairlyStrong),
-        color: const Color(0xFFB45309),
+        color: semantic.warning,
       ),
       _DistributionRow(
         label: '1 · Masih Tidak Ingat',
         count: stats.notRemembered,
         percent: stats.percentOf(stats.notRemembered),
-        color: const Color(0xFFBE123C),
+        color: semantic.danger,
       ),
     ];
 
@@ -1133,22 +1138,19 @@ class _EaseHistogram extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final QFlowSemanticColors semantic = QFlowSemanticColors.of(context);
     final List<_EaseBucket> buckets = [
       _EaseBucket(
         label: 'Easy',
         count: breakdown.easy,
-        color: const Color(0xFF2E7D32),
+        color: semantic.success,
       ),
       _EaseBucket(
         label: 'Normal',
         count: breakdown.normal,
-        color: const Color(0xFFF9A825),
+        color: semantic.warning,
       ),
-      _EaseBucket(
-        label: 'Hard',
-        count: breakdown.hard,
-        color: const Color(0xFFE53935),
-      ),
+      _EaseBucket(label: 'Hard', count: breakdown.hard, color: semantic.danger),
     ];
     final int maxCount = buckets
         .map((_EaseBucket b) => b.count)
@@ -1237,21 +1239,22 @@ class _StreakTab extends StatelessWidget {
       isEmpty: (data) => false,
       empty: _buildEmpty(Icons.local_fire_department, _emptyMessage),
       builder: (context, data) {
+        final ColorScheme scheme = Theme.of(context).colorScheme;
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
             _StreakMetricCard(
               icon: Icons.local_fire_department,
-              iconColor: const Color(0xFFE65100),
-              iconBackground: const Color(0xFFFFF3E0),
+              iconColor: scheme.onTertiaryContainer,
+              iconBackground: scheme.tertiaryContainer,
               title: 'Current Streak',
               value: data.currentStreak,
             ),
             const SizedBox(height: 16),
             _StreakMetricCard(
               icon: Icons.emoji_events,
-              iconColor: const Color(0xFF6D4C41),
-              iconBackground: const Color(0xFFEFEBE9),
+              iconColor: scheme.onSecondaryContainer,
+              iconBackground: scheme.secondaryContainer,
               title: 'Longest Streak',
               value: data.longestStreak,
             ),

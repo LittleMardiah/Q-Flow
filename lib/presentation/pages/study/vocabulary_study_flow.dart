@@ -515,20 +515,25 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           const SizedBox(height: 12),
           Row(
             children: <Widget>[
-              Text(
-                'Soal ${session.index + 1} / ${session.total}',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
+              Expanded(
+                child: Text(
+                  'Soal ${session.index + 1} / ${session.total}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              const Spacer(),
-              Text(
-                'Benar ${session.correctCount}',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.primary,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Benar ${session.correctCount}',
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.primary,
+                  ),
                 ),
               ),
             ],
@@ -1463,12 +1468,14 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           children: <Widget>[
             Icon(Icons.filter_alt_outlined, size: 17, color: scheme.primary),
             const SizedBox(width: 6),
-            Text(
-              'Filter kategori',
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurfaceVariant,
+            Expanded(
+              child: Text(
+                'Filter kategori',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ),
           ],

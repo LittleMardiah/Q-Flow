@@ -10,6 +10,7 @@ import '../../domain/services/audio_sync_detector.dart';
 import '../../domain/services/waveform_generator.dart';
 import '../../domain/usecases/review_service.dart';
 import '../../services/device_info_service.dart';
+import '../theme/qflow_semantic_colors.dart';
 import '../widgets/qari_playback_widget.dart';
 import '../widgets/qari_selector_widget.dart';
 import '../widgets/recording_widget.dart';
@@ -764,7 +765,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            const Icon(Icons.ac_unit, size: 48, color: Color(0xFFE65100)),
+            Icon(
+              Icons.ac_unit,
+              size: 48,
+              color: QFlowSemanticColors.of(context).warning,
+            ),
             const SizedBox(height: 12),
             Text(
               '$_frozenCount card(s) are frozen until the backlog interval '
@@ -851,7 +856,9 @@ class _SyncResultBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color color = withinSla ? Colors.green : Colors.red;
+    final ThemeData theme = Theme.of(context);
+    final QFlowSemanticColors semantic = QFlowSemanticColors.of(context);
+    final Color color = withinSla ? semantic.success : semantic.danger;
     final String label = withinSla
         ? '✓ Within SLA (${driftMs.toStringAsFixed(0)} ms drift)'
         : '✗ Drift ${driftMs.toStringAsFixed(0)} ms — Exceeds SLA';
@@ -859,7 +866,7 @@ class _SyncResultBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: color),
       ),
@@ -895,24 +902,25 @@ class _FrozenReviewBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF3E0),
+        color: scheme.tertiaryContainer,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFFB74D)),
+        border: Border.all(color: scheme.tertiary.withValues(alpha: 0.55)),
       ),
       child: Row(
         children: <Widget>[
-          const Icon(Icons.ac_unit, color: Color(0xFFE65100)),
+          Icon(Icons.ac_unit, color: scheme.onTertiaryContainer),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               'Force review — this card is frozen until '
               '${frozenUntil ?? 'later'}.',
-              style: const TextStyle(
-                color: Color(0xFFE65100),
+              style: TextStyle(
+                color: scheme.onTertiaryContainer,
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
               ),

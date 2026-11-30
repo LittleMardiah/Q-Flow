@@ -437,7 +437,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             children: <Widget>[
                               Icon(Icons.translate, size: 20),
                               SizedBox(width: 10),
-                              Text('Show Translation'),
+                              Flexible(child: Text('Show Translation')),
                             ],
                           ),
                           SegmentedButton<bool>(

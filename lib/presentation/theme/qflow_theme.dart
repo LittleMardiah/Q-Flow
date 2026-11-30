@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'qflow_semantic_colors.dart';
+
 /// Verdant Sanctuary palette from docs/QFlow_prototype.html.
 ///
 /// Satu sumber warna untuk mode terang/gelap agar kontras teks tetap nyaman
@@ -40,8 +42,8 @@ abstract final class QFlowTheme {
         ? const Color(0xFFEFFDF7)
         : const Color(0xFF12281E);
     final Color muted = isDark
-        ? const Color(0xFF98BCAE)
-        : const Color(0xFF4C6B5D);
+        ? const Color(0xFFA6C7BA)
+        : const Color(0xFF476457);
     final Color line = isDark
         ? const Color(0x1FECFDF5)
         : const Color(0x1C12281E);
@@ -117,6 +119,9 @@ abstract final class QFlowTheme {
       scaffoldBackgroundColor: surface,
       canvasColor: surface,
       textTheme: text,
+      extensions: <ThemeExtension<dynamic>>[
+        isDark ? QFlowSemanticColors.dark : QFlowSemanticColors.light,
+      ],
       appBarTheme: AppBarThemeData(
         backgroundColor: surface,
         foregroundColor: ink,

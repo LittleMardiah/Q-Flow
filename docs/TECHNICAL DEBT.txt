@@ -2,10 +2,10 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-11-30 (Ketahanan ortografi Utsmani kompleks + keamanan
-          grapheme cluster pada refiner Tajwid; audit kontras palet lintas tema
-          dan geometri/sentuh 320 px pada Study, Quran, Tajwid, Vocabulary,
-          Review, Stats, Settings; tanpa elemen UI baru)
+Update  : 2026-11-30 (Aksesibilitas skala teks 200% pada 320 px di tujuh
+          layar utama; kontras WCAG AA komponen non-Tajwid lintas tema lewat
+          palet semantik; regresi markup Tajwid seluruh 6.236 ayat korpus
+          SQLite; tanpa elemen UI baru)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
@@ -58,6 +58,7 @@ RINGKASAN STATUS KANONIK (per 2026-11-30)
   060 CLOSED (antrean review/kartu/deck + transisi kuis & sesi latihan)
   061 CLOSED (sorotan Tajwid per huruf + palet warna Al-Quran Indonesia)
   062 CLOSED (ortografi Utsmani + kontras/geometri 320 px lintas tema)
+  063 CLOSED (teks 200% @320 px + kontras UI non-Tajwid + regresi markup)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -2000,3 +2001,42 @@ TD-QF-062 | Ketahanan ortografi Utsmani kompleks, keutuhan grapheme cluster,
           Tidak ada commit/push.
 
 ==============================================================================
+
+TD-QF-063 | Aksesibilitas skala teks 200%, kontras UI non-Tajwid lintas tema,
+          dan regresi markup Tajwid korpus penuh diterapkan 2026-11-30 tanpa
+          perubahan skema DB, korpus, format backup/study_sessions, kartu,
+          badge, atau tombol baru.
+          Geometri: tujuh layar utama (Study, Quran, Tajwid, Vocabulary,
+          Review, Stats, Settings) diuji pada 320 px dengan
+          `TextScaler.linear(2.0)` di tema terang dan gelap, termasuk sesi
+          Quran aktif dan sesi kuis Vocabulary. Dropdown surah memakai
+          `isExpanded` + ellipsis; baris label/progres memakai
+          `Expanded`/`Flexible`; header sesi Quran memakai satu
+          `SingleChildScrollView` horizontal; tombol lompat/penanda naik dari
+          34 px ke 48 px (VisualDensity compact dihapus) sehingga area sentuh
+          >= 44 px. Tidak ada kontrol yang dihapus atau ditambah.
+          Kontras: `QFlowSemanticColors` (ThemeExtension) menyatukan warna
+          skor, lencana, label FSRS, retensi, dan progres. Terang #166534 /
+          #92400E / #B4232C / #155E75; gelap #34D399 / #FBBF24 / #FDA4AF /
+          #7DD3FC. `onSurfaceVariant` terang #476457 dan gelap #A6C7BA agar
+          >= 4,5:1 juga di surfaceContainerHighest. Warna hardcoded di Stats,
+          Review, Quran, dan umpan balik kuis Tajwid diganti palet tema.
+          Lencana SLA Review memakai surfaceContainerHighest sebagai latar
+          karena tint 12% menurunkan rasio di tema gelap.
+          Regresi korpus: test baru membaca 6.236 baris `quran_ayahs` dan
+          memverifikasi tag dikenal/seimbang/tidak bersarang, tidak ada
+          `[`/`]` menggantung, penghapusan tag merekonstruksi `arabic` 100%,
+          markup lolos `QuranVerse.isValidTajwidMarkup`, hasil refinement
+          menutup ayat persis tanpa segmen kosong/waqaf berwarna/klaster
+          terbelah, dan 6.219 ayat beranotasi + 17 ayat bersih = 6.236.
+          Sembilan belas test baru ditambahkan (4 widget geometri 200%,
+          14 unit/widget kontras, 1 E2E korpus). Satu flake latent di
+          vocabulary_quiz_hint_e2e_test diperbaiki dengan membaca opsi
+          bertanda benar, tanpa melonggarkan assertion. 929 test lama tetap
+          lulus tanpa dihapus/di-skip/dilemahkan. Total 948/948 lulus pada run
+          paralel penuh (5m41s).
+          Status : CLOSED (2026-11-30).
+          Catatan: `TD-QF-029` tetap PARTIAL 6.219/6.236 ayat (99,73%; 17 ayat
+          bersih); `TD-QF-025` tetap PARTIAL (0 audio berlisensi); `TD-QF-005`
+          (uji perangkat fisik) tetap OPEN dan ditunda ke tahap paling akhir.
+          Tidak ada commit/push.

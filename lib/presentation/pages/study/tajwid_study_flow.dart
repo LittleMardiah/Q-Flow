@@ -17,6 +17,7 @@ import '../../../domain/usecases/tajwid_law_navigation.dart';
 import '../../../domain/usecases/tajwid_quiz_builder.dart';
 import '../../../domain/usecases/tajwid_quiz_outcome.dart';
 import '../../../domain/usecases/tajwid_quiz_review.dart';
+import '../../theme/qflow_semantic_colors.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
 
@@ -955,13 +956,14 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
               backgroundColor: !answered
                   ? null
                   : law == question.law
-                  ? const Color(0xFF047857).withValues(alpha: 0.12)
+                  ? QFlowSemanticColors.of(context).success
+                        .withValues(alpha: 0.12)
                   : law == _quizChoice
                   ? scheme.errorContainer
                   : null,
               side: BorderSide(
                 color: answered && law == question.law
-                    ? const Color(0xFF047857)
+                    ? QFlowSemanticColors.of(context).success
                     : answered && law == _quizChoice
                     ? scheme.error
                     : scheme.outlineVariant,
@@ -985,7 +987,8 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: correct
-                  ? const Color(0xFF047857).withValues(alpha: 0.08)
+                  ? QFlowSemanticColors.of(context).success
+                        .withValues(alpha: 0.08)
                   : scheme.errorContainer.withValues(alpha: 0.55),
               borderRadius: BorderRadius.circular(14),
             ),
