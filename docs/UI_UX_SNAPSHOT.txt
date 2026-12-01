@@ -3,8 +3,8 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Audit    : 2026-12-01 (Putaran 66) — 27/27 blok verbatim; guard state kuis,
-           korpus, dan Vocabulary; total 17.105 baris kode.
+Audit    : 2026-12-01 (Putaran 67) — 27/27 blok verbatim; guard state kuis,
+           korpus, dan Vocabulary; total 17.180 baris kode.
 Snapshot : 2026-11-30, presisi sorotan Tajwid per huruf + palet warna
            Al-Quran Indonesia, setelah antrean review/kartu/deck + transisi
            kuis & sesi latihan, lifecycle SQLite + korpus offline & lookup
@@ -167,6 +167,17 @@ Snapshot : 2026-11-30, presisi sorotan Tajwid per huruf + palet warna
            dua) secara konsisten di korpus penuh maupun sampel, sementara
            kueri harakat, spasi berlebih, dan rujukan di luar batas tetap
            jujur tanpa hasil. Tidak ada kartu, badge, atau tombol baru.
+           Audit akhir pra-rilis & integritas lintas alur (2026-12-01,
+           Putaran 67): flow Quran/Vocabulary/Tajwid yang tetap terbuka saat
+           pengguna berpindah tab kini menerapkan target deep-link terbaru
+           lewat `didUpdateWidget` — ayat/kata/law lama tidak lagi bertahan
+           dan kuis Tajwid yang sedang berjalan ditutup agar ayat tujuan
+           terlihat. Label hukum sampel `Qalqalah Kubra`/`Ikhfa & Ghunnah`
+           memakai warna palet, ringkasan, dan panduan baca kanonik yang
+           sama; parameter legenda yang tidak terpakai dihapus. Mode Tes
+           Tajwid, kuis identifikasi hukum, handoff Quran<->Tajwid, dan
+           penghentian audio via `TickerMode` tidak berubah. Tidak ada
+           kartu, badge, atau tombol baru.
            Snapshot sumber verbatim, bukan screenshot.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
            tanpa ringkasan dan tanpa perubahan kode. File hanya dipisahkan
@@ -185,10 +196,10 @@ DAFTAR ISI (path + jumlah baris)
 9. lib/presentation/pages/splash_screen.dart                   168 baris
 10. lib/presentation/pages/stats_screen.dart                  1323 baris
 11. lib/presentation/pages/study/general_search_flow.dart      682 baris
-12. lib/presentation/pages/study/quran_study_flow.dart        3454 baris
+12. lib/presentation/pages/study/quran_study_flow.dart        3467 baris
 13. lib/presentation/pages/study/study_screen.dart             799 baris
-14. lib/presentation/pages/study/tajwid_study_flow.dart       1715 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart   2033 baris
+14. lib/presentation/pages/study/tajwid_study_flow.dart       1747 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart   2057 baris
 16. lib/presentation/pages/tutorial_screen.dart                255 baris
 17. lib/presentation/pages/welcome_screen.dart                 166 baris
 18. lib/presentation/theme/qflow_semantic_colors.dart           72 baris
@@ -196,12 +207,12 @@ DAFTAR ISI (path + jumlah baris)
 20. lib/presentation/widgets/main_scaffold.dart                287 baris
 21. lib/presentation/widgets/qari_playback_widget.dart         247 baris
 22. lib/presentation/widgets/qari_selector_widget.dart         121 baris
-23. lib/presentation/widgets/quran_study_widgets.dart          665 baris
+23. lib/presentation/widgets/quran_study_widgets.dart          671 baris
 24. lib/presentation/widgets/recording_widget.dart             265 baris
 25. lib/presentation/widgets/settings_tile.dart                 41 baris
 26. lib/presentation/widgets/study_flow_header.dart             54 baris
 27. lib/presentation/widgets/waveform_visualizer_widget.dart   109 baris
-TOTAL: 27 file, 17105 baris kode; 17866 baris snapshot, 625005 byte.
+TOTAL: 27 file, 17180 baris kode; 17952 baris snapshot, 628569 byte.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -7272,7 +7283,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3454 baris) =====
+===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3467 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7416,6 +7427,19 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       unawaited(_qariAudio.stop());
     }
     _tickerActive = active;
+  }
+
+  @override
+  void didUpdateWidget(covariant QuranStudyFlow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Flow yang dibiarkan terbuka saat pengguna pindah tab tetap menerima
+    // deep-link baru dari Home/Study hub. Tanpa ini state ayat lama bertahan
+    // karena AnimatedSwitcher memakai kunci yang sama.
+    final String next = widget.initialVerseId?.trim() ?? '';
+    final String previous = oldWidget.initialVerseId?.trim() ?? '';
+    if (next.isNotEmpty && next != previous) {
+      unawaited(_openInitialVerse());
+    }
   }
 
   Future<void> _initializeCorpus() async {
@@ -11531,14 +11555,13 @@ class _StudyCategoryCard extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/study_screen.dart =====
 
-===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (1715 baris) =====
+===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (1747 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../../data/audio/qari_audio_service.dart';
-import '../../../data/corpus/qflow_corpus.dart';
 import '../../../data/corpus/tajwid_browse_index.dart';
 import '../../../data/corpus/tajwid_catalog.dart';
 import '../../../data/corpus/tajwid_study_data.dart';
@@ -11640,6 +11663,42 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   }
 
   @override
+  void didUpdateWidget(covariant TajwidStudyFlow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Deck Tajwid dapat tetap terbuka saat pengguna berpindah tab lalu memilih
+    // sesi lain dari Home. Kunci flow tidak berubah, jadi target baru harus
+    // diterapkan di sini; kuis yang sedang berjalan ditutup agar ayat tujuan
+    // benar-benar tampil.
+    final String nextVerse = widget.initialVerseId?.trim() ?? '';
+    final String previousVerse = oldWidget.initialVerseId?.trim() ?? '';
+    final String nextLaw = widget.initialLaw?.trim() ?? '';
+    final String previousLaw = oldWidget.initialLaw?.trim() ?? '';
+    if ((nextVerse.isEmpty || nextVerse == previousVerse) &&
+        (nextLaw.isEmpty || nextLaw == previousLaw)) {
+      return;
+    }
+    if (_initializing) {
+      return;
+    }
+    _stopAudio();
+    setState(() {
+      _quizStarted = false;
+      _quizFinished = false;
+      _quizChoice = null;
+      _quizIndex = 0;
+      _quizCorrect = 0;
+      _quizSaving = false;
+      _quizWrong = <TajwidQuizWrongAnswer>[];
+      _quizQuestions = const <TajwidQuizQuestion>[];
+      _filterLaw = null;
+      _selectedLaw = null;
+      _selectedIndex = 0;
+      _applyJuzValues(_browseIndex.juzOptions.first);
+      _applyInitialSelection();
+    });
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final bool active = TickerMode.valuesOf(context).enabled;
@@ -11683,6 +11742,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
 
   void _applyInitialSelection() {
     final String? verseId = widget.initialVerseId;
+    _selectionNotice = null;
     if (verseId != null) {
       final QuranVerse? target = _versesById[verseId];
       if (target != null) {
@@ -13080,9 +13140,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
         ),
         if (!_testMode) ...<Widget>[
           const SizedBox(height: 12),
-          _TajwidLegend(
-            items: _fullCorpus ? TajwidCatalog.items : QFlowCorpus.tajwidItems,
-          ),
+          const _TajwidLegend(),
         ],
       ],
     );
@@ -13164,9 +13222,7 @@ class _TajwidLawCountChip extends StatelessWidget {
 }
 
 class _TajwidLegend extends StatelessWidget {
-  final List<TajwidItem> items;
-
-  const _TajwidLegend({required this.items});
+  const _TajwidLegend();
 
   @override
   Widget build(BuildContext context) {
@@ -13249,7 +13305,7 @@ class _TajwidLegend extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (2033 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (2057 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13320,6 +13376,30 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     _query = TextEditingController(text: widget.initialQuery);
     _weakWords = _mapWeakWords(widget.weakItems);
     unawaited(_loadWeakWords());
+  }
+
+  @override
+  void didUpdateWidget(covariant VocabularyStudyFlow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Deck Vocabulary bisa tetap terbuka saat pengguna pindah tab lalu memilih
+    // sesi lain dari Home. Terapkan pencarian baru dan buang filter/kuis lama
+    // agar hasil yang tampil benar-benar milik target terbaru.
+    final String next = widget.initialQuery.trim();
+    if (next.isEmpty || next == oldWidget.initialQuery.trim()) {
+      return;
+    }
+    _query.text = widget.initialQuery;
+    _query.selection = TextSelection.collapsed(offset: _query.text.length);
+    setState(() {
+      _quiz = null;
+      _feedback = null;
+      _saving = false;
+      _hintVisible = false;
+      _category = VocabularyDeckFilter.allCategories;
+      _rootFilter = '';
+      _page = 1;
+    });
+    FocusScope.of(context).unfocus();
   }
 
   List<VocabularyItem> _mapWeakWords(List<StudyWeakItem> items) {
@@ -16716,7 +16796,7 @@ class _QariEntry {
 }
 ===== END FILE: lib/presentation/widgets/qari_selector_widget.dart =====
 
-===== FILE: lib/presentation/widgets/quran_study_widgets.dart (665 baris) =====
+===== FILE: lib/presentation/widgets/quran_study_widgets.dart (671 baris) =====
 import 'dart:async';
 import 'dart:io';
 
@@ -17005,7 +17085,13 @@ class TajwidPalette {
       case 'Ikhfa Syafawi':
         return TajwidRule.ikhfaSyafawi;
       case 'Qalqalah':
+      case 'Qalqalah Kubra':
+      case 'Qalqalah Sughra':
         return TajwidRule.qalqalah;
+      case 'Ikhfa & Ghunnah':
+        // Bahan anotasi sampel memakai label gabungan; warnanya mengikuti
+        // ikhfa agar chip/badge tidak jatuh ke warna netral.
+        return TajwidRule.ikhfa;
       case 'Idgham Bilaghunnah':
         return TajwidRule.idgham;
       case 'Idgham Bighunnah':

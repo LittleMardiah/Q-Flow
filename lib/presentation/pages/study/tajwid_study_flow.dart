@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../../data/audio/qari_audio_service.dart';
-import '../../../data/corpus/qflow_corpus.dart';
 import '../../../data/corpus/tajwid_browse_index.dart';
 import '../../../data/corpus/tajwid_catalog.dart';
 import '../../../data/corpus/tajwid_study_data.dart';
@@ -106,6 +105,42 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
   }
 
   @override
+  void didUpdateWidget(covariant TajwidStudyFlow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Deck Tajwid dapat tetap terbuka saat pengguna berpindah tab lalu memilih
+    // sesi lain dari Home. Kunci flow tidak berubah, jadi target baru harus
+    // diterapkan di sini; kuis yang sedang berjalan ditutup agar ayat tujuan
+    // benar-benar tampil.
+    final String nextVerse = widget.initialVerseId?.trim() ?? '';
+    final String previousVerse = oldWidget.initialVerseId?.trim() ?? '';
+    final String nextLaw = widget.initialLaw?.trim() ?? '';
+    final String previousLaw = oldWidget.initialLaw?.trim() ?? '';
+    if ((nextVerse.isEmpty || nextVerse == previousVerse) &&
+        (nextLaw.isEmpty || nextLaw == previousLaw)) {
+      return;
+    }
+    if (_initializing) {
+      return;
+    }
+    _stopAudio();
+    setState(() {
+      _quizStarted = false;
+      _quizFinished = false;
+      _quizChoice = null;
+      _quizIndex = 0;
+      _quizCorrect = 0;
+      _quizSaving = false;
+      _quizWrong = <TajwidQuizWrongAnswer>[];
+      _quizQuestions = const <TajwidQuizQuestion>[];
+      _filterLaw = null;
+      _selectedLaw = null;
+      _selectedIndex = 0;
+      _applyJuzValues(_browseIndex.juzOptions.first);
+      _applyInitialSelection();
+    });
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final bool active = TickerMode.valuesOf(context).enabled;
@@ -149,6 +184,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
 
   void _applyInitialSelection() {
     final String? verseId = widget.initialVerseId;
+    _selectionNotice = null;
     if (verseId != null) {
       final QuranVerse? target = _versesById[verseId];
       if (target != null) {
@@ -1546,9 +1582,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
         ),
         if (!_testMode) ...<Widget>[
           const SizedBox(height: 12),
-          _TajwidLegend(
-            items: _fullCorpus ? TajwidCatalog.items : QFlowCorpus.tajwidItems,
-          ),
+          const _TajwidLegend(),
         ],
       ],
     );
@@ -1630,9 +1664,7 @@ class _TajwidLawCountChip extends StatelessWidget {
 }
 
 class _TajwidLegend extends StatelessWidget {
-  final List<TajwidItem> items;
-
-  const _TajwidLegend({required this.items});
+  const _TajwidLegend();
 
   @override
   Widget build(BuildContext context) {

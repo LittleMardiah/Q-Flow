@@ -2,17 +2,17 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-12-01 (Ketahanan kuis Vocabulary/Tajwid pada batas kandidat,
-          opsi duplikat, dan ketukan beruntun; normalisasi id korpus/review
-          global; pencegahan state kata lemah basi setelah aksi beruntun;
-          tanpa skema DB atau elemen UI baru)
+Update  : 2026-12-01 (Audit akhir pra-rilis lintas alur: retarget deep-link
+          pada flow Study yang tetap terbuka, alias warna/ringkasan/panduan
+          baca hukum Tajwid sampel, dan pembersihan dead code; tanpa skema DB
+          atau elemen UI baru)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-12-01, Putaran 66)
+RINGKASAN STATUS KANONIK (per 2026-12-01, Putaran 67)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -62,6 +62,7 @@ RINGKASAN STATUS KANONIK (per 2026-12-01, Putaran 66)
   064 CLOSED (dispose/lookup audio + token handoff Study + rujukan ayat)
   065 CLOSED (validasi bentuk backup + numerik statistik/FSRS + serialisasi)
   066 CLOSED (batas kuis Vocabulary/Tajwid + id korpus + state kata lemah)
+  067 CLOSED (audit pra-rilis lintas alur + retarget deep-link + alias hukum)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -2158,3 +2159,35 @@ TD-QF-066 | Batas kuis Vocabulary/Tajwid dan sinkronisasi state setelah aksi
           bersih); `TD-QF-025` tetap PARTIAL (0 audio berlisensi); `TD-QF-005`
           (uji perangkat fisik) tetap OPEN dan ditunda ke tahap paling akhir.
           Tidak ada commit/push.
+
+==============================================================================
+
+TD-QF-067 | Audit akhir pra-rilis lintas alur dan integritas data diterapkan
+          2026-12-01 tanpa perubahan skema DB, korpus, format backup, kartu,
+          badge, atau tombol baru.
+          Deep-link/Study: flow Quran, Vocabulary, atau Tajwid yang tetap
+          terbuka saat pengguna berpindah tab sebelumnya mengabaikan target
+          baru karena StudyScreen memakai kunci anak yang sama. Ketiga flow
+          kini mengimplementasikan `didUpdateWidget`: ayat Quran dibuka ulang
+          lewat `_openInitialVerse()` (status/catatan/fokus/audio di-reset),
+          query Vocabulary mengganti kolom cari serta melepas kategori/filter
+          akar/kuis/halaman, dan target Tajwid menutup kuis berjalan,
+          membersihkan filter/pilihan/notice, menghentikan audio, lalu
+          menerapkan `_applyInitialSelection()`.
+          Konsistensi Tajwid: label sampel `Qalqalah Kubra`/`Qalqalah Sughra`
+          dan `Ikhfa & Ghunnah` kini dipetakan ke aturan palet, ringkasan, dan
+          panduan baca kanonik, sehingga chip jumlah, lencana hukum, dan
+          legenda memakai warna yang sama dengan potongan ayat. Label asing
+          tetap jatuh ke netral tanpa konten palsu.
+          Dead code: parameter `items` pada `_TajwidLegend` yang tidak pernah
+          dibaca dihapus beserta import yatim.
+          Sembilan test baru ditambahkan (4 unit alias/palet, 3 E2E retarget
+          Quran/Vocabulary/Tajwid, 2 widget penutupan kuis Tajwid + query
+          Vocabulary). 992 test lama tetap lulus tanpa dihapus/di-skip/
+          dilemahkan. Total 1001/1001 lulus pada run paralel penuh (5m54s).
+          Status : CLOSED (2026-12-01).
+          Catatan: `TD-QF-029` tetap PARTIAL 6.219/6.236 ayat (99,73%; 17 ayat
+          bersih); `TD-QF-025` tetap PARTIAL (0 audio berlisensi); `TD-QF-005`
+          (uji perangkat fisik) tetap OPEN dan ditunda ke tahap paling akhir.
+          Retarget hanya berlaku selama flow masih di tree. Tidak ada
+          commit/push.

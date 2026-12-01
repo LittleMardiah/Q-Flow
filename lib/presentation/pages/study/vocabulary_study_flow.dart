@@ -70,6 +70,30 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     unawaited(_loadWeakWords());
   }
 
+  @override
+  void didUpdateWidget(covariant VocabularyStudyFlow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Deck Vocabulary bisa tetap terbuka saat pengguna pindah tab lalu memilih
+    // sesi lain dari Home. Terapkan pencarian baru dan buang filter/kuis lama
+    // agar hasil yang tampil benar-benar milik target terbaru.
+    final String next = widget.initialQuery.trim();
+    if (next.isEmpty || next == oldWidget.initialQuery.trim()) {
+      return;
+    }
+    _query.text = widget.initialQuery;
+    _query.selection = TextSelection.collapsed(offset: _query.text.length);
+    setState(() {
+      _quiz = null;
+      _feedback = null;
+      _saving = false;
+      _hintVisible = false;
+      _category = VocabularyDeckFilter.allCategories;
+      _rootFilter = '';
+      _page = 1;
+    });
+    FocusScope.of(context).unfocus();
+  }
+
   List<VocabularyItem> _mapWeakWords(List<StudyWeakItem> items) {
     final Set<String> weakIds = items
         .where((StudyWeakItem item) => item.kind == 'vocabulary')

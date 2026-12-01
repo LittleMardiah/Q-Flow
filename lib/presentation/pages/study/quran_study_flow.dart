@@ -143,6 +143,19 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     _tickerActive = active;
   }
 
+  @override
+  void didUpdateWidget(covariant QuranStudyFlow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Flow yang dibiarkan terbuka saat pengguna pindah tab tetap menerima
+    // deep-link baru dari Home/Study hub. Tanpa ini state ayat lama bertahan
+    // karena AnimatedSwitcher memakai kunci yang sama.
+    final String next = widget.initialVerseId?.trim() ?? '';
+    final String previous = oldWidget.initialVerseId?.trim() ?? '';
+    if (next.isNotEmpty && next != previous) {
+      unawaited(_openInitialVerse());
+    }
+  }
+
   Future<void> _initializeCorpus() async {
     await _corpus.initialize();
     final List<int> juzs = await _corpus.juzOptions();

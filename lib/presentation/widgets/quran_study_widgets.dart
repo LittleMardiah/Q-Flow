@@ -286,7 +286,13 @@ class TajwidPalette {
       case 'Ikhfa Syafawi':
         return TajwidRule.ikhfaSyafawi;
       case 'Qalqalah':
+      case 'Qalqalah Kubra':
+      case 'Qalqalah Sughra':
         return TajwidRule.qalqalah;
+      case 'Ikhfa & Ghunnah':
+        // Bahan anotasi sampel memakai label gabungan; warnanya mengikuti
+        // ikhfa agar chip/badge tidak jatuh ke warna netral.
+        return TajwidRule.ikhfa;
       case 'Idgham Bilaghunnah':
         return TajwidRule.idgham;
       case 'Idgham Bighunnah':

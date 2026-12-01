@@ -2085,10 +2085,21 @@ class TajwidCatalog {
   static List<String> get supportedLaws =>
       List<String>.unmodifiable(_summaries.keys);
 
-  static String? summaryFor(String law) => _summaries[law];
+  /// Label gabungan pada bahan anotasi sampel (`QFlowCorpus.tajwidItems`)
+  /// dipetakan ke hukum kanonik agar ringkasan dan panduan baca tetap tampil
+  /// konsisten dengan Deck Tajwid korpus penuh.
+  static const Map<String, String> _lawAliases = <String, String>{
+    'Qalqalah Kubra': 'Qalqalah',
+    'Qalqalah Sughra': 'Qalqalah',
+    'Ikhfa & Ghunnah': 'Ikhfa',
+  };
+
+  static String _canonicalLaw(String law) => _lawAliases[law.trim()] ?? law;
+
+  static String? summaryFor(String law) => _summaries[_canonicalLaw(law)];
 
   /// Panduan praktis satu kalimat untuk melatih hukum tertentu.
-  static String? readingTipFor(String law) => _readingTips[law];
+  static String? readingTipFor(String law) => _readingTips[_canonicalLaw(law)];
 
   static TajwidItem _lesson(String verseId, String law, String note) {
     return TajwidItem(
