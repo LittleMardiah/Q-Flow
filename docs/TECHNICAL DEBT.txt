@@ -2,18 +2,17 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-12-01 (Ketahanan backup/restore lintas modul: audit bentuk
-          tabel via PRAGMA, tipe/NOT NULL/nilai finite, tanggal review dan
-          jadwal kartu, serta serialisasi ekspor-restore per database;
-          sanitasi statistik/FSRS/review untuk data legacy non-finite;
-          tanpa elemen UI baru)
+Update  : 2026-12-01 (Ketahanan kuis Vocabulary/Tajwid pada batas kandidat,
+          opsi duplikat, dan ketukan beruntun; normalisasi id korpus/review
+          global; pencegahan state kata lemah basi setelah aksi beruntun;
+          tanpa skema DB atau elemen UI baru)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-12-01)
+RINGKASAN STATUS KANONIK (per 2026-12-01, Putaran 66)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -62,6 +61,7 @@ RINGKASAN STATUS KANONIK (per 2026-12-01)
   063 CLOSED (teks 200% @320 px + kontras UI non-Tajwid + regresi markup)
   064 CLOSED (dispose/lookup audio + token handoff Study + rujukan ayat)
   065 CLOSED (validasi bentuk backup + numerik statistik/FSRS + serialisasi)
+  066 CLOSED (batas kuis Vocabulary/Tajwid + id korpus + state kata lemah)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -2129,3 +2129,32 @@ TD-QF-065 | Ekspor/restore backup dan metrik statistik belum tahan terhadap
           (uji perangkat fisik) tetap OPEN dan ditunda ke tahap paling akhir.
           Serialisasi backup hanya berlaku dalam satu proses. Tidak ada
           commit/push.
+
+==============================================================================
+
+TD-QF-066 | Batas kuis Vocabulary/Tajwid dan sinkronisasi state setelah aksi
+          beruntun diterapkan 2026-12-01 tanpa perubahan skema DB, korpus,
+          format backup, kartu, badge, atau tombol baru.
+          Kuis: pembentukan soal menolak target/pool kosong atau kurang dari
+          empat opsi unik; id/akar duplikat dan ber-spasi dinormalisasi;
+          indeks jawaban di luar rentang, jawaban ganda, `next()` berulang,
+          retry tanpa jawaban salah, dan outcome total 0 tidak menghasilkan
+          exception/pembagian nol. Rekap kategori/akar/mode memakai total
+          jawaban nyata sehingga akurasi tetap 0% saat kosong. Petunjuk akar
+          & kategori tetap tertutup default dan direset antar-soal.
+          Tajwid: kandidat kosong, hukum kurang dari empat setelah trim,
+          ayat duplikat, dan limit ekstrem tetap aman; opsi selalu unik.
+          Korpus/state: `verseById` fallback memakai id trim sehingga sama
+          dengan jalur SQL; `QuranGlobalMemorizedReview` menormalkan id agar
+          ayat ber-spasi tidak dihitung missing. `VocabularyStudyFlow`
+          memakai token urutan saat memuat kata lemah, sehingga hasil lama
+          tidak menimpa state terbaru setelah jawaban/keluar beruntun.
+          Lima belas test baru ditambahkan (6 unit kuis/rekap, 5 unit
+          korpus/mutasi, 2 widget Vocabulary, 1 widget Tajwid, 1 E2E Quran).
+          977 test lama tetap lulus tanpa dihapus/di-skip/dilemahkan. Total
+          992/992 lulus pada run paralel penuh (6m22s).
+          Status : CLOSED (2026-12-01).
+          Catatan: `TD-QF-029` tetap PARTIAL 6.219/6.236 ayat (99,73%; 17 ayat
+          bersih); `TD-QF-025` tetap PARTIAL (0 audio berlisensi); `TD-QF-005`
+          (uji perangkat fisik) tetap OPEN dan ditunda ke tahap paling akhir.
+          Tidak ada commit/push.

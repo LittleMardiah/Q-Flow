@@ -657,7 +657,9 @@ class QuranCorpusRepository {
     }
     final Database? database = db;
     if (!_full || database == null) {
-      return QFlowCorpus.verseById(id);
+      // Samakan kontrak dengan jalur SQL: id ber-spasi tepi tetap menemukan
+      // ayat yang sama, bukan dianggap tidak ada.
+      return QFlowCorpus.verseById(needle);
     }
     final List<Map<String, Object?>> rows = await database.rawQuery(
       '''

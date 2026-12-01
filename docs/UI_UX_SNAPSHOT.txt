@@ -3,8 +3,8 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Audit    : 2026-12-01 (Putaran 65) — 27/27 blok verbatim diverifikasi ulang;
-           tidak ada perubahan UI; total 17.101 baris kode.
+Audit    : 2026-12-01 (Putaran 66) — 27/27 blok verbatim; guard state kuis,
+           korpus, dan Vocabulary; total 17.105 baris kode.
 Snapshot : 2026-11-30, presisi sorotan Tajwid per huruf + palet warna
            Al-Quran Indonesia, setelah antrean review/kartu/deck + transisi
            kuis & sesi latihan, lifecycle SQLite + korpus offline & lookup
@@ -188,7 +188,7 @@ DAFTAR ISI (path + jumlah baris)
 12. lib/presentation/pages/study/quran_study_flow.dart        3454 baris
 13. lib/presentation/pages/study/study_screen.dart             799 baris
 14. lib/presentation/pages/study/tajwid_study_flow.dart       1715 baris
-15. lib/presentation/pages/study/vocabulary_study_flow.dart   2029 baris
+15. lib/presentation/pages/study/vocabulary_study_flow.dart   2033 baris
 16. lib/presentation/pages/tutorial_screen.dart                255 baris
 17. lib/presentation/pages/welcome_screen.dart                 166 baris
 18. lib/presentation/theme/qflow_semantic_colors.dart           72 baris
@@ -201,7 +201,7 @@ DAFTAR ISI (path + jumlah baris)
 25. lib/presentation/widgets/settings_tile.dart                 41 baris
 26. lib/presentation/widgets/study_flow_header.dart             54 baris
 27. lib/presentation/widgets/waveform_visualizer_widget.dart   109 baris
-TOTAL: 27 file, 17101 baris kode; 17862 baris snapshot, 624756 byte.
+TOTAL: 27 file, 17105 baris kode; 17866 baris snapshot, 625005 byte.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -13249,7 +13249,7 @@ class _TajwidLegend extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (2029 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (2033 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13312,6 +13312,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   bool _hintVisible = false;
   VocabularyQuizMode _mode = VocabularyQuizMode.wordToMeaning;
   List<VocabularyItem> _weakWords = const <VocabularyItem>[];
+  int _weakLoadToken = 0;
 
   @override
   void initState() {
@@ -13339,10 +13340,13 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     if (repository == null) {
       return;
     }
+    // Jawaban/keluar beruntun memicu beberapa pembacaan statistik. Hanya hasil
+    // terbaru yang boleh menimpa daftar kata lemah agar angka tidak mundur.
+    final int token = ++_weakLoadToken;
     try {
       final StudyProgressStats stats = await repository.getStats();
       final List<VocabularyItem> words = _mapWeakWords(stats.weakItems);
-      if (mounted) {
+      if (mounted && token == _weakLoadToken) {
         setState(() => _weakWords = words);
       }
     } catch (_) {

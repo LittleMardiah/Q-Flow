@@ -19,9 +19,12 @@ class QuranGlobalMemorizedReview {
     required Iterable<String> verseIds,
     required Iterable<QuranVerse> loadedVerses,
   }) {
+    // Id dinormalisasi sebelum dicocokkan agar penanda ber-spasi tepi (mis.
+    // dari data lama/deep-link) tidak dihitung sebagai ayat hilang dan tidak
+    // membuat duplikat "1:1" vs " 1:1 ".
     final Set<String> requested = <String>{
       for (final String id in verseIds)
-        if (id.trim().isNotEmpty) id,
+        if (id.trim().isNotEmpty) id.trim(),
     };
     final Map<String, QuranVerse> loaded = <String, QuranVerse>{};
     for (final QuranVerse verse in loadedVerses) {

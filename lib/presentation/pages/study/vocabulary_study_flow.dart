@@ -60,6 +60,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   bool _hintVisible = false;
   VocabularyQuizMode _mode = VocabularyQuizMode.wordToMeaning;
   List<VocabularyItem> _weakWords = const <VocabularyItem>[];
+  int _weakLoadToken = 0;
 
   @override
   void initState() {
@@ -87,10 +88,13 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     if (repository == null) {
       return;
     }
+    // Jawaban/keluar beruntun memicu beberapa pembacaan statistik. Hanya hasil
+    // terbaru yang boleh menimpa daftar kata lemah agar angka tidak mundur.
+    final int token = ++_weakLoadToken;
     try {
       final StudyProgressStats stats = await repository.getStats();
       final List<VocabularyItem> words = _mapWeakWords(stats.weakItems);
-      if (mounted) {
+      if (mounted && token == _weakLoadToken) {
         setState(() => _weakWords = words);
       }
     } catch (_) {

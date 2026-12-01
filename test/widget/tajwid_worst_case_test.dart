@@ -251,4 +251,48 @@ void main() {
       expect(find.byIcon(Icons.check_circle), findsNothing);
     },
   );
+
+  testWidgets('double taps on answer and next apply only once', (
+    WidgetTester tester,
+  ) async {
+    await pumpTajwid(tester);
+    final Finder start = find.byKey(
+      const ValueKey<String>('tajwid-quiz-start'),
+    );
+    await tester.scrollUntilVisible(
+      start,
+      260,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(start);
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Soal 1 /'), findsOneWidget);
+
+    final Finder option = optionButton();
+    await tester.ensureVisible(option);
+    await tester.tap(option);
+    await tester.tap(option);
+    await settleAsync(tester, dwell: const Duration(milliseconds: 400));
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
+    expect(
+      tester.widget<OutlinedButton>(option).onPressed,
+      isNull,
+      reason: 'ketukan ganda tidak boleh menilai dua kali',
+    );
+
+    final Finder next = find.byKey(const ValueKey<String>('tajwid-quiz-next'));
+    await tester.scrollUntilVisible(
+      next,
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(next);
+    await tester.tap(next);
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Soal 2 /'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle), findsNothing);
+    expect(tester.widget<OutlinedButton>(optionButton()).onPressed, isNotNull);
+  });
 }
