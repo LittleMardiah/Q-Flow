@@ -11,12 +11,14 @@ class QariValidationResult {
   final List<String> warnings;
   final int audioCount;
   final int actualAudioCount;
+  final int qariCount;
 
   const QariValidationResult({
     required this.errors,
     required this.warnings,
     required this.audioCount,
     required this.actualAudioCount,
+    this.qariCount = 0,
   });
 
   bool get isValid => errors.isEmpty;
@@ -26,11 +28,13 @@ QariValidationResult validateQariAudio({
   required Directory root,
   required Map<int, int> ayahCounts,
   bool requireAudio = false,
+  Map<String, String> requiredQaris = const <String, String>{},
 }) {
   final List<String> errors = <String>[];
   final List<String> warnings = <String>[];
   final Set<String> referencedFiles = <String>{};
   int audioCount = 0;
+  int qariCount = 0;
 
   final File manifestFile = File(
     '${root.path}${Platform.pathSeparator}manifest.json',
@@ -73,6 +77,7 @@ QariValidationResult validateQariAudio({
     if (qaris is! Map<String, dynamic> || qaris.isEmpty) {
       errors.add('qaris wajib berupa objek tidak kosong.');
     } else {
+      qariCount = qaris.length;
       for (final MapEntry<String, dynamic> entry in qaris.entries) {
         _validateQari(
           qariId: entry.key,
@@ -83,6 +88,23 @@ QariValidationResult validateQariAudio({
           errors: errors,
           onAudio: () => audioCount++,
         );
+      }
+      for (final MapEntry<String, String> required in requiredQaris.entries) {
+        final Object? entry = qaris[required.key];
+        if (entry is! Map) {
+          errors.add(
+            'Qari resmi "${required.key}" (${required.value}) tidak terdaftar '
+            'di manifest.',
+          );
+          continue;
+        }
+        final Object? name = entry['name'];
+        if (name is! String || name.trim() != required.value) {
+          warnings.add(
+            'Nama Qari ${required.key} di manifest (${name ?? 'kosong'}) '
+            'berbeda dari profil resmi (${required.value}).',
+          );
+        }
       }
     }
   }
@@ -104,6 +126,7 @@ QariValidationResult validateQariAudio({
     warnings: List<String>.unmodifiable(warnings),
     audioCount: audioCount,
     actualAudioCount: actualAudioFiles.length,
+    qariCount: qariCount,
   );
 }
 

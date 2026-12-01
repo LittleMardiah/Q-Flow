@@ -7,6 +7,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../services/device_info_service.dart';
+import '../../audio/qari_profiles.dart';
 import 'database_client.dart';
 
 class DatabaseInit {
@@ -228,6 +229,7 @@ class DatabaseInit {
       await createDefaultUser(db, deviceTier);
       await createSampleDeck(db);
       await createDefaultSettings(db);
+      await ensureCanonicalQaris(db);
 
       _database = db;
       _lastOpenError = null;
@@ -283,6 +285,24 @@ class DatabaseInit {
         );
         debugPrint('Study display: added settings.${entry.key}');
       }
+    }
+  }
+
+  /// Menambahkan Qari resmi (Alafasy & Maher) secara aditif dan idempotent.
+  ///
+  /// Skema V001 hanya membawa tiga Qari legacy; dua Qari prioritas audio
+  /// didaftarkan di sini agar pemilih Qari yang ada langsung mengenalinya
+  /// tanpa migrasi skema. `ConflictAlgorithm.ignore` membuat pemanggilan
+  /// berulang aman dan tidak menimpa metadata yang sudah ada.
+  static Future<void> ensureCanonicalQaris(Database db) async {
+    final String nowIso = DateTime.now().toIso8601String();
+    final int nowUnix = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    for (final QariProfile profile in QariProfiles.official) {
+      await db.insert(
+        'qaris',
+        profile.toDatabaseRow(nowIso: nowIso, nowUnix: nowUnix),
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
     }
   }
 

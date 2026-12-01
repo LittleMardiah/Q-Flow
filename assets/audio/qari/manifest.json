@@ -21,6 +21,14 @@
     "qari-005": {
       "name": "Abu Bakr Al-Shatri",
       "files": {}
+    },
+    "qari-alafasy": {
+      "name": "Mishary Rashid Alafasy",
+      "files": {}
+    },
+    "qari-maher": {
+      "name": "Maher Al Muaiqly",
+      "files": {}
     }
   }
 }

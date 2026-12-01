@@ -3,7 +3,7 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Audit    : 2026-12-01 (Putaran 67) — 27/27 blok verbatim; guard state kuis,
+Audit    : 2026-12-01 (Putaran 68) — 27/27 blok verbatim; guard state kuis,
            korpus, dan Vocabulary; total 17.180 baris kode.
 Snapshot : 2026-11-30, presisi sorotan Tajwid per huruf + palet warna
            Al-Quran Indonesia, setelah antrean review/kartu/deck + transisi
@@ -178,6 +178,17 @@ Snapshot : 2026-11-30, presisi sorotan Tajwid per huruf + palet warna
            Tajwid, kuis identifikasi hukum, handoff Quran<->Tajwid, dan
            penghentian audio via `TickerMode` tidak berubah. Tidak ada
            kartu, badge, atau tombol baru.
+           Integrasi audio 2 Qari (2026-12-01, Putaran 68): dua Qari resmi
+           (Mishary Rashid Alafasy & Maher Al Muaiqly) terdaftar di manifest
+           dan tabel `qaris` dengan id stabil, tanpa elemen UI baru. Pemilih
+           Qari yang sudah ada kini menampilkan keduanya, dan menekan tombol
+           audio setelah mengganti Qari memutar Qari baru (bukan melanjutkan
+           audio lama). Saat berkas belum tersedia, tombol tetap jujur
+           menampilkan "Audio Belum Ada"; tidak ada audio palsu. Tab
+           nonaktif (TickerMode) menghentikan audio tanpa auto-resume, dan
+           Mode Tes Tajwid, kuis hukum, handoff Quran<->Tajwid, serta
+           sorotan Tajwid per huruf dengan palet Al-Quran Indonesia tidak
+           berubah.
            Snapshot sumber verbatim, bukan screenshot.
 Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
            tanpa ringkasan dan tanpa perubahan kode. File hanya dipisahkan
@@ -212,7 +223,7 @@ DAFTAR ISI (path + jumlah baris)
 25. lib/presentation/widgets/settings_tile.dart                 41 baris
 26. lib/presentation/widgets/study_flow_header.dart             54 baris
 27. lib/presentation/widgets/waveform_visualizer_widget.dart   109 baris
-TOTAL: 27 file, 17180 baris kode; 17952 baris snapshot, 628569 byte.
+TOTAL: 27 file, 17180 baris kode; 17963 baris snapshot, 629331 byte.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------

@@ -2,17 +2,16 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-12-01 (Audit akhir pra-rilis lintas alur: retarget deep-link
-          pada flow Study yang tetap terbuka, alias warna/ringkasan/panduan
-          baca hukum Tajwid sampel, dan pembersihan dead code; tanpa skema DB
-          atau elemen UI baru)
+Update  : 2026-12-01 (Integrasi 2 Qari audio: profil resmi Alafasy & Maher,
+          manifest + seeding aditif, validator Qari resmi, dan pergantian Qari
+          yang selalu memulai player baru; tanpa skema DB atau elemen UI baru)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-12-01, Putaran 67)
+RINGKASAN STATUS KANONIK (per 2026-12-01, Putaran 68)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -28,7 +27,7 @@ RINGKASAN STATUS KANONIK (per 2026-12-01, Putaran 67)
   022 RETIRED (duplikat TD-QF-012, tidak dipakai)
   023 OPEN (FSRS heuristik)
   024 OPEN (import deck via paste)
-  025 PARTIAL (validasi diperkuat, 0 aset audio)
+  025 PARTIAL (2 Qari resmi siap, 0 aset audio berlisensi)
   026 OPEN (normalisasi Arab)
   027 OPEN (i18n UI)
   028 RESOLVED (2026-11-21, korpus penuh)
@@ -63,6 +62,7 @@ RINGKASAN STATUS KANONIK (per 2026-12-01, Putaran 67)
   065 CLOSED (validasi bentuk backup + numerik statistik/FSRS + serialisasi)
   066 CLOSED (batas kuis Vocabulary/Tajwid + id korpus + state kata lemah)
   067 CLOSED (audit pra-rilis lintas alur + retarget deep-link + alias hukum)
+  068 CLOSED (profil 2 Qari + validator resmi + pergantian Qari aman)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -373,6 +373,25 @@ TD-QF-025 | Repo belum menyertakan berkas murottal Qari berlisensi. Jalur
           playback native dan rekaman berlisensi tetap belum tersedia.
           Sisa pekerjaan konten: isi berkas Qari berlisensi + uji playback
           native di perangkat fisik (TD-QF-005).
+
+          Catatan 2026-12-01 (Putaran 68): integrasi dua Qari prioritas
+          disiapkan. `lib/data/audio/qari_profiles.dart` mendefinisikan id
+          stabil `qari-alafasy` dan `qari-maher` (nama, nama Arab, gaya,
+          AAC 128 kbps) yang dipakai manifest, tabel `qaris`, dan cache lokal.
+          Manifest mendaftarkan keduanya dengan `files` kosong; validator CLI
+          mewajibkan id resmi ada, mencetak jumlah Qari/berkas secara akurat,
+          dan tetap exit 0 saat 0 berkas (kondisi infrastruktur) sedangkan
+          `--require-audio` tetap gagal. `DatabaseInit.ensureCanonicalQaris`
+          menambah 2 baris secara idempotent sehingga pemilih Qari yang ada
+          langsung mengenali keduanya. `QariAudioService.toggle` kini juga
+          membandingkan `qariId`: memilih Qari lain pada ayat yang sama selalu
+          memulai player baru, bukan pause/resume audio Qari lama. Dua puluh
+          dua test baru (6 unit profil/manifest, 8 unit pergantian Qari,
+          2 widget pemilih/seeding, 2 E2E pemilih+tab+ayat, 4 validator resmi)
+          menutup konfigurasi dan ketahanan ini; 1.001 test lama tetap lulus
+          dan suite penuh menjadi 1023/1023. Status tetap PARTIAL karena belum
+          ada rekaman berlisensi dan playback native T3 belum diukur
+          (TD-QF-005). Tidak ada commit/push.
 
 TD-QF-026 | TextMatcher hanya membuang harakat; belum menormalkan varian
           Unicode Arab (alef dengan/tanpa hamza, ya/alef maqsura, ta
@@ -2191,3 +2210,34 @@ TD-QF-067 | Audit akhir pra-rilis lintas alur dan integritas data diterapkan
           (uji perangkat fisik) tetap OPEN dan ditunda ke tahap paling akhir.
           Retarget hanya berlaku selama flow masih di tree. Tidak ada
           commit/push.
+
+==============================================================================
+
+TD-QF-068 | Konfigurasi dan validasi integrasi dua Qari (Mishary Rashid
+          Alafasy & Maher Al Muaiqly) diterapkan 2026-12-01 tanpa perubahan
+          skema DB, korpus, format backup, kartu, badge, atau tombol baru.
+          Profil resmi (`qari-alafasy`, `qari-maher`) menjadi satu sumber
+          kebenaran untuk manifest, tabel `qaris`, cache lokal, dan audit
+          validator. Manifest memakai kunci audio kanonik `surah:ayah`
+          (`QuranVerse.audioKey`) dan `files` kosong sampai rekaman berlisensi
+          tersedia; aplikasi tidak pernah memutar audio palsu. Seeding Qari
+          resmi additive + idempotent, dan validator menerima `requiredQaris`
+          untuk menolak id resmi yang hilang serta memberi peringatan bila nama
+          manifest menyimpang.
+          Ketahanan: `QariAudioService.toggle` membandingkan ayat + `qariId`.
+          Pergantian Qari pada ayat yang sama memulai pemutaran baru, men-stop
+          dan membuang player lama, sementara kombinasi ayat+Qari yang sama
+          tetap pause/resume. TickerMode/tab nonaktif tetap menghentikan audio
+          tanpa auto-resume dan tanpa setState setelah dispose.
+          Dokumentasi penempatan berkas per Qari, penamaan `surah_ayah`, format
+          AAC 128 kbps, dan syarat lisensi (`license`+`source`, hak distribusi
+          tertulis, gate `--require-audio`) ada di assets/audio/qari/README.md.
+          Dua puluh dua test baru ditambahkan; 1.001 test lama tetap lulus.
+          Total 1023/1023 lulus pada run paralel penuh (6m41s).
+          Status : CLOSED (2026-12-01).
+          Catatan: `TD-QF-025` tetap PARTIAL (0 berkas audio berlisensi;
+          konfigurasi & validator siap); `TD-QF-029` tetap PARTIAL
+          6.219/6.236 ayat (99,73%; 17 ayat bersih); `TD-QF-005` (uji
+          perangkat fisik) tetap OPEN dan ditunda ke tahap paling akhir.
+          Pemilihan Qari di Deck Quran masih memakai default lama `qari-001`;
+          integrasi ini tidak menambah kontrol UI baru. Tidak ada commit/push.

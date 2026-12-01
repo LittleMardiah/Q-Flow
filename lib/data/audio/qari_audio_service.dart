@@ -87,14 +87,18 @@ class QariAudioService extends ChangeNotifier {
       );
     }
     final QariAudioState current = _state;
-    final bool sameVerse = current.verseId == verse.id;
-    if (sameVerse && current.status == QariAudioStatus.loading) {
+    // Pergantian Qari pada ayat yang sama adalah pemutaran baru, bukan
+    // pause/resume. Tanpa membandingkan qariId, audio Qari lama akan berlanjut
+    // (atau resume) walau kartu sudah memakai Qari baru.
+    final bool sameSelection =
+        current.verseId == verse.id && current.qariId == qariId;
+    if (sameSelection && current.status == QariAudioStatus.loading) {
       return QariAudioResult(current.status, current.message);
     }
-    if (sameVerse && current.status == QariAudioStatus.playing) {
+    if (sameSelection && current.status == QariAudioStatus.playing) {
       return _pause();
     }
-    if (sameVerse &&
+    if (sameSelection &&
         current.status == QariAudioStatus.paused &&
         _player != null) {
       return _resume();

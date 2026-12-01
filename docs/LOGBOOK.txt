@@ -11035,3 +11035,120 @@ LABOR   :
           kode); perilakunya tidak diubah dan tetap lulus penuh.
         - Uji playback audio native, rekaman berlisensi, dan performa
           perangkat T3 belum diukur (TD-QF-025, TD-QF-005).
+
+==============================================================================
+RINGKASAN PUTARAN 68
+==============================================================================
+Tanggal : 2026-12-01
+Fokus   : Penyiapan & validasi integrasi 2 Qari audio (Mishary Rashid Alafasy
+          dan Maher Al Muaiqly) untuk TD-QF-025. Tanpa skema DB baru, kartu
+          besar, badge baru, atau tombol baru.
+
+1. TASK 68.1 — KONFIGURASI MANIFEST & PEMETAAN DUA QARI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/data/audio/qari_profiles.dart` menjadi sumber kebenaran baru:
+          `qari-alafasy` (Mishary Rashid Alafasy) dan `qari-maher` (Maher Al
+          Muaiqly) dengan nama Arab, gaya bacaan, negara, AAC 128 kbps, dan
+          `toDatabaseRow()` untuk tabel `qaris`.
+        - `assets/audio/qari/manifest.json` mendaftarkan kedua id dengan
+          `files: {}` (jujur: belum ada rekaman berlisensi). Korpus memakai
+          kunci `QuranVerse.audioKey` (`1:1`, `2:3`, …), sehingga ayat sampel
+          dan korpus penuh memetakan ke kunci yang sama.
+        - `DatabaseInit.ensureCanonicalQaris` menambahkan dua baris `qaris`
+          secara aditif + idempotent (`ConflictAlgorithm.ignore`) dan dipanggil
+          di jalur buka database produksi; pemilih Qari yang sudah ada langsung
+          mengenali keduanya tanpa migrasi skema.
+        - `tool/qari_audio_validator.dart` menerima `requiredQaris` opsional,
+          melaporkan `qariCount`, menolak id resmi yang hilang, dan memberi
+          peringatan bila nama manifest berbeda dari profil resmi. CLI
+          mencetak jumlah Qari + 2 nama resmi + jumlah berkas terdaftar/tersedia
+          secara akurat; 0 berkas tetap exit 0 dan berlabel kondisi
+          infrastruktur, sedangkan `--require-audio` tetap gagal.
+        - `assets/audio/qari/README.md` kini memuat tabel folder/id kedua Qari,
+          penamaan berkas `surah_ayah`, format AAC 128 kbps, prosedur
+          pendaftaran, dan ketentuan lisensi wajib (hak distribusi tertulis,
+          `license`+`source`, provenans per Qari, gate `--require-audio`).
+
+2. TASK 68.2 — KETAHANAN PEMUTARAN & PERGANTIAN QARI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Bug race diperbaiki: `QariAudioService.toggle` sebelumnya hanya
+          membandingkan ayat, sehingga memilih Qari lain pada ayat yang sama
+          berakhir pause/resume audio Qari lama. Kini `sameSelection` juga
+          membandingkan `qariId`; pergantian Qari selalu memulai pemutaran baru
+          (player lama di-stop + dispose) dengan token/identitas player tetap
+          menjaga hasil lookup basi.
+        - Perilaku lama yang benar dipertahankan: ayat + Qari sama tetap
+          pause/resume, stop via `TickerMode`/tab nonaktif tetap deterministik,
+          tidak ada auto-resume, dan dispose saat lookup berjalan tidak
+          menghasilkan player/status yatim.
+        - Mode Tes Tajwid, kuis identifikasi hukum, handoff Quran<->Tajwid,
+          serta presisi sorotan Tajwid per huruf dan palet Al-Quran Indonesia
+          tidak diubah.
+
+3. TEST BARU (22 test; tidak ada test lama yang dihapus/di-skip)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - test/domain/usecases/qari_profiles_test.dart (6): jumlah/id/nama
+          resmi, folder aset, kolom baris DB, fallback id asing, manifest 7
+          Qari dengan files kosong, dan katalog mengembalikan null untuk kedua
+          Qari (tanpa klaim audio).
+        - test/domain/usecases/qari_audio_two_qari_test.dart (8): pergantian
+          Alafasy<->Maher memulai player baru, pergantian bolak-balik menyisakan
+          satu player aktif, audio paused Qari lama tidak di-resume, ayat+Qari
+          sama tetap pause, pesan "belum tersedia" menyebut Qari yang diminta,
+          id legacy tetap bekerja, tiga permintaan bertumpuk berakhir pada
+          permintaan terbaru, dan dispose saat lookup menggantung aman.
+        - test/widget/qari_selector_two_qari_test.dart (2): pemilih Qari
+          menampilkan kedua Qari resmi dari SQLite dan meneruskan id yang
+          diketuk; seeding aditif idempotent (3 -> 5 baris).
+        - test/integration/qari_two_qari_e2e_test.dart (2): pemilih + tombol
+          audio mengganti player ke Maher pada ayat yang sama; audio berhenti
+          saat tab nonaktif, tidak auto-resume, dan berhenti saat lompat ayat.
+        - test/tool/qari_audio_official_manifest_test.dart (4): manifest
+          bundled valid dengan 7 Qari/0 audio, dua Qari resmi tanpa berkas
+          tetap valid, id resmi hilang ditolak, nama berbeda menjadi warning.
+        - 1.001 test lama tetap lulus tanpa dihapus/di-skip/dilemahkan.
+
+4. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - flutter analyze --no-pub: exit 0, "No issues found!" (200,8 dtk).
+        - flutter test --no-pub --concurrency=4 (penuh): 1023/1023 lulus,
+          exit 0 (6m41s, log /tmp/qf68_full_test2.log; 0 skip). Run penuh
+          pertama gagal 1 test lama (vocabulary_quiz_category_recap_e2e_test)
+          karena `Bad state: No element` pada Scrollable sesaat di bawah beban
+          paralel; test itu lulus saat dijalankan sendiri dan pada run penuh
+          berikutnya (flaky test lama, bukan regresi audio).
+        - dart format --output=none --set-exit-if-changed .: exit 0, 367 file,
+          0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; 7 Qari terdaftar
+          (2 resmi: Mishary Rashid Alafasy, Maher Al Muaiqly), 0 berkas audio
+          terdaftar dan 0 ditemukan di disk; pesan tetap menyebut TD-QF-025
+          PARTIAL.
+        - docs/UI_UX_SNAPSHOT.txt: tidak ada perubahan kode presentasi;
+          27/27 blok verbatim diverifikasi ulang.
+        - Status TD: TD-QF-068 CLOSED; TD-QF-025 tetap PARTIAL (0 audio
+          berlisensi, integrasi & validator siap); TD-QF-029 PARTIAL
+          (6.219/6.236, 99,73%, 17 ayat bersih); TD-QF-005 tetap OPEN dan
+          ditunda ke tahap paling akhir.
+        - Tidak ada commit/push.
+
+5. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Id Qari resmi (`qari-alafasy`, `qari-maher`) tidak boleh berubah
+          setelah audio didistribusikan karena dipakai manifest, tabel `qaris`,
+          dan folder cache lokal.
+        - Belum ada berkas audio berlisensi; aplikasi tidak memutar audio
+          palsu dan menampilkan status "belum tersedia".
+        - Pemilihan Qari di Deck Quran masih memakai qari default lama
+          (`qari-001`); integrasi ini menyiapkan profil, pemilih yang ada
+          (Review), dan lapisan audio bersama, bukan menambah kontrol baru.
+        - Uji playback audio native, rekaman berlisensi, pergantian Qari di
+          perangkat fisik, dan performa T3 belum diukur (TD-QF-025,
+          TD-QF-005).

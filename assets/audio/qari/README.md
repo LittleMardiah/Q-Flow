@@ -5,6 +5,26 @@ Repo ini **tidak menyertakan berkas murottal berhak cipta**; karena itu semua
 entri `files` pada `manifest.json` masih kosong. Aplikasi tidak memutar audio
 palsu ketika berkas tidak ada.
 
+## Qari prioritas (Putaran 68)
+
+Dua Qari berikut sudah terdaftar resmi di `manifest.json` dengan `files` kosong,
+sehingga pemilih Qari dan validator mengenali id-nya tanpa memutar audio palsu:
+
+| Id manifest | Nama tampilan | Folder aset | Format saran |
+| --- | --- | --- | --- |
+| `qari-alafasy` | Mishary Rashid Alafasy | `assets/audio/qari/qari-alafasy/` | AAC 128 kbps |
+| `qari-maher` | Maher Al Muaiqly | `assets/audio/qari/qari-maher/` | AAC 128 kbps |
+
+Id ini juga dipakai tabel `qaris` (di-seed aditif oleh `DatabaseInit`) dan
+folder cache lokal `qari_audio/<qariId>/`. Jangan mengganti id setelah audio
+didistribusikan karena cache dan manifest akan kehilangan keterkaitan.
+
+Nama berkas yang disarankan: `<surah>_<ayah>.<ext>` tanpa nol di depan,
+misalnya `1_1.aac`, `2_255.aac`, `114_6.aac`. Kunci manifest tetap memakai
+bentuk kanonik `surah:ayah` yang sama dengan `QuranVerse.audioKey`, sehingga
+ayat sampel (`fatihah-1` → `1:1`) dan korpus penuh (`2:3` → `2:3`) memetakan
+ke kunci yang sama.
+
 ## Menambahkan audio nyata
 
 1. Letakkan berkas berlisensi di subfolder per Qari, misalnya
@@ -46,6 +66,22 @@ palsu ketika berkas tidak ada.
    ukuran yang disarankan untuk perangkat kelas menengah/bawah.
 5. Isi `license` dan `source` per Qari bila `files` tidak kosong. Jangan
    menambahkan berkas tanpa hak distribusi yang jelas.
+
+### Ketentuan lisensi sebelum rilis
+
+- Setiap berkas wajib memiliki hak distribusi tertulis (lisensi terbuka atau
+  izin eksplisit pemegang hak). Rekaman hasil unduhan ulang tanpa izin tidak
+  boleh di-commit, termasuk yang ditempel dari arsip pihak ketiga.
+- Isi `license` dengan nama lisensi + URL ketentuan, dan `source` dengan URL
+  resmi/arsip asal berkas. Validator menolak berkas yang tidak mencantumkan
+  keduanya.
+- Catat provenans per Qari di riwayat rilis; jangan mencampur berkas dari
+  sumber berbeda dalam satu id Qari.
+- Jalankan `dart run tool/validate_qari_audio.dart --require-audio` sebagai
+  gerbang rilis audio. Tanpa berkas, validator tetap exit 0 dan melaporkan
+  0 berkas secara jujur (kondisi infrastruktur, bukan klaim audio tersedia).
+- Uji pemutaran di perangkat fisik (termasuk pergantian Qari dan tab nonaktif)
+  tetap menjadi bagian `TD-QF-005` pada tahap paling akhir.
 
 ## Validasi aset sebelum commit
 
