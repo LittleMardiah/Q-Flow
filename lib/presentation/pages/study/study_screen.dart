@@ -434,6 +434,7 @@ class _StudyScreenState extends State<StudyScreen> {
           onProgressChanged: _refreshProgress,
           initialQuery: _vocabularyInitialQuery,
           weakItems: _stats?.weakItems ?? const <StudyWeakItem>[],
+          corpus: _corpus,
         );
       case StudyFlow.tajwid:
         return TajwidStudyFlow(

@@ -961,6 +961,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                   child: QuranArabicText(
                     verse: verse,
                     showTajwid: answered,
+                    tajwidDetailEnabled: answered,
                     fontSize: widget.settings.arabicFontSize,
                     maxHeight: 240,
                   ),
@@ -1425,6 +1426,9 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                     child: QuranArabicText(
                       verse: verse,
                       showTajwid: !_testMode,
+                      // Lapisan pengaman kedua: meskipun warna sudah
+                      // disembunyikan, ketukan tidak boleh membuka hukum.
+                      tajwidDetailEnabled: !_testMode,
                       fontSize: widget.settings.arabicFontSize,
                       maxHeight: 250,
                     ),

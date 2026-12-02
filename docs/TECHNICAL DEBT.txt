@@ -2,16 +2,16 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-12-01 (Integrasi 2 Qari audio: profil resmi Alafasy & Maher,
-          manifest + seeding aditif, validator Qari resmi, dan pergantian Qari
-          yang selalu memulai player baru; tanpa skema DB atau elemen UI baru)
+Update  : 2026-12-02 (Kenyamanan waktu singkat: detail Tajwid ketuk yang aman
+          saat Mode Tes, posisi ayat terakhir persisten + resume, dan konteks
+          ayat nyata pada 39 kosakata; tanpa kartu/badge/tombol baru)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-12-01, Putaran 68)
+RINGKASAN STATUS KANONIK (per 2026-12-02, Putaran 69)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -63,6 +63,7 @@ RINGKASAN STATUS KANONIK (per 2026-12-01, Putaran 68)
   066 CLOSED (batas kuis Vocabulary/Tajwid + id korpus + state kata lemah)
   067 CLOSED (audit pra-rilis lintas alur + retarget deep-link + alias hukum)
   068 CLOSED (profil 2 Qari + validator resmi + pergantian Qari aman)
+  069 CLOSED (detail Tajwid ketuk aman Mode Tes + posisi terakhir + konteks ayat Vocabulary)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -2241,3 +2242,36 @@ TD-QF-068 | Konfigurasi dan validasi integrasi dua Qari (Mishary Rashid
           perangkat fisik) tetap OPEN dan ditunda ke tahap paling akhir.
           Pemilihan Qari di Deck Quran masih memakai default lama `qari-001`;
           integrasi ini tidak menambah kontrol UI baru. Tidak ada commit/push.
+
+==============================================================================
+
+TD-QF-069 | Detail Tajwid ketuk, posisi ayat terakhir, dan konteks ayat kosakata
+          diterapkan 2026-12-02 tanpa kartu besar, badge, atau tombol baru.
+          Tajwid: `QuranArabicText` memasang `TapGestureRecognizer` hanya pada
+          segmen berwarna dan menampilkan SnackBar “Tajwid Kilat” berisi nama
+          hukum, warna palet Al-Quran Indonesia, dan panduan baca dari katalog.
+          Recognizer dibuang saat rebuild/dispose. Mode Tes Tajwid memakai
+          `tajwidDetailEnabled=false` sebagai lapisan kedua, sehingga walaupun
+          teks disentuh tidak ada nama hukum/warna/kunci jawaban yang bocor;
+          kuis baru mengaktifkannya setelah dijawab.
+          Posisi: tabel aditif `quran_last_positions` (satu baris per scope)
+          menyimpan ayat yang benar-benar dibuka, bukan hanya yang dievaluasi.
+          Setup Quran menampilkan chip “Terakhir dibaca” dan “Lanjutkan”
+          memprioritaskan posisi tersebut; chip dibatasi lebar layar agar aman
+          pada 320 px/teks 200%. Penulisan fire-and-forget tidak menjatuhkan
+          sesi bila DB ditutup.
+          Kosakata: 39 entri terkurasi memiliki `quranVerseId` kanonik yang
+          terverifikasi ada dan memuat kata/akarnya. Detail dan umpan balik
+          kuis menampilkan teks ayat + terjemahan dari korpus aktif, dimuat
+          lazy saat dibutuhkan; id yang tidak tersedia tidak menampilkan blok
+          palsu. Deck/filter/kuis/rekap tidak berubah.
+          Dua puluh test baru (5 widget Tajwid, 6 widget posisi, 3 unit + 3
+          widget konteks kosakata, 3 E2E). 1.023 test lama tetap lulus.
+          Total 1043/1043 lulus pada run paralel penuh yang dipecah menjadi
+          empat himpunan file lengkap (849+169+2+23; 253 file test).
+          Status : CLOSED (2026-12-02).
+          Catatan: `TD-QF-025` tetap PARTIAL (0 audio berlisensi);
+          `TD-QF-029` tetap PARTIAL 6.219/6.236 ayat (99,73%; 17 ayat bersih);
+          `TD-QF-005` (uji perangkat fisik) tetap OPEN dan ditunda ke tahap
+          paling akhir. Posisi terakhir tidak ikut format backup karena
+          bersifat kenyamanan sesi. Tidak ada commit/push.

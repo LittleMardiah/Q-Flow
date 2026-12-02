@@ -60,6 +60,23 @@ class QuranMemoryMark {
   });
 }
 
+/// Posisi ayat terakhir yang benar-benar dibuka pengguna.
+///
+/// Berbeda dari [QuranMemoryMark] yang hanya tersimpan setelah evaluasi,
+/// posisi ini juga mencakup ayat yang sedang dibaca/dilompati sehingga tombol
+/// "Lanjutkan" tetap dekat dengan bacaan terakhir saat waktu singkat.
+class QuranLastPosition {
+  final String verseId;
+  final String label;
+  final DateTime updatedAt;
+
+  const QuranLastPosition({
+    required this.verseId,
+    required this.label,
+    required this.updatedAt,
+  });
+}
+
 /// Ringkasan seluruh data hafalan lokal (bukan hanya satu surah).
 class QuranMemorySummary {
   final int memorized;
@@ -90,6 +107,10 @@ class QuranMemorizationStore {
   static const String tableName = 'quran_memorization';
   static const String notesTableName = 'quran_verse_notes';
   static const String focusTableName = 'quran_focus_verses';
+  static const String positionsTableName = 'quran_last_positions';
+
+  /// Label deck/rentang dipakai sebagai konteks tampilan, bukan kunci.
+  static const int maxPositionLabelLength = 120;
 
   /// Batas panjang catatan yang disarankan untuk UI; backup menerima lebih
   /// panjang selama masih wajar (lihat validasi backup).
@@ -126,6 +147,70 @@ class QuranMemorizationStore {
         updated_at_unix INTEGER NOT NULL
       )
     ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $positionsTableName (
+        scope TEXT PRIMARY KEY,
+        verse_id TEXT NOT NULL,
+        label TEXT NOT NULL,
+        updated_at_unix INTEGER NOT NULL
+      )
+    ''');
+  }
+
+  /// Menyimpan posisi ayat yang sedang aktif. Satu baris per [scope] agar
+  /// masuk kembali ke alur selalu membuka bacaan paling akhir, bukan ayat
+  /// pertama yang kebetulan dievaluasi lebih dulu.
+  Future<void> saveLastPosition(
+    String verseId, {
+    String label = '',
+    String scope = 'quran',
+  }) async {
+    final Database? db = _db;
+    final String id = verseId.trim();
+    if (db == null || id.isEmpty) {
+      return;
+    }
+    await ensureSchema();
+    String trimmedLabel = label.trim();
+    if (trimmedLabel.length > maxPositionLabelLength) {
+      trimmedLabel = trimmedLabel.substring(0, maxPositionLabelLength);
+    }
+    await db.insert(positionsTableName, <String, Object?>{
+      'scope': scope.trim().isEmpty ? 'quran' : scope.trim(),
+      'verse_id': id,
+      'label': trimmedLabel,
+      'updated_at_unix': _nowUnix(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// Posisi terakhir pada [scope], atau null bila belum pernah disimpan.
+  Future<QuranLastPosition?> lastPosition({String scope = 'quran'}) async {
+    final Database? db = _db;
+    if (db == null) {
+      return null;
+    }
+    await ensureSchema();
+    final List<Map<String, Object?>> rows = await db.query(
+      positionsTableName,
+      columns: const <String>['verse_id', 'label', 'updated_at_unix'],
+      where: 'scope = ?',
+      whereArgs: <Object?>[scope.trim().isEmpty ? 'quran' : scope.trim()],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      return null;
+    }
+    final Map<String, Object?> row = rows.first;
+    final String id = row['verse_id'] as String? ?? '';
+    if (id.isEmpty) {
+      return null;
+    }
+    final int unix = (row['updated_at_unix'] as num?)?.toInt() ?? 0;
+    return QuranLastPosition(
+      verseId: id,
+      label: row['label'] as String? ?? '',
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(unix * 1000),
+    );
   }
 
   /// Status untuk kumpulan id ayat. Id tanpa baris tidak dimasukkan ke map.

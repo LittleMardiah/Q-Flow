@@ -178,6 +178,11 @@ class VocabularyItem {
   /// belum memiliki akar, sehingga UI hanya menampilkannya bila tersedia.
   final String root;
 
+  /// Rujukan ayat Al-Qur'an (id kanonik `surah:ayah`) yang memuat kata ini.
+  /// Opsional dan hanya ditampilkan bila korpus aktif benar-benar memiliki
+  /// ayatnya, sehingga rujukan tidak pernah dikarang atau menunjuk ayat hilang.
+  final String quranVerseId;
+
   const VocabularyItem({
     required this.id,
     required this.word,
@@ -186,9 +191,12 @@ class VocabularyItem {
     required this.exampleArabic,
     required this.exampleTranslation,
     this.root = '',
+    this.quranVerseId = '',
   });
 
   bool get hasRoot => root.trim().isNotEmpty;
+
+  bool get hasQuranContext => quranVerseId.trim().isNotEmpty;
 
   /// Karakter tak terlihat (zero-width/BOM/arah) dan tanda baca Arab.
   /// Karakter ini sering ikut tersalin dari clipboard, tetapi tidak pernah

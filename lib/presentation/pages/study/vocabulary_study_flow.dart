@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../data/corpus/qflow_corpus.dart';
+import '../../../data/repositories/quran_corpus_repository.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
@@ -32,6 +33,10 @@ class VocabularyStudyFlow extends StatefulWidget {
   /// tanpa query ganda saat layar dibuka.
   final List<StudyWeakItem> weakItems;
 
+  /// Korpus Quran opsional untuk menampilkan contoh ayat nyata pada kosakata.
+  /// Bila null/tidak tersedia, deck dan kuis tetap berjalan tanpa blok ayat.
+  final QuranCorpusRepository? corpus;
+
   const VocabularyStudyFlow({
     super.key,
     required this.settings,
@@ -40,6 +45,7 @@ class VocabularyStudyFlow extends StatefulWidget {
     required this.onProgressChanged,
     this.initialQuery = '',
     this.weakItems = const <StudyWeakItem>[],
+    this.corpus,
   });
 
   @override
@@ -61,6 +67,8 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   VocabularyQuizMode _mode = VocabularyQuizMode.wordToMeaning;
   List<VocabularyItem> _weakWords = const <VocabularyItem>[];
   int _weakLoadToken = 0;
+  final Map<String, QuranVerse> _quranContexts = <String, QuranVerse>{};
+  Future<void>? _quranContextsLoad;
 
   @override
   void initState() {
@@ -68,6 +76,126 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     _query = TextEditingController(text: widget.initialQuery);
     _weakWords = _mapWeakWords(widget.weakItems);
     unawaited(_loadWeakWords());
+  }
+
+  /// Memuat rujukan ayat hanya saat detail/kuis benar-benar dibuka.
+  /// Pemuatan di latar saat layar dibuka menyisakan query korpus yang belum
+  /// selesai ketika pengguna langsung berpindah layar.
+  Future<void> _ensureQuranContexts() {
+    final Future<void>? existing = _quranContextsLoad;
+    if (existing != null) {
+      return existing;
+    }
+    final Future<void> load = _loadQuranContexts();
+    _quranContextsLoad = load;
+    return load;
+  }
+
+  /// Memuat ayat rujukan yang benar-benar ada di korpus aktif. Id yang tidak
+  /// ditemukan (mis. korpus sampel) tidak menghasilkan blok ayat palsu.
+  Future<void> _loadQuranContexts() async {
+    final QuranCorpusRepository? corpus = widget.corpus;
+    if (corpus == null) {
+      return;
+    }
+    try {
+      await corpus.initialize();
+      final Set<String> ids = <String>{
+        for (final VocabularyItem item in QFlowCorpus.vocabulary)
+          if (item.hasQuranContext) item.quranVerseId,
+      };
+      final List<QuranVerse> verses = await corpus.versesByIds(ids);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _quranContexts
+          ..clear()
+          ..addEntries(
+            verses.map(
+              (QuranVerse verse) =>
+                  MapEntry<String, QuranVerse>(verse.id, verse),
+            ),
+          );
+      });
+    } catch (_) {
+      // Rujukan ayat bersifat pelengkap; kegagalan korpus tidak memblokir
+      // deck, filter, kuis, maupun rekap yang sudah ada.
+    }
+  }
+
+  QuranVerse? _quranContextFor(VocabularyItem item) {
+    if (!item.hasQuranContext) {
+      return null;
+    }
+    return _quranContexts[item.quranVerseId];
+  }
+
+  /// Blok rujukan ayat yang ringkas: satu label lokasi, teks ayat asli, dan
+  /// terjemahan bila preferensi aktif. Tanpa tombol baru agar detail/kuis
+  /// tidak menjadi lebih ramai.
+  Widget _buildQuranContext(
+    VocabularyItem item,
+    ColorScheme scheme, {
+    required String keyPrefix,
+  }) {
+    final QuranVerse? verse = _quranContextFor(item);
+    if (verse == null) {
+      return const SizedBox.shrink();
+    }
+    return Container(
+      key: ValueKey<String>('$keyPrefix-${item.id}'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.tertiaryContainer.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: scheme.tertiary.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Icons.menu_book_outlined, size: 16, color: scheme.tertiary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  "Dalam Al-Qur'an · ${verse.reference}",
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            verse.arabic,
+            textAlign: TextAlign.right,
+            textDirection: TextDirection.rtl,
+            style: TextStyle(
+              fontFamily: 'serif',
+              fontSize: (widget.settings.arabicFontSize - 5).clamp(14, 40),
+              height: 1.65,
+              color: scheme.onSurface,
+            ),
+          ),
+          if (widget.settings.showTranslation) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              verse.translation,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   @override
@@ -285,6 +413,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
       _feedback = answer;
       _saving = true;
     });
+    // Mulai muat rujukan setelah umpan balik tampil; jawaban tidak boleh
+    // tertahan oleh query korpus. Blok ayat muncul lewat setState saat siap.
+    unawaited(_ensureQuranContexts());
     try {
       await widget.repository?.recordSession(
         kind: 'vocabulary',
@@ -357,6 +488,10 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   }
 
   Future<void> _practise(VocabularyItem item) async {
+    await _ensureQuranContexts();
+    if (!mounted) {
+      return;
+    }
     final int? score = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
@@ -450,6 +585,14 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                     ],
                   ),
                 ),
+                if (_quranContextFor(item) != null) ...<Widget>[
+                  const SizedBox(height: 10),
+                  _buildQuranContext(
+                    item,
+                    scheme,
+                    keyPrefix: 'vocab-quran-context',
+                  ),
+                ],
                 const SizedBox(height: 18),
                 Text(
                   'Bagaimana ingatanmu?',
@@ -812,6 +955,14 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       height: 1.4,
                     ),
                   ),
+                  if (_quranContextFor(question.target) != null) ...<Widget>[
+                    const SizedBox(height: 8),
+                    _buildQuranContext(
+                      question.target,
+                      scheme,
+                      keyPrefix: 'quiz-quran-context',
+                    ),
+                  ],
                 ],
               ),
             ),

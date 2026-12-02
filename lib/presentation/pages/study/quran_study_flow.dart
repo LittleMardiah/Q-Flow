@@ -104,6 +104,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   QuranMemorySummary _memorySummary = const QuranMemorySummary();
   QuranMemoryMark? _latestMark;
   QuranVerse? _latestVerse;
+  QuranLastPosition? _lastPosition;
+  QuranVerse? _lastPositionVerse;
+  String? _rememberedVerseId;
   final TextEditingController _noteController = TextEditingController();
   final ScrollController _sessionScroll = ScrollController();
   bool _noteSaving = false;
@@ -335,9 +338,15 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     try {
       final QuranMemorySummary summary = await _memorization.summary();
       final QuranMemoryMark? latest = await _memorization.latestMark();
+      final QuranLastPosition? lastPosition = await _memorization
+          .lastPosition();
       QuranVerse? latestVerse;
       if (latest != null) {
         latestVerse = await _corpus.verseById(latest.verseId);
+      }
+      QuranVerse? lastPositionVerse;
+      if (lastPosition != null) {
+        lastPositionVerse = await _corpus.verseById(lastPosition.verseId);
       }
       if (!mounted || token != _overviewToken) {
         return;
@@ -346,6 +355,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         _memorySummary = summary;
         _latestMark = latest;
         _latestVerse = latestVerse;
+        _lastPosition = lastPosition;
+        _lastPositionVerse = lastPositionVerse;
       });
     } catch (_) {
       // Ringkasan bersifat pelengkap; kegagalan baca tidak boleh memblokir
@@ -842,26 +853,41 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   }
 
   /// Membuka ayat dari penanda terakhir tanpa harus memilih juz/surah lagi.
+  ///
+  /// Prioritas diberikan ke posisi terakhir yang benar-benar dibuka (bisa
+  /// jadi ayat yang belum dievaluasi); penanda evaluasi terakhir menjadi
+  /// cadangan agar data lama tetap dapat dilanjutkan.
   Future<void> _continueLast() async {
-    final QuranVerse? verse = _latestVerse;
-    final QuranMemoryMark? mark = _latestMark;
-    if (verse == null || mark == null) {
+    final QuranVerse? verse = _lastPositionVerse ?? _latestVerse;
+    if (verse == null) {
       return;
     }
     Map<String, String> notes = <String, String>{};
+    Map<String, QuranMemoryStatus> marks = <String, QuranMemoryStatus>{};
     try {
       notes = await _memorization.notesFor(<String>[verse.id]);
+      marks = await _memorization.statusesFor(<String>[verse.id]);
     } catch (_) {
-      // Lanjut tetap berjalan tanpa catatan lama.
+      // Lanjut tetap berjalan tanpa catatan/status lama.
     }
+    final QuranMemoryStatus? fallbackStatus = _latestMark?.verseId == verse.id
+        ? _latestMark!.status
+        : null;
     await _qariAudio.stop();
     if (!mounted) {
       return;
     }
-    _deckName.text = verse.reference;
+    _deckName.text =
+        (_lastPosition != null &&
+            _lastPosition!.verseId == verse.id &&
+            _lastPosition!.label.isNotEmpty)
+        ? _lastPosition!.label
+        : verse.reference;
     setState(() {
       _verses = <QuranVerse>[verse];
-      _marks = <String, QuranMemoryStatus>{verse.id: mark.status};
+      _marks = <String, QuranMemoryStatus>{
+        verse.id: ?(marks[verse.id] ?? fallbackStatus),
+      };
       _notes = notes;
       _index = 0;
       _peekArabic = false;
@@ -874,6 +900,31 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     });
     _syncNoteController(verse);
     _resetSessionScroll();
+    _rememberActiveVerse();
+  }
+
+  /// Menyimpan posisi ayat yang sedang terbuka. Dipanggil dari build sesi;
+  /// penulisan hanya terjadi saat id berubah sehingga lompatan beruntun tidak
+  /// menulis DB berulang untuk ayat yang sama. Tidak ada `setState` di sini.
+  void _rememberActiveVerse() {
+    if (!_started || _finished || _verses.isEmpty) {
+      return;
+    }
+    final QuranVerse verse = _verses[_index];
+    if (_rememberedVerseId == verse.id) {
+      return;
+    }
+    _rememberedVerseId = verse.id;
+    // Fire-and-forget: kegagalan/penutupan DB tidak boleh menjatuhkan sesi.
+    unawaited(_saveLastPositionSafely(verse.id));
+  }
+
+  Future<void> _saveLastPositionSafely(String verseId) async {
+    try {
+      await _memorization.saveLastPosition(verseId, label: _deckName.text);
+    } catch (_) {
+      // Posisi terakhir bersifat kenyamanan; evaluasi utama tetap tersimpan.
+    }
   }
 
   /// Langsung memulai sesi berisi ayat yang bertanda perlu diulang pada surah
@@ -1965,6 +2016,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   ) {
     final QuranMemorySummary summary = _memorySummary;
     final QuranMemoryMark? latest = _latestMark;
+    final QuranVerse? lastRead = _lastPositionVerse;
+    final bool hasResume = lastRead != null || _latestVerse != null;
     return Card(
       key: const ValueKey<String>('quran-memory-overview'),
       color: scheme.primaryContainer.withValues(alpha: 0.35),
@@ -2047,31 +2100,37 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 ),
               ),
             ],
-            if (latest != null) ...<Widget>[
+            if (latest != null || lastRead != null) ...<Widget>[
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
-                  Chip(
-                    visualDensity: VisualDensity.compact,
-                    avatar: Icon(
-                      latest.status == QuranMemoryStatus.memorized
+                  if (latest != null)
+                    _MemoryChip(
+                      key: const ValueKey<String>('quran-latest-mark'),
+                      icon: latest.status == QuranMemoryStatus.memorized
                           ? Icons.verified_outlined
                           : Icons.replay_circle_filled_outlined,
-                      size: 16,
-                      color: scheme.primary,
+                      iconColor: scheme.primary,
+                      label:
+                          'Terakhir: '
+                          '${_latestVerse?.reference ?? latest.verseId} · '
+                          '${latest.status.label}',
                     ),
-                    label: Text(
-                      'Terakhir: ${_latestVerse?.reference ?? latest.verseId} · '
-                      '${latest.status.label}',
-                      style: const TextStyle(fontSize: 11.5),
+                  if (lastRead != null &&
+                      (latest == null ||
+                          _lastPosition?.verseId != latest.verseId))
+                    _MemoryChip(
+                      key: const ValueKey<String>('quran-last-active'),
+                      icon: Icons.history_rounded,
+                      iconColor: scheme.tertiary,
+                      label: 'Terakhir dibaca: ${lastRead.reference}',
                     ),
-                  ),
                   OutlinedButton.icon(
                     key: const ValueKey<String>('quran-continue'),
-                    onPressed: _latestVerse == null ? null : _continueLast,
+                    onPressed: hasResume ? _continueLast : null,
                     icon: const Icon(Icons.play_circle_outline, size: 18),
                     label: const Text('Lanjutkan'),
                   ),
@@ -2356,6 +2415,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     if (_finished) {
       return _buildCompletion();
     }
+    _rememberActiveVerse();
     final QuranVerse verse = _verses[_index];
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final int recallHidden = QuranRecallExercise.hiddenCount(
@@ -3059,7 +3119,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         ),
         const SizedBox(height: 12),
         Text(
-          'Warna tajwid hanya mengubah warna huruf/harakat, tanpa kotak latar.',
+          'Warna tajwid hanya mengubah warna huruf/harakat. Ketuk huruf '
+          'berwarna untuk penjelasan singkat.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
         ),
@@ -3318,6 +3379,41 @@ class _SurahSummaryStat extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Chip ringkas untuk penanda/posisi terakhir. Dibatasi selebar layar agar
+/// label panjang tetap satu baris dan tidak overflow pada lebar 320 px atau
+/// skala teks besar.
+class _MemoryChip extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+
+  const _MemoryChip({
+    super.key,
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: (MediaQuery.sizeOf(context).width - 64).clamp(120, 420),
+      ),
+      child: Chip(
+        visualDensity: VisualDensity.compact,
+        avatar: Icon(icon, size: 16, color: iconColor),
+        label: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11.5),
         ),
       ),
     );

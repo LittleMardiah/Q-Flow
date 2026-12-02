@@ -11152,3 +11152,131 @@ LABOR   :
         - Uji playback audio native, rekaman berlisensi, pergantian Qari di
           perangkat fisik, dan performa T3 belum diukur (TD-QF-025,
           TD-QF-005).
+
+==============================================================================
+RINGKASAN PUTARAN 69
+==============================================================================
+Tanggal : 2026-12-02
+Fokus   : Fitur kecil berdampak tinggi untuk kenyamanan & situasi mendesak:
+          penjelasan Tajwid kilat saat menyentuh huruf berwarna, posisi ayat
+          terakhir yang persisten + mudah dilanjutkan, dan konteks ayat nyata
+          pada kosakata. Tanpa kartu besar, badge, atau tombol baru.
+
+1. TASK 69.1 — PENJELASAN TAJWID KILAT YANG TIDAK MEMBOCORKAN MODE TES
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `QuranArabicText` kini stateful dan memasang `TapGestureRecognizer`
+          hanya pada segmen berwarna. Recognizer lama dibuang setiap rebuild
+          dan pada dispose agar tidak menumpuk saat lompat antarayat.
+        - Ketukan menampilkan SnackBar “Tajwid Kilat” non-intrusif berisi nama
+          hukum kanonik, nama warna palet Al-Quran Indonesia (ikhfa merah,
+          qalqalah hijau, idgham bighunnah ungu, dst.), dan satu panduan baca
+          dari `TajwidCatalog`. Tidak ada dialog/kartu/tombol baru dan tata
+          letak ayat tidak bergeser.
+        - Mode Tes Tajwid: selain `showTajwid: false`, layar meneruskan
+          `tajwidDetailEnabled: false` sebagai lapisan pengaman kedua sehingga
+          tidak ada recognizer yang dapat membocorkan nama hukum, warna, atau
+          kunci jawaban. Kuis Tajwid baru mengaktifkan detail setelah dijawab.
+        - Petunjuk di bawah sesi Quran menyebut bahwa huruf berwarna dapat
+          diketuk, tanpa menambah elemen visual baru.
+
+2. TASK 69.2 — POSISI AYAT TERAKHIR YANG PERSISTEN
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `QuranMemorizationStore` menambah tabel aditif
+          `quran_last_positions` (scope, verse_id, label, updated_at_unix)
+          dengan `saveLastPosition()` dan `lastPosition()`. Satu baris per
+          scope, label deck dibatasi 120 karakter, id kosong diabaikan.
+        - `QuranStudyFlow` menyimpan ayat yang benar-benar terbuka saat build
+          sesi (hanya ketika id berubah), sehingga posisi tidak bergantung pada
+          evaluasi/skor. Penulisan fire-and-forget dibungkus try/catch agar
+          penutupan DB tidak menjatuhkan sesi.
+        - Setup Quran memuat posisi terakhir, menampilkan chip ringkas
+          “Terakhir dibaca” (hanya bila berbeda dari penanda evaluasi), dan
+          tombol “Lanjutkan” memprioritaskan posisi terakhir di atas penanda
+          lama. Status/catatan ayat yang dibuka tetap dimuat dari store.
+        - Chip dibatasi lebar layar dan satu baris ellipsis agar aman pada
+          320 px maupun skala teks 200%. Ayat “Perlu Ulang” tetap dapat
+          dilompati lewat aksi lompat review yang sudah ada.
+
+3. TASK 69.3 — KONTEKS AYAT SINGKAT PADA KOSAKATA
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `VocabularyItem` menambah `quranVerseId` opsional. 39 kosakata
+          terkurasi ditautkan ke id kanonik `surah:ayah` yang benar-benar
+          memuat kata/akar tersebut pada korpus penuh; entri lain tetap kosong
+          sehingga fitur bersifat “bila tersedia”.
+        - Detail kata dan umpan balik kuis menampilkan blok ringkas
+          “Dalam Al-Qur'an · surah : ayat” berisi teks ayat asli dan terjemahan
+          dari korpus aktif. Tidak ada tombol baru; alur kuis/filter/rekap tidak
+          berubah.
+        - Pemuatan rujukan bersifat lazy saat detail atau jawaban kuis pertama
+          dibuka, memakai `QuranCorpusRepository.versesByIds` setelah
+          `initialize()`. Id yang tidak ada pada korpus sampel tidak
+          menampilkan blok palsu dan tidak memblokir deck/kuis.
+        - Lazy loading dipilih juga untuk menghindari query korpus yang masih
+          berjalan saat pengguna langsung berpindah layar (pending timer pada
+          test lama), sekaligus menjaga waktu buka deck tetap ringan.
+
+4. TEST BARU (20 test; tidak ada test lama yang dihapus/di-skip/dilemahkan)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - test/widget/tajwid_quick_detail_test.dart (5): pemetaan 12 aturan
+          ke hukum/warna/panduan, ketukan menampilkan SnackBar tanpa dialog,
+          Mode Tes tidak membocorkan hukum, `tajwidDetailEnabled=false` tetap
+          senyap, dan geometri 320 px @200%.
+        - test/widget/quran_last_position_test.dart (6): simpan/ganti/trim
+          posisi, id kosong + isolasi scope, batas label, resume ayat yang belum
+          dievaluasi, posisi terakhir menang atas penanda lama, dan 320 px
+          @200%.
+        - test/domain/usecases/vocabulary_quran_context_test.dart (3): seluruh
+          39 rujukan ada di korpus, frasa kunci benar-benar muncul, dan entri
+          tanpa rujukan tetap opsional.
+        - test/widget/vocabulary_quran_context_widget_test.dart (3): detail
+          menampilkan ayat asli, umpan balik kuis hanya menampilkan konteks
+          untuk target bertaut (deterministik via akar ك ت ب), dan 320 px @200%.
+        - test/integration/quran_comfort_features_e2e_test.dart (3): posisi
+          terakhir bertahan setelah keluar-masuk Study, detail Tajwid bekerja
+          tetapi Mode Tes tidak memasang recognizer/membocorkan hukum, dan
+          detail Vocabulary memuat ayat dari DB.
+        - 1.023 test lama tetap lulus tanpa dihapus/di-skip/dilemahkan.
+
+5. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - flutter analyze --no-pub: exit 0, “No issues found!” (164,0 dtk).
+        - flutter test --no-pub --concurrency=4 (seluruh 253 file test): total
+          1043/1043 lulus, exit 0. Karena batas waktu foreground environment,
+          run dipecah menjadi empat himpunan file yang saling melengkapi tanpa
+          menjalankan file yang sama dua kali: domain+widget 849/849,
+          integration+performance+tool 169/169, widget_test.dart 2/2, dan
+          drp+security 23/23. Tidak ada test yang dihapus, di-skip, atau
+          dilemahkan.
+        - dart format --output=none --set-exit-if-changed .: exit 0, 372 file,
+          0 berubah.
+        - dart run tool/validate_qari_audio.dart: exit 0; 7 Qari terdaftar
+          (2 resmi: Mishary Rashid Alafasy, Maher Al Muaiqly), 0 berkas audio
+          terdaftar dan 0 ditemukan di disk; TD-QF-025 tetap PARTIAL.
+        - docs/UI_UX_SNAPSHOT.txt: 27/27 blok verbatim diverifikasi ulang,
+          0 diff; total 18.414 baris snapshot (17.615 baris kode presentasi).
+        - Status TD: TD-QF-069 CLOSED; TD-QF-025 tetap PARTIAL (0 audio
+          berlisensi); TD-QF-029 PARTIAL (6.219/6.236, 99,73%, 17 ayat
+          bersih); TD-QF-005 tetap OPEN dan ditunda ke tahap paling akhir.
+        - Tidak ada commit/push.
+
+6. BATAS DAN TITIK CERMAT
+------------------------------------------------------------------------------
+        - Detail Tajwid hanya muncul pada segmen yang memang beranotasi; ayat
+          tanpa warna tetap tidak dapat “diketuk untuk hukum”.
+        - Posisi terakhir disimpan per perangkat dan tidak ikut format backup
+          (bersifat kenyamanan sesi, bukan konten pengguna); id lama yang tidak
+          ada di korpus diabaikan saat dipetakan.
+        - Rujukan ayat Vocabulary bergantung pada korpus aktif. Pada korpus
+          sampel/DB tanpa ayat penuh, blok konteks tidak tampil.
+        - Uji perangkat fisik, playback audio berlisensi, dan performa T3 tetap
+          berada di TD-QF-025/TD-QF-005 dan belum diklaim selesai.

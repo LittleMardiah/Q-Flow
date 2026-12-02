@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
@@ -9,15 +10,100 @@ import 'package:record/record.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/audio/qari_audio_service.dart';
+import '../../data/corpus/tajwid_catalog.dart';
 import '../../domain/entities/qflow_content.dart';
 import '../../domain/usecases/quran_recall_exercise.dart';
 
-class QuranArabicText extends StatelessWidget {
+/// Penjelasan ringkas satu warna tajwid untuk ketukan huruf/klaster.
+///
+/// Nama hukum dan warna mengikuti palet Al-Quran Indonesia yang dipakai
+/// [TajwidPalette]; panduan baca diambil dari katalog agar tidak ada dua
+/// sumber kebenaran.
+class TajwidRuleDetail {
+  final String law;
+  final String colorName;
+  final String readingTip;
+
+  const TajwidRuleDetail({
+    required this.law,
+    required this.colorName,
+    required this.readingTip,
+  });
+
+  static TajwidRuleDetail? forRule(TajwidRule rule) {
+    final String? law;
+    final String? colorName;
+    switch (rule) {
+      case TajwidRule.mad:
+        law = 'Mad Thabi’i';
+        colorName = 'oranye/emas';
+        break;
+      case TajwidRule.madBadal:
+        law = 'Mad Badal';
+        colorName = 'oranye/emas';
+        break;
+      case TajwidRule.madMunfasil:
+        law = 'Mad Munfasil';
+        colorName = 'oranye/emas';
+        break;
+      case TajwidRule.ghunnah:
+        law = 'Ghunnah';
+        colorName = 'merah muda';
+        break;
+      case TajwidRule.ikhfa:
+        law = 'Ikhfa';
+        colorName = 'merah';
+        break;
+      case TajwidRule.ikhfaSyafawi:
+        law = 'Ikhfa Syafawi';
+        colorName = 'merah';
+        break;
+      case TajwidRule.izharHalqi:
+        law = 'Izhar Halqi';
+        colorName = 'biru/tosca';
+        break;
+      case TajwidRule.qalqalah:
+        law = 'Qalqalah';
+        colorName = 'hijau';
+        break;
+      case TajwidRule.idgham:
+        law = 'Idgham Bilaghunnah';
+        colorName = 'abu-abu biru';
+        break;
+      case TajwidRule.idghamBighunnah:
+        law = 'Idgham Bighunnah';
+        colorName = 'ungu';
+        break;
+      case TajwidRule.iqlab:
+        law = 'Iqlab';
+        colorName = 'biru muda';
+        break;
+      case TajwidRule.none:
+        return null;
+    }
+    final String? readingTip = TajwidCatalog.readingTipFor(law);
+    if (readingTip == null) {
+      return null;
+    }
+    return TajwidRuleDetail(
+      law: law,
+      colorName: colorName,
+      readingTip: readingTip,
+    );
+  }
+}
+
+class QuranArabicText extends StatefulWidget {
   final QuranVerse verse;
   final bool showTajwid;
   final double fontSize;
   final double maxHeight;
   final TextAlign textAlign;
+
+  /// Saat false, ketukan pada huruf berwarna tidak menampilkan penjelasan.
+  /// Dipakai Mode Tes Tajwid sebagai lapisan pengaman kedua: warna sudah
+  /// disembunyikan, dan detail tetap tidak dapat bocor lewat ketukan.
+  final bool tajwidDetailEnabled;
 
   const QuranArabicText({
     super.key,
@@ -26,45 +112,142 @@ class QuranArabicText extends StatelessWidget {
     required this.fontSize,
     this.maxHeight = 230,
     this.textAlign = TextAlign.right,
+    this.tajwidDetailEnabled = true,
   });
+
+  @override
+  State<QuranArabicText> createState() => _QuranArabicTextState();
+}
+
+class _QuranArabicTextState extends State<QuranArabicText> {
+  final List<TapGestureRecognizer> _recognizers = <TapGestureRecognizer>[];
+
+  void _clearRecognizers() {
+    for (final TapGestureRecognizer recognizer in _recognizers) {
+      recognizer.dispose();
+    }
+    _recognizers.clear();
+  }
+
+  @override
+  void dispose() {
+    _clearRecognizers();
+    super.dispose();
+  }
+
+  /// Penjelasan non-intrusif: SnackBar singkat berisi nama hukum, warna palet,
+  /// dan satu panduan baca. Tidak menambah kartu atau menggeser tata letak.
+  void _showDetail(TajwidRule rule) {
+    final TajwidRuleDetail? detail = TajwidRuleDetail.forRule(rule);
+    final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
+      context,
+    );
+    if (detail == null || messenger == null) {
+      return;
+    }
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          key: const ValueKey<String>('tajwid-quick-detail'),
+          duration: const Duration(seconds: 5),
+          content: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Container(
+                width: 12,
+                height: 12,
+                margin: const EdgeInsets.only(top: 4),
+                decoration: BoxDecoration(
+                  color: TajwidPalette.colorFor(scheme, rule),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Tajwid Kilat · ${detail.law} (${detail.colorName})',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      detail.readingTip,
+                      style: const TextStyle(fontSize: 11.5, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+  }
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final List<TajwidSegment> segments = showTajwid
-        ? verse.tajwidSegments
-        : <TajwidSegment>[TajwidSegment(verse.plainArabic, TajwidRule.none)];
+    final List<TajwidSegment> segments = widget.showTajwid
+        ? widget.verse.tajwidSegments
+        : <TajwidSegment>[
+            TajwidSegment(widget.verse.plainArabic, TajwidRule.none),
+          ];
     final TextStyle base = TextStyle(
       fontFamily: 'serif',
-      fontSize: fontSize,
+      fontSize: widget.fontSize,
       height: 1.75,
       color: scheme.onSurface,
       fontWeight: FontWeight.w500,
     );
+    // Recognizer lama dibuang setiap rebuild agar tidak menumpuk saat ayat
+    // berganti (mis. lompat cepat antarayat) atau mode tes dinyalakan.
+    _clearRecognizers();
+    final bool tappable = widget.showTajwid && widget.tajwidDetailEnabled;
 
     return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
+      constraints: BoxConstraints(maxHeight: widget.maxHeight),
       child: SingleChildScrollView(
-        key: ValueKey<String>('quran-text-${verse.id}'),
+        key: ValueKey<String>('quran-text-${widget.verse.id}'),
         child: Text.rich(
           TextSpan(
             children: <InlineSpan>[
               for (final TajwidSegment segment in segments)
-                TextSpan(
-                  text: segment.text,
-                  style: segment.rule == TajwidRule.none
-                      ? base
-                      : base.copyWith(
-                          color: TajwidPalette.colorFor(scheme, segment.rule),
-                        ),
-                ),
+                _spanFor(segment, base, scheme, tappable),
             ],
           ),
-          textAlign: textAlign,
+          textAlign: widget.textAlign,
           textDirection: TextDirection.rtl,
         ),
       ),
     );
+  }
+
+  InlineSpan _spanFor(
+    TajwidSegment segment,
+    TextStyle base,
+    ColorScheme scheme,
+    bool tappable,
+  ) {
+    if (segment.rule == TajwidRule.none) {
+      return TextSpan(text: segment.text, style: base);
+    }
+    final TextStyle style = base.copyWith(
+      color: TajwidPalette.colorFor(scheme, segment.rule),
+    );
+    if (!tappable || TajwidRuleDetail.forRule(segment.rule) == null) {
+      return TextSpan(text: segment.text, style: style);
+    }
+    final TapGestureRecognizer recognizer = TapGestureRecognizer()
+      ..onTap = () => _showDetail(segment.rule);
+    _recognizers.add(recognizer);
+    return TextSpan(text: segment.text, style: style, recognizer: recognizer);
   }
 }
 

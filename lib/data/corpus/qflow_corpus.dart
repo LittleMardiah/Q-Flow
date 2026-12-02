@@ -240,6 +240,7 @@ class QFlowCorpus {
       root: 'ق ر أ',
       exampleArabic: 'أَقْرَأُ الْقُرْآنَ كُلَّ يَوْمٍ',
       exampleTranslation: 'Saya membaca Al-Qur’an setiap hari.',
+      quranVerseId: '96:1',
     ),
     VocabularyItem(
       id: 'vocab-3',
@@ -249,6 +250,7 @@ class QFlowCorpus {
       root: 'ك ت ب',
       exampleArabic: 'أَكْتُبُ الدَّرْسَ بِالْقَلَمِ',
       exampleTranslation: 'Saya menulis pelajaran dengan pena.',
+      quranVerseId: '52:41',
     ),
     VocabularyItem(
       id: 'vocab-4',
@@ -366,6 +368,7 @@ class QFlowCorpus {
       root: 'ك ت ب',
       exampleArabic: 'هَذَا كِتَابٌ مُفِيدٌ',
       exampleTranslation: 'Ini adalah buku yang bermanfaat.',
+      quranVerseId: '2:2',
     ),
     VocabularyItem(
       id: 'vocab-17',
@@ -375,6 +378,7 @@ class QFlowCorpus {
       root: 'ق ل م',
       exampleArabic: 'الْقَلَمُ عَلَى الْمَكْتَبِ',
       exampleTranslation: 'Pena itu di atas meja.',
+      quranVerseId: '68:1',
     ),
     VocabularyItem(
       id: 'vocab-18',
@@ -412,6 +416,7 @@ class QFlowCorpus {
       root: 'ص ل و',
       exampleArabic: 'أُصَلِّي الصَّلَوَاتِ الْخَمْسَ',
       exampleTranslation: 'Saya mendirikan shalat lima waktu.',
+      quranVerseId: '2:3',
     ),
     VocabularyItem(
       id: 'vocab-22',
@@ -430,6 +435,7 @@ class QFlowCorpus {
       root: 'ص و م',
       exampleArabic: 'أَصُومُ فِي شَهْرِ رَمَضَانَ',
       exampleTranslation: 'Saya berpuasa di bulan Ramadhan.',
+      quranVerseId: '2:183',
     ),
     VocabularyItem(
       id: 'vocab-24',
@@ -466,6 +472,7 @@ class QFlowCorpus {
       root: 'س ج د',
       exampleArabic: 'نَذْهَبُ إِلَى الْمَسْجِدِ مَعًا',
       exampleTranslation: 'Kami pergi ke masjid bersama.',
+      quranVerseId: '72:18',
     ),
     VocabularyItem(
       id: 'vocab-28',
@@ -502,6 +509,7 @@ class QFlowCorpus {
       root: 'ي و م',
       exampleArabic: 'هَذَا يَوْمٌ جَمِيلٌ',
       exampleTranslation: 'Ini hari yang indah.',
+      quranVerseId: '1:4',
     ),
     VocabularyItem(
       id: 'vocab-32',
@@ -511,6 +519,7 @@ class QFlowCorpus {
       root: 'ل ي ل',
       exampleArabic: 'أَقْرَأُ الْكِتَابَ فِي اللَّيْلِ',
       exampleTranslation: 'Saya membaca buku pada malam hari.',
+      quranVerseId: '92:1',
     ),
     VocabularyItem(
       id: 'vocab-33',
@@ -529,6 +538,7 @@ class QFlowCorpus {
       root: 'ن ه ر',
       exampleArabic: 'أَعْمَلُ فِي النَّهَارِ',
       exampleTranslation: 'Saya bekerja pada siang hari.',
+      quranVerseId: '92:2',
     ),
     VocabularyItem(
       id: 'vocab-35',
@@ -538,6 +548,7 @@ class QFlowCorpus {
       root: 'ع ص ر',
       exampleArabic: 'نَتَمَشَّى فِي الْعَصْرِ',
       exampleTranslation: 'Kami berjalan-jalan pada sore hari.',
+      quranVerseId: '103:1',
     ),
     VocabularyItem(
       id: 'vocab-36',
@@ -556,6 +567,7 @@ class QFlowCorpus {
       root: 'ش ه ر',
       exampleArabic: 'هَذَا شَهْرُ رَمَضَانَ',
       exampleTranslation: 'Ini bulan Ramadhan.',
+      quranVerseId: '97:3',
     ),
     VocabularyItem(
       id: 'vocab-38',
@@ -592,6 +604,7 @@ class QFlowCorpus {
       root: 'ب ي ت',
       exampleArabic: 'بَيْتِي قَرِيبٌ مِنَ الْمَسْجِدِ',
       exampleTranslation: 'Rumah saya dekat masjid.',
+      quranVerseId: '106:3',
     ),
     VocabularyItem(
       id: 'vocab-42',
@@ -736,6 +749,7 @@ class QFlowCorpus {
       root: 'ص ب ر',
       exampleArabic: 'كُنْ صَابِرًا فِي الشِّدَّةِ',
       exampleTranslation: 'Bersabarlah dalam kesulitan.',
+      quranVerseId: '103:3',
     ),
     VocabularyItem(
       id: 'vocab-58',
@@ -745,6 +759,7 @@ class QFlowCorpus {
       root: 'ص د ق',
       exampleArabic: 'الصَّادِقُ يُحِبُّهُ النَّاسُ',
       exampleTranslation: 'Orang jujur dicintai manusia.',
+      quranVerseId: '9:119',
     ),
     VocabularyItem(
       id: 'vocab-59',
@@ -772,6 +787,7 @@ class QFlowCorpus {
       root: 'أ ك ل',
       exampleArabic: 'نَأْكُلُ الْفَاكِهَةَ مَعًا',
       exampleTranslation: 'Kami makan buah bersama.',
+      quranVerseId: '89:19',
     ),
     VocabularyItem(
       id: 'vocab-62',
@@ -853,6 +869,7 @@ class QFlowCorpus {
       root: 'ل ع ب',
       exampleArabic: 'يَلْعَبُ الْأَوْلَادُ بِالْكُرَةِ',
       exampleTranslation: 'Anak-anak bermain bola.',
+      quranVerseId: '52:12',
     ),
     VocabularyItem(
       id: 'vocab-71',
@@ -862,6 +879,7 @@ class QFlowCorpus {
       root: 'س م و',
       exampleArabic: 'السَّمَاءُ زَرْقَاءُ الْيَوْمَ',
       exampleTranslation: 'Langit biru hari ini.',
+      quranVerseId: '86:1',
     ),
     VocabularyItem(
       id: 'vocab-72',
@@ -871,6 +889,7 @@ class QFlowCorpus {
       root: 'أ ر ض',
       exampleArabic: 'الْأَرْضُ وَاسِعَةٌ',
       exampleTranslation: 'Bumi itu luas.',
+      quranVerseId: '86:12',
     ),
     VocabularyItem(
       id: 'vocab-73',
@@ -880,6 +899,7 @@ class QFlowCorpus {
       root: 'ش م س',
       exampleArabic: 'الشَّمْسُ تُشْرِقُ فِي الشَّرْقِ',
       exampleTranslation: 'Matahari terbit di timur.',
+      quranVerseId: '91:1',
     ),
     VocabularyItem(
       id: 'vocab-74',
@@ -889,6 +909,7 @@ class QFlowCorpus {
       root: 'ق م ر',
       exampleArabic: 'الْقَمَرُ مُنِيرٌ فِي اللَّيْلِ',
       exampleTranslation: 'Bulan bersinar pada malam hari.',
+      quranVerseId: '91:2',
     ),
     VocabularyItem(
       id: 'vocab-75',
@@ -898,6 +919,7 @@ class QFlowCorpus {
       root: 'ن ج م',
       exampleArabic: 'النُّجُومُ تَلْمَعُ فِي السَّمَاءِ',
       exampleTranslation: 'Bintang-bintang berkilau di langit.',
+      quranVerseId: '53:1',
     ),
     VocabularyItem(
       id: 'vocab-76',
@@ -907,6 +929,7 @@ class QFlowCorpus {
       root: 'م و ه',
       exampleArabic: 'الْمَاءُ ضَرُورِيٌّ لِلْحَيَاةِ',
       exampleTranslation: 'Air penting bagi kehidupan.',
+      quranVerseId: '56:31',
     ),
     VocabularyItem(
       id: 'vocab-77',
@@ -925,6 +948,7 @@ class QFlowCorpus {
       root: 'ش ج ر',
       exampleArabic: 'الشَّجَرَةُ خَضْرَاءُ',
       exampleTranslation: 'Pohon itu hijau.',
+      quranVerseId: '37:146',
     ),
     VocabularyItem(
       id: 'vocab-79',
@@ -934,6 +958,7 @@ class QFlowCorpus {
       root: 'ب ح ر',
       exampleArabic: 'الْبَحْرُ عَمِيقٌ',
       exampleTranslation: 'Laut itu dalam.',
+      quranVerseId: '52:6',
     ),
     VocabularyItem(
       id: 'vocab-80',
@@ -943,6 +968,7 @@ class QFlowCorpus {
       root: 'ج ب ل',
       exampleArabic: 'الْجَبَلُ عَالٍ',
       exampleTranslation: 'Gunung itu tinggi.',
+      quranVerseId: '78:7',
     ),
     // Batch 3 (2026-11-22): 40 kosakata baru, 4 per kategori.
     VocabularyItem(
@@ -1142,6 +1168,7 @@ class QFlowCorpus {
       root: 'س و ع',
       exampleArabic: 'الْحِصَّةُ تَبْدَأُ فِي السَّاعَةِ الثَّامِنَةِ',
       exampleTranslation: 'Pelajaran dimulai pada jam kedelapan.',
+      quranVerseId: '54:1',
     ),
     VocabularyItem(
       id: 'vocab-103',
@@ -1223,6 +1250,7 @@ class QFlowCorpus {
       root: 'س ر ر',
       exampleArabic: 'أَنَا مَسْرُورٌ بِلِقَائِكَ',
       exampleTranslation: 'Saya gembira bertemu denganmu.',
+      quranVerseId: '84:9',
     ),
     VocabularyItem(
       id: 'vocab-112',
@@ -1277,6 +1305,7 @@ class QFlowCorpus {
       root: 'ن ه ر',
       exampleArabic: 'يَجْرِي النَّهْرُ بَيْنَ الْحُقُولِ',
       exampleTranslation: 'Sungai mengalir di antara ladang.',
+      quranVerseId: '54:54',
     ),
     VocabularyItem(
       id: 'vocab-118',
@@ -1313,6 +1342,7 @@ class QFlowCorpus {
       root: 'س ج د',
       exampleArabic: 'يَسْجُدُ الْمُصَلِّي فِي الصَّلَاةِ',
       exampleTranslation: 'Orang yang shalat bersujud di dalam shalat.',
+      quranVerseId: '55:6',
     ),
     VocabularyItem(
       id: 'vocab-122',
@@ -1349,6 +1379,7 @@ class QFlowCorpus {
       root: 'ف ج ر',
       exampleArabic: 'أُصَلِّي الْفَجْرَ فِي الْمَسْجِدِ',
       exampleTranslation: 'Saya shalat fajar di masjid.',
+      quranVerseId: '89:1',
     ),
     VocabularyItem(
       id: 'vocab-126',
@@ -1367,6 +1398,7 @@ class QFlowCorpus {
       root: 'ع ص ر',
       exampleArabic: 'نَجْتَمِعُ بَعْدَ الْعَصْرِ',
       exampleTranslation: 'Kami berkumpul setelah waktu ashar.',
+      quranVerseId: '103:1',
     ),
     VocabularyItem(
       id: 'vocab-128',
@@ -1376,6 +1408,7 @@ class QFlowCorpus {
       root: 'غ ر ب',
       exampleArabic: 'أَعُودُ إِلَى الْبَيْتِ عِنْدَ الْمَغْرِبِ',
       exampleTranslation: 'Saya pulang ke rumah saat maghrib.',
+      quranVerseId: '55:17',
     ),
     VocabularyItem(
       id: 'vocab-129',
@@ -1421,6 +1454,7 @@ class QFlowCorpus {
       root: 'ع ف و',
       exampleArabic: 'الْمُؤْمِنُ عَفُوٌّ عَنِ النَّاسِ',
       exampleTranslation: 'Orang beriman pemaaf kepada manusia.',
+      quranVerseId: '7:199',
     ),
     VocabularyItem(
       id: 'vocab-134',
@@ -1484,6 +1518,7 @@ class QFlowCorpus {
       root: 'ر ك ب',
       exampleArabic: 'يَرْكَبُ أَبِي الدَّرَّاجَةَ',
       exampleTranslation: 'Ayah saya mengendarai sepeda.',
+      quranVerseId: '36:42',
     ),
     VocabularyItem(
       id: 'vocab-141',
@@ -1845,6 +1880,7 @@ class QFlowCorpus {
       root: 'ص و ر',
       exampleArabic: 'يُصَوِّرُ الْأَبُ الْحَدِيقَةَ',
       exampleTranslation: 'Ayah memotret taman.',
+      quranVerseId: '3:6',
     ),
     VocabularyItem(
       id: 'vocab-181',
@@ -1863,6 +1899,7 @@ class QFlowCorpus {
       root: 'ك ه ف',
       exampleArabic: 'الْكَهْفُ بَارِدٌ وَمُظْلِمٌ',
       exampleTranslation: 'Gua itu dingin dan gelap.',
+      quranVerseId: '18:9',
     ),
     VocabularyItem(
       id: 'vocab-183',
@@ -1881,6 +1918,7 @@ class QFlowCorpus {
       root: 'ر و ح',
       exampleArabic: 'تَهُبُّ الرِّيحُ فِي الْمَسَاءِ',
       exampleTranslation: 'Angin bertiup pada sore hari.',
+      quranVerseId: '51:41',
     ),
     VocabularyItem(
       id: 'vocab-185',
@@ -2007,6 +2045,7 @@ class QFlowCorpus {
       root: 'ك أ س',
       exampleArabic: 'أَشْرَبُ الْمَاءَ مِنَ الْكَأْسِ',
       exampleTranslation: 'Saya minum air dari gelas.',
+      quranVerseId: '78:34',
     ),
     VocabularyItem(
       id: 'vocab-199',
