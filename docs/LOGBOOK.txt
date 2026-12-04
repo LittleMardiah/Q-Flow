@@ -11555,3 +11555,75 @@ LABOR   :
         - Status TD: TD-QF-071 CLOSED; TD-QF-025 PARTIAL; TD-QF-029 PARTIAL
           (6.220/6.236, 99,74%, 16 bersih); TD-QF-005 tetap OPEN — GATE RELEASE.
         - Tidak ada git commit / git push.
+
+
+==============================================================================
+PUTARAN 72 — KORPUS PENUH 114 SURAH, TIPOGRAFI ARAB, LOKALISASI ID/EN & POLISH HOME (2026-12-04)
+==============================================================================
+Baseline: Putaran 71 (09dbf3d, 1.087/1.087 test lulus)
+Status  : SELESAI [x]
+
+1. TASK 72.1 — KORPUS PENUH 114 SURAH & 6.236 AYAT DI BACA QURAN
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/data/repositories/quran_corpus_repository.dart`: menambahkan
+          cache memori `_memoryCorpus` dari `assets/quran/quran_id.json`
+          (`loadFullCorpusFromAsset: true`) agar `surahOptions()` (114 surah)
+          dan `versesForSurah(1..114)` (6.236 ayat) selalu tersedia penuh di
+          `QuranMushafPage` meskipun `db == null`, tanpa mengganggu test
+          fake-async `db: null` lainnya.
+        - `lib/presentation/pages/quran_mushaf_page.dart`: mengganti daftar
+          ayat mode Lembaran menjadi `ListView.builder` lazy untuk performa
+          scroll mulus pada surah panjang (seperti Al-Baqarah 286 ayat).
+
+2. TASK 72.2 — TIPOGRAFI ARAB NYAMAN & SEGEL `﴿١﴾` INLINE
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/widgets/quran_study_widgets.dart`: `QuranArabicText`
+          memakai `fontFamily: 'Amiri'` + fallback Arab (`Noto Naskh Arabic`,
+          `Scheherazade New`, `serif`), `fontWeight: FontWeight.w400`,
+          `height: 2.05` di Mushaf (`scrollable: false`) & `1.75` di kartu
+          Study, serta `trailingSpan` untuk menempatkan segel `﴿١﴾` menyatu
+          inline di akhir baris ayat.
+
+3. TASK 72.3 — LOKALISASI BAHASA INDONESIA & INGGRIS 100% KONSISTEN
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/l10n/qflow_l10n.dart`: sumber string terpusat
+          `QFlowL10n` + `QFlowL10nScope` (`InheritedWidget`) reaktif mengikuti
+          `SettingsModel.languageCode` (`id` / `en`).
+        - Terhubung ke `QFlowApp`, `MainScaffold`, `HomeScreen`,
+          `QuranMushafPage`, `ReviewHubScreen`, `SettingsScreen`, dan
+          `VocabularyStudyFlow` (mengganti `DECK VOCABULARY` di mode ID
+          menjadi `KOSAKATA QURAN` / `QURAN VOCABULARY` di EN).
+
+4. TASK 72.4 — POLISH VISUAL HOME & DECK
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/pages/home_screen.dart`: padding bawah `116` agar
+          daftar deck tidak tertabrak FAB/kapsul navigasi, serta gradien lembut
+          dan bayangan editorial pada `_Model6Hero` di kedua tema (`Sunlit Sand`
+          & `Basalt Night`).
+
+5. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Test baru: `test/integration/putaran72_e2e_test.dart` (3 test).
+        - `dart format --output=none --set-exit-if-changed .`: exit 0 (387 file,
+          0 berubah).
+        - `flutter analyze --no-pub`: exit 0, “No issues found!”.
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari terdaftar,
+          2 resmi, 0 berkas audio berlisensi; TD-QF-025 tetap PARTIAL).
+        - `flutter test --no-pub --concurrency=2`: 1.090/1.090 lulus (100%,
+          0 skip).
+        - `docs/UI_UX_SNAPSHOT.txt`: diperbarui verbatim 30/30 blok presentasi
+          (21.055 baris kode; 21.871 baris snapshot).
+        - Status TD: TD-QF-072 CLOSED; TD-QF-025 PARTIAL; TD-QF-029 PARTIAL
+          (6.220/6.236 ayat, 16 ayat bersih); TD-QF-005 tetap OPEN — GATE
+          RELEASE.
+        - Tidak ada git commit / git push.

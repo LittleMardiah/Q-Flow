@@ -2,17 +2,17 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-12-04 (Putaran 71 — Murojaah Loop Qari 1x/2x/3x + jeda aman,
-          Lompat Cepat & pil Ulang (N) pada Mushaf, Ringkasan Fokus Kelemahan
-          Tajwid & Akar Kata pada StudyScreen, serta audit 17 ayat bersih
-          TD-QF-029 -> 6.220/6.236 ayat)
+Update  : 2026-12-04 (Putaran 72 — Korpus Penuh 114 Surah/6.236 Ayat di Baca
+          Quran termasuk jalur memori, Tipografi Arab Amiri + segel ﴿١﴾ inline +
+          ListView.builder, Lokalisasi ID/EN konsisten lintas layar via
+          QFlowL10n, serta polish editorial Home & Deck)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-12-04, Putaran 71)
+RINGKASAN STATUS KANONIK (per 2026-12-04, Putaran 72)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -67,6 +67,7 @@ RINGKASAN STATUS KANONIK (per 2026-12-04, Putaran 71)
   069 CLOSED (detail Tajwid ketuk aman Mode Tes + posisi terakhir + konteks ayat Vocabulary)
   070 CLOSED (Model 6 Bespoke Editorial, Mushaf Full Surah, 10 hukum Tajwid granular & Qari)
   071 CLOSED (Murojaah loop Qari, lompat cepat & Ulang Mushaf, fokus kelemahan, audit 74:1)
+  072 CLOSED (Korpus penuh 114 surah Mushaf, tipografi Arab inline, l10n ID/EN, polish Home)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -2345,6 +2346,43 @@ TD-QF-071 | Fitur praktis Putaran 71 & audit kelengkapan diselesaikan 2026-12-04
           Tujuh test baru ditambahkan; 1.080 test lama tetap lulus. Total
           1.087/1.087 lulus (0 skip), `flutter analyze --no-pub` 0 issues,
           `dart format` exit 0 (385 file), `validate_qari_audio.dart` exit 0.
+          Status : CLOSED (2026-12-04).
+          Catatan: `TD-QF-025` tetap PARTIAL (2 Qari resmi siap, 0 audio
+          berlisensi); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat
+          bersih); `TD-QF-005` tetap OPEN — GATE RELEASE di tahap paling akhir.
+          Tidak ada commit/push.
+
+==============================================================================
+
+TD-QF-072 | Evaluasi visual & perbaikan 4 masalah krusial Putaran 72 selesai
+          2026-12-04.
+          1) Korpus penuh 114 surah / 6.236 ayat (`quran_corpus_repository.dart`,
+             `quran_mushaf_page.dart`): `QuranMushafPage` memakai
+             `loadFullCorpusFromAsset: true` sehingga seluruh 114 surah & 6.236
+             ayat selalu tersedia baik lewat SQLite maupun cache memori aset
+             JSON (tidak lagi jatuh ke sampel 3 surah / 16 ayat), dan mode
+             Lembaran memakai `ListView.builder` lazy untuk scrolling mulus.
+          2) Tipografi Arab & segel inline (`quran_study_widgets.dart`,
+             `quran_mushaf_page.dart`): `QuranArabicText` memakai font `Amiri`
+             + fallback Arab (`Noto Naskh Arabic`, `Scheherazade New`, `serif`),
+             `height: 2.05` di Mushaf (`scrollable: false`) & `1.75` di kartu
+             Study, serta `trailingSpan` agar segel `﴿١﴾` menyatu inline di
+             ujung ayat tanpa turun baris atau terpotong.
+          3) Lokalisasi ID/EN konsisten (`lib/presentation/l10n/qflow_l10n.dart`,
+             `main.dart`, `main_scaffold.dart`, `home_screen.dart`,
+             `quran_mushaf_page.dart`, `review_hub_screen.dart`,
+             `settings_screen.dart`, `vocabulary_study_flow.dart`): seluruh
+             label utama, navigasi, tombol, dan header mengikuti `languageCode`
+             (`id` / `en`) secara reaktif; label `DECK VOCABULARY` di mode ID
+             diganti `KOSAKATA QURAN` (`QURAN VOCABULARY` di EN).
+          4) Polish visual Home & Deck: padding bawah `116` mencegah tabrakan
+             FAB/kapsul navigasi, hero editorial diberi gradien lembut & bayangan
+             halus di tema Sunlit Sand & Basalt Night, bebas overflow pada
+             320 px, 392 px, dan skala teks 200%.
+          Tiga test baru ditambahkan (`test/integration/putaran72_e2e_test.dart`);
+          seluruh 1.087 test lama tetap lulus. Total 1.090/1.090 lulus (0 skip),
+          `flutter analyze --no-pub` 0 issues, `dart format` exit 0 (387 file),
+          `validate_qari_audio.dart` exit 0.
           Status : CLOSED (2026-12-04).
           Catatan: `TD-QF-025` tetap PARTIAL (2 Qari resmi siap, 0 audio
           berlisensi); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat

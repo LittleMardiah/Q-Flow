@@ -9,6 +9,7 @@ import '../../data/repositories/settings_repository_impl.dart';
 import '../../data/repositories/study_repository_impl.dart';
 import '../../domain/entities/settings_model.dart';
 import '../../domain/entities/tajwid_law_config.dart';
+import '../l10n/qflow_l10n.dart';
 import '../pages/home_screen.dart';
 import '../pages/quran_mushaf_page.dart';
 import '../pages/review_hub_screen.dart';
@@ -48,14 +49,14 @@ class _MainScaffoldState extends State<MainScaffold>
   static const int statsIndex = 5;
   static const int settingsIndex = 6;
 
-  static const List<String> _tabTitles = <String>[
-    'Home',
-    'Baca Quran',
-    'Ruang Latihan',
-    'Leksikon Quran',
-    'FSRS Review',
-    'Statistik',
-    'Setelan',
+  List<String> _localizedTitles(QFlowL10n l10n) => <String>[
+    l10n.titleHome,
+    l10n.titleQuran,
+    l10n.titlePractice,
+    l10n.titleVocabulary,
+    l10n.titleReview,
+    l10n.titleStats,
+    l10n.titleSettings,
   ];
 
   /// Tab yang langsung dibangun agar ringkasan Home, Statistik, dan Setelan
@@ -305,7 +306,7 @@ class _MainScaffoldState extends State<MainScaffold>
 
   List<Widget> _buildLayers() {
     return <Widget>[
-      for (int index = 0; index < _tabTitles.length; index++)
+      for (int index = 0; index < 7; index++)
         if (_eagerTabs.contains(index) || _visitedTabs.contains(index))
           // Home dibangun ulang agar metrik Tajwid mengikuti Setelan; tab lain
           // di-cache supaya state (posisi baca, sesi, deck) tidak hilang.
@@ -319,25 +320,40 @@ class _MainScaffoldState extends State<MainScaffold>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: _zen ? null : _buildAppBar(),
-      body: _TabTransitionStack(
-        controller: _tabController,
-        currentIndex: _currentTabIndex,
-        previousIndex: _previousTabIndex,
-        direction: _slideDirection,
-        children: _buildLayers(),
-      ),
-      bottomNavigationBar: _zen
-          ? null
-          : _FloatingGlassNavCapsule(
-              currentIndex: _currentTabIndex,
-              onTap: _selectTab,
-            ),
+    return ValueListenableBuilder<SettingsModel>(
+      valueListenable: _settingsListenable,
+      builder: (BuildContext context, SettingsModel liveSettings, _) {
+        return QFlowL10nScope(
+          languageCode: liveSettings.languageCode,
+          child: Builder(
+            builder: (BuildContext scopedContext) {
+              final QFlowL10n l10n = QFlowL10n.of(scopedContext);
+              return Scaffold(
+                appBar: _zen ? null : _buildAppBar(l10n),
+                body: _TabTransitionStack(
+                  controller: _tabController,
+                  currentIndex: _currentTabIndex,
+                  previousIndex: _previousTabIndex,
+                  direction: _slideDirection,
+                  children: _buildLayers(),
+                ),
+                bottomNavigationBar: _zen
+                    ? null
+                    : _FloatingGlassNavCapsule(
+                        currentIndex: _currentTabIndex,
+                        l10n: l10n,
+                        onTap: _selectTab,
+                      ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 
-  PreferredSizeWidget _buildAppBar() {
+  PreferredSizeWidget _buildAppBar(QFlowL10n l10n) {
+    final List<String> titles = _localizedTitles(l10n);
     return AppBar(
       title: AnimatedSwitcher(
         duration: const Duration(milliseconds: 180),
@@ -362,14 +378,14 @@ class _MainScaffoldState extends State<MainScaffold>
           );
         },
         child: Text(
-          _tabTitles[_currentTabIndex],
-          key: ValueKey<int>(_currentTabIndex),
+          titles[_currentTabIndex],
+          key: ValueKey<String>('$_currentTabIndex-${l10n.languageCode}'),
         ),
       ),
       actions: <Widget>[
         IconButton(
           key: const ValueKey<String>('main-ayn-plus'),
-          tooltip: 'Mode Nyaman Mata — perbesar teks Arab',
+          tooltip: l10n.comfortEyesTooltip,
           onPressed: _comfortEyes,
           icon: const Text(
             'ع+',
@@ -378,13 +394,13 @@ class _MainScaffoldState extends State<MainScaffold>
         ),
         IconButton(
           key: const ValueKey<String>('main-stats-shortcut'),
-          tooltip: 'Statistik',
+          tooltip: l10n.navStats,
           onPressed: () => _selectTab(statsIndex),
           icon: const Icon(Icons.insights_outlined, size: 20),
         ),
         IconButton(
           key: const ValueKey<String>('main-settings-shortcut'),
-          tooltip: 'Setelan',
+          tooltip: l10n.navSettings,
           onPressed: () => _selectTab(settingsIndex),
           icon: const Icon(Icons.settings_outlined, size: 20),
         ),
@@ -396,20 +412,22 @@ class _MainScaffoldState extends State<MainScaffold>
 /// Kapsul navigasi kaca mengambang 5 tab (Model 6).
 class _FloatingGlassNavCapsule extends StatelessWidget {
   final int currentIndex;
+  final QFlowL10n l10n;
   final ValueChanged<int> onTap;
 
   const _FloatingGlassNavCapsule({
     required this.currentIndex,
+    required this.l10n,
     required this.onTap,
   });
 
-  static const List<(IconData, IconData, String)> _destinations =
+  List<(IconData, IconData, String)> get _destinations =>
       <(IconData, IconData, String)>[
-        (Icons.home_outlined, Icons.home, 'Home'),
-        (Icons.menu_book_outlined, Icons.menu_book, 'Quran'),
-        (Icons.school_outlined, Icons.school, 'Latihan'),
-        (Icons.translate_outlined, Icons.translate, 'Kosakata'),
-        (Icons.auto_awesome_outlined, Icons.auto_awesome, 'Review'),
+        (Icons.home_outlined, Icons.home, l10n.navHome),
+        (Icons.menu_book_outlined, Icons.menu_book, l10n.navQuran),
+        (Icons.school_outlined, Icons.school, l10n.navPractice),
+        (Icons.translate_outlined, Icons.translate, l10n.navVocabulary),
+        (Icons.auto_awesome_outlined, Icons.auto_awesome, l10n.navReview),
       ];
 
   @override

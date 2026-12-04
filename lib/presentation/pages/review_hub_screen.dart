@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../domain/usecases/amortisation_service.dart';
 import '../../domain/usecases/review_service.dart';
+import '../l10n/qflow_l10n.dart';
 import '../navigation/qflow_route.dart';
 import 'review_screen.dart';
 
@@ -152,14 +153,14 @@ class _ReviewHubScreenState extends State<ReviewHubScreen> {
             ),
             const SizedBox(height: 2),
             Text(
-              'Antrean Review',
+              QFlowL10n.of(context).reviewQueueTitle,
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 4),
             Text(
               totalDue == 0
-                  ? 'Tidak ada kartu jatuh tempo. Antrean bersih.'
-                  : '$totalDue kartu jatuh tempo siap diulang.',
+                  ? QFlowL10n.of(context).reviewQueueEmpty
+                  : QFlowL10n.of(context).reviewQueueDue(totalDue),
               key: const ValueKey<String>('review-hub-summary'),
               style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
             ),

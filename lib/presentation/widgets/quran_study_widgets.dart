@@ -172,6 +172,15 @@ class QuranArabicText extends StatefulWidget {
   /// aturan di himpunan ini yang disorot berwarna; aturan lain dirender netral.
   final Set<TajwidRule>? spotlightRules;
 
+  /// Bila false, teks tidak dibungkus `ConstrainedBox + SingleChildScrollView`
+  /// internal (dipakai di `QuranMushafPage` agar tidak bentrok dengan scroll
+  /// halaman dan ayat panjang tidak terpotong).
+  final bool scrollable;
+
+  /// Span tambahan di akhir ayat (mis. segel nomor ayat `﴿١﴾` inline agar
+  /// menyatu rapi dengan baris terakhir teks Arab).
+  final InlineSpan? trailingSpan;
+
   const QuranArabicText({
     super.key,
     required this.verse,
@@ -182,6 +191,8 @@ class QuranArabicText extends StatefulWidget {
     this.tajwidDetailEnabled = true,
     this.mutedRules = const <TajwidRule>{},
     this.spotlightRules,
+    this.scrollable = true,
+    this.trailingSpan,
   });
 
   @override
@@ -269,31 +280,46 @@ class _QuranArabicTextState extends State<QuranArabicText> {
             TajwidSegment(widget.verse.plainArabic, TajwidRule.none),
           ];
     final TextStyle base = TextStyle(
-      fontFamily: 'serif',
+      fontFamily: 'Amiri',
+      fontFamilyFallback: const <String>[
+        'Noto Naskh Arabic',
+        'Scheherazade New',
+        'serif',
+      ],
       fontSize: widget.fontSize,
-      height: 1.75,
+      height: widget.scrollable ? 1.75 : 2.05,
       color: scheme.onSurface,
-      fontWeight: FontWeight.w500,
+      fontWeight: FontWeight.w400,
     );
     // Recognizer lama dibuang setiap rebuild agar tidak menumpuk saat ayat
     // berganti (mis. lompat cepat antarayat) atau mode tes dinyalakan.
     _clearRecognizers();
     final bool tappable = widget.showTajwid && widget.tajwidDetailEnabled;
 
+    final Widget richText = Text.rich(
+      TextSpan(
+        children: <InlineSpan>[
+          for (final TajwidSegment segment in segments)
+            _spanFor(segment, base, scheme, tappable),
+          if (widget.trailingSpan != null) widget.trailingSpan!,
+        ],
+      ),
+      textAlign: widget.textAlign,
+      textDirection: TextDirection.rtl,
+    );
+
+    if (!widget.scrollable) {
+      return KeyedSubtree(
+        key: ValueKey<String>('quran-text-${widget.verse.id}'),
+        child: richText,
+      );
+    }
+
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: widget.maxHeight),
       child: SingleChildScrollView(
         key: ValueKey<String>('quran-text-${widget.verse.id}'),
-        child: Text.rich(
-          TextSpan(
-            children: <InlineSpan>[
-              for (final TajwidSegment segment in segments)
-                _spanFor(segment, base, scheme, tappable),
-            ],
-          ),
-          textAlign: widget.textAlign,
-          textDirection: TextDirection.rtl,
-        ),
+        child: richText,
       ),
     );
   }

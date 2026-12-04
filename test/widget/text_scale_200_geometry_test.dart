@@ -159,7 +159,7 @@ void main() {
           ),
           theme.value,
         );
-        expect(find.text('DECK VOCABULARY'), findsWidgets);
+        expect(find.text('KOSAKATA QURAN'), findsWidgets);
         expectClean(tester, 'Vocabulary ${theme.key}');
         expectReadableTouchTargets(tester, 'Vocabulary ${theme.key}');
         await scrollThrough(tester, 'Vocabulary ${theme.key}');

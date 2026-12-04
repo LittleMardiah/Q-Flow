@@ -10,6 +10,7 @@ import '../../domain/usecases/amortisation_service.dart';
 import '../../domain/usecases/review_service.dart';
 import '../../data/repositories/quran_memorization_store.dart';
 import '../../domain/entities/settings_model.dart';
+import '../l10n/qflow_l10n.dart';
 import '../navigation/qflow_route.dart';
 import 'review_screen.dart';
 
@@ -402,7 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
           );
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 116),
             children: <Widget>[
               if (data.frozenCards > 0)
                 _FrozenBanner(count: data.frozenCards, until: data.frozenUntil),
@@ -1369,11 +1370,20 @@ class _Model6Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       key: const ValueKey<String>('home-model6-hero'),
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
       decoration: BoxDecoration(
-        color: scheme.surface,
+        gradient: LinearGradient(
+          colors: <Color>[
+            scheme.surfaceContainerLowest,
+            scheme.primary.withValues(alpha: isDark ? 0.10 : 0.05),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: const BorderRadius.only(
           topLeft: Radius.circular(32),
           topRight: Radius.circular(32),
@@ -1381,6 +1391,13 @@ class _Model6Hero extends StatelessWidget {
           bottomRight: Radius.circular(12),
         ),
         border: Border.all(color: scheme.outlineVariant),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1392,7 +1409,7 @@ class _Model6Hero extends StatelessWidget {
             children: <Widget>[
               _Model6Badge(
                 key: const ValueKey<String>('home-last-read-badge'),
-                label: '● Terakhir Dibaca',
+                label: l10n.lastReadBadge,
                 background: scheme.primary.withValues(alpha: 0.10),
                 foreground: scheme.primary,
               ),
@@ -1400,9 +1417,7 @@ class _Model6Hero extends StatelessWidget {
                 key: const ValueKey<String>('home-streak-badge'),
                 // Sengaja berbeda dari hero ringkas agar tidak ada dua teks
                 // identik di layar (Model 6 memakai label editorial).
-                label: activeDays == 0
-                    ? 'Istiqamah · mulai hari ini'
-                    : 'Istiqamah · $activeDays hari',
+                label: l10n.istiqamahBadge(activeDays),
                 background: scheme.secondary.withValues(alpha: 0.12),
                 foreground: scheme.secondary,
               ),
@@ -1416,7 +1431,7 @@ class _Model6Hero extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Qari: $qariName · Pewarnaan Tajwid presisi per huruf pemicu.',
+            l10n.qariHeroSummary(qariName),
             key: const ValueKey<String>('home-qari-summary'),
             style: TextStyle(
               fontSize: 12.5,
@@ -1430,18 +1445,18 @@ class _Model6Hero extends StatelessWidget {
             child: FilledButton(
               key: const ValueKey<String>('home-lanjutkan-mushaf'),
               onPressed: onOpenMushaf,
-              child: const Row(
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: <Widget>[
                   Flexible(
                     child: Text(
-                      'Lanjutkan Baca Mushaf',
+                      l10n.continueMushaf,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  SizedBox(width: 8),
-                  Text('→'),
+                  const SizedBox(width: 8),
+                  const Text('→'),
                 ],
               ),
             ),
@@ -1501,6 +1516,7 @@ class _Model6Metrics extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return Container(
       key: const ValueKey<String>('home-model6-metrics'),
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 2),
@@ -1515,21 +1531,21 @@ class _Model6Metrics extends StatelessWidget {
             child: _Model6Metric(
               valueKey: const ValueKey<String>('home-metric-memorized'),
               value: '$memorizedVerses',
-              label: 'Ayat Hafal',
+              label: l10n.metricMemorized,
             ),
           ),
           Expanded(
             child: _Model6Metric(
               valueKey: const ValueKey<String>('home-metric-fsrs'),
               value: '$fsrsQueue',
-              label: 'Antrean FSRS',
+              label: l10n.metricFsrsQueue,
             ),
           ),
           Expanded(
             child: _Model6Metric(
               valueKey: const ValueKey<String>('home-metric-tajwid'),
               value: '$tajwidLawCount/10',
-              label: 'Hukum Tajwid',
+              label: l10n.metricTajwidLaws,
             ),
           ),
         ],
@@ -1594,13 +1610,14 @@ class _Model6NavRows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return Column(
       key: const ValueKey<String>('home-model6-nav'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const Text(
-          'RUANG UTAMA',
-          style: TextStyle(
+        Text(
+          l10n.mainSpaces,
+          style: const TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.0,
@@ -1610,27 +1627,22 @@ class _Model6NavRows extends StatelessWidget {
         _ChapterRow(
           key: const ValueKey<String>('home-nav-quran'),
           roman: 'I',
-          title: 'Baca Quran Full Surah',
-          description:
-              'Mushaf Mengalir atau Fokus Ayat dengan sorotan huruf Tajwid '
-              '& audio Qari.',
+          title: l10n.navRowQuranTitle,
+          description: l10n.navRowQuranDesc,
           onTap: onOpenMushaf,
         ),
         _ChapterRow(
           key: const ValueKey<String>('home-nav-study'),
           roman: 'II',
-          title: 'Latihan Hafalan & Mode Tes Tajwid',
-          description:
-              'Masking ayat interaktif & uji identifikasi hukum tanpa '
-              'bocoran warna.',
+          title: l10n.navRowStudyTitle,
+          description: l10n.navRowStudyDesc,
           onTap: onOpenStudy,
         ),
         _ChapterRow(
           key: const ValueKey<String>('home-nav-vocab'),
           roman: 'III',
-          title: 'Kosakata & Konteks Ayat',
-          description:
-              'Pahami akar kata Al-Quran beserta potongan ayat aslinya.',
+          title: l10n.navRowVocabTitle,
+          description: l10n.navRowVocabDesc,
           onTap: onOpenVocabulary,
           showDivider: false,
         ),

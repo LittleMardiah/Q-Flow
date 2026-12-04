@@ -7,6 +7,7 @@ import '../../data/audio/qari_profiles.dart';
 import '../../data/repositories/settings_repository_impl.dart';
 import '../../domain/entities/settings_model.dart';
 import '../../domain/entities/tajwid_law_config.dart';
+import '../l10n/qflow_l10n.dart';
 import '../navigation/qflow_route.dart';
 import '../widgets/settings_tile.dart';
 import 'backup_restore_screen.dart';
@@ -429,17 +430,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: scheme.primary,
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Pemilih Qari Utama',
-                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                  QFlowL10n.of(context).qariSectionTitle,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 2),
           Text(
-            'Bacaan murottal yang dipakai pemutar audio di halaman Quran.',
+            QFlowL10n.of(context).qariSectionDesc,
             style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 8),
@@ -471,13 +475,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             key: const ValueKey<String>('settings-translation-switch'),
             contentPadding: EdgeInsets.zero,
             dense: true,
-            title: const Text(
-              'Tampilkan Terjemahan',
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+            title: Text(
+              QFlowL10n.of(context).showTranslationTitle,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-            subtitle: const Text(
-              'Sertakan arti bahasa Indonesia di bawah ayat.',
-              style: TextStyle(fontSize: 11.5),
+            subtitle: Text(
+              QFlowL10n.of(context).showTranslationDesc,
+              style: const TextStyle(fontSize: 11.5),
             ),
             value: settings.showTranslation,
             onChanged: (bool value) => _applySetting(
@@ -627,10 +634,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: <Widget>[
               Icon(Icons.palette_outlined, size: 18, color: scheme.primary),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Suasana Kanvas',
-                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                  QFlowL10n.of(context).canvasThemeTitle,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],

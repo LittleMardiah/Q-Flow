@@ -12,6 +12,7 @@ import '../../data/repositories/quran_memorization_store.dart';
 import '../../domain/entities/qflow_content.dart';
 import '../../domain/entities/settings_model.dart';
 import '../../domain/entities/tajwid_law_config.dart';
+import '../l10n/qflow_l10n.dart';
 import '../widgets/quran_study_widgets.dart';
 
 /// Permintaan lompat ke surah/ayat tertentu (mis. `Lanjutkan Baca Mushaf`).
@@ -124,7 +125,9 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   @override
   void initState() {
     super.initState();
-    _corpus = widget.corpus ?? QuranCorpusRepository(db: widget.db);
+    _corpus =
+        widget.corpus ??
+        QuranCorpusRepository(db: widget.db, loadFullCorpusFromAsset: true);
     _memorization = widget.memorization ?? QuranMemorizationStore(widget.db);
     _ownsAudio = widget.audioService == null;
     _audio = widget.audioService ?? QariAudioService();
@@ -507,7 +510,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  'BACA QURAN',
+                  QFlowL10n.of(context).mushafKicker,
                   key: const ValueKey<String>('mushaf-kicker'),
                   style: TextStyle(
                     fontSize: 10.5,
@@ -517,7 +520,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                   ),
                 ),
                 Text(
-                  'Mushaf Bertajwid',
+                  QFlowL10n.of(context).mushafHeading,
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
               ],
@@ -600,7 +603,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
               minimumSize: const Size(0, 32),
               padding: const EdgeInsets.symmetric(horizontal: 10),
             ),
-            child: const Text('Henti'),
+            child: Text(QFlowL10n.of(context).stopAudio),
           ),
         ],
       ),
@@ -616,7 +619,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
           key: const ValueKey<String>('mushaf-zen-exit'),
           onPressed: () => _setZen(false),
           icon: const Icon(Icons.close, size: 16),
-          label: const Text('Keluar Mode Zen'),
+          label: Text(QFlowL10n.of(context).exitZen),
         ),
       ),
     );
@@ -698,27 +701,28 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
               ),
               _togglePill(
                 key: const ValueKey<String>('mushaf-translation-toggle'),
-                label: 'Terjemah',
+                label: QFlowL10n.of(context).toggleTranslation,
                 active: _showTranslation,
                 onTap: () =>
                     setState(() => _showTranslation = !_showTranslation),
               ),
               _togglePill(
                 key: const ValueKey<String>('mushaf-zen-toggle'),
-                label: 'Zen',
+                label: QFlowL10n.of(context).toggleZen,
                 active: _zen,
                 onTap: () => _setZen(!_zen),
               ),
               if (_needsReviewAyahs.isNotEmpty)
                 _togglePill(
                   key: const ValueKey<String>('mushaf-review-jump'),
-                  label: 'Ulang (${_needsReviewAyahs.length})',
+                  label: QFlowL10n.of(context)
+                      .reviewJumpLabel(_needsReviewAyahs.length),
                   active: _needsReviewAyahs.contains(_ayah),
                   onTap: _jumpNextNeedsReview,
                 ),
               _togglePill(
                 key: const ValueKey<String>('mushaf-quick-jump'),
-                label: 'Lompat',
+                label: QFlowL10n.of(context).quickJump,
                 active: false,
                 onTap: () => unawaited(_openQuickJumpSheet()),
               ),
@@ -782,9 +786,19 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Flexible(
-            child: _modeButton('Lembaran', QuranMushafMode.flow, scheme),
+            child: _modeButton(
+              QFlowL10n.of(context).modeFlow,
+              QuranMushafMode.flow,
+              scheme,
+            ),
           ),
-          Flexible(child: _modeButton('Fokus', QuranMushafMode.focus, scheme)),
+          Flexible(
+            child: _modeButton(
+              QFlowL10n.of(context).modeFocus,
+              QuranMushafMode.focus,
+              scheme,
+            ),
+          ),
         ],
       ),
     );
@@ -965,46 +979,52 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   }
 
   Widget _buildFlow(ColorScheme scheme) {
-    return ListView(
-      key: const ValueKey<String>('mushaf-flow'),
-      padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
-      children: <Widget>[
-        if (!_zen) _buildControls(scheme),
-        if (_verses.isEmpty)
+    final int headerOffset = _zen ? 0 : 1;
+    if (_verses.isEmpty) {
+      return ListView(
+        key: const ValueKey<String>('mushaf-flow'),
+        padding: const EdgeInsets.only(bottom: 24),
+        children: <Widget>[
+          if (!_zen) _buildControls(scheme),
           const Padding(
             padding: EdgeInsets.all(24),
             child: Center(child: Text('Surah belum tersedia pada korpus.')),
-          )
-        else
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                for (final QuranVerse verse in _verses) ...<Widget>[
-                  _buildFlowingVerse(verse, scheme),
-                  if (_showTranslation)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        bottom: 14,
-                        left: 2,
-                        right: 2,
-                      ),
-                      child: Text(
-                        verse.translation,
-                        key: ValueKey<String>('mushaf-translation-${verse.id}'),
-                        style: TextStyle(
-                          fontSize: _settings.translationFontSize,
-                          height: 1.55,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                ],
-              ],
-            ),
           ),
-      ],
+        ],
+      );
+    }
+    return ListView.builder(
+      key: const ValueKey<String>('mushaf-flow'),
+      padding: const EdgeInsets.only(bottom: 28),
+      itemCount: _verses.length + headerOffset,
+      itemBuilder: (BuildContext context, int index) {
+        if (!_zen && index == 0) {
+          return _buildControls(scheme);
+        }
+        final QuranVerse verse = _verses[index - headerOffset];
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              _buildFlowingVerse(verse, scheme),
+              if (_showTranslation)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14, left: 2, right: 2),
+                  child: Text(
+                    verse.translation,
+                    key: ValueKey<String>('mushaf-translation-${verse.id}'),
+                    style: TextStyle(
+                      fontSize: _settings.translationFontSize,
+                      height: 1.55,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -1019,48 +1039,48 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         onTap: () => _goToAyah(verse.ayah),
         child: Container(
           margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           decoration: active
               ? BoxDecoration(
                   color: scheme.primary.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                 )
               : null,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              QuranArabicText(
-                verse: verse,
-                showTajwid: _showTajwid && _enabledLawCount > 0,
-                fontSize: _settings.arabicFontSize,
-                maxHeight: 420,
-                textAlign: TextAlign.right,
-                tajwidDetailEnabled: _spotlightLaw == null,
-                mutedRules: _mutedRules,
-                spotlightRules: _spotlightLaw == null
-                    ? null
-                    : TajwidLawRules.rulesForKey(_spotlightLaw!),
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: GestureDetector(
-                  key: ValueKey<String>('mushaf-seal-${verse.ayah}'),
-                  onTap: () => unawaited(_toggleAudio(verse)),
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 2, left: 8),
-                    child: Text(
-                      '﴿${_arabicNumber(verse.ayah)}﴾',
-                      style: TextStyle(
-                        fontFamily: 'Amiri',
-                        fontSize: _settings.arabicFontSize * 0.78,
-                        color: scheme.secondary,
-                        fontWeight: FontWeight.w700,
-                      ),
+          child: QuranArabicText(
+            verse: verse,
+            showTajwid: _showTajwid && _enabledLawCount > 0,
+            fontSize: _settings.arabicFontSize,
+            textAlign: TextAlign.right,
+            tajwidDetailEnabled: _spotlightLaw == null,
+            mutedRules: _mutedRules,
+            spotlightRules: _spotlightLaw == null
+                ? null
+                : TajwidLawRules.rulesForKey(_spotlightLaw!),
+            scrollable: false,
+            trailingSpan: WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: GestureDetector(
+                key: ValueKey<String>('mushaf-seal-${verse.ayah}'),
+                onTap: () => unawaited(_toggleAudio(verse)),
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 6, left: 2),
+                  child: Text(
+                    '﴿${_arabicNumber(verse.ayah)}﴾',
+                    style: TextStyle(
+                      fontFamily: 'Amiri',
+                      fontFamilyFallback: const <String>[
+                        'Noto Naskh Arabic',
+                        'serif',
+                      ],
+                      fontSize: _settings.arabicFontSize * 0.78,
+                      color: scheme.secondary,
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
                     ),
                   ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),

@@ -206,14 +206,20 @@ class QuranCorpusRepository {
 
   final Database? db;
   final Future<String> Function()? loadAssetJson;
+  final bool loadFullCorpusFromAsset;
 
   bool _initialized = false;
   bool _full = false;
   String? _error;
   Future<void>? _initialization;
   Future<TajwidStudyData>? _tajwidStudyData;
+  static _QuranCorpusData? _memoryCorpus;
 
-  QuranCorpusRepository({this.db, this.loadAssetJson});
+  QuranCorpusRepository({
+    this.db,
+    this.loadAssetJson,
+    this.loadFullCorpusFromAsset = false,
+  });
 
   bool get hasFullCorpus => _full;
   String? get error => _error;
@@ -276,6 +282,9 @@ class QuranCorpusRepository {
   Future<void> _initialize() async {
     final Database? database = db;
     if (database == null) {
+      if (loadFullCorpusFromAsset) {
+        await _ensureMemoryCorpus();
+      }
       _initialized = true;
       return;
     }
@@ -597,6 +606,19 @@ class QuranCorpusRepository {
     return rows.map((row) => row['name'] as String).toList();
   }
 
+  Future<void> _ensureMemoryCorpus() async {
+    if (_memoryCorpus != null) {
+      return;
+    }
+    try {
+      final String raw =
+          await (loadAssetJson?.call() ?? rootBundle.loadString(assetPath));
+      _memoryCorpus = _parseAndValidate(raw);
+    } catch (_) {
+      // Tetap gunakan QFlowCorpus sampel bila aset tidak tersedia di env uji.
+    }
+  }
+
   /// Daftar seluruh surah beserta jumlah ayatnya (1..114).
   ///
   /// Dipakai pemilih Surah pada halaman `Baca Quran` Model 6 yang harus
@@ -604,6 +626,19 @@ class QuranCorpusRepository {
   Future<List<QuranSurahOption>> surahOptions() async {
     final Database? database = db;
     if (!_full || database == null) {
+      final _QuranCorpusData? mem = _memoryCorpus;
+      if (mem != null && mem.surahs.length == expectedSurahs) {
+        return mem.surahs
+            .map(
+              (_SurahSeed s) => QuranSurahOption(
+                number: s.number,
+                name: s.name,
+                arabicName: s.arabicName,
+                ayahCount: s.ayahs.length,
+              ),
+            )
+            .toList(growable: false);
+      }
       return QFlowCorpus.surahOptions;
     }
     final List<Map<String, Object?>> rows = await database.rawQuery('''
@@ -638,6 +673,25 @@ class QuranCorpusRepository {
     }
     final Database? database = db;
     if (!_full || database == null) {
+      final _QuranCorpusData? mem = _memoryCorpus;
+      if (mem != null && surahNumber <= mem.surahs.length) {
+        final _SurahSeed surah = mem.surahs[surahNumber - 1];
+        return surah.ayahs
+            .map((_AyahSeed a) {
+              final String id = '${surah.number}:${a.number}';
+              return QuranVerse(
+                id: id,
+                juz: a.juz,
+                surah: surah.name,
+                surahNumber: surah.number,
+                ayah: a.number,
+                arabic: a.arabic,
+                translation: a.translation,
+                tajwidMarkup: TajwidCatalog.markupFor(id, a.arabic),
+              );
+            })
+            .toList(growable: false);
+      }
       return QFlowCorpus.versesForSurah(surahNumber);
     }
     final List<Map<String, Object?>> rows = await database.rawQuery(

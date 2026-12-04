@@ -18,6 +18,7 @@ import '../../../domain/usecases/vocabulary_root_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_category_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_mode_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_review.dart';
+import '../../l10n/qflow_l10n.dart';
 import '../../widgets/study_flow_header.dart';
 
 class VocabularyStudyFlow extends StatefulWidget {
@@ -1638,7 +1639,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         StudyFlowHeader(
-          eyebrow: 'DECK VOCABULARY',
+          eyebrow: QFlowL10n.of(context).vocabHeader,
           title: 'Kosakata Bahasa Arab',
           onBack: widget.onBack,
         ),

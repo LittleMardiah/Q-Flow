@@ -115,7 +115,7 @@ void main() {
         onProgressChanged: _noop,
       ),
     );
-    expect(find.text('DECK VOCABULARY'), findsWidgets);
+    expect(find.text('KOSAKATA QURAN'), findsWidgets);
     expectClean(tester, 'Vocabulary');
     expectPrimaryTouchTargets(tester, 'Vocabulary');
     await scrollToBottom(tester);

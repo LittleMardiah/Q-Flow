@@ -467,7 +467,7 @@ void main() {
     await tester.ensureVisible(find.text('Buka Deck Vocabulary'));
     await tester.pump();
     await tester.tap(find.text('Buka Deck Vocabulary'));
-    await _waitFor(tester, find.text('DECK VOCABULARY'));
+    await _waitFor(tester, find.text('KOSAKATA QURAN'));
     expect(find.text('Masjid'), findsWidgets);
 
     await realAsync(tester, db.close);
@@ -513,7 +513,7 @@ void main() {
     await tester.ensureVisible(find.text('Buka Deck Vocabulary'));
     await tester.pump();
     await tester.tap(find.text('Buka Deck Vocabulary'));
-    await _waitFor(tester, find.text('DECK VOCABULARY'));
+    await _waitFor(tester, find.text('KOSAKATA QURAN'));
     expect(find.text('Menghafal'), findsWidgets);
 
     await realAsync(tester, db.close);
@@ -666,7 +666,7 @@ void main() {
     await tester.drag(find.byType(ListView).first, const Offset(0, -160));
     await _wait(tester, 300);
     await tester.tap(recent);
-    await _waitFor(tester, find.text('DECK VOCABULARY'));
+    await _waitFor(tester, find.text('KOSAKATA QURAN'));
     expect(find.text('Masjid'), findsWidgets);
 
     await realAsync(tester, db.close);

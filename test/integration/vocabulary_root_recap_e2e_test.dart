@@ -319,7 +319,7 @@ void main() {
     await wait(tester, 500);
 
     expect(find.text('Hasil latihan'), findsNothing);
-    expect(find.text('DECK VOCABULARY'), findsOneWidget);
+    expect(find.text('KOSAKATA QURAN'), findsOneWidget);
     expect(find.text('$familyCount kata cocok'), findsOneWidget);
     final TextField search = tester.widget<TextField>(
       find.byKey(const ValueKey<String>('vocab-search-field')),

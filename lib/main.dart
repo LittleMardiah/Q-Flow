@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart';
 import 'data/datasources/local/database_init.dart';
 import 'data/repositories/settings_repository_impl.dart';
 import 'domain/entities/settings_model.dart';
+import 'presentation/l10n/qflow_l10n.dart';
 import 'presentation/pages/splash_screen.dart';
 import 'presentation/theme/qflow_theme.dart';
 
@@ -31,6 +32,7 @@ class QFlowApp extends StatefulWidget {
 
 class _QFlowAppState extends State<QFlowApp> {
   ThemeMode _themeMode = ThemeMode.light;
+  String _languageCode = SettingsModel.defaultLanguageCode;
 
   @override
   void initState() {
@@ -71,8 +73,12 @@ class _QFlowAppState extends State<QFlowApp> {
           ? ThemeMode.dark
           : ThemeMode.light;
     }
-    if (mounted && (force || next != _themeMode)) {
-      setState(() => _themeMode = next);
+    final String nextLang = settings.languageCode;
+    if (mounted && (force || next != _themeMode || nextLang != _languageCode)) {
+      setState(() {
+        _themeMode = next;
+        _languageCode = nextLang;
+      });
     }
   }
 
@@ -86,6 +92,12 @@ class _QFlowAppState extends State<QFlowApp> {
       themeAnimationDuration: const Duration(milliseconds: 200),
       themeAnimationCurve: Curves.easeOutCubic,
       themeMode: _themeMode,
+      builder: (BuildContext context, Widget? child) {
+        return QFlowL10nScope(
+          languageCode: _languageCode,
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       home: SplashScreen(
         db: widget.db,
         onSettingsChanged: _handleSettingsChanged,

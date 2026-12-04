@@ -410,7 +410,7 @@ void main() {
     await revealAndTap(tester, viewDeck);
 
     expect(find.text('Hasil latihan'), findsNothing);
-    expect(find.text('DECK VOCABULARY'), findsOneWidget);
+    expect(find.text('KOSAKATA QURAN'), findsOneWidget);
     expect(find.text('$familyCount kata cocok'), findsOneWidget);
     expect(
       tester
