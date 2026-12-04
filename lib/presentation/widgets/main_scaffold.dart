@@ -1,13 +1,31 @@
+import 'dart:async';
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../../data/repositories/quran_memorization_store.dart';
+import '../../data/repositories/settings_repository_impl.dart';
 import '../../data/repositories/study_repository_impl.dart';
 import '../../domain/entities/settings_model.dart';
+import '../../domain/entities/tajwid_law_config.dart';
 import '../pages/home_screen.dart';
+import '../pages/quran_mushaf_page.dart';
+import '../pages/review_hub_screen.dart';
 import '../pages/settings_screen.dart';
 import '../pages/stats_screen.dart';
 import '../pages/study/study_screen.dart';
 
+/// Kerangka utama Model 6 (Bespoke Editorial).
+///
+/// Chrome terdiri dari:
+/// * header ringkas — `ع+` (Mode Nyaman Mata) lalu pintasan Statistik & Setelan;
+/// * **Floating Glass Navigation Capsule** 5 tab: Home, Quran, Latihan,
+///   Kosakata, Review.
+///
+/// Statistik dan Setelan tetap menjadi destinasi penuh (dengan `TickerMode`
+/// yang sama) tetapi dibuka dari header, bukan dari kapsul, sehingga kapsul
+/// bawah selalu lima tab sesuai prototipe.
 class MainScaffold extends StatefulWidget {
   final Database? db;
   final ValueChanged<SettingsModel>? onSettingsChanged;
@@ -22,79 +40,55 @@ class _MainScaffoldState extends State<MainScaffold>
     with SingleTickerProviderStateMixin {
   static const Duration _tabTransitionDuration = Duration(milliseconds: 200);
 
+  static const int homeIndex = 0;
+  static const int quranIndex = 1;
+  static const int studyIndex = 2;
+  static const int vocabularyIndex = 3;
+  static const int reviewIndex = 4;
+  static const int statsIndex = 5;
+  static const int settingsIndex = 6;
+
   static const List<String> _tabTitles = <String>[
     'Home',
-    'Study',
-    'Statistics',
-    'Settings',
+    'Baca Quran',
+    'Ruang Latihan',
+    'Leksikon Quran',
+    'FSRS Review',
+    'Statistik',
+    'Setelan',
   ];
 
+  /// Tab yang langsung dibangun agar ringkasan Home, Statistik, dan Setelan
+  /// tersedia sejak awal. Tab baca/latihan dibangun saat pertama dibuka supaya
+  /// startup tidak memuat korpus & deck yang belum dibutuhkan.
+  static const Set<int> _eagerTabs = <int>{
+    homeIndex,
+    statsIndex,
+    settingsIndex,
+  };
+
   late final AnimationController _tabController;
-  late final List<Widget> _tabs;
+  final Set<int> _visitedTabs = <int>{homeIndex};
+  final Map<int, Widget> _tabCache = <int, Widget>{};
   final ValueNotifier<SettingsModel> _settingsListenable =
       ValueNotifier<SettingsModel>(const SettingsModel());
   final ValueNotifier<int> _studyRevision = ValueNotifier<int>(0);
   final ValueNotifier<int> _restoreRevision = ValueNotifier<int>(0);
   final ValueNotifier<StudyRouteRequest?> _studyFlowRequest =
       ValueNotifier<StudyRouteRequest?>(null);
-  int _currentTabIndex = 0;
+  final ValueNotifier<StudyRouteRequest?> _vocabularyFlowRequest =
+      ValueNotifier<StudyRouteRequest?>(null);
+  final ValueNotifier<MushafTarget?> _mushafTarget =
+      ValueNotifier<MushafTarget?>(null);
+  int _currentTabIndex = homeIndex;
   int? _previousTabIndex;
   int _slideDirection = 1;
+  bool _zen = false;
+  bool _settingsEdited = false;
 
   @override
   void initState() {
     super.initState();
-    _tabs = <Widget>[
-      HomeScreen(
-        db: widget.db,
-        refreshListenable: _studyRevision,
-        onOpenStudy: () {
-          _studyFlowRequest.value = const StudyRouteRequest.quran();
-          _selectTab(1);
-        },
-        onOpenSession: (StudySessionEntry session) {
-          switch (session.kind) {
-            case 'vocabulary':
-              _studyFlowRequest.value = StudyRouteRequest.vocabulary(
-                session.title,
-              );
-            case 'tajwid':
-              const String prefix = 'tajwid:';
-              final String key = session.contentKey.trim();
-              _studyFlowRequest.value = StudyRouteRequest.tajwid(
-                verseId: key.startsWith(prefix)
-                    ? key.substring(prefix.length)
-                    : key,
-              );
-            default:
-              _studyFlowRequest.value = StudyRouteRequest.quran(
-                verseId: session.contentKey,
-              );
-          }
-          _selectTab(1);
-        },
-        onReviewCompleted: () => _studyRevision.value++,
-      ),
-      StudyScreen(
-        db: widget.db,
-        settingsListenable: _settingsListenable,
-        flowRequest: _studyFlowRequest,
-        restoreListenable: _restoreRevision,
-        onStudyDataChanged: () => _studyRevision.value++,
-      ),
-      StatsScreen(db: widget.db, refreshListenable: _studyRevision),
-      SettingsScreen(
-        db: widget.db,
-        onSettingsChanged: (SettingsModel settings) {
-          _settingsListenable.value = settings;
-          widget.onSettingsChanged?.call(settings);
-        },
-        onDataRestored: () {
-          _studyRevision.value++;
-          _restoreRevision.value++;
-        },
-      ),
-    ];
     _tabController =
         AnimationController(vsync: this, duration: _tabTransitionDuration)
           ..addStatusListener((AnimationStatus status) {
@@ -102,6 +96,25 @@ class _MainScaffoldState extends State<MainScaffold>
               setState(() => _previousTabIndex = null);
             }
           });
+    unawaited(_loadInitialSettings());
+  }
+
+  Future<void> _loadInitialSettings() async {
+    final Database? db = widget.db;
+    if (db == null || !db.isOpen) {
+      return;
+    }
+    try {
+      final SettingsModel loaded = await SettingsRepositoryImpl(db)
+          .getSettings(SettingsRepositoryImpl.defaultUserId);
+      if (!mounted || _settingsEdited) {
+        return;
+      }
+      _settingsListenable.value = loaded;
+      widget.onSettingsChanged?.call(loaded);
+    } catch (_) {
+      // Tetap memakai default bila preferensi belum terbaca.
+    }
   }
 
   @override
@@ -110,8 +123,73 @@ class _MainScaffoldState extends State<MainScaffold>
     _studyRevision.dispose();
     _restoreRevision.dispose();
     _studyFlowRequest.dispose();
+    _vocabularyFlowRequest.dispose();
+    _mushafTarget.dispose();
     _tabController.dispose();
     super.dispose();
+  }
+
+  /// Jumlah hukum Tajwid aktif (0..10) untuk metrik Home Model 6.
+  static int _activeLawCount(SettingsModel settings) {
+    int count = 0;
+    for (final TajwidLawConfig law in TajwidLawConfig.all) {
+      if (settings.tajwidLawToggles[law.key] ?? true) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  void _handleSettingsChanged(SettingsModel settings) {
+    _settingsEdited = true;
+    _settingsListenable.value = settings;
+    widget.onSettingsChanged?.call(settings);
+  }
+
+  /// `Lanjutkan Baca Mushaf`: buka tab Quran lalu lompat ke posisi terakhir
+  /// yang tersimpan di `quran_last_positions`.
+  Future<void> _openMushaf() async {
+    _selectTab(quranIndex);
+    final Database? db = widget.db;
+    if (db == null) {
+      return;
+    }
+    try {
+      final QuranLastPosition? last = await QuranMemorizationStore(db)
+          .lastPosition();
+      if (last == null || !mounted) {
+        return;
+      }
+      final List<String> parts = last.verseId.split(':');
+      final int? surah = parts.isEmpty ? null : int.tryParse(parts.first);
+      final int? ayah = parts.length < 2 ? null : int.tryParse(parts[1]);
+      if (surah == null) {
+        return;
+      }
+      _mushafTarget.value = MushafTarget(surah: surah, ayah: ayah ?? 1);
+    } catch (_) {
+      // Posisi terakhir bersifat kenyamanan; tab Quran tetap dapat dibaca
+      // dari awal surah bila tabel belum tersedia.
+    }
+  }
+
+  /// Tombol cepat `ع+` — Mode Nyaman Mata: memperbesar teks Arab satu langkah
+  /// (24–42 px) lalu menyimpannya persisten.
+  Future<void> _comfortEyes() async {
+    final SettingsModel current = _settingsListenable.value;
+    final double next = (current.arabicFontSize + 2).clamp(
+      SettingsModel.defaultArabicFontSizeMin,
+      SettingsModel.defaultArabicFontSizeMax,
+    );
+    final SettingsModel updated = current.copyWith(arabicFontSize: next);
+    _handleSettingsChanged(updated);
+    if (widget.db != null) {
+      await SettingsRepositoryImpl(widget.db!).updateSetting(
+        SettingsRepositoryImpl.defaultUserId,
+        'arabicFontSize',
+        next,
+      );
+    }
   }
 
   void _selectTab(int index) {
@@ -122,84 +200,328 @@ class _MainScaffoldState extends State<MainScaffold>
       _slideDirection = index > _currentTabIndex ? 1 : -1;
       _previousTabIndex = _currentTabIndex;
       _currentTabIndex = index;
+      _visitedTabs.add(index);
+      if (index != quranIndex) {
+        _zen = false;
+      }
     });
     _tabController.forward(from: 0);
+  }
+
+  Widget _buildHome() {
+    return HomeScreen(
+      db: widget.db,
+      refreshListenable: _studyRevision,
+      settingsListenable: _settingsListenable,
+      tajwidLawCount: _activeLawCount(_settingsListenable.value),
+      onOpenMushaf: _openMushaf,
+      onOpenVocabulary: () => _selectTab(vocabularyIndex),
+      onOpenReview: () => _selectTab(reviewIndex),
+      onOpenStudy: () {
+        _studyFlowRequest.value = const StudyRouteRequest.quran();
+        _selectTab(studyIndex);
+      },
+      onOpenSession: (StudySessionEntry session) {
+        switch (session.kind) {
+          case 'vocabulary':
+            _studyFlowRequest.value = StudyRouteRequest.vocabulary(
+              session.title,
+            );
+          case 'tajwid':
+            const String prefix = 'tajwid:';
+            final String key = session.contentKey.trim();
+            _studyFlowRequest.value = StudyRouteRequest.tajwid(
+              verseId: key.startsWith(prefix)
+                  ? key.substring(prefix.length)
+                  : key,
+            );
+          default:
+            _studyFlowRequest.value = StudyRouteRequest.quran(
+              verseId: session.contentKey,
+            );
+        }
+        _selectTab(studyIndex);
+      },
+      onReviewCompleted: () => _studyRevision.value++,
+    );
+  }
+
+  Widget _buildTab(int index) {
+    switch (index) {
+      case homeIndex:
+        return _buildHome();
+      case quranIndex:
+        return QuranMushafPage(
+          db: widget.db,
+          settings: _settingsListenable.value,
+          embedded: true,
+          settingsListenable: _settingsListenable,
+          targetListenable: _mushafTarget,
+          onZenChanged: (bool zen) {
+            if (mounted && _zen != zen) {
+              setState(() => _zen = zen);
+            }
+          },
+        );
+      case studyIndex:
+        return StudyScreen(
+          db: widget.db,
+          settingsListenable: _settingsListenable,
+          flowRequest: _studyFlowRequest,
+          restoreListenable: _restoreRevision,
+          onStudyDataChanged: () => _studyRevision.value++,
+        );
+      case vocabularyIndex:
+        return StudyScreen(
+          key: const ValueKey<String>('study-vocabulary-tab'),
+          db: widget.db,
+          settingsListenable: _settingsListenable,
+          flowRequest: _vocabularyFlowRequest,
+          initialFlow: StudyFlow.vocabulary,
+          restoreListenable: _restoreRevision,
+          onStudyDataChanged: () => _studyRevision.value++,
+        );
+      case reviewIndex:
+        return ReviewHubScreen(
+          db: widget.db,
+          refreshListenable: _studyRevision,
+        );
+      case statsIndex:
+        return StatsScreen(db: widget.db, refreshListenable: _studyRevision);
+      case settingsIndex:
+        return SettingsScreen(
+          db: widget.db,
+          settingsListenable: _settingsListenable,
+          onSettingsChanged: _handleSettingsChanged,
+          onDataRestored: () {
+            _studyRevision.value++;
+            _restoreRevision.value++;
+          },
+        );
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+
+  List<Widget> _buildLayers() {
+    return <Widget>[
+      for (int index = 0; index < _tabTitles.length; index++)
+        if (_eagerTabs.contains(index) || _visitedTabs.contains(index))
+          // Home dibangun ulang agar metrik Tajwid mengikuti Setelan; tab lain
+          // di-cache supaya state (posisi baca, sesi, deck) tidak hilang.
+          index == homeIndex
+              ? _buildHome()
+              : _tabCache.putIfAbsent(index, () => _buildTab(index))
+        else
+          const SizedBox.shrink(),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 180),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          layoutBuilder: (Widget? current, List<Widget> previous) {
-            return Stack(
-              alignment: Alignment.centerLeft,
-              children: <Widget>[...previous, ?current],
-            );
-          },
-          transitionBuilder: (Widget child, Animation<double> animation) {
-            return FadeTransition(
-              opacity: animation,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 0.12),
-                  end: Offset.zero,
-                ).animate(animation),
-                child: child,
-              ),
-            );
-          },
-          child: Text(
-            _tabTitles[_currentTabIndex],
-            key: ValueKey<int>(_currentTabIndex),
-          ),
-        ),
-      ),
+      appBar: _zen ? null : _buildAppBar(),
       body: _TabTransitionStack(
         controller: _tabController,
         currentIndex: _currentTabIndex,
         previousIndex: _previousTabIndex,
         direction: _slideDirection,
-        children: _tabs,
+        children: _buildLayers(),
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(
-              color:
-                  Theme.of(context).dividerTheme.color ??
-                  Theme.of(context).colorScheme.outlineVariant,
+      bottomNavigationBar: _zen
+          ? null
+          : _FloatingGlassNavCapsule(
+              currentIndex: _currentTabIndex,
+              onTap: _selectTab,
+            ),
+    );
+  }
+
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      title: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 180),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (Widget? current, List<Widget> previous) {
+          return Stack(
+            alignment: Alignment.centerLeft,
+            children: <Widget>[...previous, ?current],
+          );
+        },
+        transitionBuilder: (Widget child, Animation<double> animation) {
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.12),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          );
+        },
+        child: Text(
+          _tabTitles[_currentTabIndex],
+          key: ValueKey<int>(_currentTabIndex),
+        ),
+      ),
+      actions: <Widget>[
+        IconButton(
+          key: const ValueKey<String>('main-ayn-plus'),
+          tooltip: 'Mode Nyaman Mata — perbesar teks Arab',
+          onPressed: _comfortEyes,
+          icon: const Text(
+            'ع+',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+          ),
+        ),
+        IconButton(
+          key: const ValueKey<String>('main-stats-shortcut'),
+          tooltip: 'Statistik',
+          onPressed: () => _selectTab(statsIndex),
+          icon: const Icon(Icons.insights_outlined, size: 20),
+        ),
+        IconButton(
+          key: const ValueKey<String>('main-settings-shortcut'),
+          tooltip: 'Setelan',
+          onPressed: () => _selectTab(settingsIndex),
+          icon: const Icon(Icons.settings_outlined, size: 20),
+        ),
+      ],
+    );
+  }
+}
+
+/// Kapsul navigasi kaca mengambang 5 tab (Model 6).
+class _FloatingGlassNavCapsule extends StatelessWidget {
+  final int currentIndex;
+  final ValueChanged<int> onTap;
+
+  const _FloatingGlassNavCapsule({
+    required this.currentIndex,
+    required this.onTap,
+  });
+
+  static const List<(IconData, IconData, String)> _destinations =
+      <(IconData, IconData, String)>[
+        (Icons.home_outlined, Icons.home, 'Home'),
+        (Icons.menu_book_outlined, Icons.menu_book, 'Quran'),
+        (Icons.school_outlined, Icons.school, 'Latihan'),
+        (Icons.translate_outlined, Icons.translate, 'Kosakata'),
+        (Icons.auto_awesome_outlined, Icons.auto_awesome, 'Review'),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(
+            key: const ValueKey<String>('main-nav-capsule'),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+            decoration: BoxDecoration(
+              color: scheme.surface.withValues(alpha: 0.86),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(color: scheme.outlineVariant),
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Row(
+              children: <Widget>[
+                for (int index = 0; index < _destinations.length; index++)
+                  Expanded(
+                    child: _NavItem(
+                      key: ValueKey<String>('main-nav-${_keyFor(index)}'),
+                      icon: _destinations[index].$1,
+                      activeIcon: _destinations[index].$2,
+                      label: _destinations[index].$3,
+                      active: currentIndex == index,
+                      onTap: () => onTap(index),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
-        child: SafeArea(
-          top: false,
-          child: BottomNavigationBar(
-            currentIndex: _currentTabIndex,
-            onTap: _selectTab,
-            items: const <BottomNavigationBarItem>[
-              BottomNavigationBarItem(
-                icon: Icon(Icons.home_outlined),
-                activeIcon: Icon(Icons.home),
-                label: 'Home',
-              ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.school_outlined),
-                activeIcon: Icon(Icons.school),
-                label: 'Study',
-              ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.bar_chart_outlined),
-                activeIcon: Icon(Icons.bar_chart),
-                label: 'Stats',
-              ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.settings_outlined),
-                activeIcon: Icon(Icons.settings),
-                label: 'Settings',
+      ),
+    );
+  }
+
+  static String _keyFor(int index) {
+    switch (index) {
+      case 0:
+        return 'home';
+      case 1:
+        return 'quran';
+      case 2:
+        return 'study';
+      case 3:
+        return 'vocab';
+      default:
+        return 'review';
+    }
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _NavItem({
+    super.key,
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final Color color = active ? scheme.primary : scheme.onSurfaceVariant;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(active ? activeIcon : icon, size: 20, color: color),
+              const SizedBox(height: 2),
+              SizedBox(
+                height: 14,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                      color: color,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
@@ -211,9 +533,9 @@ class _MainScaffoldState extends State<MainScaffold>
 
 /// Fade + slide 200 ms antar tab.
 ///
-/// Semua tab tetap berada di tree (state tidak hilang seperti AnimatedSwitcher
-/// yang membuang child lama), tetapi hanya tab aktif/keluar yang dilukis.
-/// TickerMode mematikan animasi tab yang tidak terlihat agar ringan di T3.
+/// Semua tab yang sudah dikunjungi tetap berada di tree (state tidak hilang),
+/// tetapi hanya tab aktif/keluar yang dilukis. TickerMode mematikan animasi
+/// dan audio tab yang tidak terlihat.
 class _TabTransitionStack extends StatelessWidget {
   final AnimationController controller;
   final int currentIndex;

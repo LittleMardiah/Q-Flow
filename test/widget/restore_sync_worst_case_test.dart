@@ -28,6 +28,10 @@ void main() {
     while (finder.evaluate().isEmpty && DateTime.now().isBefore(deadline)) {
       await wait(tester, 200);
     }
+    if (finder.evaluate().isEmpty) {
+      // Model 6: riwayat Home berada di bawah hero, metrik, dan navigasi.
+      await revealOnHome(tester, finder);
+    }
     expect(finder, findsWidgets);
   }
 
@@ -122,7 +126,15 @@ void main() {
       dwell: const Duration(milliseconds: 900),
     );
     await waitFor(tester, find.text(longTitle));
-    expect(find.textContaining('Tajwid'), findsOneWidget);
+    // Model 6 menambah baris navigasi yang juga menyebut "Tajwid", jadi
+    // asersi dipersempit ke baris riwayat tanpa mengurangi cakupannya.
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('home-recent-tajwid:1:1')),
+        matching: find.textContaining('Tajwid'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
 
     final Finder open = find.byKey(const ValueKey<String>('home-history-open'));
@@ -164,6 +176,8 @@ void main() {
       const ValueKey<String>('home-recent-tajwid:1:1'),
     );
     await tester.scrollUntilVisible(recent, 220);
+    await tester.ensureVisible(recent);
+    await tester.pump();
     await tester.tap(find.text('Ghunnah · Al-Fatihah : 1'));
     await waitFor(tester, find.text('Pilih Juz'));
     expect(find.text('Setup & Sesi Hafalan'), findsNothing);

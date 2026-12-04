@@ -23,12 +23,16 @@ class QariAudioState {
   final String? qariId;
   final QariAudioStatus status;
   final String? message;
+  final int currentRepeat;
+  final int targetRepeats;
 
   const QariAudioState({
     this.verseId,
     this.qariId,
     this.status = QariAudioStatus.idle,
     this.message,
+    this.currentRepeat = 1,
+    this.targetRepeats = 1,
   });
 }
 
@@ -57,6 +61,7 @@ class QariAudioService extends ChangeNotifier {
     QariAssetLookup? resolveAsset,
     QariLocalAudioStore? localStore,
     QariAudioPlayer Function()? playerFactory,
+    this.repeatGap = const Duration(milliseconds: 650),
   }) : _resolveAsset = resolveAsset ?? QariAudioCatalog().find,
        _localStore = localStore ?? FileQariLocalAudioStore(),
        _playerFactory = playerFactory ?? JustAudioQariPlayer.new;
@@ -64,14 +69,44 @@ class QariAudioService extends ChangeNotifier {
   final QariAssetLookup _resolveAsset;
   final QariLocalAudioStore _localStore;
   final QariAudioPlayer Function() _playerFactory;
+  final Duration repeatGap;
 
   QariAudioState _state = const QariAudioState();
   QariAudioState get state => _state;
+
+  int _repeatCount = 1;
+  int get repeatCount => _repeatCount;
+
+  /// Mengatur jumlah pengulangan murojaah per ayat (1x, 2x, atau 3x).
+  void setRepeatCount(int count) {
+    final int clamped = count.clamp(1, 3);
+    if (_repeatCount == clamped) {
+      return;
+    }
+    _repeatCount = clamped;
+    if (_state.status != QariAudioStatus.idle) {
+      _setState(
+        QariAudioState(
+          verseId: _state.verseId,
+          qariId: _state.qariId,
+          status: _state.status,
+          message: _state.message,
+          currentRepeat: _currentRepeat.clamp(1, _repeatCount),
+          targetRepeats: _repeatCount,
+        ),
+      );
+    } else {
+      notifyListeners();
+    }
+  }
 
   QariAudioPlayer? _player;
   Future<void>? _releaseFuture;
   StreamSubscription<void>? _completionSubscription;
   StreamSubscription<Object>? _errorSubscription;
+  Timer? _repeatTimer;
+  String? _activeFilePath;
+  int _currentRepeat = 1;
   int _token = 0;
   bool _disposed = false;
 
@@ -112,6 +147,9 @@ class QariAudioService extends ChangeNotifier {
     required String qariName,
   }) async {
     final int token = ++_token;
+    _cancelRepeatTimer();
+    _activeFilePath = null;
+    _currentRepeat = 1;
     await _releasePlayer();
     if (_disposed || token != _token) {
       return QariAudioResult(_state.status, _state.message);
@@ -204,11 +242,14 @@ class QariAudioService extends ChangeNotifier {
         return _cancelledResult();
       }
 
+      _activeFilePath = path;
       _setState(
         QariAudioState(
           verseId: verse.id,
           qariId: qariId,
           status: QariAudioStatus.playing,
+          currentRepeat: _currentRepeat,
+          targetRepeats: _repeatCount,
         ),
       );
       return const QariAudioResult(QariAudioStatus.playing);
@@ -296,10 +337,18 @@ class QariAudioService extends ChangeNotifier {
 
   Future<void> stop() async {
     _token++;
+    _cancelRepeatTimer();
+    _activeFilePath = null;
+    _currentRepeat = 1;
     // UI langsung kembali idle; cleanup player tetap ditunggu oleh pemanggil
     // dan oleh start berikutnya sebelum playback baru dimulai.
     _setState(const QariAudioState());
     await _releasePlayer();
+  }
+
+  void _cancelRepeatTimer() {
+    _repeatTimer?.cancel();
+    _repeatTimer = null;
   }
 
   Future<QariAudioResult> _fail(String message) async {
@@ -318,14 +367,108 @@ class QariAudioService extends ChangeNotifier {
     if (!_isCurrent(token) || !identical(_player, player)) {
       return;
     }
+    final String? filePath = _activeFilePath;
+    final String? verseId = _state.verseId;
+    final String? qariId = _state.qariId;
+    if (_currentRepeat < _repeatCount &&
+        filePath != null &&
+        verseId != null &&
+        qariId != null) {
+      _currentRepeat++;
+      final int nextRepeat = _currentRepeat;
+      _setState(
+        QariAudioState(
+          verseId: verseId,
+          qariId: qariId,
+          status: QariAudioStatus.loading,
+          currentRepeat: nextRepeat,
+          targetRepeats: _repeatCount,
+        ),
+      );
+      unawaited(_releasePlayer());
+      _cancelRepeatTimer();
+      _repeatTimer = Timer(repeatGap, () {
+        unawaited(_replayAfterGap(token, filePath, verseId, qariId));
+      });
+      return;
+    }
     _setState(
       QariAudioState(
-        verseId: _state.verseId,
-        qariId: _state.qariId,
+        verseId: verseId,
+        qariId: qariId,
         status: QariAudioStatus.completed,
+        currentRepeat: _currentRepeat,
+        targetRepeats: _repeatCount,
       ),
     );
     unawaited(_releasePlayer());
+  }
+
+  Future<void> _replayAfterGap(
+    int token,
+    String filePath,
+    String verseId,
+    String qariId,
+  ) async {
+    if (!_isCurrent(token)) {
+      return;
+    }
+    await _releasePlayer();
+    if (!_isCurrent(token)) {
+      return;
+    }
+    QariAudioPlayer? player;
+    try {
+      final QariAudioPlayer activePlayer = _playerFactory();
+      player = activePlayer;
+      _player = activePlayer;
+      await activePlayer.setFilePath(filePath);
+      if (!_isCurrent(token)) {
+        if (identical(_player, activePlayer)) {
+          await _releasePlayer();
+        }
+        return;
+      }
+      _completionSubscription = activePlayer.completed.listen((_) {
+        _handleCompleted(token, activePlayer);
+      });
+      _errorSubscription = activePlayer.errors.listen((Object error) {
+        _handlePlaybackError(token, activePlayer, error);
+      });
+      await activePlayer.play();
+      if (!_isCurrent(token) || !identical(_player, activePlayer)) {
+        if (identical(_player, activePlayer)) {
+          await _releasePlayer();
+        }
+        return;
+      }
+      _setState(
+        QariAudioState(
+          verseId: verseId,
+          qariId: qariId,
+          status: QariAudioStatus.playing,
+          currentRepeat: _currentRepeat,
+          targetRepeats: _repeatCount,
+        ),
+      );
+    } catch (error) {
+      if (identical(_player, player)) {
+        await _releasePlayer();
+      }
+      if (!_isCurrent(token)) {
+        return;
+      }
+      _setState(
+        QariAudioState(
+          verseId: verseId,
+          qariId: qariId,
+          status: QariAudioStatus.error,
+          message: 'Gagal mengulang murottal ayat $verseId: $error',
+          currentRepeat: _currentRepeat,
+          targetRepeats: _repeatCount,
+        ),
+      );
+    }
   }
 
   void _handlePlaybackError(int token, QariAudioPlayer player, Object error) {
@@ -416,6 +559,8 @@ class QariAudioService extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _token++;
+    _cancelRepeatTimer();
+    _activeFilePath = null;
     // Pemanggil yang masih menunggu permintaan tertunda membaca state ini.
     // Setelah service dibuang, status tidak boleh tetap "loading" seolah
     // pemutaran masih berjalan.

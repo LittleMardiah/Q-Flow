@@ -145,7 +145,10 @@ void main() {
       find.text('Target: ${first.law} · Jawabanmu: $firstWrong'),
       findsOneWidget,
     );
-    expect(find.text('Cara baca: ${first.readingTip}'), findsOneWidget);
+    expect(
+      find.text('Cara baca: ${first.readingTip}'),
+      first.readingTip == second.readingTip ? findsNWidgets(2) : findsOneWidget,
+    );
     expect(find.text('Soal 2 · ${secondVerse.reference}'), findsOneWidget);
     expect(
       find.text('Target: ${second.law} · Jawabanmu: $secondWrong'),

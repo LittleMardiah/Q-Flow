@@ -14,8 +14,11 @@ void main() {
   }
 
   Future<void> openTile(WidgetTester tester, String title) async {
-    await tester.scrollUntilVisible(find.widgetWithText(ListTile, title), 150);
-    await tester.tap(find.widgetWithText(ListTile, title));
+    final Finder tile = find.widgetWithText(ListTile, title);
+    await tester.scrollUntilVisible(tile, 150);
+    await tester.ensureVisible(tile);
+    await tester.pump();
+    await tester.tap(tile);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
   }

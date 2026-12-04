@@ -964,6 +964,9 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                     tajwidDetailEnabled: answered,
                     fontSize: widget.settings.arabicFontSize,
                     maxHeight: 240,
+                    mutedRules: TajwidLawRules.mutedFor(
+                      widget.settings.tajwidLawToggles,
+                    ),
                   ),
                 ),
                 if (!answered) ...<Widget>[
@@ -1431,6 +1434,9 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                       tajwidDetailEnabled: !_testMode,
                       fontSize: widget.settings.arabicFontSize,
                       maxHeight: 250,
+                      mutedRules: TajwidLawRules.mutedFor(
+                        widget.settings.tajwidLawToggles,
+                      ),
                     ),
                   ),
                   if (widget.settings.showTranslation) ...<Widget>[

@@ -3016,6 +3016,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                           revealedWords: _recallRevealedWords,
                           onRevealWord: _revealRecallWord,
                           onRevealAll: _revealAllRecall,
+                          mutedRules: TajwidLawRules.mutedFor(
+                            widget.settings.tajwidLawToggles,
+                          ),
                         ),
                 ),
                 if (tajwidLaws.isNotEmpty) ...<Widget>[

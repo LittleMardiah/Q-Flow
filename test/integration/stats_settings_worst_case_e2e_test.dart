@@ -22,10 +22,18 @@ void main() {
     await tester.pump();
   }
 
+  /// Model 6: kapsul bawah 5 tab; Stats & Settings dibuka dari header.
   Finder bottomTab(String label) {
+    if (label == 'Stats') {
+      return find.byKey(const ValueKey<String>('main-stats-shortcut'));
+    }
+    if (label == 'Settings') {
+      return find.byKey(const ValueKey<String>('main-settings-shortcut'));
+    }
+    final String mapped = label == 'Study' ? 'Latihan' : label;
     return find.descendant(
-      of: find.byType(BottomNavigationBar),
-      matching: find.text(label),
+      of: find.byKey(const ValueKey<String>('main-nav-capsule')),
+      matching: find.text(mapped),
     );
   }
 

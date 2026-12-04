@@ -93,6 +93,64 @@ class TajwidRuleDetail {
   }
 }
 
+/// Pemetaan aturan warna Tajwid ke 10 kunci hukum Model 6.
+///
+/// Satu kunci dapat menaungi beberapa aturan katalog (mis. `Mad Far'i`
+/// mencakup mad badal & munfasil) agar sakelar Setelan mematikan seluruh
+/// turunannya secara konsisten.
+abstract final class TajwidLawRules {
+  static String? keyFor(TajwidRule rule) {
+    switch (rule) {
+      case TajwidRule.ikhfa:
+        return 'ikhfa';
+      case TajwidRule.qalqalah:
+        return 'qalqalah';
+      case TajwidRule.idghamBighunnah:
+        return 'idgham_bi';
+      case TajwidRule.idgham:
+        return 'idgham_bila';
+      case TajwidRule.iqlab:
+        return 'iqlab';
+      case TajwidRule.mad:
+        return 'mad_thabii';
+      case TajwidRule.madBadal:
+      case TajwidRule.madMunfasil:
+        return 'mad_farqi';
+      case TajwidRule.izharHalqi:
+        return 'izhar';
+      case TajwidRule.ghunnah:
+        return 'ghunnah';
+      case TajwidRule.ikhfaSyafawi:
+        return 'idgham_mimi';
+      case TajwidRule.none:
+        return null;
+    }
+  }
+
+  /// Hukum yang harus dirender netral karena sakelarnya dimatikan.
+  static Set<TajwidRule> mutedFor(Map<String, bool> toggles) {
+    final Set<TajwidRule> muted = <TajwidRule>{};
+    for (final TajwidRule rule in TajwidRule.values) {
+      final String? key = keyFor(rule);
+      if (key != null && toggles[key] == false) {
+        muted.add(rule);
+      }
+    }
+    return muted;
+  }
+
+  /// Seluruh [TajwidRule] yang bernaung di bawah satu kunci hukum Model 6.
+  static Set<TajwidRule> rulesForKey(String lawKey) {
+    final Set<TajwidRule> rules = <TajwidRule>{};
+    for (final TajwidRule rule in TajwidRule.values) {
+      if (keyFor(rule) == lawKey) {
+        rules.add(rule);
+      }
+    }
+    return rules;
+  }
+}
+
 class QuranArabicText extends StatefulWidget {
   final QuranVerse verse;
   final bool showTajwid;
@@ -105,6 +163,15 @@ class QuranArabicText extends StatefulWidget {
   /// disembunyikan, dan detail tetap tidak dapat bocor lewat ketukan.
   final bool tajwidDetailEnabled;
 
+  /// Hukum yang dimatikan lewat Setelan Model 6. Segmennya dirender sebagai
+  /// teks biasa (tanpa warna & tanpa ketuk penjelasan) tanpa memecah klaster
+  /// huruf, sehingga hukum lain tetap bisa disorot.
+  final Set<TajwidRule> mutedRules;
+
+  /// Saat disetel (Interactive Tajwid Rule Spotlight), hanya segmen dengan
+  /// aturan di himpunan ini yang disorot berwarna; aturan lain dirender netral.
+  final Set<TajwidRule>? spotlightRules;
+
   const QuranArabicText({
     super.key,
     required this.verse,
@@ -113,6 +180,8 @@ class QuranArabicText extends StatefulWidget {
     this.maxHeight = 230,
     this.textAlign = TextAlign.right,
     this.tajwidDetailEnabled = true,
+    this.mutedRules = const <TajwidRule>{},
+    this.spotlightRules,
   });
 
   @override
@@ -235,7 +304,10 @@ class _QuranArabicTextState extends State<QuranArabicText> {
     ColorScheme scheme,
     bool tappable,
   ) {
-    if (segment.rule == TajwidRule.none) {
+    if (segment.rule == TajwidRule.none ||
+        widget.mutedRules.contains(segment.rule) ||
+        (widget.spotlightRules != null &&
+            !widget.spotlightRules!.contains(segment.rule))) {
       return TextSpan(text: segment.text, style: base);
     }
     final TextStyle style = base.copyWith(
@@ -266,6 +338,7 @@ class QuranActiveRecallText extends StatelessWidget {
   final Set<int> revealedWords;
   final ValueChanged<int> onRevealWord;
   final VoidCallback onRevealAll;
+  final Set<TajwidRule> mutedRules;
 
   const QuranActiveRecallText({
     super.key,
@@ -278,6 +351,7 @@ class QuranActiveRecallText extends StatelessWidget {
     required this.revealedWords,
     required this.onRevealWord,
     required this.onRevealAll,
+    this.mutedRules = const <TajwidRule>{},
   });
 
   @override
@@ -288,6 +362,7 @@ class QuranActiveRecallText extends StatelessWidget {
         showTajwid: showTajwid,
         fontSize: fontSize,
         maxHeight: maxHeight,
+        mutedRules: mutedRules,
       );
     }
     final ColorScheme scheme = Theme.of(context).colorScheme;
@@ -302,6 +377,7 @@ class QuranActiveRecallText extends StatelessWidget {
         showTajwid: showTajwid,
         fontSize: fontSize,
         maxHeight: maxHeight,
+        mutedRules: mutedRules,
       );
     }
     final TextStyle base = TextStyle(

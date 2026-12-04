@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../../domain/entities/settings_model.dart';
+import '../../domain/entities/tajwid_law_config.dart';
 
 /// Exception untuk value settings yang tidak valid.
 class SettingsValidationError implements Exception {
@@ -26,6 +27,15 @@ class SettingsRepositoryImpl {
     'auto',
   ];
   static const Set<int> _validBitrates = <int>{32, 64, 96, 128};
+
+  /// Model 6: dua Qari resmi yang dapat dipilih sebagai pemutar utama.
+  static const List<String> _validQariIds = <String>[
+    'qari-alafasy',
+    'qari-maher',
+  ];
+
+  /// Model 6: dua tema kanvas resmi.
+  static const List<String> _validModel6Themes = <String>['light', 'dark'];
 
   /// Ambil seluruh preferensi sebagai [SettingsModel].
   ///
@@ -86,6 +96,31 @@ class SettingsRepositoryImpl {
       return;
     }
 
+    if (trimmedKey == 'tajwidLawToggles') {
+      // 10 sakelar hukum disimpan sebagai kolom `tw_<kunci>` sehingga
+      // `SettingsModel.fromMap` membacanya tanpa dekode JSON.
+      final Map<String, bool> toggles = _coerceLawToggles(value);
+      final DateTime now = DateTime.now();
+      final Map<String, Object?> updateMap = <String, Object?>{
+        for (final MapEntry<String, bool> entry in toggles.entries)
+          'tw_${entry.key}': entry.value ? 1 : 0,
+        'updated_at': now.toIso8601String(),
+        'updated_at_unix': now.millisecondsSinceEpoch ~/ 1000,
+      };
+      final int updated = await _db.update(
+        'settings',
+        updateMap,
+        where: 'user_id = ?',
+        whereArgs: <Object?>[userId],
+      );
+      if (updated == 0) {
+        throw SettingsValidationError(
+          'No settings row for user $userId; cannot persist $key.',
+        );
+      }
+      return;
+    }
+
     final String column;
     final String table;
     switch (trimmedKey) {
@@ -124,6 +159,14 @@ class SettingsRepositoryImpl {
       case 'translationFontSize':
         table = 'settings';
         column = 'translation_font_size';
+        break;
+      case 'qariId':
+        table = 'settings';
+        column = 'qari_id';
+        break;
+      case 'model6ThemeMode':
+        table = 'settings';
+        column = 'model6_theme_mode';
         break;
       default:
         throw SettingsValidationError('Unknown settings key: $key');
@@ -169,6 +212,10 @@ class SettingsRepositoryImpl {
         'show_translation': SettingsModel.defaultShowTranslation ? 1 : 0,
         'arabic_font_size': SettingsModel.defaultArabicFontSize,
         'translation_font_size': SettingsModel.defaultTranslationFontSize,
+        'qari_id': SettingsModel.defaultQariId,
+        'model6_theme_mode': SettingsModel.defaultModel6Theme,
+        for (final TajwidLawConfig law in TajwidLawConfig.all)
+          'tw_${law.key}': 1,
         'updated_at': nowIso,
         'updated_at_unix': nowUnix,
       },
@@ -238,6 +285,9 @@ class SettingsRepositoryImpl {
     }
   }
 
+  /// Pastikan kolom tampilan Study & Model 6 tersedia secara idempotent.
+  Future<void> ensureSchema() => _ensureDisplayColumns();
+
   /// DB uji/lama bisa belum memiliki kolom tampilan Study. Tambahkan secara
   /// idempotent sebelum menulis, tanpa mengubah skema tabel lain.
   Future<void> _ensureDisplayColumns() async {
@@ -245,6 +295,19 @@ class SettingsRepositoryImpl {
       'show_translation': 'INTEGER NOT NULL DEFAULT 1',
       'arabic_font_size': 'REAL NOT NULL DEFAULT 28',
       'translation_font_size': 'REAL NOT NULL DEFAULT 14',
+      // Model 6: Qari utama, tema kanvas, dan 10 sakelar hukum Tajwid.
+      'qari_id': "TEXT NOT NULL DEFAULT 'qari-alafasy'",
+      'model6_theme_mode': "TEXT NOT NULL DEFAULT 'light'",
+      'tw_ikhfa': 'INTEGER NOT NULL DEFAULT 1',
+      'tw_qalqalah': 'INTEGER NOT NULL DEFAULT 1',
+      'tw_idgham_bi': 'INTEGER NOT NULL DEFAULT 1',
+      'tw_idgham_bila': 'INTEGER NOT NULL DEFAULT 1',
+      'tw_iqlab': 'INTEGER NOT NULL DEFAULT 1',
+      'tw_mad_thabii': 'INTEGER NOT NULL DEFAULT 1',
+      'tw_mad_farqi': 'INTEGER NOT NULL DEFAULT 1',
+      'tw_izhar': 'INTEGER NOT NULL DEFAULT 1',
+      'tw_ghunnah': 'INTEGER NOT NULL DEFAULT 1',
+      'tw_idgham_mimi': 'INTEGER NOT NULL DEFAULT 1',
     };
     for (final MapEntry<String, String> entry in columns.entries) {
       final List<Map<String, Object?>> found = await _db.rawQuery(
@@ -266,6 +329,33 @@ class SettingsRepositoryImpl {
         }
       }
     }
+  }
+
+  /// Menormalkan peta 10 sakelar hukum Tajwid.
+  ///
+  /// Hanya kunci yang dikenal yang ditulis; kunci asing diabaikan agar satu
+  /// peta rusak tidak menambah kolom tak dikenal. Nilai non-bool diperlakukan
+  /// sebagai `false` hanya bila eksplisit 0/'0'/'false'.
+  static Map<String, bool> _coerceLawToggles(dynamic value) {
+    if (value is! Map) {
+      throw SettingsValidationError(
+        'tajwidLawToggles must be a Map<String, bool>.',
+      );
+    }
+    final Map<String, bool> result = <String, bool>{};
+    for (final TajwidLawConfig law in TajwidLawConfig.all) {
+      final Object? raw = value[law.key];
+      if (raw is bool) {
+        result[law.key] = raw;
+      } else if (raw is num) {
+        result[law.key] = raw.toInt() == 1;
+      } else if (raw is String) {
+        result[law.key] = raw == '1' || raw.toLowerCase() == 'true';
+      } else {
+        result[law.key] = true;
+      }
+    }
+    return result;
   }
 
   dynamic _validateAndCoerce(String key, dynamic value) {
@@ -318,12 +408,37 @@ class SettingsRepositoryImpl {
         return (value as bool) ? 1 : 0;
       case 'arabicFontSize':
         final double size = (value as num).toDouble();
-        if (size < 22 || size > 38) {
+        if (size < SettingsModel.defaultArabicFontSizeMin ||
+            size > SettingsModel.defaultArabicFontSizeMax) {
           throw SettingsValidationError(
-            'Invalid Arabic font size: $size. Must be within 22..38.',
+            'Invalid Arabic font size: $size. Must be within '
+            '${SettingsModel.defaultArabicFontSizeMin.round()}..'
+            '${SettingsModel.defaultArabicFontSizeMax.round()}.',
           );
         }
         return size;
+      case 'qariId':
+        final String raw = (value as String).trim();
+        if (!_validQariIds.contains(raw)) {
+          throw SettingsValidationError(
+            'Invalid qari: "$raw". Must be one of '
+            '${_validQariIds.join(', ')}.',
+          );
+        }
+        return raw;
+      case 'model6ThemeMode':
+        final String raw = (value as String).trim();
+        if (!_validModel6Themes.contains(raw)) {
+          throw SettingsValidationError(
+            'Invalid Model 6 theme: "$raw". Must be one of '
+            '${_validModel6Themes.join(', ')}.',
+          );
+        }
+        return raw;
+      case 'tajwidLawToggles':
+        // Divalidasi & ditulis multi-kolom oleh cabang khusus di
+        // [updateSetting]; di sini cukup loloskan nilainya.
+        return _coerceLawToggles(value);
       case 'translationFontSize':
         final double size = (value as num).toDouble();
         if (size < 12 || size > 20) {

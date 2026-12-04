@@ -37,13 +37,15 @@ void main() {
 
     await pumpHome(tester, db);
 
+    // Hero Model 6 berada di atas lipatan; ringkasan deck ada di bawahnya.
+    expect(find.text('Mulai istiqamah hari ini'), findsOneWidget);
+    await revealOnHome(tester, find.text('DECKS (0)'));
     expect(find.text('DECKS (0)'), findsOneWidget);
+    expect(find.text('0 total due'), findsOneWidget);
     expect(
       find.text('No decks yet. Tap "Create New Deck" to begin.'),
       findsOneWidget,
     );
-    expect(find.text('0 total due'), findsOneWidget);
-    expect(find.text('Mulai istiqamah hari ini'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(tester.takeException(), isNull);
 
@@ -59,6 +61,7 @@ void main() {
     });
 
     await pumpHome(tester, db);
+    await revealOnHome(tester, find.text('Deck Ganda'));
     expect(find.text('Deck Ganda'), findsOneWidget);
     final Finder card = find
         .ancestor(of: find.text('Deck Ganda'), matching: find.byType(InkWell))
@@ -95,6 +98,7 @@ void main() {
 
     await pumpHome(tester, db);
     final Finder open = find.byKey(const ValueKey<String>('home-history-open'));
+    await revealOnHome(tester, open);
     await tester.ensureVisible(open);
     await tester.pump();
 

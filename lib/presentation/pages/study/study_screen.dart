@@ -7,6 +7,7 @@ import '../../../data/repositories/quran_corpus_repository.dart';
 import '../../../data/repositories/settings_repository_impl.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/settings_model.dart';
+import '../../../domain/usecases/weak_focus_summary.dart';
 import 'general_search_flow.dart';
 import 'quran_study_flow.dart';
 import 'tajwid_study_flow.dart';
@@ -46,6 +47,10 @@ class StudyScreen extends StatefulWidget {
   /// Repository opsional untuk test atau pemilik cache di atas layar Study.
   final QuranCorpusRepository? corpus;
 
+  /// Flow yang langsung dibuka saat layar dibuat. Dipakai tab Kosakata Model 6
+  /// agar tab tersebut langsung menampilkan leksikon tanpa melalui hub.
+  final StudyFlow? initialFlow;
+
   const StudyScreen({
     super.key,
     this.db,
@@ -54,6 +59,7 @@ class StudyScreen extends StatefulWidget {
     this.restoreListenable,
     this.onStudyDataChanged,
     this.corpus,
+    this.initialFlow,
   });
 
   @override
@@ -94,10 +100,21 @@ class _StudyScreenState extends State<StudyScreen> {
         widget.corpus ??
         (widget.db == null ? null : QuranCorpusRepository(db: widget.db));
     _settings = widget.settingsListenable?.value ?? const SettingsModel();
+    _flow = widget.initialFlow;
     widget.settingsListenable?.addListener(_onSettingsChanged);
     widget.flowRequest?.addListener(_onFlowRequested);
     widget.restoreListenable?.addListener(_onRestored);
     _load();
+    // Tab Study dibangun malas di MainScaffold: permintaan deep-link dari Home
+    // bisa sudah terisi sebelum initState berjalan, jadi konsumsi sekali
+    // setelah frame pertama agar handoff pertama selalu tepat sasaran.
+    if (widget.flowRequest?.value != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _onFlowRequested();
+        }
+      });
+    }
   }
 
   @override
@@ -379,6 +396,36 @@ class _StudyScreenState extends State<StudyScreen> {
     }
   }
 
+  Widget _heroFocusChip({
+    required Key key,
+    required String label,
+    required ColorScheme scheme,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      key: key,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: scheme.onPrimary.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: scheme.onPrimary.withValues(alpha: 0.35)),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: scheme.onPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
@@ -502,6 +549,10 @@ class _StudyScreenState extends State<StudyScreen> {
     final int sessions = stats?.totalSessions ?? 0;
     final int activeDays = stats?.activeDays ?? 0;
     final int weakItems = stats?.weakItems.length ?? 0;
+    final WeakFocusSummary weakFocus = WeakFocusSummary.fromWeakItems(
+      stats?.weakItems ?? const <StudyWeakItem>[],
+      QFlowCorpus.vocabulary,
+    );
     final int retention = sessions == 0
         ? 0
         : ((((stats!.veryStrong + stats.fairlyStrong) / sessions) * 100)
@@ -590,6 +641,33 @@ class _StudyScreenState extends State<StudyScreen> {
                   color: scheme.onPrimary.withValues(alpha: 0.86),
                 ),
               ),
+              if (!weakFocus.isEmpty) ...<Widget>[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: <Widget>[
+                    if (weakFocus.topTajwidLaw != null)
+                      _heroFocusChip(
+                        key: const ValueKey<String>('study-weak-tajwid-chip'),
+                        label:
+                            'Fokus Tajwid: ${weakFocus.topTajwidLaw} (${weakFocus.tajwidWeakCount})',
+                        scheme: scheme,
+                        onTap: () =>
+                            _openTajwidFromSearch(law: weakFocus.topTajwidLaw),
+                      ),
+                    if (weakFocus.topVocabRoot != null)
+                      _heroFocusChip(
+                        key: const ValueKey<String>('study-weak-root-chip'),
+                        label:
+                            'Fokus Akar: ${weakFocus.topVocabRoot} (${weakFocus.vocabWeakCount})',
+                        scheme: scheme,
+                        onTap: () =>
+                            _openVocabularyFromSearch(weakFocus.topVocabRoot!),
+                      ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

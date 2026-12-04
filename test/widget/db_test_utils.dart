@@ -293,3 +293,18 @@ Future<void> switchTabAsync(
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
 }
+
+/// Gulir daftar Home sampai [finder] terbangun.
+///
+/// Model 6 menempatkan hero, strip tiga metrik, dan tiga baris navigasi di
+/// atas daftar deck/riwayat, sehingga konten lama kini berada di bawah lipatan
+/// dan baru dibangun ketika digulir. Cakupan asersi tidak berubah.
+Future<void> revealOnHome(WidgetTester tester, Finder finder) async {
+  await tester.dragUntilVisible(
+    finder,
+    find.byType(Scrollable).first,
+    const Offset(0, -180),
+    maxIteration: 40,
+  );
+  await tester.pump();
+}

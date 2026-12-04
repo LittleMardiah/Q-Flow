@@ -41,6 +41,7 @@ void main() {
 
     await pumpRealAsync(tester, MaterialApp(home: HomeScreen(db: db)));
 
+    await revealOnHome(tester, find.text('Alpha Deck'));
     expect(find.text('Alpha Deck'), findsOneWidget);
     expect(find.text('Beta Deck'), findsOneWidget);
     expect(find.text('2 cards'), findsOneWidget);
@@ -73,6 +74,7 @@ void main() {
 
     await pumpRealAsync(tester, MaterialApp(home: HomeScreen(db: db)));
 
+    await revealOnHome(tester, find.text('No Due Deck'));
     expect(find.text('No Due Deck'), findsOneWidget);
     expect(find.text('All caught up'), findsOneWidget);
 
@@ -105,6 +107,7 @@ void main() {
 
     await pumpRealAsync(tester, MaterialApp(home: HomeScreen(db: db)));
 
+    await revealOnHome(tester, find.text('Due Deck'));
     expect(find.text('Due Deck'), findsOneWidget);
     expect(find.text('2 due'), findsOneWidget);
     expect(find.text('All caught up'), findsNothing);
@@ -282,6 +285,7 @@ void main() {
       ),
     );
 
+    await revealOnHome(tester, find.text('Navigate Deck'));
     await tester.tap(find.text('Navigate Deck'));
     await tester.pump();
     await realAsync(

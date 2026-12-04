@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../../data/audio/qari_profiles.dart';
 import '../../data/repositories/deck_repository_impl.dart';
 import '../../data/repositories/study_repository_impl.dart';
 import '../../domain/usecases/amortisation_service.dart';
 import '../../domain/usecases/review_service.dart';
+import '../../data/repositories/quran_memorization_store.dart';
+import '../../domain/entities/settings_model.dart';
 import '../navigation/qflow_route.dart';
 import 'review_screen.dart';
 
@@ -19,6 +22,15 @@ class _HomeData {
   final List<StudyDeckEntry> studyDecks;
   final List<StudySessionEntry> recentSessions;
 
+  /// Model 6: metrik `Ayat Hafal` dari penanda `quran_memorization`.
+  final int memorizedVerses;
+
+  /// Model 6: jumlah hukum Tajwid yang aktif di Setelan (0..10).
+  final int tajwidLawCount;
+
+  /// Model 6: posisi terakhir dibaca untuk hero `Terakhir Dibaca`.
+  final QuranLastPosition? lastRead;
+
   const _HomeData({
     required this.decks,
     required this.frozenCards,
@@ -27,6 +39,9 @@ class _HomeData {
     this.activeDays = 0,
     this.studyDecks = const <StudyDeckEntry>[],
     this.recentSessions = const <StudySessionEntry>[],
+    this.memorizedVerses = 0,
+    this.tajwidLawCount = 10,
+    this.lastRead,
   });
 }
 
@@ -59,13 +74,34 @@ class HomeScreen extends StatefulWidget {
   final ValueChanged<StudySessionEntry>? onOpenSession;
   final VoidCallback? onReviewCompleted;
 
+  /// Membuka halaman Model 6 `Baca Quran` (Mushaf Bertajwid).
+  final VoidCallback? onOpenMushaf;
+
+  /// Membuka tab Kosakata (Model 6 baris navigasi III).
+  final VoidCallback? onOpenVocabulary;
+
+  /// Membuka tab Review FSRS (Model 6 baris navigasi III/Review).
+  final VoidCallback? onOpenReview;
+
+  /// Jumlah hukum Tajwid aktif (0..10) untuk metrik `Hukum Tajwid X/10`.
+  final int tajwidLawCount;
+
+  /// Setelan hidup agar metrik Tajwid & posisi baca mengikuti perubahan di
+  /// halaman Setelan tanpa perlu membuka ulang aplikasi.
+  final ValueNotifier<SettingsModel>? settingsListenable;
+
   const HomeScreen({
     super.key,
     this.db,
     this.refreshListenable,
+    this.settingsListenable,
     this.onOpenStudy,
     this.onOpenSession,
     this.onReviewCompleted,
+    this.onOpenMushaf,
+    this.onOpenVocabulary,
+    this.onOpenReview,
+    this.tajwidLawCount = 10,
   });
 
   @override
@@ -85,12 +121,14 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     widget.refreshListenable?.addListener(_onRefreshRequested);
+    widget.settingsListenable?.addListener(_onRefreshRequested);
     _future = _tracked(_loadHomeData);
   }
 
   @override
   void dispose() {
     widget.refreshListenable?.removeListener(_onRefreshRequested);
+    widget.settingsListenable?.removeListener(_onRefreshRequested);
     super.dispose();
   }
 
@@ -197,7 +235,32 @@ class _HomeScreenState extends State<HomeScreen> {
       // boleh memblokir daftar deck review yang sudah ada.
     }
 
+    int memorizedVerses = 0;
+    QuranLastPosition? lastRead;
+    try {
+      final QuranMemorizationStore store = QuranMemorizationStore(db);
+      final QuranMemorySummary memory = await store.summary();
+      memorizedVerses = memory.memorized;
+      lastRead = await store.lastPosition();
+    } catch (_) {
+      // Metrik hafalan bersifat pelengkap; jangan blokir daftar deck.
+    }
+
+    int activeLaws = widget.tajwidLawCount;
+    final SettingsModel? liveSettings = widget.settingsListenable?.value;
+    if (liveSettings != null) {
+      activeLaws = 0;
+      for (final String key in liveSettings.tajwidLawToggles.keys) {
+        if (liveSettings.tajwidLawToggles[key] ?? false) {
+          activeLaws++;
+        }
+      }
+    }
+
     return _HomeData(
+      memorizedVerses: memorizedVerses,
+      tajwidLawCount: activeLaws,
+      lastRead: lastRead,
       decks: decks,
       frozenCards: frozenCards,
       frozenUntil: maxFrozen > 0
@@ -348,6 +411,28 @@ class _HomeScreenState extends State<HomeScreen> {
                 dueCount: totalDue,
                 sessions: data.studySessions,
                 activeDays: data.activeDays,
+              ),
+              const SizedBox(height: 14),
+              _Model6Hero(
+                activeDays: data.activeDays,
+                lastReadLabel: data.lastRead?.label,
+                qariName: QariProfiles.displayName(
+                  widget.settingsListenable?.value.qariId ??
+                      SettingsModel.defaultQariId,
+                ),
+                onOpenMushaf: widget.onOpenMushaf,
+              ),
+              const SizedBox(height: 12),
+              _Model6Metrics(
+                memorizedVerses: data.memorizedVerses,
+                fsrsQueue: totalDue,
+                tajwidLawCount: data.tajwidLawCount,
+              ),
+              const SizedBox(height: 14),
+              _Model6NavRows(
+                onOpenMushaf: widget.onOpenMushaf,
+                onOpenStudy: widget.onOpenStudy,
+                onOpenVocabulary: widget.onOpenVocabulary,
               ),
               const SizedBox(height: 16),
               _DeckListHeader(deckCount: decks.length, dueCount: totalDue),
@@ -1258,6 +1343,379 @@ class _CategoryTag extends StatelessWidget {
           fontWeight: FontWeight.w700,
           letterSpacing: 0.5,
           color: scheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Model 6: Hero, Strip Metrik, dan Baris Navigasi Editorial ─────────────
+
+/// Hero Model 6: `Terakhir Dibaca`, streak, dan tombol utama
+/// `Lanjutkan Baca Mushaf`.
+class _Model6Hero extends StatelessWidget {
+  final int activeDays;
+  final String? lastReadLabel;
+  final String qariName;
+  final VoidCallback? onOpenMushaf;
+
+  const _Model6Hero({
+    required this.activeDays,
+    this.lastReadLabel,
+    required this.qariName,
+    this.onOpenMushaf,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      key: const ValueKey<String>('home-model6-hero'),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(32),
+          topRight: Radius.circular(32),
+          bottomLeft: Radius.circular(32),
+          bottomRight: Radius.circular(12),
+        ),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              _Model6Badge(
+                key: const ValueKey<String>('home-last-read-badge'),
+                label: '● Terakhir Dibaca',
+                background: scheme.primary.withValues(alpha: 0.10),
+                foreground: scheme.primary,
+              ),
+              _Model6Badge(
+                key: const ValueKey<String>('home-streak-badge'),
+                // Sengaja berbeda dari hero ringkas agar tidak ada dua teks
+                // identik di layar (Model 6 memakai label editorial).
+                label: activeDays == 0
+                    ? 'Istiqamah · mulai hari ini'
+                    : 'Istiqamah · $activeDays hari',
+                background: scheme.secondary.withValues(alpha: 0.12),
+                foreground: scheme.secondary,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            lastReadLabel ?? 'Al-Fatihah : 1',
+            key: const ValueKey<String>('home-last-read-title'),
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Qari: $qariName · Pewarnaan Tajwid presisi per huruf pemicu.',
+            key: const ValueKey<String>('home-qari-summary'),
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.5,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              key: const ValueKey<String>('home-lanjutkan-mushaf'),
+              onPressed: onOpenMushaf,
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      'Lanjutkan Baca Mushaf',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  SizedBox(width: 8),
+                  Text('→'),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Model6Badge extends StatelessWidget {
+  final String label;
+  final Color background;
+  final Color foreground;
+
+  const _Model6Badge({
+    super.key,
+    required this.label,
+    required this.background,
+    required this.foreground,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: foreground,
+        ),
+      ),
+    );
+  }
+}
+
+/// Strip 3 metrik tipografis Model 6: Ayat Hafal, Antrean FSRS, Hukum Tajwid.
+class _Model6Metrics extends StatelessWidget {
+  final int memorizedVerses;
+  final int fsrsQueue;
+  final int tajwidLawCount;
+
+  const _Model6Metrics({
+    required this.memorizedVerses,
+    required this.fsrsQueue,
+    required this.tajwidLawCount,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Container(
+      key: const ValueKey<String>('home-model6-metrics'),
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 2),
+      decoration: BoxDecoration(
+        border: Border.symmetric(
+          horizontal: BorderSide(color: scheme.outlineVariant),
+        ),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: _Model6Metric(
+              valueKey: const ValueKey<String>('home-metric-memorized'),
+              value: '$memorizedVerses',
+              label: 'Ayat Hafal',
+            ),
+          ),
+          Expanded(
+            child: _Model6Metric(
+              valueKey: const ValueKey<String>('home-metric-fsrs'),
+              value: '$fsrsQueue',
+              label: 'Antrean FSRS',
+            ),
+          ),
+          Expanded(
+            child: _Model6Metric(
+              valueKey: const ValueKey<String>('home-metric-tajwid'),
+              value: '$tajwidLawCount/10',
+              label: 'Hukum Tajwid',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Model6Metric extends StatelessWidget {
+  final Key valueKey;
+  final String value;
+  final String label;
+
+  const _Model6Metric({
+    required this.valueKey,
+    required this.value,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          value,
+          key: valueKey,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: 'serif',
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+            height: 1.05,
+            color: scheme.onSurface,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+}
+
+/// Tiga baris navigasi editorial Model 6 (I, II, III).
+class _Model6NavRows extends StatelessWidget {
+  final VoidCallback? onOpenMushaf;
+  final VoidCallback? onOpenStudy;
+  final VoidCallback? onOpenVocabulary;
+
+  const _Model6NavRows({
+    this.onOpenMushaf,
+    this.onOpenStudy,
+    this.onOpenVocabulary,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      key: const ValueKey<String>('home-model6-nav'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const Text(
+          'RUANG UTAMA',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.0,
+          ),
+        ),
+        const SizedBox(height: 4),
+        _ChapterRow(
+          key: const ValueKey<String>('home-nav-quran'),
+          roman: 'I',
+          title: 'Baca Quran Full Surah',
+          description:
+              'Mushaf Mengalir atau Fokus Ayat dengan sorotan huruf Tajwid '
+              '& audio Qari.',
+          onTap: onOpenMushaf,
+        ),
+        _ChapterRow(
+          key: const ValueKey<String>('home-nav-study'),
+          roman: 'II',
+          title: 'Latihan Hafalan & Mode Tes Tajwid',
+          description:
+              'Masking ayat interaktif & uji identifikasi hukum tanpa '
+              'bocoran warna.',
+          onTap: onOpenStudy,
+        ),
+        _ChapterRow(
+          key: const ValueKey<String>('home-nav-vocab'),
+          roman: 'III',
+          title: 'Kosakata & Konteks Ayat',
+          description:
+              'Pahami akar kata Al-Quran beserta potongan ayat aslinya.',
+          onTap: onOpenVocabulary,
+          showDivider: false,
+        ),
+      ],
+    );
+  }
+}
+
+class _ChapterRow extends StatelessWidget {
+  final String roman;
+  final String title;
+  final String description;
+  final VoidCallback? onTap;
+  final bool showDivider;
+
+  const _ChapterRow({
+    super.key,
+    required this.roman,
+    required this.title,
+    required this.description,
+    this.onTap,
+    this.showDivider = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 13),
+        decoration: BoxDecoration(
+          border: showDivider
+              ? Border(bottom: BorderSide(color: scheme.outlineVariant))
+              : null,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            SizedBox(
+              width: 26,
+              child: Text(
+                roman,
+                style: TextStyle(
+                  fontFamily: 'serif',
+                  fontStyle: FontStyle.italic,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.secondary,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    description,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.4,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '→',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: scheme.primary,
+              ),
+            ),
+          ],
         ),
       ),
     );

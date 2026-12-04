@@ -19,12 +19,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(MainScaffold), findsOneWidget);
-    expect(find.byType(BottomNavigationBar), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('main-nav-capsule')),
+      findsOneWidget,
+    );
 
     expect(find.text('Home'), findsWidgets);
-    expect(find.text('Study'), findsWidgets);
-    expect(find.text('Stats'), findsWidgets);
-    expect(find.text('Settings'), findsWidgets);
+    expect(find.text('Quran'), findsWidgets);
+    expect(find.text('Latihan'), findsWidgets);
+    expect(find.text('Kosakata'), findsWidgets);
+    expect(find.text('Review'), findsWidgets);
+    expect(
+      find.byKey(const ValueKey<String>('main-stats-shortcut')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('main-settings-shortcut')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Bottom navigation switches tabs', (WidgetTester tester) async {
@@ -33,13 +45,15 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Stats'));
+    await tester.tap(find.byKey(const ValueKey<String>('main-stats-shortcut')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Statistics'), findsWidgets);
+    expect(find.text('Statistik'), findsWidgets);
     expect(find.text('Overview'), findsOneWidget);
 
-    await tester.tap(find.text('Settings'));
+    await tester.tap(
+      find.byKey(const ValueKey<String>('main-settings-shortcut')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('APPEARANCE'), findsOneWidget);

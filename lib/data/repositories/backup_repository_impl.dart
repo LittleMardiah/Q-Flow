@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:sqflite/sqflite.dart';
 
 import 'quran_memorization_store.dart';
+import 'settings_repository_impl.dart';
 import 'study_repository_impl.dart';
 
 class BackupRestoreResult {
@@ -98,6 +99,7 @@ class BackupRepositoryImpl {
     // Tabel hafalan/catatan juga aditif; pastikan ada agar backup pertama
     // pada DB baru tetap memuat array kosong, bukan gagal.
     await QuranMemorizationStore(_db).ensureSchema();
+    await SettingsRepositoryImpl(_db).ensureSchema();
     final Map<String, Object?> data = <String, Object?>{};
     for (final String table in <String>[...requiredLists, ...optionalLists]) {
       // Sesi Study memakai rowid sebagai tie-break detik yang sama. Simpan
@@ -124,6 +126,7 @@ class BackupRepositoryImpl {
   Future<BackupRestoreResult> _restoreFromJson(String jsonString) async {
     await StudyRepositoryImpl(_db).ensureSchema();
     await QuranMemorizationStore(_db).ensureSchema();
+    await SettingsRepositoryImpl(_db).ensureSchema();
     final Map<String, dynamic> payload = _decodeAndValidate(jsonString);
     final Map<String, dynamic> data = payload['data'] as Map<String, dynamic>;
     // Bentuk kolom diverifikasi terhadap skema nyata sebelum satu baris pun

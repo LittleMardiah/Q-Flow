@@ -121,7 +121,8 @@ void main() {
         .widgetList<Slider>(find.byType(Slider))
         .toList();
     expect(sliders, hasLength(2));
-    expect(sliders[0].value, inInclusiveRange(22, 38));
+    // Model 6 memperlebar rentang nyaman mata ke 24-42 px.
+    expect(sliders[0].value, inInclusiveRange(24, 42));
     expect(sliders[1].value, inInclusiveRange(12, 20));
     expect(tester.takeException(), isNull);
   });

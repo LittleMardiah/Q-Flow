@@ -39,6 +39,24 @@ class TajwidLawCount {
   String get label => '$law · $segments segmen';
 }
 
+/// Satu pilihan surah untuk pemilih Surah halaman Baca Quran Model 6.
+class QuranSurahOption {
+  final int number;
+  final String name;
+  final String arabicName;
+  final int ayahCount;
+
+  const QuranSurahOption({
+    required this.number,
+    required this.name,
+    this.arabicName = '',
+    this.ayahCount = 0,
+  });
+
+  /// Label pemilih: `1. Al-Fatihah (7 Ayat)`.
+  String get label => '$number. $name ($ayahCount Ayat)';
+}
+
 class QuranVerse {
   final String id;
   final int juz;

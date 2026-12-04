@@ -1,3 +1,5 @@
+import 'tajwid_law_config.dart';
+
 /// DTO (domain model) untuk preferensi settings pengguna.
 ///
 /// PERSISTENSI MAPPING (honest, sesuai schema V001):
@@ -20,6 +22,10 @@ class SettingsModel {
   static const bool defaultShowTranslation = true;
   static const double defaultArabicFontSize = 28.0;
   static const double defaultTranslationFontSize = 14.0;
+  static const double defaultArabicFontSizeMin = 24.0;
+  static const double defaultArabicFontSizeMax = 42.0;
+  static const String defaultModel6Theme = 'light';
+  static const String defaultQariId = 'qari-alafasy';
 
   final String languageCode;
   final String themeMode;
@@ -31,6 +37,11 @@ class SettingsModel {
   final bool showTranslation;
   final double arabicFontSize;
   final double translationFontSize;
+  final double arabicFontSizeRangeMin;
+  final double arabicFontSizeRangeMax;
+  final String model6ThemeMode;
+  final String qariId;
+  final Map<String, bool> tajwidLawToggles;
 
   const SettingsModel({
     this.languageCode = defaultLanguageCode,
@@ -43,6 +54,22 @@ class SettingsModel {
     this.showTranslation = defaultShowTranslation,
     this.arabicFontSize = defaultArabicFontSize,
     this.translationFontSize = defaultTranslationFontSize,
+    this.arabicFontSizeRangeMin = defaultArabicFontSizeMin,
+    this.arabicFontSizeRangeMax = defaultArabicFontSizeMax,
+    this.model6ThemeMode = defaultModel6Theme,
+    this.qariId = defaultQariId,
+    this.tajwidLawToggles = const {
+      'ikhfa': true,
+      'qalqalah': true,
+      'idgham_bi': true,
+      'idgham_bila': true,
+      'iqlab': true,
+      'mad_thabii': true,
+      'mad_farqi': true,
+      'izhar': true,
+      'ghunnah': true,
+      'idgham_mimi': true,
+    },
   });
 
   SettingsModel copyWith({
@@ -56,6 +83,11 @@ class SettingsModel {
     bool? showTranslation,
     double? arabicFontSize,
     double? translationFontSize,
+    double? arabicFontSizeRangeMin,
+    double? arabicFontSizeRangeMax,
+    String? model6ThemeMode,
+    String? qariId,
+    Map<String, bool>? tajwidLawToggles,
   }) {
     return SettingsModel(
       languageCode: languageCode ?? this.languageCode,
@@ -69,6 +101,13 @@ class SettingsModel {
       showTranslation: showTranslation ?? this.showTranslation,
       arabicFontSize: arabicFontSize ?? this.arabicFontSize,
       translationFontSize: translationFontSize ?? this.translationFontSize,
+      arabicFontSizeRangeMin:
+          arabicFontSizeRangeMin ?? this.arabicFontSizeRangeMin,
+      arabicFontSizeRangeMax:
+          arabicFontSizeRangeMax ?? this.arabicFontSizeRangeMax,
+      model6ThemeMode: model6ThemeMode ?? this.model6ThemeMode,
+      qariId: qariId ?? this.qariId,
+      tajwidLawToggles: tajwidLawToggles ?? this.tajwidLawToggles,
     );
   }
 
@@ -132,8 +171,9 @@ class SettingsModel {
         map,
         const <String>['arabic_font_size', 'arabicFontSize'],
         defaultArabicFontSize,
-        min: 22,
-        max: 38,
+        // Model 6: rentang ukuran huruf Arab 24–42 px.
+        min: defaultArabicFontSizeMin,
+        max: defaultArabicFontSizeMax,
       ),
       translationFontSize: _readDouble(
         map,
@@ -142,7 +182,38 @@ class SettingsModel {
         min: 12,
         max: 20,
       ),
+      arabicFontSizeRangeMin: defaultArabicFontSizeMin,
+      arabicFontSizeRangeMax: defaultArabicFontSizeMax,
+      model6ThemeMode: _readStringEnum(
+        map,
+        const <String>['model6_theme_mode', 'model6ThemeMode'],
+        const <String>['light', 'dark'],
+        defaultModel6Theme,
+      ),
+      qariId: _readStringEnum(
+        map,
+        const <String>['qari_id', 'qariId'],
+        const <String>['qari-alafasy', 'qari-maher'],
+        defaultQariId,
+      ),
+      tajwidLawToggles: _readTajwidLawToggles(map),
     );
+  }
+
+  /// Membaca 10 sakelar hukum Tajwid dari storage.
+  ///
+  /// Setiap hukum disimpan sebagai kolom `tw_<kunci>` (INTEGER 1/0) sehingga
+  /// `fromMap` tidak perlu mendekode JSON. Nilai hilang/rusak kembali ke `true`
+  /// agar pewarnaan Tajwid tetap hidup bila pengguna belum pernah mengubahnya.
+  static Map<String, bool> _readTajwidLawToggles(Map<String, Object?> map) {
+    final Map<String, bool> toggles = <String, bool>{};
+    for (final TajwidLawConfig law in TajwidLawConfig.all) {
+      toggles[law.key] = _readBool(map, <String>[
+        'tw_${law.key}',
+        'law_${law.key}',
+      ], true);
+    }
+    return toggles;
   }
 
   static String _readStringEnum(
@@ -233,6 +304,11 @@ class SettingsModel {
       'showTranslation': showTranslation,
       'arabicFontSize': arabicFontSize,
       'translationFontSize': translationFontSize,
+      'arabicFontSizeMin': arabicFontSizeRangeMin,
+      'arabicFontSizeMax': arabicFontSizeRangeMax,
+      'model6ThemeMode': model6ThemeMode,
+      'qariId': qariId,
+      'tajwidLawToggles': tajwidLawToggles,
     };
   }
 }

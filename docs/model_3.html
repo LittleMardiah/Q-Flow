@@ -1,0 +1,1758 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Q-Flow — Model 3 (Tactile Luxury Editorial Prototype)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --studio-bg: #E6E4DE;
+      --bg-canvas: #F4F3EF;
+      --bg-sheet: #FCFBF9;
+      --bg-tint: #EAE8E1;
+      --bg-glass: rgba(252, 251, 249, 0.86);
+      --line-soft: rgba(18, 25, 22, 0.08);
+      --line-med: rgba(18, 25, 22, 0.15);
+      --specular: rgba(255, 255, 255, 0.9);
+
+      --ink-main: #121916;
+      --ink-sub: #57625D;
+      --ink-mute: #88928D;
+
+      /* Luxury Palette: Deep Malachite Jade + Champagne Bronze */
+      --jade: #0F5243;
+      --jade-soft: rgba(15, 82, 67, 0.09);
+      --jade-ink: #FCFBF9;
+      --bronze: #A67C37;
+      --bronze-soft: rgba(166, 124, 55, 0.12);
+
+      --elev-soft: 0 18px 42px -18px rgba(18, 28, 24, 0.11);
+      --elev-float: 0 20px 48px -12px rgba(14, 24, 20, 0.22);
+
+      --ar-size: 29px;
+      --ar-line: 2.25;
+
+      /* Al-Quran Indonesia Per-Letter Tajwid Standard */
+      --tw-ikhfa: #D92D20;
+      --tw-qalqalah: #15803D;
+      --tw-idgham-bi: #7E22CE;
+      --tw-idgham-bila: #475569;
+      --tw-iqlab: #0284C7;
+      --tw-mad: #B45309;
+      --tw-izhar: #0F766E;
+      --tw-ghunnah: #BE185D;
+    }
+
+    html[data-theme="dark"] {
+      --studio-bg: #050706;
+      --bg-canvas: #0A0D0C;
+      --bg-sheet: #121715;
+      --bg-tint: #19201D;
+      --bg-glass: rgba(18, 23, 21, 0.88);
+      --line-soft: rgba(243, 241, 236, 0.08);
+      --line-med: rgba(243, 241, 236, 0.16);
+      --specular: rgba(255, 255, 255, 0.06);
+
+      --ink-main: #F3F1EC;
+      --ink-sub: #9CA6A1;
+      --ink-mute: #6B7570;
+
+      --jade: #46C89E;
+      --jade-soft: rgba(70, 200, 158, 0.13);
+      --jade-ink: #071410;
+      --bronze: #DFB468;
+      --bronze-soft: rgba(223, 180, 104, 0.14);
+
+      --elev-soft: 0 20px 44px -16px rgba(0, 0, 0, 0.55);
+      --elev-float: 0 22px 50px -10px rgba(0, 0, 0, 0.75);
+
+      --tw-ikhfa: #FF6B6B;
+      --tw-qalqalah: #4ADE80;
+      --tw-idgham-bi: #C084FC;
+      --tw-idgham-bila: #94A3B8;
+      --tw-iqlab: #38BDF8;
+      --tw-mad: #FBBF24;
+      --tw-izhar: #2DD4BF;
+      --tw-ghunnah: #F472B6;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--studio-bg);
+      color: var(--ink-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    /* Studio Showcase Strip */
+    .showcase-bar {
+      width: 100%;
+      max-width: 980px;
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .showcase-id {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .edition-tag {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--bronze-soft);
+      color: var(--bronze);
+    }
+
+    .edition-desc {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-sub);
+    }
+
+    .showcase-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pill-ctrl {
+      border: 1px solid var(--line-med);
+      background: var(--bg-sheet);
+      color: var(--ink-main);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .pill-ctrl.active {
+      background: var(--jade);
+      color: var(--jade-ink);
+      border-color: var(--jade);
+    }
+
+    /* Device Frame */
+    .stage {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      padding: 4px 12px 28px;
+    }
+
+    .mobile-shell {
+      width: 392px;
+      max-width: 100%;
+      height: 824px;
+      background: var(--bg-canvas);
+      border-radius: 46px;
+      border: 1px solid var(--line-med);
+      box-shadow: 0 34px 84px -22px rgba(12, 20, 17, 0.36), inset 0 1px 0 var(--specular);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+
+    .mobile-shell.compact-320 {
+      width: 320px;
+    }
+
+    @media (max-width: 520px) {
+      .showcase-bar { padding: 8px 12px; }
+      .edition-desc { display: none; }
+      .stage { padding: 0; }
+      .mobile-shell, .mobile-shell.compact-320 {
+        width: 100%;
+        height: calc(100dvh - 46px);
+        border-radius: 0;
+        border: none;
+        box-shadow: none;
+      }
+    }
+
+    /* Top Header */
+    .header {
+      padding: 18px 22px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .brand-kicker {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--bronze);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .page-heading {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 25px;
+      font-weight: 600;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .header-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .comfort-btn {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line-med);
+      background: var(--bg-sheet);
+      color: var(--ink-main);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: inset 0 1px 0 var(--specular);
+    }
+
+    .comfort-btn.active {
+      background: var(--jade-soft);
+      color: var(--jade);
+      border-color: var(--jade);
+    }
+
+    /* Dynamic Audio Island (Floats cleanly when Qari audio plays) */
+    .audio-capsule {
+      margin: 0 20px 8px;
+      padding: 9px 14px;
+      border-radius: 999px;
+      background: var(--jade);
+      color: var(--jade-ink);
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: var(--elev-float);
+      flex-shrink: 0;
+      animation: popDown 0.22s ease;
+    }
+
+    .audio-capsule.show {
+      display: flex;
+    }
+
+    @keyframes popDown {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Scroll Viewport */
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 22px 108px;
+      scroll-behavior: smooth;
+    }
+
+    .scroll-area::-webkit-scrollbar { width: 3px; }
+    .scroll-area::-webkit-scrollbar-thumb { background: var(--line-med); border-radius: 999px; }
+
+    .tab-pane {
+      display: none;
+      animation: fluidFade 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .tab-pane.active {
+      display: block;
+    }
+
+    @keyframes fluidFade {
+      from { opacity: 0; transform: translateY(7px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Luxury Cover Canvas (Single tactile surface, generous organic radius) */
+    .luxury-cover {
+      background: var(--bg-sheet);
+      border: 1px solid var(--line-soft);
+      border-radius: 32px;
+      padding: 22px;
+      box-shadow: var(--elev-soft), inset 0 1px 0 var(--specular);
+      margin: 6px 0 22px;
+    }
+
+    .cover-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .meta-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--jade-soft);
+      color: var(--jade);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .meta-pill.bronze {
+      background: var(--bronze-soft);
+      color: var(--bronze);
+    }
+
+    .cover-grid {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .cover-title {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 23px;
+      font-weight: 600;
+      line-height: 1.2;
+      margin: 0 0 5px;
+      letter-spacing: -0.015em;
+    }
+
+    .cover-desc {
+      font-size: 13px;
+      color: var(--ink-sub);
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    /* Circular Progress Ring */
+    .ring-wrap {
+      position: relative;
+      width: 62px;
+      height: 62px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ring-label {
+      position: absolute;
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--jade);
+    }
+
+    .primary-pill {
+      width: 100%;
+      min-height: 50px;
+      border: none;
+      border-radius: 999px;
+      background: var(--jade);
+      color: var(--jade-ink);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 13px 20px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: transform 0.14s ease;
+    }
+
+    .primary-pill:active { transform: scale(0.985); }
+
+    /* Open Editorial Rhythm (No Boxy Cards!) */
+    .rhythm-strip {
+      display: flex;
+      justify-content: space-between;
+      padding: 14px 4px;
+      border-top: 1px solid var(--line-soft);
+      border-bottom: 1px solid var(--line-soft);
+      margin-bottom: 22px;
+    }
+
+    .rhythm-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .rhythm-val {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 24px;
+      font-weight: 600;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .rhythm-lbl {
+      font-size: 11px;
+      color: var(--ink-sub);
+      margin-top: 3px;
+    }
+
+    .section-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--ink-mute);
+      margin: 0 0 8px;
+    }
+
+    /* Flexible Horizontal Quick Pills */
+    .quick-pills {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 14px;
+    }
+
+    .quick-pill-btn {
+      border: 1px solid var(--line-med);
+      background: var(--bg-sheet);
+      color: var(--ink-main);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: 999px;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Open List Rows (Zero Boxes) */
+    .editorial-link {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--line-soft);
+      padding: 15px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      text-align: left;
+      font-family: inherit;
+      color: var(--ink-main);
+      cursor: pointer;
+    }
+
+    .link-num {
+      font-family: 'Newsreader', Georgia, serif;
+      font-style: italic;
+      font-size: 17px;
+      color: var(--bronze);
+      width: 24px;
+      flex-shrink: 0;
+    }
+
+    .link-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .link-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .link-sub {
+      font-size: 12.5px;
+      color: var(--ink-sub);
+      line-height: 1.4;
+    }
+
+    /* BACA QURAN — Flexible 3-Mode Mushaf */
+    .reader-toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line-soft);
+      margin-bottom: 12px;
+    }
+
+    .flex-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .select-pill {
+      flex: 1;
+      min-width: 145px;
+      min-height: 40px;
+      border-radius: 999px;
+      border: 1px solid var(--line-med);
+      background: var(--bg-sheet);
+      color: var(--ink-main);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 0 14px;
+    }
+
+    .segmented-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--bg-tint);
+      padding: 3px;
+      border-radius: 999px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--ink-sub);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 7px 6px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .seg-btn.active {
+      background: var(--bg-sheet);
+      color: var(--ink-main);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    .chip {
+      min-height: 34px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line-med);
+      background: transparent;
+      color: var(--ink-sub);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .chip.on {
+      background: var(--jade);
+      color: var(--jade-ink);
+      border-color: var(--jade);
+    }
+
+    .chip.bronze-on {
+      background: var(--bronze);
+      color: #FFF;
+      border-color: var(--bronze);
+    }
+
+    /* Ayah Scrubber */
+    .scrubber {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .scrub-num {
+      min-width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 1px solid var(--line-soft);
+      background: transparent;
+      color: var(--ink-sub);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .scrub-num.active {
+      background: var(--bronze);
+      color: #FFF;
+      border-color: var(--bronze);
+    }
+
+    /* Tajwid Legend */
+    .legend-bar {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 2px 0 10px;
+      border-bottom: 1px solid var(--line-soft);
+      margin-bottom: 14px;
+    }
+
+    .leg-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-sub);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .leg-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    /* Arabic Typography & Per-Letter Tajwid */
+    .arabic-script {
+      font-family: 'Amiri', 'Scheherazade New', serif;
+      font-size: var(--ar-size);
+      line-height: var(--ar-line);
+      direction: rtl;
+      text-align: right;
+      color: var(--ink-main);
+      font-feature-settings: "liga" 1, "calt" 1;
+    }
+
+    .tw {
+      cursor: pointer;
+      border-radius: 4px;
+      transition: background 0.15s ease;
+    }
+
+    .tw:hover { background: var(--jade-soft); }
+
+    body.tw-active .tw[data-rule="ikhfa"] { color: var(--tw-ikhfa); }
+    body.tw-active .tw[data-rule="qalqalah"] { color: var(--tw-qalqalah); }
+    body.tw-active .tw[data-rule="idgham_bi"] { color: var(--tw-idgham-bi); }
+    body.tw-active .tw[data-rule="idgham_bila"] { color: var(--tw-idgham-bila); }
+    body.tw-active .tw[data-rule="iqlab"] { color: var(--tw-iqlab); }
+    body.tw-active .tw[data-rule="mad"] { color: var(--tw-mad); }
+    body.tw-active .tw[data-rule="izhar"] { color: var(--tw-izhar); }
+    body.tw-active .tw[data-rule="ghunnah"] { color: var(--tw-ghunnah); }
+
+    body.test-locked .tw {
+      color: inherit !important;
+      cursor: default;
+      background: transparent !important;
+    }
+
+    /* Mode 1: Continuous Flowing Mushaf Page */
+    .mushaf-sheet {
+      text-align: justify;
+      text-align-last: right;
+      padding: 4px 2px 14px;
+    }
+
+    .inline-ayah.marked {
+      background: var(--jade-soft);
+      border-radius: 8px;
+    }
+
+    .ayah-ornament {
+      display: inline-block;
+      font-family: 'Amiri', serif;
+      font-size: 0.78em;
+      color: var(--bronze);
+      margin: 0 5px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* Mode 2: Spotlight Single-Verse Focus (Thumb-Friendly) */
+    .spotlight-stage {
+      background: var(--bg-sheet);
+      border: 1px solid var(--line-soft);
+      border-radius: 32px;
+      padding: 24px 20px;
+      box-shadow: var(--elev-soft);
+      margin: 6px 0 14px;
+    }
+
+    .thumb-nav {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .thumb-btn {
+      min-height: 46px;
+      border-radius: 999px;
+      border: 1px solid var(--line-med);
+      background: var(--bg-sheet);
+      color: var(--ink-main);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .thumb-btn.next {
+      background: var(--jade);
+      color: var(--jade-ink);
+      border-color: var(--jade);
+    }
+
+    /* Mode 3: Hairline Verse Stream */
+    .open-verse-row {
+      padding: 16px 0;
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .open-verse-row.marked {
+      background: linear-gradient(90deg, var(--jade-soft) 0%, transparent 100%);
+      padding-left: 10px;
+      border-radius: 14px;
+    }
+
+    /* Study / Hafalan / Quiz */
+    .open-section {
+      padding: 16px 0;
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .blank-slot {
+      display: inline-block;
+      min-width: 56px;
+      border-bottom: 2px dashed var(--bronze);
+      color: transparent;
+      margin: 0 3px;
+      user-select: none;
+    }
+
+    .choice-pill {
+      width: 100%;
+      text-align: left;
+      padding: 13px 16px;
+      border-radius: 20px;
+      border: 1px solid var(--line-med);
+      background: var(--bg-sheet);
+      color: var(--ink-main);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+
+    .choice-pill.correct {
+      background: var(--jade-soft);
+      border-color: var(--jade);
+      color: var(--jade);
+    }
+
+    .choice-pill.wrong {
+      background: rgba(217, 45, 32, 0.10);
+      border-color: #D92D20;
+      color: #D92D20;
+    }
+
+    /* Review Flip Card */
+    .tactile-flip {
+      background: var(--bg-sheet);
+      border: 1px solid var(--line-soft);
+      border-radius: 32px;
+      padding: 26px 20px;
+      min-height: 255px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: var(--elev-soft), inset 0 1px 0 var(--specular);
+      cursor: pointer;
+      margin: 8px 0 18px;
+    }
+
+    .fsrs-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .fsrs-pill {
+      min-height: 50px;
+      border-radius: 18px;
+      border: 1px solid var(--line-med);
+      background: var(--bg-sheet);
+      color: var(--ink-main);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+
+    .fsrs-pill small {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--ink-sub);
+    }
+
+    /* Bottom Sheet for Tajwid Quick-Explain */
+    .info-sheet {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 84px;
+      background: var(--bg-sheet);
+      border: 1px solid var(--line-med);
+      border-radius: 28px;
+      padding: 16px 18px;
+      box-shadow: var(--elev-float);
+      z-index: 45;
+      display: none;
+      animation: fluidFade 0.2s ease;
+    }
+
+    .info-sheet.show {
+      display: block;
+    }
+
+    /* Floating Luxury Navigation Capsule */
+    .nav-capsule {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 14px;
+      height: 62px;
+      background: var(--bg-glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--line-med);
+      border-radius: 999px;
+      box-shadow: var(--elev-float);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding: 4px;
+      z-index: 30;
+    }
+
+    .nav-tab {
+      border: none;
+      background: transparent;
+      color: var(--ink-sub);
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 600;
+      border-radius: 999px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .nav-tab svg {
+      width: 18px;
+      height: 18px;
+      stroke-width: 2;
+    }
+
+    .nav-tab.active {
+      background: var(--jade);
+      color: var(--jade-ink);
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body class="tw-active">
+
+  <!-- Behance Studio Controls -->
+  <div class="showcase-bar">
+    <div class="showcase-id">
+      <span class="edition-tag">Model 3 · Tactile Luxury</span>
+      <span class="edition-desc">Linen & Obsidian Jade · Flexible 3-Mode Mushaf</span>
+    </div>
+    <div class="showcase-actions">
+      <button class="pill-ctrl active" id="btnDay" onclick="setTheme('light')">☀ Linen Day</button>
+      <button class="pill-ctrl" id="btnNight" onclick="setTheme('dark')">☾ Obsidian Night</button>
+      <button class="pill-ctrl active" id="btnW390" onclick="setDeviceWidth(392)">392px</button>
+      <button class="pill-ctrl" id="btnW320" onclick="setDeviceWidth(320)">320px</button>
+    </div>
+  </div>
+
+  <!-- Mobile Frame -->
+  <div class="stage">
+    <div class="mobile-shell" id="mobileShell">
+
+      <!-- Top Editorial Header -->
+      <header class="header">
+        <div>
+          <span class="brand-kicker" id="hdrKicker">Q-Flow · Sacred Editorial</span>
+          <h1 class="page-heading" id="hdrTitle">Beranda Tilawah</h1>
+        </div>
+        <div class="header-tools">
+          <button class="comfort-btn" id="comfortToggle" onclick="toggleLargeComfort()" title="Perbesar huruf untuk kenyamanan baca">
+            <span>ع+ Besar</span>
+          </button>
+          <button class="comfort-btn" onclick="switchView('settings')" title="Pengaturan">⚙</button>
+        </div>
+      </header>
+
+      <!-- Dynamic Audio Island (Stops automatically when leaving Quran tab) -->
+      <div class="audio-capsule" id="audioCapsule">
+        <div style="min-width:0;">
+          <div style="font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="capTitle">
+            ▶ QS. Al-Mulk · Ayat 2
+          </div>
+          <div style="font-size:10.5px; opacity:0.88;" id="capSub">Mishary Rashid Alafasy</div>
+        </div>
+        <button onclick="haltAudio()" style="border:none; background:rgba(255,255,255,0.22); color:inherit; font-family:inherit; font-size:11px; font-weight:700; padding:6px 12px; border-radius:999px; cursor:pointer;">
+          Henti
+        </button>
+      </div>
+
+      <!-- Main Viewport -->
+      <main class="scroll-area" id="scrollArea">
+
+        <!-- 1. HOME -->
+        <section class="tab-pane active" id="pane-home">
+          <div class="luxury-cover">
+            <div class="cover-top">
+              <span class="meta-pill">● Terakhir Dibaca</span>
+              <span class="meta-pill bronze">14 Hari Istiqamah</span>
+            </div>
+
+            <div class="cover-grid">
+              <div>
+                <h2 class="cover-title" id="homeLastRef">QS. Al-Mulk · Ayat 2</h2>
+                <p class="cover-desc">Mushaf bertajwid per-huruf, ketuk penjelasan hukum & audio 2 Qari.</p>
+              </div>
+              <div class="ring-wrap" title="Target pekanan 82%">
+                <svg width="62" height="62" viewBox="0 0 62 62">
+                  <circle cx="31" cy="31" r="25" fill="none" stroke="var(--line-soft)" stroke-width="5"/>
+                  <circle cx="31" cy="31" r="25" fill="none" stroke="var(--jade)" stroke-width="5"
+                          stroke-dasharray="157" stroke-dashoffset="28" stroke-linecap="round"
+                          transform="rotate(-90 31 31)"/>
+                </svg>
+                <span class="ring-label">82%</span>
+              </div>
+            </div>
+
+            <button class="primary-pill" onclick="jumpToLastRead()">
+              <span>Lanjutkan Membaca</span>
+              <span>→</span>
+            </button>
+          </div>
+
+          <!-- Open Editorial Rhythm Strip -->
+          <div class="rhythm-strip">
+            <div class="rhythm-item">
+              <span class="rhythm-val">128</span>
+              <span class="rhythm-lbl">Ayat Terhafal</span>
+            </div>
+            <div class="rhythm-item">
+              <span class="rhythm-val" id="homeDueVal">4</span>
+              <span class="rhythm-lbl">Antrean FSRS</span>
+            </div>
+            <div class="rhythm-item">
+              <span class="rhythm-val">94%</span>
+              <span class="rhythm-lbl">Retensi</span>
+            </div>
+          </div>
+
+          <h3 class="section-kicker">Mulai Cepat</h3>
+          <div class="quick-pills">
+            <button class="quick-pill-btn" onclick="openMushafMode('flow')">📖 Mushaf Mengalir</button>
+            <button class="quick-pill-btn" onclick="openMushafMode('focus')">🎯 Fokus Per-Ayat</button>
+            <button class="quick-pill-btn" onclick="openStudyTab('tajwid')">🔒 Tes Tajwid</button>
+            <button class="quick-pill-btn" onclick="switchView('vocab')">ع Akar Kata</button>
+          </div>
+
+          <h3 class="section-kicker" style="margin-top:8px;">Ruang Belajar</h3>
+
+          <button class="editorial-link" onclick="switchView('read')">
+            <span class="link-num">01</span>
+            <div class="link-body">
+              <div class="link-title">Baca Quran Full Surah</div>
+              <div class="link-sub">Pilih gaya Mengalir, Fokus Ayat, atau Per-Ayat dengan Tajwid per-huruf.</div>
+            </div>
+            <span style="color:var(--jade); font-weight:700;">→</span>
+          </button>
+
+          <button class="editorial-link" onclick="openStudyTab('hafalan')">
+            <span class="link-num">02</span>
+            <div class="link-body">
+              <div class="link-title">Hafalan & Masking Bertahap</div>
+              <div class="link-sub">Latih kelancaran sambung ayat tanpa distraksi visual.</div>
+            </div>
+            <span style="color:var(--jade); font-weight:700;">→</span>
+          </button>
+
+          <button class="editorial-link" onclick="openStudyTab('tajwid')">
+            <span class="link-num">03</span>
+            <div class="link-body">
+              <div class="link-title">Tajwid & Mode Tes Anti-Bocoran</div>
+              <div class="link-sub">Uji kepekaan membaca hukum saat warna Tajwid disembunyikan.</div>
+            </div>
+            <span style="color:var(--jade); font-weight:700;">→</span>
+          </button>
+
+          <button class="editorial-link" style="border-bottom:none;" onclick="switchView('vocab')">
+            <span class="link-num">04</span>
+            <div class="link-body">
+              <div class="link-title">Leksikon & Konteks Ayat</div>
+              <div class="link-sub">Pahami akar kata Al-Quran beserta potongan ayat aslinya.</div>
+            </div>
+            <span style="color:var(--jade); font-weight:700;">→</span>
+          </button>
+        </section>
+
+        <!-- 2. BACA QURAN (FLEXIBLE 3-MODE MUSHAF) -->
+        <section class="tab-pane" id="pane-read">
+          <div class="reader-toolbar">
+            <div class="flex-row">
+              <select class="select-pill" id="surahDropdown" onchange="onSurahChange(this.value)">
+                <option value="1">1. Al-Fatihah (7 Ayat)</option>
+                <option value="67" selected>67. Al-Mulk (Ayat 1–5)</option>
+                <option value="112">112. Al-Ikhlas (4 Ayat)</option>
+              </select>
+
+              <button class="chip on" id="chipTw" onclick="toggleTw()">● Tajwid</button>
+              <button class="chip on" id="chipTr" onclick="toggleTr()">Terjemah</button>
+            </div>
+
+            <!-- Flexible 3 Reading Modes -->
+            <div class="segmented-3" role="tablist">
+              <button class="seg-btn active" id="modeFlow" onclick="setReaderMode('flow')">Mengalir</button>
+              <button class="seg-btn" id="modeFocus" onclick="setReaderMode('focus')">Fokus Ayat</button>
+              <button class="seg-btn" id="modeList" onclick="setReaderMode('list')">Per Ayat</button>
+            </div>
+
+            <div class="flex-row">
+              <select class="select-pill" id="qariDropdown" onchange="onQariChange(this.value)" style="min-height:36px; font-size:12px;">
+                <option value="qari-alafasy">Qari: Mishary Rashid Alafasy</option>
+                <option value="qari-maher">Qari: Maher Al Muaiqly</option>
+              </select>
+            </div>
+
+            <!-- Ayah Scrubber -->
+            <div class="scrubber" id="ayahScrubber"></div>
+          </div>
+
+          <!-- Compact Al-Quran Indonesia Tajwid Legend -->
+          <div class="legend-bar">
+            <span class="leg-item"><span class="leg-dot" style="background:var(--tw-ikhfa)"></span>Ikhfa</span>
+            <span class="leg-item"><span class="leg-dot" style="background:var(--tw-qalqalah)"></span>Qalqalah</span>
+            <span class="leg-item"><span class="leg-dot" style="background:var(--tw-idgham-bi)"></span>Idgham</span>
+            <span class="leg-item"><span class="leg-dot" style="background:var(--tw-iqlab)"></span>Iqlab</span>
+            <span class="leg-item"><span class="leg-dot" style="background:var(--tw-mad)"></span>Mad</span>
+            <span class="leg-item"><span class="leg-dot" style="background:var(--tw-izhar)"></span>Izhar</span>
+            <span class="leg-item"><span class="leg-dot" style="background:var(--tw-ghunnah)"></span>Ghunnah</span>
+          </div>
+
+          <div id="readerOutput"></div>
+        </section>
+
+        <!-- 3. LATIHAN (HAFALAN & TAJWID TEST MODE) -->
+        <section class="tab-pane" id="pane-study">
+          <div class="flex-row" style="margin-bottom:14px;">
+            <button class="chip on" id="stHafalan" onclick="openStudyTab('hafalan')">Hafalan Masking</button>
+            <button class="chip" id="stTajwid" onclick="openStudyTab('tajwid')">Tajwid & Mode Tes</button>
+          </div>
+
+          <!-- Hafalan -->
+          <div id="sub-hafalan">
+            <div class="open-section">
+              <div class="cover-top">
+                <span class="meta-pill">QS. Al-Mulk · Ayat 2</span>
+                <span class="meta-pill bronze" id="hafStatusPill">Fokus</span>
+              </div>
+
+              <div class="flex-row" style="margin:10px 0 14px;">
+                <button class="chip on" id="mkAll" onclick="setMask('all')">Penuh</button>
+                <button class="chip" id="mkMid" onclick="setMask('mid')">Sebagian</button>
+                <button class="chip" id="mkStart" onclick="setMask('start')">Awal Ayat</button>
+              </div>
+
+              <div class="arabic-script" id="hafArabic">
+                ٱلَّذِي خَلَقَ ٱلْمَوْتَ وَٱلْحَيَوٰةَ لِيَبْلُوَكُمْ أَيُّكُمْ أَحْسَنُ عَمَلًا ۚ وَهُوَ ٱلْعَزِيزُ ٱلْغَفُورُ
+              </div>
+            </div>
+
+            <div class="open-section" style="border-bottom:none;">
+              <h3 class="section-kicker" style="margin-bottom:10px;">Evaluasi Kelancaran</h3>
+              <div class="fsrs-row" style="grid-template-columns: repeat(3, 1fr);">
+                <button class="fsrs-pill" onclick="saveHafStatus('Perlu Ulang')">Ulang<small>Masih ragu</small></button>
+                <button class="fsrs-pill" onclick="saveHafStatus('Fokus')">Fokus<small>Jeda singkat</small></button>
+                <button class="fsrs-pill" onclick="saveHafStatus('Terhafal')">Mutqin<small>Lancar penuh</small></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tajwid & Test Mode -->
+          <div id="sub-tajwid" style="display:none;">
+            <div class="open-section">
+              <div class="cover-top">
+                <span class="meta-pill">QS. Al-Mulk · Ayat 3</span>
+                <button class="chip" id="lockTestBtn" onclick="toggleLockTest()">👁 Mode Tes: OFF</button>
+              </div>
+
+              <p class="cover-desc" id="lockTestDesc" style="margin-bottom:10px;">
+                Ketuk huruf berwarna untuk penjelasan hukum, atau aktifkan <strong>Mode Tes</strong> untuk menyembunyikan warna.
+              </p>
+
+              <div class="arabic-script">
+                ٱلَّذِي <span class="tw" data-rule="qalqalah" onclick="tapTajwid('qalqalah','خَلَقَ')">خَلَقَ</span>
+                <span class="tw" data-rule="qalqalah" onclick="tapTajwid('qalqalah','سَبْعَ')">سَبْعَ</span>
+                <span class="tw" data-rule="ikhfa" onclick="tapTajwid('ikhfa','سَمَٰوَٰتٍ طِبَاقًا')">سَمَٰوَٰتٍ طِبَاقًا</span> ۖ
+                <span class="tw" data-rule="ghunnah" onclick="tapTajwid('ghunnah','مَّا')">مَّا</span> تَرَىٰ فِي خَلْقِ ٱلرَّحْمَٰنِ
+                <span class="tw" data-rule="ikhfa" onclick="tapTajwid('ikhfa','مِن تَفَٰوُتٍ')">مِن تَفَٰوُتٍ</span>
+              </div>
+            </div>
+
+            <div class="open-section" style="border-bottom:none;">
+              <h3 class="section-kicker" style="margin-bottom:8px;">Kuis Identifikasi Hukum</h3>
+              <p style="font-size:13.5px; font-weight:600; margin:0 0 12px;">
+                Hukum bacaan saat tanwin bertemu huruf Tha (ط) pada <span style="font-family:'Amiri',serif; font-size:20px;">سَمَٰوَٰتٍ طِبَاقًا</span> adalah?
+              </p>
+              <button class="choice-pill" onclick="pickQuiz(this, true)">Ikhfa Haqiqi (Merah — samar disertai dengung)</button>
+              <button class="choice-pill" onclick="pickQuiz(this, false)">Izhar Halqi (Tosca — jelas tanpa dengung)</button>
+              <button class="choice-pill" onclick="pickQuiz(this, false)">Qalqalah Sughra (Hijau — pantulan ringan)</button>
+              <div id="quizResult" style="font-size:12.5px; font-weight:700; color:var(--jade); margin-top:6px;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. KOSAKATA -->
+        <section class="tab-pane" id="pane-vocab">
+          <input type="text" id="vocQuery" placeholder="Cari kata Arab, arti, atau akar (mis. ملك / langit)..."
+                 oninput="drawVocab()"
+                 style="width:100%; min-height:46px; border-radius:999px; border:1px solid var(--line-med); background:var(--bg-sheet); color:var(--ink-main); font-family:inherit; font-size:13px; padding:0 16px; margin-bottom:12px;" />
+
+          <div class="flex-row" style="margin-bottom:8px;">
+            <button class="chip on" onclick="setVocCat(this, 'all')">Semua</button>
+            <button class="chip" onclick="setVocCat(this, 'sifat')">Sifat Allah</button>
+            <button class="chip" onclick="setVocCat(this, 'ciptaan')">Alam & Ciptaan</button>
+          </div>
+
+          <div id="vocContainer"></div>
+        </section>
+
+        <!-- 5. REVIEW (FSRS) -->
+        <section class="tab-pane" id="pane-review">
+          <div class="cover-top">
+            <span class="meta-pill">FSRS Spaced Repetition</span>
+            <span style="font-size:12px; font-weight:700; color:var(--ink-sub);" id="revProgress">1 / 4</span>
+          </div>
+
+          <div class="tactile-flip" onclick="toggleFlip()">
+            <div class="cover-top">
+              <span class="meta-pill bronze" id="revDeck">Hafalan · Al-Mulk: 1</span>
+              <span style="font-size:11px; color:var(--ink-mute);">Ketuk untuk balik ↻</span>
+            </div>
+
+            <div id="cardFront">
+              <div class="arabic-script" style="text-align:center;" id="frontArabic">
+                تَبَٰرَكَ ٱلَّذِي بِيَدِهِ ٱلْمُلْكُ ...
+              </div>
+              <p style="text-align:center; font-size:12.5px; color:var(--ink-sub); margin-top:14px;">
+                Lanjutkan potongan ayat & ingat artinya
+              </p>
+            </div>
+
+            <div id="cardBack" style="display:none;">
+              <div class="arabic-script" style="text-align:center; font-size:24px; margin-bottom:8px;" id="backArabic">
+                تَبَٰرَكَ ٱلَّذِي بِيَدِهِ ٱلْمُلْكُ وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ
+              </div>
+              <p style="text-align:center; font-size:13px; color:var(--ink-sub); line-height:1.55; margin:0;" id="backMeaning">
+                Mahasuci Allah yang di tangan-Nya segala kerajaan, dan Dia Mahakuasa atas segala sesuatu.
+              </p>
+            </div>
+          </div>
+
+          <h3 class="section-kicker" style="margin-bottom:10px;">Jadwal Ulang Otomatis FSRS</h3>
+          <div class="fsrs-row">
+            <button class="fsrs-pill" onclick="submitRating('Ulangi')">Ulangi<small>&lt; 1 mnt</small></button>
+            <button class="fsrs-pill" onclick="submitRating('Sulit')">Sulit<small>12 jam</small></button>
+            <button class="fsrs-pill" onclick="submitRating('Baik')">Baik<small>3 hari</small></button>
+            <button class="fsrs-pill" onclick="submitRating('Mudah')">Mudah<small>7 hari</small></button>
+          </div>
+        </section>
+
+        <!-- 6. SETTINGS & BACKUP -->
+        <section class="tab-pane" id="pane-settings">
+          <div class="open-section">
+            <div class="cover-top">
+              <span style="font-size:14px; font-weight:700;">Ukuran Huruf Arab</span>
+              <span class="meta-pill" id="arSizeText">29px</span>
+            </div>
+            <input type="range" min="24" max="40" value="29" id="arSlider" oninput="changeArSize(this.value)"
+                   style="width:100%; accent-color:var(--jade); margin:8px 0 12px;" />
+            <div class="arabic-script" style="padding:14px; background:var(--bg-sheet); border-radius:20px; border:1px solid var(--line-soft);">
+              بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+            </div>
+          </div>
+
+          <div class="open-section">
+            <div class="cover-top" style="margin-bottom:0;">
+              <span style="font-size:14px; font-weight:700;">Suasana Tampilan</span>
+              <div class="flex-row">
+                <button class="chip on" id="cfgDay" onclick="setTheme('light')">Linen Day</button>
+                <button class="chip" id="cfgNight" onclick="setTheme('dark')">Obsidian Night</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="open-section" style="border-bottom:none;">
+            <h3 style="font-size:14px; font-weight:700; margin:0 0 4px;">Cadangan Data JSON Atomik</h3>
+            <p class="cover-desc" style="margin-bottom:14px;">
+              Ekspor progres hafalan, jadwal FSRS, dan posisi terakhir dengan validasi skema penuh.
+            </p>
+            <button class="primary-pill" onclick="openSheet('Backup JSON Tervalidasi', 'Snapshot 128 ayat hafal, 4 kartu FSRS & posisi terakhir siap diunduh (0 error skema).')">
+              <span>Ekspor Snapshot JSON</span>
+              <span>↓</span>
+            </button>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- Tactile Bottom Sheet for Tap-to-Explain Tajwid -->
+      <div class="info-sheet" id="infoSheet" onclick="closeSheet()">
+        <div class="cover-top" style="margin-bottom:6px;">
+          <span class="meta-pill" id="sheetHead">Ikhfa Haqiqi</span>
+          <span style="font-size:11px; color:var(--ink-mute);">Ketuk untuk tutup ✕</span>
+        </div>
+        <div style="font-size:13px; color:var(--ink-sub); line-height:1.55;" id="sheetText">
+          Nun sukun atau tanwin dibaca samar dengan dengung 2 harakat.
+        </div>
+      </div>
+
+      <!-- Floating Luxury Navigation Capsule -->
+      <nav class="nav-capsule" aria-label="Navigasi Utama">
+        <button class="nav-tab active" id="nt-home" onclick="switchView('home')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
+          <span>Home</span>
+        </button>
+        <button class="nav-tab" id="nt-read" onclick="switchView('read')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2V4zm20 0h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8V4z"/></svg>
+          <span>Quran</span>
+        </button>
+        <button class="nav-tab" id="nt-study" onclick="switchView('study')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2l3 6 6 .9-4.5 4.4 1.1 6.2L12 16.5 6.4 19.5l1.1-6.2L3 8.9 9 8l3-6z"/></svg>
+          <span>Latihan</span>
+        </button>
+        <button class="nav-tab" id="nt-vocab" onclick="switchView('vocab')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h16M4 12h10M4 18h14"/></svg>
+          <span>Kosakata</span>
+        </button>
+        <button class="nav-tab" id="nt-review" onclick="switchView('review')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5"/></svg>
+          <span>Review</span>
+        </button>
+      </nav>
+
+    </div>
+  </div>
+
+  <script>
+    const QURAN_DATA = {
+      "1": {
+        title: "QS. Al-Fatihah",
+        ayahs: [
+          { n: 1, ar: `بِسْمِ ٱللَّهِ <span class="tw" data-rule="mad" onclick="tapTajwid('mad','ٱلرَّحْمَٰنِ')">ٱلرَّحْمَٰنِ</span> <span class="tw" data-rule="mad" onclick="tapTajwid('mad','ٱلرَّحِيمِ')">ٱلرَّحِيمِ</span>`, id: "Dengan menyebut nama Allah Yang Maha Pengasih lagi Maha Penyayang." },
+          { n: 2, ar: `ٱلْحَمْدُ لِلَّهِ رَبِّ <span class="tw" data-rule="mad" onclick="tapTajwid('mad','ٱلْعَٰلَمِينَ')">ٱلْعَٰلَمِينَ</span>`, id: "Segala puji bagi Allah, Tuhan seluruh alam." },
+          { n: 3, ar: `<span class="tw" data-rule="mad" onclick="tapTajwid('mad','ٱلرَّحْمَٰنِ')">ٱلرَّحْمَٰنِ</span> <span class="tw" data-rule="mad" onclick="tapTajwid('mad','ٱلرَّحِيمِ')">ٱلرَّحِيمِ</span>`, id: "Yang Maha Pengasih lagi Maha Penyayang." },
+          { n: 4, ar: `مَٰلِكِ يَوْمِ <span class="tw" data-rule="mad" onclick="tapTajwid('mad','ٱلدِّينِ')">ٱلدِّينِ</span>`, id: "Pemilik hari pembalasan." },
+          { n: 5, ar: `إِيَّاكَ نَعْبُدُ وَإِيَّاكَ <span class="tw" data-rule="mad" onclick="tapTajwid('mad','نَسْتَعِينُ')">نَسْتَعِينُ</span>`, id: "Hanya kepada Engkau kami menyembah dan hanya kepada Engkau kami memohon pertolongan." },
+          { n: 6, ar: `ٱهْدِنَا <span class="tw" data-rule="mad" onclick="tapTajwid('mad','ٱلصِّرَٰطَ')">ٱلصِّرَٰطَ</span> <span class="tw" data-rule="mad" onclick="tapTajwid('mad','ٱلْمُسْتَقِيمَ')">ٱلْمُسْتَقِيمَ</span>`, id: "Tunjukilah kami jalan yang lurus." },
+          { n: 7, ar: `صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا <span class="tw" data-rule="mad" onclick="tapTajwid('mad','ٱلضَّآلِّينَ')">ٱلضَّآلِّينَ</span>`, id: "Jalan orang-orang yang telah Engkau beri nikmat, bukan jalan mereka yang dimurkai dan bukan pula yang sesat." }
+        ]
+      },
+      "67": {
+        title: "QS. Al-Mulk",
+        ayahs: [
+          { n: 1, ar: `تَبَٰرَكَ ٱلَّذِي بِيَدِهِ ٱلْمُلْكُ وَهُوَ عَلَىٰ كُلِّ <span class="tw" data-rule="ikhfa" onclick="tapTajwid('ikhfa','شَيْءٍ قَدِيرٌ')">شَيْءٍ قَدِيرٌ</span>`, id: "Mahasuci Allah yang di tangan-Nya segala kerajaan, dan Dia Mahakuasa atas segala sesuatu." },
+          { n: 2, ar: `ٱلَّذِي <span class="tw" data-rule="qalqalah" onclick="tapTajwid('qalqalah','خَلَقَ')">خَلَقَ</span> ٱلْمَوْتَ وَٱلْحَيَوٰةَ <span class="tw" data-rule="qalqalah" onclick="tapTajwid('qalqalah','لِيَبْلُوَكُمْ')">لِيَبْلُوَكُمْ</span> أَيُّكُمْ <span class="tw" data-rule="izhar" onclick="tapTajwid('izhar','أَحْسَنُ عَمَلًا')">أَحْسَنُ عَمَلًا</span> ۚ وَهُوَ ٱلْعَزِيزُ <span class="tw" data-rule="mad" onclick="tapTajwid('mad','ٱلْغَفُورُ')">ٱلْغَفُورُ</span>`, id: "Yang menciptakan mati dan hidup untuk menguji siapa di antara kamu yang lebih baik amalnya; Dia Mahaperkasa lagi Maha Pengampun." },
+          { n: 3, ar: `ٱلَّذِي <span class="tw" data-rule="qalqalah" onclick="tapTajwid('qalqalah','خَلَقَ')">خَلَقَ</span> <span class="tw" data-rule="qalqalah" onclick="tapTajwid('qalqalah','سَبْعَ')">سَبْعَ</span> <span class="tw" data-rule="ikhfa" onclick="tapTajwid('ikhfa','سَمَٰوَٰتٍ طِبَاقًا')">سَمَٰوَٰتٍ طِبَاقًا</span> ۖ <span class="tw" data-rule="ghunnah" onclick="tapTajwid('ghunnah','مَّا')">مَّا</span> تَرَىٰ فِي خَلْقِ ٱلرَّحْمَٰنِ <span class="tw" data-rule="ikhfa" onclick="tapTajwid('ikhfa','مِن تَفَٰوُتٍ')">مِن تَفَٰوُتٍ</span>`, id: "Yang menciptakan tujuh langit berlapis-lapis; kamu tidak melihat ketidakseimbangan pada ciptaan Yang Maha Pengasih." },
+          { n: 4, ar: `ثُمَّ ٱرْجِعِ ٱلْبَصَرَ كَرَّتَيْنِ <span class="tw" data-rule="ikhfa" onclick="tapTajwid('ikhfa','يَنقَلِبْ')">يَنقَلِبْ</span> إِلَيْكَ ٱلْبَصَرُ خَاسِئًا وَهُوَ <span class="tw" data-rule="mad" onclick="tapTajwid('mad','حَسِيرٌ')">حَسِيرٌ</span>`, id: "Kemudian ulangi pandanganmu berkali-kali, niscaya pandanganmu akan kembali kepadamu dalam keadaan lelah." },
+          { n: 5, ar: `وَلَقَدْ زَيَّنَّا ٱلسَّمَآءَ ٱلدُّنْيَا بِمَصَٰبِيحَ وَجَعَلْنَٰهَا رُجُومًا <span class="tw" data-rule="idgham_bila" onclick="tapTajwid('idgham_bila','لِّلشَّيَٰطِينِ')">لِّلشَّيَٰطِينِ</span>`, id: "Sungguh Kami telah menghiasi langit dunia dengan bintang-bintang yang cemerlang." }
+        ]
+      },
+      "112": {
+        title: "QS. Al-Ikhlas",
+        ayahs: [
+          { n: 1, ar: `قُلْ هُوَ ٱللَّهُ <span class="tw" data-rule="qalqalah" onclick="tapTajwid('qalqalah','أَحَدٌ')">أَحَدٌ</span>`, id: "Katakanlah (Muhammad), Dialah Allah, Yang Maha Esa." },
+          { n: 2, ar: `ٱللَّهُ <span class="tw" data-rule="qalqalah" onclick="tapTajwid('qalqalah','ٱلصَّمَدُ')">ٱلصَّمَدُ</span>`, id: "Allah tempat bergantung segala sesuatu." },
+          { n: 3, ar: `لَمْ <span class="tw" data-rule="qalqalah" onclick="tapTajwid('qalqalah','يَلِدْ')">يَلِدْ</span> وَلَمْ <span class="tw" data-rule="qalqalah" onclick="tapTajwid('qalqalah','يُولَدْ')">يُولَدْ</span>`, id: "Dia tidak beranak dan tidak pula diperanakkan." },
+          { n: 4, ar: `وَلَمْ <span class="tw" data-rule="idgham_bi" onclick="tapTajwid('idgham_bi','يَكُن لَّهُۥ')">يَكُن لَّهُۥ</span> كُفُوًا <span class="tw" data-rule="qalqalah" onclick="tapTajwid('qalqalah','أَحَدٌ')">أَحَدٌ</span>`, id: "Dan tidak ada sesuatu pun yang setara dengan Dia." }
+        ]
+      }
+    };
+
+    const TAJWID_META = {
+      ikhfa: { name: "Ikhfa Haqiqi · Merah", desc: "Nun sukun atau tanwin dibaca samar mendekati makhraj huruf berikutnya disertai dengung 2 harakat." },
+      qalqalah: { name: "Qalqalah · Hijau", desc: "Huruf ق ط ب ج د yang bersukun atau diwaqafkan dipantulkan secara jelas." },
+      idgham_bi: { name: "Idgham Bighunnah · Ungu", desc: "Nun sukun/tanwin dilebur ke huruf ي ن م و disertai dengung 2 harakat." },
+      idgham_bila: { name: "Idgham Bilaghunnah · Abu Biru", desc: "Nun sukun/tanwin dilebur sempurna ke huruf ل atau ر tanpa dengung." },
+      iqlab: { name: "Iqlab · Biru Muda", desc: "Nun sukun/tanwin bertemu huruf ب berubah menjadi bunyi mim ringan berdengung." },
+      mad: { name: "Mad Thabi’i / Aridh · Emas", desc: "Bacaan dipanjangkan 2 harakat (atau 2–6 harakat saat berhenti di akhir ayat)." },
+      izhar: { name: "Izhar Halqi · Tosca", desc: "Nun sukun/tanwin dibaca jelas tanpa dengung saat bertemu huruf tenggorokan." },
+      ghunnah: { name: "Ghunnah Musyaddadah · Pink", desc: "Huruf مّ atau نّ bertasydid ditahan dengan dengung lembut selama 2 harakat." }
+    };
+
+    const VOCAB_BANK = [
+      { ar: "ٱلْمُلْكُ", tr: "Al-Mulk", def: "Kerajaan & Kekuasaan Mutlak", root: "م - ل - ك", cat: "sifat", ref: "QS. Al-Mulk: 1", verse: "تَبَٰرَكَ ٱلَّذِي بِيَدِهِ ٱلْمُلْكُ", mean: "Mahasuci Allah yang di tangan-Nya segala kerajaan." },
+      { ar: "قَدِيرٌ", tr: "Qadir", def: "Mahakuasa atas segala sesuatu", root: "ق - د - ر", cat: "sifat", ref: "QS. Al-Mulk: 1", verse: "وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ", mean: "Dan Dia Mahakuasa atas segala sesuatu." },
+      { ar: "سَمَٰوَٰتٍ", tr: "Samawat", def: "Tujuh lapis langit", root: "س - م - و", cat: "ciptaan", ref: "QS. Al-Mulk: 3", verse: "ٱلَّذِي خَلَقَ سَبْعَ سَمَٰوَٰتٍ طِبَاقًا", mean: "Yang menciptakan tujuh langit berlapis-lapis." },
+      { ar: "تَفَٰوُتٍ", tr: "Tafawut", def: "Ketidakseimbangan / Cacat", root: "ف - و - ت", cat: "ciptaan", ref: "QS. Al-Mulk: 3", verse: "مَّا تَرَىٰ فِي خَلْقِ ٱلرَّحْمَٰنِ مِن تَفَٰوُتٍ", mean: "Kamu tidak melihat ketidakseimbangan pada ciptaan Yang Maha Pengasih." }
+    ];
+
+    const FSRS_CARDS = [
+      { deck: "Hafalan · Al-Mulk: 1", front: "تَبَٰرَكَ ٱلَّذِي بِيَدِهِ ٱلْمُلْكُ ...", backAr: "تَبَٰرَكَ ٱلَّذِي بِيَدِهِ ٱلْمُلْكُ وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ", backId: "Mahasuci Allah yang di tangan-Nya segala kerajaan, dan Dia Mahakuasa atas segala sesuatu." },
+      { deck: "Tajwid · Al-Mulk: 3", front: "سَمَٰوَٰتٍ طِبَاقًا", backAr: "Ikhfa Haqiqi (Merah)", backId: "Tanwin kasrah bertemu Tha (ط) dibaca samar disertai dengung 2 harakat." },
+      { deck: "Kosakata · Akar م-ل-ك", front: "ٱلْمُلْكُ", backAr: "Kerajaan / Kekuasaan", backId: "Muncul pada QS. Al-Mulk: 1 — menegaskan kepemilikan penuh Allah atas alam semesta." },
+      { deck: "Hafalan · Al-Ikhlas: 3", front: "لَمْ يَلِدْ وَلَمْ ...", backAr: "لَمْ يَلِدْ وَلَمْ يُولَدْ", backId: "Dia tidak beranak dan tidak pula diperanakkan." }
+    ];
+
+    let st = {
+      view: 'home',
+      surah: '67',
+      activeAyah: 2,
+      readerMode: 'flow', // 'flow' | 'focus' | 'list'
+      twOn: true,
+      trOn: true,
+      largeComfort: false,
+      testLocked: false,
+      playingAyah: null,
+      qari: 'qari-alafasy',
+      vocCat: 'all',
+      revIdx: 0,
+      flipped: false,
+      due: 4
+    };
+
+    let sheetTimer = null;
+
+    function arDigits(n) {
+      const d = ['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
+      return String(n).split('').map(c => d[Number(c)] || c).join('');
+    }
+
+    function setTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      document.getElementById('btnDay').classList.toggle('active', theme === 'light');
+      document.getElementById('btnNight').classList.toggle('active', theme === 'dark');
+      document.getElementById('cfgDay').classList.toggle('on', theme === 'light');
+      document.getElementById('cfgNight').classList.toggle('on', theme === 'dark');
+    }
+
+    function setDeviceWidth(w) {
+      document.getElementById('mobileShell').classList.toggle('compact-320', w === 320);
+      document.getElementById('btnW390').classList.toggle('active', w === 392);
+      document.getElementById('btnW320').classList.toggle('active', w === 320);
+    }
+
+    function toggleLargeComfort() {
+      st.largeComfort = !st.largeComfort;
+      document.getElementById('comfortToggle').classList.toggle('active', st.largeComfort);
+      const size = st.largeComfort ? 35 : 29;
+      changeArSize(size);
+      document.getElementById('arSlider').value = size;
+      openSheet(
+        st.largeComfort ? 'Mode Nyaman Mata Aktif (35px)' : 'Ukuran Standar (29px)',
+        st.largeComfort ? 'Huruf Arab & jarak baris diperbesar agar mudah dibaca semua kalangan.' : 'Ukuran tipografi Arab dikembalikan ke standar.'
+      );
+    }
+
+    function changeArSize(px) {
+      document.documentElement.style.setProperty('--ar-size', px + 'px');
+      document.getElementById('arSizeText').textContent = px + 'px';
+    }
+
+    function switchView(v) {
+      if (st.playingAyah !== null && v !== 'read') {
+        haltAudio();
+      }
+      st.view = v;
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      document.getElementById('pane-' + v).classList.add('active');
+
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+      const nav = document.getElementById('nt-' + v);
+      if (nav) nav.classList.add('active');
+
+      const headers = {
+        home: ['Q-Flow · Sacred Editorial', 'Beranda Tilawah'],
+        read: ['Mushaf Bertajwid', QURAN_DATA[st.surah].title],
+        study: ['Ruang Latihan', 'Hafalan & Mode Tes'],
+        vocab: ['Leksikon Quran', 'Kosakata & Akar'],
+        review: ['FSRS Memory', 'Antrean Review'],
+        settings: ['Preferensi', 'Setelan Kanvas']
+      };
+      const [kicker, title] = headers[v] || ['Q-Flow', 'Q-Flow'];
+      document.getElementById('hdrKicker').textContent = kicker;
+      document.getElementById('hdrTitle').textContent = title;
+      document.getElementById('scrollArea').scrollTop = 0;
+    }
+
+    function openMushafMode(mode) {
+      switchView('read');
+      setReaderMode(mode);
+    }
+
+    function openStudyTab(tab) {
+      switchView('study');
+      document.getElementById('sub-hafalan').style.display = tab === 'hafalan' ? 'block' : 'none';
+      document.getElementById('sub-tajwid').style.display = tab === 'tajwid' ? 'block' : 'none';
+      document.getElementById('stHafalan').classList.toggle('on', tab === 'hafalan');
+      document.getElementById('stTajwid').classList.toggle('on', tab === 'tajwid');
+    }
+
+    // Mushaf Engine
+    function onSurahChange(id) {
+      st.surah = id;
+      st.activeAyah = 1;
+      haltAudio();
+      syncHomeBookmark();
+      renderReader();
+      if (st.view === 'read') {
+        document.getElementById('hdrTitle').textContent = QURAN_DATA[id].title;
+      }
+    }
+
+    function setReaderMode(mode) {
+      st.readerMode = mode;
+      document.getElementById('modeFlow').classList.toggle('active', mode === 'flow');
+      document.getElementById('modeFocus').classList.toggle('active', mode === 'focus');
+      document.getElementById('modeList').classList.toggle('active', mode === 'list');
+      renderReader();
+    }
+
+    function toggleTw() {
+      st.twOn = !st.twOn;
+      document.body.classList.toggle('tw-active', st.twOn);
+      document.getElementById('chipTw').classList.toggle('on', st.twOn);
+    }
+
+    function toggleTr() {
+      st.trOn = !st.trOn;
+      document.getElementById('chipTr').classList.toggle('on', st.trOn);
+      renderReader();
+    }
+
+    function selectAyah(n, scroll = false) {
+      st.activeAyah = n;
+      syncHomeBookmark();
+      renderReader();
+      if (scroll) {
+        const el = document.getElementById('verse-node-' + n);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    function stepAyah(delta) {
+      const total = QURAN_DATA[st.surah].ayahs.length;
+      const next = Math.min(total, Math.max(1, st.activeAyah + delta));
+      selectAyah(next, false);
+    }
+
+    function syncHomeBookmark() {
+      document.getElementById('homeLastRef').textContent = `${QURAN_DATA[st.surah].title} · Ayat ${st.activeAyah}`;
+    }
+
+    function jumpToLastRead() {
+      switchView('read');
+      renderReader();
+      setTimeout(() => selectAyah(st.activeAyah, true), 60);
+    }
+
+    function onQariChange(q) {
+      st.qari = q;
+      if (st.playingAyah !== null) {
+        document.getElementById('capSub').textContent = q === 'qari-alafasy' ? 'Mishary Rashid Alafasy' : 'Maher Al Muaiqly';
+      }
+    }
+
+    function triggerAudio(n) {
+      if (st.playingAyah === n) {
+        haltAudio();
+        return;
+      }
+      st.playingAyah = n;
+      st.activeAyah = n;
+      syncHomeBookmark();
+      document.getElementById('capTitle').textContent = `▶ ${QURAN_DATA[st.surah].title} · Ayat ${n}`;
+      document.getElementById('capSub').textContent = st.qari === 'qari-alafasy' ? 'Mishary Rashid Alafasy' : 'Maher Al Muaiqly';
+      document.getElementById('audioCapsule').classList.add('show');
+      renderReader();
+    }
+
+    function haltAudio() {
+      st.playingAyah = null;
+      document.getElementById('audioCapsule').classList.remove('show');
+      renderReader();
+    }
+
+    function renderReader() {
+      const surah = QURAN_DATA[st.surah];
+      const scrub = document.getElementById('ayahScrubber');
+      const out = document.getElementById('readerOutput');
+
+      scrub.innerHTML = surah.ayahs.map(a => `
+        <button class="scrub-num ${a.n === st.activeAyah ? 'active' : ''}" onclick="selectAyah(${a.n}, true)">
+          ${a.n}
+        </button>
+      `).join('');
+
+      if (st.readerMode === 'flow') {
+        const flowHtml = surah.ayahs.map(a => {
+          const marked = a.n === st.activeAyah;
+          return `<span id="verse-node-${a.n}" class="inline-ayah ${marked ? 'marked' : ''}">${a.ar}<span class="ayah-ornament" title="Putar Qari Ayat ${a.n}" onclick="triggerAudio(${a.n})">﴿${arDigits(a.n)}﴾</span></span>`;
+        }).join(' ');
+
+        const trSection = st.trOn ? `
+          <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--line-soft);">
+            <h4 class="section-kicker" style="margin-bottom:8px;">Terjemahan (${surah.title})</h4>
+            ${surah.ayahs.map(a => `
+              <p style="font-size:13px; color:var(--ink-sub); line-height:1.6; margin:0 0 8px;">
+                <strong style="color:var(--bronze);">${a.n}.</strong> ${a.id}
+              </p>
+            `).join('')}
+          </div>
+        ` : '';
+
+        out.innerHTML = `
+          <div class="arabic-script mushaf-sheet">${flowHtml}</div>
+          <p style="font-size:11.5px; color:var(--ink-mute); margin:4px 0 0;">
+            Ketuk huruf berwarna untuk hukum Tajwid, atau ketuk tanda ﴿١﴾ untuk memutar audio Qari.
+          </p>
+          ${trSection}
+        `;
+      } else if (st.readerMode === 'focus') {
+        const cur = surah.ayahs.find(a => a.n === st.activeAyah) || surah.ayahs[0];
+        const isPlay = st.playingAyah === cur.n;
+        out.innerHTML = `
+          <div class="spotlight-stage" id="verse-node-${cur.n}">
+            <div class="cover-top">
+              <span class="meta-pill">${st.surah}:${cur.n} dari ${surah.ayahs.length}</span>
+              <button class="chip ${isPlay ? 'on' : ''}" onclick="triggerAudio(${cur.n})">
+                ${isPlay ? '❚❚ Jeda Audio' : '▶ Putar Qari'}
+              </button>
+            </div>
+            <div class="arabic-script" style="padding:10px 0;">
+              ${cur.ar} <span class="ayah-ornament">﴿${arDigits(cur.n)}﴾</span>
+            </div>
+            ${st.trOn ? `<p style="font-size:14px; color:var(--ink-sub); line-height:1.6; margin:12px 0 0; padding-top:12px; border-top:1px solid var(--line-soft);">${cur.id}</p>` : ''}
+          </div>
+          <div class="thumb-nav">
+            <button class="thumb-btn" onclick="stepAyah(-1)">‹ Ayat Sebelumnya</button>
+            <button class="thumb-btn next" onclick="stepAyah(1)">Ayat Berikutnya ›</button>
+          </div>
+        `;
+      } else {
+        out.innerHTML = surah.ayahs.map(a => {
+          const marked = a.n === st.activeAyah;
+          const isPlay = st.playingAyah === a.n;
+          return `
+            <div class="open-verse-row ${marked ? 'marked' : ''}" id="verse-node-${a.n}">
+              <div class="cover-top" style="margin-bottom:8px;">
+                <span style="font-family:'Newsreader',serif; font-size:13.5px; font-weight:600; color:var(--bronze);">
+                  ${st.surah}:${a.n} ${marked ? '· Terakhir' : ''}
+                </span>
+                <div class="flex-row">
+                  <button class="chip ${isPlay ? 'on' : ''}" style="min-height:30px; font-size:11px;" onclick="triggerAudio(${a.n})">
+                    ${isPlay ? '❚❚ Jeda' : '▶ Qari'}
+                  </button>
+                  <button class="chip" style="min-height:30px; font-size:11px;" onclick="selectAyah(${a.n}, false)">
+                    ${marked ? '★ Ditandai' : '☆ Tandai'}
+                  </button>
+                </div>
+              </div>
+              <div class="arabic-script">${a.ar} <span class="ayah-ornament">﴿${arDigits(a.n)}﴾</span></div>
+              ${st.trOn ? `<div style="margin-top:8px; font-size:13.5px; color:var(--ink-sub); line-height:1.6;">${a.id}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // Tap-to-Explain Tajwid (Respects Test Mode)
+    function tapTajwid(ruleKey, sample) {
+      if (st.testLocked && st.view === 'study') return;
+      if (!st.twOn && st.view === 'read') return;
+      const meta = TAJWID_META[ruleKey];
+      if (!meta) return;
+      openSheet(`${meta.name} · ${sample}`, meta.desc);
+    }
+
+    function openSheet(title, body) {
+      document.getElementById('sheetHead').textContent = title;
+      document.getElementById('sheetText').textContent = body;
+      const sh = document.getElementById('infoSheet');
+      sh.classList.add('show');
+      clearTimeout(sheetTimer);
+      sheetTimer = setTimeout(closeSheet, 4600);
+    }
+
+    function closeSheet() {
+      document.getElementById('infoSheet').classList.remove('show');
+    }
+
+    // Hafalan & Test Mode
+    function setMask(mode) {
+      ['all', 'mid', 'start'].forEach(m => {
+        document.getElementById('mk' + m.charAt(0).toUpperCase() + m.slice(1)).classList.toggle('on', m === mode);
+      });
+      const box = document.getElementById('hafArabic');
+      if (mode === 'all') {
+        box.innerHTML = `ٱلَّذِي خَلَقَ ٱلْمَوْتَ وَٱلْحَيَوٰةَ لِيَبْلُوَكُمْ أَيُّكُمْ أَحْسَنُ عَمَلًا ۚ وَهُوَ ٱلْعَزِيزُ ٱلْغَفُورُ`;
+      } else if (mode === 'mid') {
+        box.innerHTML = `ٱلَّذِي <span class="blank-slot">خَلَقَ</span> ٱلْمَوْتَ <span class="blank-slot">وَٱلْحَيَوٰةَ</span> لِيَبْلُوَكُمْ <span class="blank-slot">أَيُّكُمْ</span> أَحْسَنُ عَمَلًا ۚ وَهُوَ <span class="blank-slot">ٱلْعَزِيزُ</span> ٱلْغَفُورُ`;
+      } else {
+        box.innerHTML = `ٱلَّذِي خَلَقَ <span class="blank-slot" style="min-width:160px;">ٱلْمَوْتَ وَٱلْحَيَوٰةَ لِيَبْلُوَكُمْ أَيُّكُمْ أَحْسَنُ عَمَلًا</span> ۚ <span class="blank-slot" style="min-width:120px;">وَهُوَ ٱلْعَزِيزُ ٱلْغَفُورُ</span>`;
+      }
+    }
+
+    function saveHafStatus(label) {
+      document.getElementById('hafStatusPill').textContent = label;
+      openSheet('Status Hafalan Disimpan', `QS. Al-Mulk: 2 ditandai sebagai "${label}".`);
+    }
+
+    function toggleLockTest() {
+      st.testLocked = !st.testLocked;
+      document.body.classList.toggle('test-locked', st.testLocked);
+      const btn = document.getElementById('lockTestBtn');
+      btn.classList.toggle('bronze-on', st.testLocked);
+      btn.textContent = st.testLocked ? '🔒 Mode Tes: ON' : '👁 Mode Tes: OFF';
+      document.getElementById('lockTestDesc').innerHTML = st.testLocked
+        ? '<strong>Mode Tes Aktif:</strong> Warna Tajwid & petunjuk ketuk dikunci agar bebas bocoran.'
+        : 'Ketuk huruf berwarna untuk penjelasan hukum, atau aktifkan <strong>Mode Tes</strong> untuk menyembunyikan warna.';
+      if (st.testLocked) closeSheet();
+    }
+
+    function pickQuiz(btn, isOk) {
+      document.querySelectorAll('#sub-tajwid .choice-pill').forEach(c => c.classList.remove('correct', 'wrong'));
+      btn.classList.add(isOk ? 'correct' : 'wrong');
+      document.getElementById('quizResult').textContent = isOk
+        ? '✓ Tepat! Tanwin bertemu huruf Tha (ط) dibaca Ikhfa Haqiqi.'
+        : 'Belum tepat — perhatikan tanwin kasrah bertemu huruf Tha (ط).';
+    }
+
+    // Vocabulary
+    function cleanHarakat(str) {
+      return str.replace(/[\u064B-\u065F\u0670]/g, '');
+    }
+
+    function setVocCat(btn, cat) {
+      st.vocCat = cat;
+      document.querySelectorAll('#pane-vocab .chip').forEach(c => c.classList.remove('on'));
+      btn.classList.add('on');
+      drawVocab();
+    }
+
+    function drawVocab() {
+      const q = cleanHarakat(document.getElementById('vocQuery').value.trim().toLowerCase());
+      const rows = VOCAB_BANK.filter(v => {
+        if (st.vocCat !== 'all' && v.cat !== st.vocCat) return false;
+        if (!q) return true;
+        return cleanHarakat(v.ar).includes(q) || v.tr.toLowerCase().includes(q) || v.def.toLowerCase().includes(q) || v.root.includes(q);
+      });
+
+      document.getElementById('vocContainer').innerHTML = rows.map(v => `
+        <div class="open-section">
+          <div style="display:flex; justify-content:space-between; align-items:baseline; gap:10px;">
+            <div>
+              <div style="font-size:15px; font-weight:700;">${v.tr} — ${v.def}</div>
+              <div style="font-size:11.5px; font-weight:600; color:var(--bronze); margin-top:2px;">Akar: ${v.root} · ${v.ref}</div>
+            </div>
+            <div style="font-family:'Amiri',serif; font-size:28px; font-weight:700;">${v.ar}</div>
+          </div>
+          <div style="margin-top:8px; padding-left:12px; border-left:2px solid var(--jade);">
+            <div class="arabic-script" style="font-size:21px; line-height:1.85;">${v.verse}</div>
+            <div style="font-size:12px; color:var(--ink-sub); margin-top:2px;">${v.mean}</div>
+          </div>
+        </div>
+      `).join('') || `<p class="cover-desc" style="margin-top:16px;">Tidak ada kosakata yang cocok.</p>`;
+    }
+
+    // Review FSRS
+    function drawReview() {
+      const c = FSRS_CARDS[st.revIdx % FSRS_CARDS.length];
+      document.getElementById('revProgress').textContent = `${(st.revIdx % FSRS_CARDS.length) + 1} / ${FSRS_CARDS.length}`;
+      document.getElementById('revDeck').textContent = c.deck;
+      document.getElementById('frontArabic').textContent = c.front;
+      document.getElementById('backArabic').textContent = c.backAr;
+      document.getElementById('backMeaning').textContent = c.backId;
+      st.flipped = false;
+      document.getElementById('cardFront').style.display = 'block';
+      document.getElementById('cardBack').style.display = 'none';
+    }
+
+    function toggleFlip() {
+      st.flipped = !st.flipped;
+      document.getElementById('cardFront').style.display = st.flipped ? 'none' : 'block';
+      document.getElementById('cardBack').style.display = st.flipped ? 'block' : 'none';
+    }
+
+    function submitRating(rate) {
+      st.revIdx++;
+      st.due = Math.max(0, st.due - 1);
+      document.getElementById('homeDueVal').textContent = st.due;
+      drawReview();
+      openSheet(`Jadwal FSRS: ${rate}`, 'Interval pengulangan kartu berikutnya diperbarui otomatis.');
+    }
+
+    // Boot
+    renderReader();
+    drawVocab();
+    drawReview();
+  </script>
+</body>
+</html>

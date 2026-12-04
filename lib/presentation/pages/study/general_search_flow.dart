@@ -184,6 +184,9 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                     showTajwid: true,
                     fontSize: widget.settings.arabicFontSize,
                     maxHeight: 240,
+                    mutedRules: TajwidLawRules.mutedFor(
+                      widget.settings.tajwidLawToggles,
+                    ),
                   ),
                 ),
                 if (widget.settings.showTranslation) ...<Widget>[

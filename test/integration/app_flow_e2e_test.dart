@@ -32,10 +32,18 @@ void main() {
     return db;
   }
 
+  /// Model 6: kapsul bawah hanya 5 tab; Stats & Settings dibuka dari header.
   Finder navItem(String label) {
+    if (label == 'Stats') {
+      return find.byKey(const ValueKey<String>('main-stats-shortcut'));
+    }
+    if (label == 'Settings') {
+      return find.byKey(const ValueKey<String>('main-settings-shortcut'));
+    }
+    final String mapped = label == 'Study' ? 'Latihan' : label;
     return find.descendant(
-      of: find.byType(BottomNavigationBar),
-      matching: find.text(label),
+      of: find.byKey(const ValueKey<String>('main-nav-capsule')),
+      matching: find.text(mapped),
     );
   }
 
@@ -117,9 +125,10 @@ void main() {
 
     await switchTabAsync(tester, navItem('Home'));
     await _wait(tester, 700);
+    // Hero Model 6 memuat jumlah sesi; periksa sebelum menggulir ke riwayat.
+    expect(find.textContaining('1 sesi'), findsWidgets);
     await tester.scrollUntilVisible(find.text('RIWAYAT TERAKHIR'), 220);
     expect(find.text('Al-Fatihah : 1'), findsOneWidget);
-    expect(find.textContaining('1 sesi'), findsWidgets);
 
     await switchTabAsync(tester, navItem('Stats'));
     await _wait(tester, 700);
@@ -343,6 +352,7 @@ void main() {
     );
     await _wait(tester, 600);
 
+    await revealOnHome(tester, find.text('Deck Review Home'));
     expect(find.text('Deck Review Home'), findsOneWidget);
     await tester.tap(find.text('Deck Review Home'));
     await _waitFor(tester, find.text('Reveal Answer'));
@@ -396,6 +406,10 @@ void main() {
     );
     await _wait(tester, 600);
 
+    await revealOnHome(
+      tester,
+      find.textContaining('deck murojaah dari pencarian'),
+    );
     expect(find.textContaining('deck murojaah dari pencarian'), findsOneWidget);
     await tester.tap(find.textContaining('deck murojaah dari pencarian'));
     await _wait(tester, 1400);

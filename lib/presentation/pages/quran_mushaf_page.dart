@@ -1,0 +1,1414 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart';
+
+import '../../data/audio/qari_audio_service.dart';
+import '../../data/audio/qari_profiles.dart';
+import '../../data/corpus/tajwid_catalog.dart';
+import '../../data/repositories/quran_corpus_repository.dart';
+import '../../data/repositories/quran_memorization_store.dart';
+import '../../domain/entities/qflow_content.dart';
+import '../../domain/entities/settings_model.dart';
+import '../../domain/entities/tajwid_law_config.dart';
+import '../widgets/quran_study_widgets.dart';
+
+/// Permintaan lompat ke surah/ayat tertentu (mis. `Lanjutkan Baca Mushaf`).
+class MushafTarget {
+  final int surah;
+  final int ayah;
+
+  const MushafTarget({required this.surah, required this.ayah});
+}
+
+/// Dua tata letak baca Model 6.
+enum QuranMushafMode {
+  /// Lembaran: seluruh ayat satu surah mengalir menyatu seperti halaman mushaf.
+  flow,
+
+  /// Fokus Ayat: satu ayat besar di tengah layar dengan navigasi jempol.
+  focus,
+}
+
+/// Model 6 — Baca Quran (Mushaf Bertajwid Full Surah).
+///
+/// Mendukung seluruh surah 1..114 dengan dua tata letak baca, kontrol ringkas
+/// (pemilih surah, toggle Tajwid X/10, Terjemah, Zen, rail nomor ayat), rule
+/// spotlight interaktif, kapsul audio Qari, dan penyimpanan otomatis posisi
+/// terakhir dibaca pada tabel `quran_last_positions`.
+///
+/// Audio dimiliki oleh [QariAudioService] yang diinjeksi; service dihentikan
+/// saat halaman dibuang sehingga kapsul tidak pernah tertinggal (semantik
+/// `TickerMode` pada pemakaian tab).
+class QuranMushafPage extends StatefulWidget {
+  final Database? db;
+  final SettingsModel settings;
+
+  /// Tata letak awal. Tetap dapat diganti pengguna lewat segmented switch.
+  final QuranMushafMode initialMode;
+
+  /// Surah awal 1..114.
+  final int initialSurah;
+
+  /// Ayat awal; dipakai untuk melanjutkan posisi terakhir dibaca.
+  final int initialAyah;
+
+  /// Service audio yang dapat diinjeksi test.
+  final QariAudioService? audioService;
+
+  /// Store posisi terakhir yang dapat diinjeksi test.
+  final QuranMemorizationStore? memorization;
+
+  /// Korpus yang sudah diinisialisasi; dapat diinjeksi test agar seeding
+  /// 114 surah tidak berjalan di dalam pump widget.
+  final QuranCorpusRepository? corpus;
+
+  /// Saat true, halaman menjadi tab (bukan rute): header internal dan tombol
+  /// kembali disembunyikan karena chrome disediakan `MainScaffold`.
+  final bool embedded;
+
+  /// Sumber setelan hidup: perubahan Qari / ukuran huruf / 10 hukum Tajwid di
+  /// Setelan langsung dipakai tanpa membangun ulang halaman.
+  final ValueListenable<SettingsModel>? settingsListenable;
+
+  /// Permintaan lompat dari Home (`Lanjutkan Baca Mushaf`).
+  final ValueNotifier<MushafTarget?>? targetListenable;
+
+  /// Dipanggil saat Mode Zen berubah agar scaffold dapat menyembunyikan
+  /// header & dock navigasi.
+  final ValueChanged<bool>? onZenChanged;
+
+  const QuranMushafPage({
+    super.key,
+    required this.db,
+    required this.settings,
+    this.initialMode = QuranMushafMode.flow,
+    this.initialSurah = 1,
+    this.initialAyah = 1,
+    this.audioService,
+    this.memorization,
+    this.corpus,
+    this.embedded = false,
+    this.settingsListenable,
+    this.targetListenable,
+    this.onZenChanged,
+  });
+
+  @override
+  State<QuranMushafPage> createState() => _QuranMushafPageState();
+}
+
+class _QuranMushafPageState extends State<QuranMushafPage> {
+  late final QuranCorpusRepository _corpus;
+  late final QariAudioService _audio;
+  late final QuranMemorizationStore _memorization;
+  late final bool _ownsAudio;
+  late SettingsModel _settings;
+  bool _tickerActive = true;
+
+  List<QuranSurahOption> _surahs = const <QuranSurahOption>[];
+  List<QuranVerse> _verses = const <QuranVerse>[];
+  List<int> _needsReviewAyahs = const <int>[];
+  int _surahNumber = 1;
+  int _ayah = 1;
+  QuranMushafMode _mode = QuranMushafMode.flow;
+  bool _showTajwid = true;
+  bool _showTranslation = false;
+  bool _zen = false;
+  String? _spotlightLaw;
+  bool _loading = true;
+  String? _error;
+  int _loadToken = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _corpus = widget.corpus ?? QuranCorpusRepository(db: widget.db);
+    _memorization = widget.memorization ?? QuranMemorizationStore(widget.db);
+    _ownsAudio = widget.audioService == null;
+    _audio = widget.audioService ?? QariAudioService();
+    _settings = widget.settingsListenable?.value ?? widget.settings;
+    _mode = widget.initialMode;
+    _showTranslation = _settings.showTranslation;
+    _showTajwid = _enabledLawCount > 0;
+    final MushafTarget? pendingTarget = widget.targetListenable?.value;
+    if (pendingTarget != null) {
+      _surahNumber = pendingTarget.surah.clamp(1, 114);
+      _ayah = pendingTarget.ayah < 1 ? 1 : pendingTarget.ayah;
+      widget.targetListenable!.value = null;
+    } else {
+      _surahNumber = widget.initialSurah.clamp(1, 114);
+      _ayah = widget.initialAyah < 1 ? 1 : widget.initialAyah;
+    }
+    _audio.addListener(_onAudioChanged);
+    widget.settingsListenable?.addListener(_onSettingsChanged);
+    widget.targetListenable?.addListener(_onTargetRequested);
+    unawaited(_bootstrap());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Semantik `TickerMode`: tab yang tidak terlihat mematikan ticker subtree.
+    // Audio Qari wajib berhenti saat pengguna berpindah tab, bukan hanya saat
+    // halaman dibuang.
+    final bool active = TickerMode.valuesOf(context).enabled;
+    if (_tickerActive && !active) {
+      unawaited(_audio.stop());
+    }
+    _tickerActive = active;
+  }
+
+  void _onSettingsChanged() {
+    final SettingsModel? next = widget.settingsListenable?.value;
+    if (next == null || !mounted) {
+      return;
+    }
+    final bool qariChanged = next.qariId != _settings.qariId;
+    final bool translationChanged =
+        next.showTranslation != _settings.showTranslation;
+    final int previousEnabledCount = _enabledLawCount;
+    setState(() {
+      _settings = next;
+      if (translationChanged) {
+        _showTranslation = next.showTranslation;
+      }
+      final int nextEnabledCount = _enabledLawCount;
+      if (previousEnabledCount == 0 && nextEnabledCount > 0) {
+        _showTajwid = true;
+      }
+      if (nextEnabledCount == 0 ||
+          (_spotlightLaw != null && !_lawEnabled(_spotlightLaw!))) {
+        _spotlightLaw = null;
+      }
+    });
+    if (qariChanged) {
+      unawaited(_audio.stop());
+    }
+  }
+
+  void _onTargetRequested() {
+    final MushafTarget? target = widget.targetListenable?.value;
+    if (target == null || !mounted) {
+      return;
+    }
+    widget.targetListenable?.value = null;
+    unawaited(_jumpTo(target.surah, target.ayah));
+  }
+
+  Future<void> _jumpTo(int surah, int ayah) async {
+    final int target = surah.clamp(1, 114);
+    if (target != _surahNumber) {
+      final int token = ++_loadToken;
+      setState(() {
+        _surahNumber = target;
+        _ayah = 1;
+        _spotlightLaw = null;
+        _loading = true;
+        _error = null;
+      });
+      unawaited(_audio.stop());
+      try {
+        final List<QuranVerse> verses = await _corpus.versesForSurah(target);
+        final List<int> reviewAyahs = await _loadNeedsReviewAyahs(verses);
+        if (!mounted || token != _loadToken) {
+          return;
+        }
+        setState(() {
+          _verses = verses;
+          _needsReviewAyahs = reviewAyahs;
+          _loading = false;
+        });
+      } catch (e) {
+        if (!mounted || token != _loadToken) {
+          return;
+        }
+        setState(() {
+          _loading = false;
+          _error = 'Gagal memuat surah: $e';
+        });
+        return;
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    final int maxAyah = _verses.isEmpty ? 1 : _verses.last.ayah;
+    final int clamped = ayah.clamp(1, maxAyah);
+    setState(() => _ayah = clamped);
+    unawaited(_rememberPosition(_verseAt(clamped)));
+  }
+
+  @override
+  void dispose() {
+    widget.settingsListenable?.removeListener(_onSettingsChanged);
+    widget.targetListenable?.removeListener(_onTargetRequested);
+    _audio.removeListener(_onAudioChanged);
+    // Semantik TickerMode: audio wajib berhenti saat halaman/tab ditinggalkan.
+    unawaited(_audio.stop());
+    if (_ownsAudio) {
+      _audio.dispose();
+    }
+    super.dispose();
+  }
+
+  void _onAudioChanged() {
+    if (!mounted) {
+      return;
+    }
+    if (_audio.state.status == QariAudioStatus.idle) {
+      setState(() {});
+      return;
+    }
+    setState(() {});
+  }
+
+  int get _enabledLawCount {
+    int count = 0;
+    for (final TajwidLawConfig law in TajwidLawConfig.all) {
+      if (_settings.tajwidLawToggles[law.key] ?? true) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  bool _lawEnabled(String key) => _settings.tajwidLawToggles[key] ?? true;
+
+  Future<void> _bootstrap() async {
+    final int token = ++_loadToken;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await _corpus.initialize();
+      List<QuranSurahOption> options = await _corpus.surahOptions();
+      if (options.isEmpty) {
+        options = QFlowDefaultSurahs.options;
+      }
+      final List<QuranVerse> verses = await _corpus.versesForSurah(
+        _surahNumber,
+      );
+      final List<int> reviewAyahs = await _loadNeedsReviewAyahs(verses);
+      if (!mounted || token != _loadToken) {
+        return;
+      }
+      final int maxAyah = verses.isEmpty ? 1 : verses.last.ayah;
+      setState(() {
+        _surahs = options;
+        _verses = verses;
+        _needsReviewAyahs = reviewAyahs;
+        _ayah = _ayah.clamp(1, maxAyah);
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted || token != _loadToken) {
+        return;
+      }
+      setState(() {
+        _loading = false;
+        _error = 'Gagal memuat korpus: $e';
+      });
+    }
+  }
+
+  Future<void> _loadSurah(int surahNumber) async {
+    final int token = ++_loadToken;
+    setState(() {
+      _surahNumber = surahNumber;
+      _ayah = 1;
+      _spotlightLaw = null;
+      _loading = true;
+      _error = null;
+    });
+    unawaited(_audio.stop());
+    try {
+      final List<QuranVerse> verses = await _corpus.versesForSurah(surahNumber);
+      final List<int> reviewAyahs = await _loadNeedsReviewAyahs(verses);
+      if (!mounted || token != _loadToken) {
+        return;
+      }
+      setState(() {
+        _verses = verses;
+        _needsReviewAyahs = reviewAyahs;
+        _ayah = verses.isEmpty ? 1 : verses.first.ayah;
+        _loading = false;
+      });
+      await _rememberPosition(verses.isEmpty ? null : verses.first);
+    } catch (e) {
+      if (!mounted || token != _loadToken) {
+        return;
+      }
+      setState(() {
+        _loading = false;
+        _error = 'Gagal memuat surah: $e';
+      });
+    }
+  }
+
+  Future<List<int>> _loadNeedsReviewAyahs(List<QuranVerse> verses) async {
+    if (verses.isEmpty) {
+      return const <int>[];
+    }
+    try {
+      final Map<String, QuranMemoryStatus> marks = await _memorization
+          .statusesFor(verses.map((QuranVerse v) => v.id));
+      final List<int> ayahs = <int>[
+        for (final QuranVerse verse in verses)
+          if (marks[verse.id] == QuranMemoryStatus.needsReview) verse.ayah,
+      ];
+      ayahs.sort();
+      return ayahs;
+    } catch (_) {
+      return const <int>[];
+    }
+  }
+
+  void _jumpNextNeedsReview() {
+    if (_needsReviewAyahs.isEmpty) {
+      return;
+    }
+    final int next = _needsReviewAyahs.firstWhere(
+      (int ayah) => ayah > _ayah,
+      orElse: () => _needsReviewAyahs.first,
+    );
+    _goToAyah(next);
+  }
+
+  void _cycleRepeat() {
+    final int next = _audio.repeatCount >= 3 ? 1 : _audio.repeatCount + 1;
+    _audio.setRepeatCount(next);
+  }
+
+  Future<void> _openQuickJumpSheet() async {
+    final MushafTarget? target = await showModalBottomSheet<MushafTarget>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (BuildContext context) => _MushafQuickJumpSheet(
+        surahs: _surahs.isEmpty ? QFlowDefaultSurahs.options : _surahs,
+      ),
+    );
+    if (target != null && mounted) {
+      await _jumpTo(target.surah, target.ayah);
+    }
+  }
+
+  Future<void> _rememberPosition(QuranVerse? verse) async {
+    if (verse == null) {
+      return;
+    }
+    try {
+      await _memorization.saveLastPosition(verse.id, label: verse.reference);
+    } catch (_) {
+      // Posisi terakhir bersifat kenyamanan; kegagalan simpan tidak boleh
+      // menjatuhkan layar baca.
+    }
+  }
+
+  void _goToAyah(int ayah) {
+    if (ayah == _ayah) {
+      return;
+    }
+    final QuranVerse? verse = _verseAt(ayah);
+    setState(() => _ayah = ayah);
+    unawaited(_audio.stop());
+    unawaited(_rememberPosition(verse));
+  }
+
+  QuranVerse? _verseAt(int ayah) {
+    for (final QuranVerse verse in _verses) {
+      if (verse.ayah == ayah) {
+        return verse;
+      }
+    }
+    return null;
+  }
+
+  QuranVerse? get _activeVerse => _verseAt(_ayah);
+
+  /// Hukum yang dimatikan lewat Setelan dirender netral (tanpa warna/ketuk).
+  Set<TajwidRule> get _mutedRules =>
+      TajwidLawRules.mutedFor(_settings.tajwidLawToggles);
+
+  void _setZen(bool value) {
+    if (_zen == value) {
+      return;
+    }
+    setState(() => _zen = value);
+    widget.onZenChanged?.call(value);
+  }
+
+  Future<void> _toggleAudio(QuranVerse verse) async {
+    if (_ayah != verse.ayah) {
+      setState(() => _ayah = verse.ayah);
+    }
+    unawaited(_rememberPosition(verse));
+    final String qariId =
+        QariProfiles.find(_settings.qariId)?.id ?? QariProfiles.alafasy.id;
+    final QariAudioResult result = await _audio.toggle(
+      verse: verse,
+      qariId: qariId,
+      qariName: QariProfiles.displayName(qariId),
+    );
+    if (!mounted) {
+      return;
+    }
+    if (result.status == QariAudioStatus.missing ||
+        result.status == QariAudioStatus.error) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(result.message ?? 'Audio Qari belum tersedia.'),
+          ),
+        );
+    }
+    setState(() {});
+  }
+
+  void _toggleSpotlight(String key) {
+    if (!_lawEnabled(key)) {
+      return;
+    }
+    setState(() {
+      _spotlightLaw = _spotlightLaw == key ? null : key;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: <Widget>[
+            if (!_zen && !widget.embedded) _buildHeader(scheme),
+            if (_audio.state.status != QariAudioStatus.idle)
+              _buildAudioIsland(scheme),
+            Expanded(child: _buildBody(scheme)),
+            if (_zen) _buildZenExit(scheme),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(ColorScheme scheme) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'BACA QURAN',
+                  key: const ValueKey<String>('mushaf-kicker'),
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.1,
+                    color: scheme.secondary,
+                  ),
+                ),
+                Text(
+                  'Mushaf Bertajwid',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            key: const ValueKey<String>('mushaf-back'),
+            tooltip: 'Kembali',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAudioIsland(ColorScheme scheme) {
+    final QariAudioState state = _audio.state;
+    final bool playing = state.status == QariAudioStatus.playing;
+    final bool loading = state.status == QariAudioStatus.loading;
+    return Container(
+      key: const ValueKey<String>('mushaf-audio-island'),
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: BoxDecoration(
+        color: scheme.primary,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        children: <Widget>[
+          if (loading)
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: scheme.onPrimary,
+              ),
+            )
+          else
+            Icon(
+              playing ? Icons.graphic_eq : Icons.pause_circle_outline,
+              size: 16,
+              color: scheme.onPrimary,
+            ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '${_verseAt(_ayah)?.reference ?? ''} · '
+              '${QariProfiles.displayName(_settings.qariId)}',
+              key: const ValueKey<String>('mushaf-audio-island-label'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: scheme.onPrimary,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          TextButton(
+            key: const ValueKey<String>('mushaf-audio-repeat'),
+            onPressed: _cycleRepeat,
+            style: TextButton.styleFrom(
+              foregroundColor: scheme.onPrimary,
+              minimumSize: const Size(0, 32),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            child: Text(
+              state.targetRepeats > 1
+                  ? '${state.currentRepeat}/${state.targetRepeats}x'
+                  : '${_audio.repeatCount}x',
+            ),
+          ),
+          TextButton(
+            key: const ValueKey<String>('mushaf-audio-stop'),
+            onPressed: () => unawaited(_audio.stop()),
+            style: TextButton.styleFrom(
+              foregroundColor: scheme.onPrimary,
+              minimumSize: const Size(0, 32),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+            ),
+            child: const Text('Henti'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildZenExit(ColorScheme scheme) {
+    return Align(
+      alignment: Alignment.bottomRight,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: FilledButton.icon(
+          key: const ValueKey<String>('mushaf-zen-exit'),
+          onPressed: () => _setZen(false),
+          icon: const Icon(Icons.close, size: 16),
+          label: const Text('Keluar Mode Zen'),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody(ColorScheme scheme) {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(_error!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _bootstrap,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return _mode == QuranMushafMode.flow
+        ? _buildFlow(scheme)
+        : _buildFocus(scheme);
+  }
+
+  Widget _buildControls(ColorScheme scheme) {
+    final double textScale = MediaQuery.textScalerOf(context)
+        .scale(1.0)
+        .clamp(1.0, 2.0);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final bool stack = constraints.maxWidth < 340 || textScale > 1.3;
+              if (stack) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    _buildSurahPicker(scheme),
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: _buildModeSwitch(scheme),
+                    ),
+                  ],
+                );
+              }
+              return Row(
+                children: <Widget>[
+                  Expanded(child: _buildSurahPicker(scheme)),
+                  const SizedBox(width: 8),
+                  _buildModeSwitch(scheme),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              _togglePill(
+                key: const ValueKey<String>('mushaf-tajwid-toggle'),
+                label: '● Tajwid ($_enabledLawCount/10)',
+                active: _showTajwid && _enabledLawCount > 0,
+                onTap: () => setState(() => _showTajwid = !_showTajwid),
+              ),
+              _togglePill(
+                key: const ValueKey<String>('mushaf-translation-toggle'),
+                label: 'Terjemah',
+                active: _showTranslation,
+                onTap: () =>
+                    setState(() => _showTranslation = !_showTranslation),
+              ),
+              _togglePill(
+                key: const ValueKey<String>('mushaf-zen-toggle'),
+                label: 'Zen',
+                active: _zen,
+                onTap: () => _setZen(!_zen),
+              ),
+              if (_needsReviewAyahs.isNotEmpty)
+                _togglePill(
+                  key: const ValueKey<String>('mushaf-review-jump'),
+                  label: 'Ulang (${_needsReviewAyahs.length})',
+                  active: _needsReviewAyahs.contains(_ayah),
+                  onTap: _jumpNextNeedsReview,
+                ),
+              _togglePill(
+                key: const ValueKey<String>('mushaf-quick-jump'),
+                label: 'Lompat',
+                active: false,
+                onTap: () => unawaited(_openQuickJumpSheet()),
+              ),
+            ],
+          ),
+          if (_showTajwid) _buildLegend(scheme),
+          _buildAyahRail(scheme),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSurahPicker(ColorScheme scheme) {
+    return DropdownButtonFormField<int>(
+      key: const ValueKey<String>('mushaf-surah-picker'),
+      initialValue: _surahNumber,
+      isExpanded: true,
+      decoration: InputDecoration(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+      ),
+      items: <DropdownMenuItem<int>>[
+        for (final QuranSurahOption option in _surahs)
+          DropdownMenuItem<int>(
+            value: option.number,
+            child: Text(
+              option.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+      ],
+      onChanged: (int? value) {
+        if (value != null) {
+          unawaited(_loadSurah(value));
+        }
+      },
+    );
+  }
+
+  Widget _buildModeSwitch(ColorScheme scheme) {
+    return Container(
+      key: const ValueKey<String>('mushaf-mode-switch'),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Flexible(
+            child: _modeButton('Lembaran', QuranMushafMode.flow, scheme),
+          ),
+          Flexible(child: _modeButton('Fokus', QuranMushafMode.focus, scheme)),
+        ],
+      ),
+    );
+  }
+
+  Widget _modeButton(String label, QuranMushafMode mode, ColorScheme scheme) {
+    final bool active = _mode == mode;
+    return GestureDetector(
+      key: ValueKey<String>('mushaf-mode-${mode.name}'),
+      onTap: () => setState(() => _mode = mode),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: active ? scheme.surface : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: active ? scheme.onSurface : scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _togglePill({
+    required Key key,
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      key: key,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        decoration: BoxDecoration(
+          color: active ? scheme.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: active ? scheme.primary : scheme.outlineVariant,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: active ? scheme.onPrimary : scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLegend(ColorScheme scheme) {
+    final List<TajwidLawConfig> enabled = TajwidLawConfig.all
+        .where((TajwidLawConfig law) => _lawEnabled(law.key))
+        .toList(growable: false);
+    if (enabled.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Text(
+          'Pewarnaan Tajwid dinonaktifkan (atur di Setelan).',
+          key: const ValueKey<String>('mushaf-legend-empty'),
+          style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+        ),
+      );
+    }
+    final double textScale = MediaQuery.textScalerOf(context)
+        .scale(1.0)
+        .clamp(1.0, 2.0);
+    return SizedBox(
+      height: (34 * textScale).ceilToDouble(),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: enabled.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 6),
+        itemBuilder: (BuildContext context, int index) {
+          final TajwidLawConfig law = enabled[index];
+          final bool selected = _spotlightLaw == law.key;
+          final Color color = Theme.of(context).brightness == Brightness.dark
+              ? law.colorDark
+              : law.colorLight;
+          return GestureDetector(
+            key: ValueKey<String>('mushaf-law-${law.key}'),
+            onTap: () => _toggleSpotlight(law.key),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: selected ? scheme.surfaceContainerHighest : null,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: selected ? scheme.onSurface : scheme.outlineVariant,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    law.label,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      color: selected
+                          ? scheme.onSurface
+                          : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildAyahRail(ColorScheme scheme) {
+    if (_verses.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final double textScale = MediaQuery.textScalerOf(context)
+        .scale(1.0)
+        .clamp(1.0, 2.0);
+    return SizedBox(
+      height: (34 * textScale).ceilToDouble(),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.only(top: 4),
+        itemCount: _verses.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 5),
+        itemBuilder: (BuildContext context, int index) {
+          final QuranVerse verse = _verses[index];
+          final bool active = verse.ayah == _ayah;
+          return GestureDetector(
+            key: ValueKey<String>('mushaf-rail-${verse.ayah}'),
+            onTap: () => _goToAyah(verse.ayah),
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 32),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                color: active ? scheme.primary : Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: active ? scheme.primary : scheme.outlineVariant,
+                ),
+              ),
+              child: Text(
+                '${verse.ayah}',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: active ? scheme.onPrimary : scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildFlow(ColorScheme scheme) {
+    return ListView(
+      key: const ValueKey<String>('mushaf-flow'),
+      padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
+      children: <Widget>[
+        if (!_zen) _buildControls(scheme),
+        if (_verses.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('Surah belum tersedia pada korpus.')),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (final QuranVerse verse in _verses) ...<Widget>[
+                  _buildFlowingVerse(verse, scheme),
+                  if (_showTranslation)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: 14,
+                        left: 2,
+                        right: 2,
+                      ),
+                      child: Text(
+                        verse.translation,
+                        key: ValueKey<String>('mushaf-translation-${verse.id}'),
+                        style: TextStyle(
+                          fontSize: _settings.translationFontSize,
+                          height: 1.55,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildFlowingVerse(QuranVerse verse, ColorScheme scheme) {
+    final bool dimmed =
+        _spotlightLaw != null && !_verseHasLaw(verse, _spotlightLaw!);
+    final bool active = verse.ayah == _ayah;
+    return Opacity(
+      opacity: dimmed ? 0.32 : 1,
+      child: GestureDetector(
+        key: ValueKey<String>('mushaf-verse-${verse.id}'),
+        onTap: () => _goToAyah(verse.ayah),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+          decoration: active
+              ? BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(10),
+                )
+              : null,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              QuranArabicText(
+                verse: verse,
+                showTajwid: _showTajwid && _enabledLawCount > 0,
+                fontSize: _settings.arabicFontSize,
+                maxHeight: 420,
+                textAlign: TextAlign.right,
+                tajwidDetailEnabled: _spotlightLaw == null,
+                mutedRules: _mutedRules,
+                spotlightRules: _spotlightLaw == null
+                    ? null
+                    : TajwidLawRules.rulesForKey(_spotlightLaw!),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: GestureDetector(
+                  key: ValueKey<String>('mushaf-seal-${verse.ayah}'),
+                  onTap: () => unawaited(_toggleAudio(verse)),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 2, left: 8),
+                    child: Text(
+                      '﴿${_arabicNumber(verse.ayah)}﴾',
+                      style: TextStyle(
+                        fontFamily: 'Amiri',
+                        fontSize: _settings.arabicFontSize * 0.78,
+                        color: scheme.secondary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Nama hukum pada `TajwidCatalog` yang mewakili satu kunci Model 6.
+  ///
+  /// `Mad Far'i` mencakup seluruh turunan mad panjang (lazim/munfasil/badal)
+  /// sehingga spotlight tidak kehilangan ayat yang memakai salah satunya.
+  static const Map<String, List<String>> _catalogLawsByKey =
+      <String, List<String>>{
+        'ikhfa': <String>['Ikhfa'],
+        'qalqalah': <String>['Qalqalah'],
+        'idgham_bi': <String>['Idgham Bighunnah'],
+        'idgham_bila': <String>['Idgham Bilaghunnah'],
+        'iqlab': <String>['Iqlab'],
+        'mad_thabii': <String>['Mad Thabi’i'],
+        'mad_farqi': <String>['Mad Lazim', 'Mad Munfasil', 'Mad Badal'],
+        'izhar': <String>['Izhar Halqi'],
+        'ghunnah': <String>['Ghunnah'],
+        'idgham_mimi': <String>['Ikhfa Syafawi'],
+      };
+
+  bool _verseHasLaw(QuranVerse verse, String lawKey) {
+    final List<String>? wanted = _catalogLawsByKey[lawKey];
+    if (wanted == null) {
+      return false;
+    }
+    final List<String> laws = TajwidCatalog.verifiedLawsForVerse(
+      verse.audioKey,
+      verse.arabic,
+    );
+    return laws.any(wanted.contains);
+  }
+
+  Widget _buildFocus(ColorScheme scheme) {
+    final QuranVerse? verse = _activeVerse;
+    if (verse == null) {
+      return ListView(
+        key: const ValueKey<String>('mushaf-focus'),
+        children: <Widget>[
+          if (!_zen) _buildControls(scheme),
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('Ayat belum tersedia.')),
+          ),
+        ],
+      );
+    }
+    final int index = _verses.indexOf(verse);
+    return SingleChildScrollView(
+      key: const ValueKey<String>('mushaf-focus'),
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (!_zen) _buildControls(scheme),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Container(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                  decoration: BoxDecoration(
+                    color: scheme.surface,
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(32),
+                      topRight: Radius.circular(32),
+                      bottomLeft: Radius.circular(32),
+                      bottomRight: Radius.circular(12),
+                    ),
+                    border: Border.all(color: scheme.outlineVariant),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: <Widget>[
+                          Text(
+                            verse.reference,
+                            key: const ValueKey<String>(
+                              'mushaf-focus-reference',
+                            ),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: scheme.primary,
+                            ),
+                          ),
+                          GestureDetector(
+                            key: const ValueKey<String>('mushaf-focus-audio'),
+                            onTap: () => unawaited(_toggleAudio(verse)),
+                            child: Text(
+                              _audio.state.verseId == verse.id &&
+                                      _audio.state.status ==
+                                          QariAudioStatus.playing
+                                  ? '❚❚ Jeda Audio'
+                                  : '▶ Putar Qari',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: scheme.secondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      QuranArabicText(
+                        verse: verse,
+                        showTajwid: _showTajwid && _enabledLawCount > 0,
+                        fontSize: _settings.arabicFontSize,
+                        maxHeight: 420,
+                        textAlign: TextAlign.center,
+                        tajwidDetailEnabled: _spotlightLaw == null,
+                        mutedRules: _mutedRules,
+                        spotlightRules: _spotlightLaw == null
+                            ? null
+                            : TajwidLawRules.rulesForKey(_spotlightLaw!),
+                      ),
+                      if (_showTranslation) ...<Widget>[
+                        const SizedBox(height: 14),
+                        Divider(color: scheme.outlineVariant, height: 1),
+                        const SizedBox(height: 12),
+                        Text(
+                          verse.translation,
+                          key: ValueKey<String>('mushaf-focus-translation'),
+                          style: TextStyle(
+                            fontSize: _settings.translationFontSize,
+                            height: 1.6,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: OutlinedButton(
+                        key: const ValueKey<String>('mushaf-focus-prev'),
+                        onPressed: index <= 0
+                            ? null
+                            : () => _goToAyah(_verses[index - 1].ayah),
+                        child: const Text(
+                          '‹ Sebelumnya',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        key: const ValueKey<String>('mushaf-focus-next'),
+                        onPressed: index >= _verses.length - 1
+                            ? null
+                            : () => _goToAyah(_verses[index + 1].ayah),
+                        child: const Text(
+                          'Berikutnya ›',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _arabicNumber(int value) {
+    const List<String> digits = <String>[
+      '٠',
+      '١',
+      '٢',
+      '٣',
+      '٤',
+      '٥',
+      '٦',
+      '٧',
+      '٨',
+      '٩',
+    ];
+    return '$value'
+        .split('')
+        .map((String c) => digits[int.tryParse(c) ?? 0])
+        .join();
+  }
+}
+
+/// Cadangan minimal daftar surah ketika korpus benar-benar kosong.
+abstract final class QFlowDefaultSurahs {
+  static const List<QuranSurahOption> options = <QuranSurahOption>[
+    QuranSurahOption(number: 1, name: 'Al-Fatihah', ayahCount: 7),
+    QuranSurahOption(number: 112, name: 'Al-Ikhlas', ayahCount: 4),
+  ];
+}
+
+/// Lembar lompat cepat surah/ayat (`67:3`, nomor surah, atau nama surah).
+class _MushafQuickJumpSheet extends StatefulWidget {
+  final List<QuranSurahOption> surahs;
+
+  const _MushafQuickJumpSheet({required this.surahs});
+
+  @override
+  State<_MushafQuickJumpSheet> createState() => _MushafQuickJumpSheetState();
+}
+
+class _MushafQuickJumpSheetState extends State<_MushafQuickJumpSheet> {
+  final TextEditingController _controller = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  MushafTarget? _parseDirectRef(String input) {
+    final RegExpMatch? match = RegExp(r'^\s*(\d{1,3})\s*[:.]\s*(\d{1,3})\s*$')
+        .firstMatch(input);
+    if (match == null) {
+      return null;
+    }
+    final int? surah = int.tryParse(match.group(1)!);
+    final int? ayah = int.tryParse(match.group(2)!);
+    if (surah == null || ayah == null || surah < 1 || surah > 114 || ayah < 1) {
+      return null;
+    }
+    return MushafTarget(surah: surah, ayah: ayah);
+  }
+
+  List<QuranSurahOption> _filteredSurahs() {
+    final String q = _query.trim().toLowerCase();
+    if (q.isEmpty) {
+      return widget.surahs;
+    }
+    return widget.surahs
+        .where(
+          (QuranSurahOption s) =>
+              s.name.toLowerCase().contains(q) ||
+              '${s.number}' == q ||
+              s.label.toLowerCase().contains(q),
+        )
+        .toList(growable: false);
+  }
+
+  void _submit() {
+    final MushafTarget? direct = _parseDirectRef(_query);
+    if (direct != null) {
+      Navigator.of(context).pop(direct);
+      return;
+    }
+    final List<QuranSurahOption> matches = _filteredSurahs();
+    if (matches.isNotEmpty) {
+      Navigator.of(context)
+          .pop(MushafTarget(surah: matches.first.number, ayah: 1));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final MushafTarget? direct = _parseDirectRef(_query);
+    final List<QuranSurahOption> matches = _filteredSurahs();
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        MediaQuery.viewInsetsOf(context).bottom + 16,
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 420),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            TextField(
+              key: const ValueKey<String>('mushaf-quick-jump-input'),
+              controller: _controller,
+              autofocus: true,
+              textInputAction: TextInputAction.go,
+              decoration: const InputDecoration(
+                hintText: 'Cari surah atau ketik 67:3...',
+                prefixIcon: Icon(Icons.search, size: 18),
+              ),
+              onChanged: (String value) => setState(() => _query = value),
+              onSubmitted: (_) => _submit(),
+            ),
+            const SizedBox(height: 8),
+            if (direct != null)
+              ListTile(
+                key: const ValueKey<String>('mushaf-quick-jump-direct'),
+                dense: true,
+                leading: const Icon(Icons.bolt_outlined, size: 18),
+                title: Text(
+                  'Lompat ke Surah ${direct.surah} : Ayat ${direct.ayah}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onTap: () => Navigator.of(context).pop(direct),
+              ),
+            Flexible(
+              child: matches.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Text(
+                        'Surah tidak ditemukan.',
+                        textAlign: TextAlign.center,
+                      ),
+                    )
+                  : ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: matches.length,
+                      itemBuilder: (BuildContext context, int index) {
+                        final QuranSurahOption option = matches[index];
+                        return ListTile(
+                          key: ValueKey<String>(
+                            'mushaf-jump-surah-${option.number}',
+                          ),
+                          dense: true,
+                          title: Text(
+                            option.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => Navigator.of(context)
+                              .pop(MushafTarget(surah: option.number, ayah: 1)),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

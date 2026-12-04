@@ -597,6 +597,62 @@ class QuranCorpusRepository {
     return rows.map((row) => row['name'] as String).toList();
   }
 
+  /// Daftar seluruh surah beserta jumlah ayatnya (1..114).
+  ///
+  /// Dipakai pemilih Surah pada halaman `Baca Quran` Model 6 yang harus
+  /// mendukung seluruh surah, bukan hanya surah yang muncul pada satu juz.
+  Future<List<QuranSurahOption>> surahOptions() async {
+    final Database? database = db;
+    if (!_full || database == null) {
+      return QFlowCorpus.surahOptions;
+    }
+    final List<Map<String, Object?>> rows = await database.rawQuery('''
+      SELECT number, name, name_arabic, ayah_count
+      FROM quran_surahs
+      ORDER BY number
+    ''');
+    final List<QuranSurahOption> options = <QuranSurahOption>[];
+    for (final Map<String, Object?> row in rows) {
+      final int number = (row['number'] as num?)?.toInt() ?? 0;
+      final String name = row['name'] as String? ?? '';
+      if (number < 1 || number > expectedSurahs || name.isEmpty) {
+        continue;
+      }
+      options.add(
+        QuranSurahOption(
+          number: number,
+          name: name,
+          arabicName: row['name_arabic'] as String? ?? '',
+          ayahCount: (row['ayah_count'] as num?)?.toInt() ?? 0,
+        ),
+      );
+    }
+    // Tabel kosong/rusak tidak boleh membuat layar tanpa pilihan surah.
+    return options.isEmpty ? QFlowCorpus.surahOptions : options;
+  }
+
+  /// Seluruh ayat satu surah berurutan (dipakai mode Lembaran & Fokus Ayat).
+  Future<List<QuranVerse>> versesForSurah(int surahNumber) async {
+    if (surahNumber < 1 || surahNumber > expectedSurahs) {
+      return const <QuranVerse>[];
+    }
+    final Database? database = db;
+    if (!_full || database == null) {
+      return QFlowCorpus.versesForSurah(surahNumber);
+    }
+    final List<Map<String, Object?>> rows = await database.rawQuery(
+      '''
+      SELECT a.*, s.name AS surah_name
+      FROM quran_ayahs a
+      JOIN quran_surahs s ON s.number = a.surah_number
+      WHERE a.surah_number = ?
+      ORDER BY a.ayah
+      ''',
+      <Object?>[surahNumber],
+    );
+    return rows.map(_verseFromRow).toList();
+  }
+
   Future<List<QuranVerse>> versesFor({
     required int juz,
     required String surah,

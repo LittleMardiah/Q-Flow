@@ -33,10 +33,18 @@ void main() {
     throw TestFailure('Timed out waiting for $finder');
   }
 
+  /// Model 6: kapsul bawah 5 tab; Stats & Settings dibuka dari header.
   Finder bottomTab(String label) {
+    if (label == 'Stats') {
+      return find.byKey(const ValueKey<String>('main-stats-shortcut'));
+    }
+    if (label == 'Settings') {
+      return find.byKey(const ValueKey<String>('main-settings-shortcut'));
+    }
+    final String mapped = label == 'Study' ? 'Latihan' : label;
     return find.descendant(
-      of: find.byType(BottomNavigationBar),
-      matching: find.text(label),
+      of: find.byKey(const ValueKey<String>('main-nav-capsule')),
+      matching: find.text(mapped),
     );
   }
 
@@ -127,16 +135,16 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsNothing);
 
       await tester.tap(bottomTab('Study'));
-      await wait(tester, 1200);
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await waitFor(tester, find.text('Mulai satu ayat hari ini.'));
       expect(find.text('Mulai satu ayat hari ini.'), findsOneWidget);
       expect(find.text('0 hari aktif · 0 sesi'), findsOneWidget);
       expect(find.byKey(const ValueKey<String>('study-error')), findsNothing);
 
       await tester.tap(bottomTab('Stats'));
-      await wait(tester, 1200);
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Statistics'), findsWidgets);
+      await tester.pump();
+      await waitFor(tester, find.text('Statistik'));
+      expect(find.text('Statistik'), findsWidgets);
       expect(tester.takeException(), isNull);
     },
   );

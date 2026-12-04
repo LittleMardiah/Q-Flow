@@ -61,11 +61,16 @@ class _QFlowAppState extends State<QFlowApp> {
   }
 
   void _applyThemeFromSettings(SettingsModel settings, {bool force = false}) {
-    final ThemeMode next = switch (settings.themeMode) {
-      'dark' => ThemeMode.dark,
-      'auto' || 'system' => ThemeMode.system,
-      _ => ThemeMode.light,
-    };
+    // Model 6: pilihan kanvas `Sunlit Sand` / `Basalt Night` adalah sumber
+    // kebenaran tema terang/gelap. Mode `auto`/`system` tetap mengikuti OS.
+    final ThemeMode next;
+    if (settings.themeMode == 'auto' || settings.themeMode == 'system') {
+      next = ThemeMode.system;
+    } else {
+      next = settings.model6ThemeMode == 'dark'
+          ? ThemeMode.dark
+          : ThemeMode.light;
+    }
     if (mounted && (force || next != _themeMode)) {
       setState(() => _themeMode = next);
     }

@@ -74,7 +74,8 @@ void main() {
     });
     expect(high.fsrsTargetRetention, 0.99);
     expect(high.fsrsMaxStability, 50.0);
-    expect(high.arabicFontSize, 38.0);
+    // Model 6 memperlebar rentang ukuran huruf Arab menjadi 24–42 px.
+    expect(high.arabicFontSize, 42.0);
     expect(high.translationFontSize, 20.0);
 
     final SettingsModel low = SettingsModel.fromMap(<String, Object?>{
@@ -85,7 +86,7 @@ void main() {
     });
     expect(low.fsrsTargetRetention, 0.6);
     expect(low.fsrsMaxStability, 10.0);
-    expect(low.arabicFontSize, 22.0);
+    expect(low.arabicFontSize, 24.0);
     expect(low.translationFontSize, 12.0);
   });
 

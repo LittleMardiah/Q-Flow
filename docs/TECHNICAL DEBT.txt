@@ -2,16 +2,17 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-12-02 (Kenyamanan waktu singkat: detail Tajwid ketuk yang aman
-          saat Mode Tes, posisi ayat terakhir persisten + resume, dan konteks
-          ayat nyata pada 39 kosakata; tanpa kartu/badge/tombol baru)
+Update  : 2026-12-04 (Putaran 71 — Murojaah Loop Qari 1x/2x/3x + jeda aman,
+          Lompat Cepat & pil Ulang (N) pada Mushaf, Ringkasan Fokus Kelemahan
+          Tajwid & Akar Kata pada StudyScreen, serta audit 17 ayat bersih
+          TD-QF-029 -> 6.220/6.236 ayat)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-12-02, Putaran 69)
+RINGKASAN STATUS KANONIK (per 2026-12-04, Putaran 71)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -31,7 +32,7 @@ RINGKASAN STATUS KANONIK (per 2026-12-02, Putaran 69)
   026 OPEN (normalisasi Arab)
   027 OPEN (i18n UI)
   028 RESOLVED (2026-11-21, korpus penuh)
-  029 PARTIAL (6.219/6.236 ayat, 12 hukum)
+  029 PARTIAL (6.220/6.236 ayat, 12 hukum)
   030 CLOSED (hafalan + catatan + fokus lokal)  031 CLOSED (200 akar kata)
   032 CLOSED (statistik total/retensi all-time; chart 500 berlabel)
   040 CLOSED (lompat catatan berikutnya + rekap per akar)
@@ -64,6 +65,8 @@ RINGKASAN STATUS KANONIK (per 2026-12-02, Putaran 69)
   067 CLOSED (audit pra-rilis lintas alur + retarget deep-link + alias hukum)
   068 CLOSED (profil 2 Qari + validator resmi + pergantian Qari aman)
   069 CLOSED (detail Tajwid ketuk aman Mode Tes + posisi terakhir + konteks ayat Vocabulary)
+  070 CLOSED (Model 6 Bespoke Editorial, Mushaf Full Surah, 10 hukum Tajwid granular & Qari)
+  071 CLOSED (Murojaah loop Qari, lompat cepat & Ulang Mushaf, fokus kelemahan, audit 74:1)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -2275,3 +2278,75 @@ TD-QF-069 | Detail Tajwid ketuk, posisi ayat terakhir, dan konteks ayat kosakata
           `TD-QF-005` (uji perangkat fisik) tetap OPEN dan ditunda ke tahap
           paling akhir. Posisi terakhir tidak ikut format backup karena
           bersifat kenyamanan sesi. Tidak ada commit/push.
+
+==============================================================================
+
+TD-QF-070 | Implementasi Full UI/UX & Fitur End-to-End Model 6 (`docs/model_6.html`)
+          diselesaikan 2026-12-04.
+          Sistem desain & navigasi: `QFlowTheme` menerapkan palet Sunlit Sand
+          (terang) & Basalt Night (gelap) dengan `QFlowSemanticColors` +
+          `QFlowModel6PaletteExtension` (interpolasi `Color.lerp` halus dan
+          kontras WCAG AA >= 4,5:1 lintas tema). `MainScaffold` memakai
+          Floating Glass Navigation Capsule 5 tab (`Home`, `Quran`, `Latihan`,
+          `Kosakata`, `Review`) + header ringkas (`ع+` Mode Nyaman Mata,
+          Statistik, Setelan), memuat preferensi persisten saat startup, dan
+          menyinkronkan `ع+` dua arah dengan `SettingsScreen`.
+          Baca Quran (Mushaf Bertajwid Full Surah): `QuranMushafPage` mendukung
+          seluruh surah 1..114 pada mode Lembaran & Fokus Ayat, pemilih surah,
+          toggle `● Tajwid (X/10)`, toggle `Terjemah`, tombol `Zen` + tombol
+          keluar mengambang, rail lompat nomor ayat, penyimpanan otomatis
+          `quran_last_positions`, Interactive Tajwid Rule Spotlight per-huruf,
+          serta Live Qari Audio Island yang berhenti otomatis lewat
+          `TickerMode.valuesOf(context).enabled`.
+          Tajwid granular & Setelan: `TajwidLawConfig` + `SettingsRepositoryImpl`
+          mempersist Qari utama (`qari-alafasy`/`qari-maher`), ukuran huruf Arab
+          24–42 px, tema kanvas, `showTranslation`, dan 10 sakelar individual
+          hukum Tajwid (`tw_*`) termasuk Backup & Restore JSON atomik.
+          Mematikan hukum langsung menyembunyikan warna, legenda, dan ketuk
+          penjelasan secara real-time di Mushaf maupun Latihan (`QuranStudyFlow`,
+          `TajwidStudyFlow`, `GeneralSearchFlow`). Deep-link awal pada lazy tab
+          `StudyScreen` & `QuranMushafPage` dikonsumsi deterministik di
+          `initState`.
+          Tiga puluh tujuh test baru Model 6 ditambahkan; seluruh 1.043 test
+          eksisting tetap lulus tanpa dihapus, di-skip, atau dilemahkan.
+          Total 1080/1080 lulus (`flutter test --no-pub --concurrency=2`, exit 0),
+          `flutter analyze --no-pub` 0 issues, `dart format` exit 0 (382 file),
+          `validate_qari_audio.dart` exit 0.
+          Status : CLOSED (2026-12-04).
+          Catatan: `TD-QF-025` tetap PARTIAL (2 Qari resmi siap, 0 berkas audio
+          berlisensi); `TD-QF-029` tetap PARTIAL (6.219/6.236 ayat, 99,73%,
+          17 ayat bersih); `TD-QF-005` (uji perangkat fisik T3) tetap OPEN —
+          GATE RELEASE di tahap paling akhir. Tidak ada commit/push.
+
+==============================================================================
+
+TD-QF-071 | Fitur praktis Putaran 71 & audit kelengkapan diselesaikan 2026-12-04.
+          1) Murojaah Loop Qari (`lib/data/audio/qari_audio_service.dart`,
+             `lib/presentation/pages/quran_mushaf_page.dart`): dukungan
+             pengulangan 1x/2x/3x dengan jeda singkat aman (`repeatGap` 650 ms),
+             progres `currentRepeat/targetRepeats` di kapsul Audio Island, dan
+             pembatalan timer instan saat `stop()`, ganti ayat/Qari, `TickerMode`
+             nonaktif, atau `dispose()`.
+          2) Lompat Cepat & Pil "Ulang (N)" di Mushaf: pil `Ulang (N)` muncul
+             otomatis bila ada ayat bertanda `needsReview` pada surah aktif,
+             dan pil `Lompat` membuka lembar pencarian ringkas (`67:3`, nomor
+             surah, atau nama surah) tanpa scroll 114 item — bebas overflow pada
+             320 px @200% dan menjaga Mode Tes Tajwid bebas bocoran.
+          3) Ringkasan Fokus Kelemahan (`lib/domain/usecases/weak_focus_summary.dart`,
+             `lib/presentation/pages/study/study_screen.dart`): chip inline
+             `Fokus Tajwid` & `Fokus Akar` di dalam hero StudyScreen yang langsung
+             membuka latihan hukum/akar terlemah tanpa menambah kartu baru.
+          4) Audit 17 ayat bersih `TD-QF-029`: `74:1` (`يَـٰٓأَيُّهَا ٱلۡمُدَّثِّرُ`)
+             teranotasi valid `Mad Munfasil` tanpa mengubah teks Arab asli;
+             cakupan naik dari 6.219/6.236 (99,73%, 17 bersih) menjadi
+             6.220/6.236 (99,74%, 16 bersih: 3 Mad Wajib Muttasil, Mad Layyin,
+             Mad Iwad, huruf muqatta'ah, dan alif wasl yang memang tidak
+             dipaksakan ke 12 hukum katalog).
+          Tujuh test baru ditambahkan; 1.080 test lama tetap lulus. Total
+          1.087/1.087 lulus (0 skip), `flutter analyze --no-pub` 0 issues,
+          `dart format` exit 0 (385 file), `validate_qari_audio.dart` exit 0.
+          Status : CLOSED (2026-12-04).
+          Catatan: `TD-QF-025` tetap PARTIAL (2 Qari resmi siap, 0 audio
+          berlisensi); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat
+          bersih); `TD-QF-005` tetap OPEN — GATE RELEASE di tahap paling akhir.
+          Tidak ada commit/push.

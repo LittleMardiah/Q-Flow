@@ -1,22 +1,28 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../../data/audio/qari_profiles.dart';
 import '../../data/repositories/settings_repository_impl.dart';
 import '../../domain/entities/settings_model.dart';
+import '../../domain/entities/tajwid_law_config.dart';
 import '../navigation/qflow_route.dart';
 import '../widgets/settings_tile.dart';
 import 'backup_restore_screen.dart';
 import 'import_export_screen.dart';
+import 'stats_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   final Database? db;
+  final ValueListenable<SettingsModel>? settingsListenable;
   final ValueChanged<SettingsModel>? onSettingsChanged;
   final VoidCallback? onDataRestored;
 
   const SettingsScreen({
     super.key,
     this.db,
+    this.settingsListenable,
     this.onSettingsChanged,
     this.onDataRestored,
   });
@@ -43,7 +49,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
+    widget.settingsListenable?.addListener(_onExternalSettingsChanged);
     _future = _loadSettings();
+  }
+
+  @override
+  void dispose() {
+    widget.settingsListenable?.removeListener(_onExternalSettingsChanged);
+    super.dispose();
+  }
+
+  void _onExternalSettingsChanged() {
+    final SettingsModel? next = widget.settingsListenable?.value;
+    if (next == null || !mounted || identical(next, _lastKnown)) {
+      return;
+    }
+    _lastKnown = next;
+    setState(() {
+      _future = Future<SettingsModel>.value(next);
+    });
   }
 
   Future<SettingsModel> _loadSettings() async {
@@ -125,7 +149,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         next = before.copyWith(languageCode: value as String);
         break;
       case 'themeMode':
-        next = before.copyWith(themeMode: value as String);
+        next = before.copyWith(
+          themeMode: value as String,
+          // Tema kanvas Model 6 mengikuti pilihan tema aplikasi agar kedua
+          // kontrol tidak pernah saling bertentangan.
+          model6ThemeMode: value == 'dark' ? 'dark' : 'light',
+        );
         break;
       case 'fsrsTargetRetention':
         next = before.copyWith(fsrsTargetRetention: (value as num).toDouble());
@@ -150,6 +179,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
         break;
       case 'translationFontSize':
         next = before.copyWith(translationFontSize: (value as num).toDouble());
+        break;
+      case 'qariId':
+        next = before.copyWith(qariId: value as String);
+        break;
+      case 'model6ThemeMode':
+        final String mode = value as String;
+        next = before.copyWith(model6ThemeMode: mode, themeMode: mode);
+        break;
+      case 'tajwidLawToggles':
+        next = before.copyWith(
+          tajwidLawToggles: Map<String, bool>.from(value as Map),
+        );
         break;
       default:
         next = before;
@@ -371,6 +412,267 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return '${(bytes / 1024).toStringAsFixed(0)} KB';
   }
 
+  // ─── Model 6: Qari, 10 Hukum Tajwid, Tema Kanvas ─────────────────
+
+  Widget _buildQariSection(SettingsModel settings) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(
+                Icons.record_voice_over_outlined,
+                size: 18,
+                color: scheme.primary,
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Pemilih Qari Utama',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Bacaan murottal yang dipakai pemutar audio di halaman Quran.',
+            style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: <Widget>[
+              for (final QariProfile profile in QariProfiles.official)
+                ChoiceChip(
+                  key: ValueKey<String>('settings-qari-${profile.id}'),
+                  label: Text(
+                    profile.name,
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  selected: settings.qariId == profile.id,
+                  onSelected: (bool selected) {
+                    if (!selected) return;
+                    _applySetting(
+                      key: 'qariId',
+                      value: profile.id,
+                      before: settings,
+                    );
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SwitchListTile(
+            key: const ValueKey<String>('settings-translation-switch'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: const Text(
+              'Tampilkan Terjemahan',
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+            ),
+            subtitle: const Text(
+              'Sertakan arti bahasa Indonesia di bawah ayat.',
+              style: TextStyle(fontSize: 11.5),
+            ),
+            value: settings.showTranslation,
+            onChanged: (bool value) => _applySetting(
+              key: 'showTranslation',
+              value: value,
+              before: settings,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTajwidLawsSection(SettingsModel settings) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    int active = 0;
+    for (final TajwidLawConfig law in TajwidLawConfig.all) {
+      if (settings.tajwidLawToggles[law.key] ?? true) {
+        active++;
+      }
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  'Pengaturan 10 Hukum Tajwid',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  '$active / 10 Aktif',
+                  key: const ValueKey<String>('settings-law-badge'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.secondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          SwitchListTile(
+            key: const ValueKey<String>('settings-tajwid-master'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: const Text(
+              'Aktifkan Pewarnaan Tajwid',
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+            ),
+            subtitle: const Text(
+              'Sakelar utama seluruh 10 hukum di Mushaf & Latihan.',
+              style: TextStyle(fontSize: 11.5),
+            ),
+            value: active > 0,
+            onChanged: (bool value) =>
+                _applyLawToggles(settings, <String, bool>{
+                  for (final TajwidLawConfig law in TajwidLawConfig.all)
+                    law.key: value,
+                }),
+          ),
+          const SizedBox(height: 2),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: <Widget>[
+              OutlinedButton(
+                key: const ValueKey<String>('settings-laws-all-on'),
+                onPressed: () => _applyLawToggles(settings, <String, bool>{
+                  for (final TajwidLawConfig law in TajwidLawConfig.all)
+                    law.key: true,
+                }),
+                child: const Text('✓ Nyalakan Semua (10)'),
+              ),
+              OutlinedButton(
+                key: const ValueKey<String>('settings-laws-all-off'),
+                onPressed: () => _applyLawToggles(settings, <String, bool>{
+                  for (final TajwidLawConfig law in TajwidLawConfig.all)
+                    law.key: false,
+                }),
+                child: const Text('✕ Matikan Semua'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          for (final TajwidLawConfig law in TajwidLawConfig.all)
+            SwitchListTile(
+              key: ValueKey<String>('settings-law-${law.key}'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              secondary: Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: isDark ? law.colorDark : law.colorLight,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              title: Text(
+                '${law.label} (${law.colorName})',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: Text(
+                law.readingTip,
+                style: const TextStyle(fontSize: 11, height: 1.35),
+              ),
+              value: settings.tajwidLawToggles[law.key] ?? true,
+              onChanged: (bool value) => _applyLawToggles(
+                settings,
+                <String, bool>{...settings.tajwidLawToggles, law.key: value},
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _applyLawToggles(SettingsModel before, Map<String, bool> toggles) {
+    _applySetting(key: 'tajwidLawToggles', value: toggles, before: before);
+  }
+
+  Widget _buildCanvasThemeSection(SettingsModel settings) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Icons.palette_outlined, size: 18, color: scheme.primary),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Suasana Kanvas',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: <Widget>[
+              ChoiceChip(
+                key: const ValueKey<String>('settings-theme-light'),
+                label: const Text('Sunlit Sand'),
+                selected: settings.model6ThemeMode == 'light',
+                onSelected: (bool selected) {
+                  if (!selected) return;
+                  _applySetting(
+                    key: 'model6ThemeMode',
+                    value: 'light',
+                    before: settings,
+                  );
+                },
+              ),
+              ChoiceChip(
+                key: const ValueKey<String>('settings-theme-dark'),
+                label: const Text('Basalt Night'),
+                selected: settings.model6ThemeMode == 'dark',
+                onSelected: (bool selected) {
+                  if (!selected) return;
+                  _applySetting(
+                    key: 'model6ThemeMode',
+                    value: 'dark',
+                    before: settings,
+                  );
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -493,10 +795,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ],
                     ),
                     Slider(
+                      key: const ValueKey<String>(
+                        'settings-arabic-font-slider',
+                      ),
                       value: _arabicPreview ?? settings.arabicFontSize,
-                      min: 22,
-                      max: 38,
-                      divisions: 16,
+                      min: SettingsModel.defaultArabicFontSizeMin,
+                      max: SettingsModel.defaultArabicFontSizeMax,
+                      divisions: 18,
                       label:
                           '${(_arabicPreview ?? settings.arabicFontSize).round()} px',
                       onChanged: (double value) {
@@ -510,6 +815,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         );
                         setState(() => _arabicPreview = null);
                       },
+                    ),
+                    Container(
+                      key: const ValueKey<String>('settings-arabic-preview'),
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+                        textAlign: TextAlign.right,
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(
+                          fontFamily: 'serif',
+                          fontSize: _arabicPreview ?? settings.arabicFontSize,
+                          height: 1.7,
+                        ),
+                      ),
                     ),
                     Row(
                       children: <Widget>[
@@ -547,6 +877,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const Divider(),
+              const _SectionHeader('BACA QURAN · MODEL 6'),
+              _buildQariSection(settings),
+              _buildTajwidLawsSection(settings),
+              _buildCanvasThemeSection(settings),
+              const Divider(),
               const _SectionHeader('DEVICE INFO'),
               FutureBuilder<String>(
                 future: _loadDeviceTier(),
@@ -574,6 +909,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: 'Import Deck',
                 trailing: const Icon(Icons.chevron_right),
                 onTap: _openImportExport,
+              ),
+              SettingsTile(
+                key: const ValueKey<String>('settings-stats-tile'),
+                icon: Icons.insights_outlined,
+                title: 'Statistik',
+                subtitle: 'Retensi, ease factor, streak, dan ringkasan sesi',
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  QFlowPageRoute<void>(
+                    builder: (_) => StatsScreen(db: widget.db),
+                  ),
+                ),
               ),
               SettingsTile(
                 icon: Icons.info_outline,

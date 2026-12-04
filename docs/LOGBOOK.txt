@@ -11280,3 +11280,278 @@ LABOR   :
           sampel/DB tanpa ayat penuh, blok konteks tidak tampil.
         - Uji perangkat fisik, playback audio berlisensi, dan performa T3 tetap
           berada di TD-QF-025/TD-QF-005 dan belum diklaim selesai.
+
+
+==============================================================================
+PUTARAN 70 — IMPLEMENTASI FULL UI/UX & FITUR END-TO-END MODEL 6 (2026-12-04)
+==============================================================================
+Acuan   : docs/model_6.html (Bespoke Editorial — Sunlit Sand / Basalt Night)
+Baseline: origin/main setelah commit e675fdb (1.043/1.043 test lulus)
+Status  : SELESAI [x]
+
+1. TASK 70.1 — SISTEM DESAIN BESPOKE EDITORIAL & NAVIGASI 5 TAB
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/theme/qflow_theme.dart`: tema terang Sunlit Sand
+          (#F6F3EC kanvas, #FCFBF7 raised, #ECE7DC tint, #181E1B teks,
+          #165B49 Deep Celadon, #B55D35 Warm Terracotta) & tema gelap Basalt
+          Night (#0E1110 kanvas, #151A18 raised, #1C2220 tint, #F4F1EA teks,
+          #49C99E Celadon Mint, #E58E65 Terracotta), mempertahankan
+          `QFlowSemanticColors` + `QFlowModel6PaletteExtension` dengan
+          `Color.lerp` halus dan kontras WCAG AA >= 4,5:1 lintas tema.
+        - `lib/main.dart`: transisi tema halus 200 ms `Curves.easeOutCubic`
+          mengikuti `model6ThemeMode` & `themeMode`.
+        - `lib/presentation/widgets/main_scaffold.dart`: Floating Glass
+          Navigation Capsule 5 tab (`Home`, `Quran`, `Latihan`, `Kosakata`,
+          `Review`) + header ringkas (`ع+` Mode Nyaman Mata, Statistik,
+          Setelan), pemuatan preferensi persisten saat startup, dan sinkronisasi
+          dua arah `ع+` <-> `SettingsScreen`.
+        - `lib/presentation/pages/home_screen.dart` & `review_hub_screen.dart`:
+          hero editorial `Terakhir Dibaca` + ringkasan Qari aktif + tombol
+          `Lanjutkan Baca Mushaf`, strip 3 metrik (`Ayat Hafal`, `Antrean FSRS`,
+          `Hukum Tajwid X/10`), 3 baris navigasi editorial (I, II, III), dan
+          tab `ReviewHubScreen` FSRS.
+
+2. TASK 70.2 — BACA QURAN (MUSHAF BERTAJWID FULL SURAH)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/pages/quran_mushaf_page.dart`: mendukung seluruh
+          surah 1..114 pada mode Lembaran (ayat mengalir + segel Arab `﴿١﴾`
+          untuk putar audio Qari + terjemahan opsional) dan mode Fokus Ayat
+          (navigasi jempol `‹ Sebelumnya` / `Berikutnya ›`).
+        - Kontrol baca responsif (bebas overflow 320 px, 392 px, dan skala
+          teks 200%): pemilih surah, segmented switch Lembaran/Fokus, toggle
+          `● Tajwid (X/10)`, toggle `Terjemah`, tombol `Zen` + keluar Zen
+          mengambang, rail lompat nomor ayat, penyimpanan otomatis
+          `quran_last_positions`, Interactive Tajwid Rule Spotlight per-huruf,
+          serta Live Qari Audio Island yang berhenti otomatis saat tab nonaktif
+          (`TickerMode.valuesOf(context).enabled`).
+        - `lib/data/repositories/quran_corpus_repository.dart` &
+          `lib/data/corpus/qflow_corpus.dart`: katalog `surahOptions()` 1..114
+          dan `versesForSurah(int)`.
+
+3. TASK 70.3 — TAJWID PER-HURUF PEMICU, 10 HUKUM GRANULAR & SETELAN PERSISTEN
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/domain/entities/tajwid_law_config.dart`,
+          `lib/domain/entities/settings_model.dart`,
+          `lib/data/repositories/settings_repository_impl.dart`,
+          `lib/data/repositories/backup_repository_impl.dart`:
+          persistensi Qari utama (`qari-alafasy`/`qari-maher`), ukuran huruf
+          Arab 24–42 px, `showTranslation`, tema `Sunlit Sand`/`Basalt Night`,
+          dan 10 sakelar individual hukum Tajwid (`tw_*`) termasuk proteksi
+          skema pada Backup & Restore JSON atomik.
+        - `lib/presentation/widgets/quran_study_widgets.dart`,
+          `lib/presentation/pages/study/quran_study_flow.dart`,
+          `lib/presentation/pages/study/tajwid_study_flow.dart`,
+          `lib/presentation/pages/study/general_search_flow.dart`:
+          pewarnaan `TextSpan` murni hanya huruf pemicu + harakat tanpa memecah
+          ligatur; mematikan satu hukum langsung menetralkan warna, legenda,
+          dan ketuk penjelasan secara real-time di Mushaf dan Latihan;
+          spotlight aturan menyorot huruf pemicu hukum terpilih.
+        - Perbaikan deep-link awal pada lazy tab `StudyScreen.initState()` &
+          `QuranMushafPage.initState()` agar permintaan dari Home selalu
+          dikonsumsi deterministik pada kunjungan pertama.
+
+4. TEST BARU & PEMBARUAN SELECTOR (37 test baru; 1.043 test lama tetap lulus)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - test/domain/usecases/model6_surah_catalog_test.dart (7)
+        - test/widget/quran_mushaf_model6_test.dart (10)
+        - test/widget/settings_model6_test.dart (7)
+        - test/integration/home_model6_navigation_e2e_test.dart (3)
+        - test/integration/main_scaffold_model6_header_e2e_test.dart (2)
+        - test/widget/model6_responsive_accessibility_test.dart (4): bebas
+          overflow 320 px, 392 px, dan skala teks 200% lintas tema Sunlit Sand
+          & Basalt Night.
+        - test/integration/model6_full_e2e_test.dart (4): Mushaf Audio Island +
+          TickerMode auto-stop, real-time 10-law Tajwid muting, startup
+          persisted settings di MainScaffold, dan Backup & Restore JSON atomik
+          preferensi Model 6.
+        - Selector test lama (`test/widget_test.dart`,
+          `test/widget/settings_screen_test.dart`,
+          `test/widget/restore_sync_worst_case_test.dart`,
+          `test/integration/navigation_empty_data_worst_case_e2e_test.dart`,
+          dsb.) hanya diperbarui mengikuti struktur Model 6 tanpa menghapus,
+          men-skip, atau melemahkan asersi.
+
+5. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - flutter analyze --no-pub: exit 0, “No issues found!” (3,5 dtk).
+        - flutter test --no-pub --concurrency=2: 1080/1080 lulus (100%, 0 skip,
+          16m31s, exit 0).
+        - dart format --output=none --set-exit-if-changed .: exit 0 (382 file,
+          0 berubah).
+        - dart run tool/validate_qari_audio.dart: exit 0; 7 Qari terdaftar
+          (2 resmi: Mishary Rashid Alafasy, Maher Al Muaiqly), 0 berkas audio
+          terdaftar/ditemukan di disk; TD-QF-025 tetap PARTIAL.
+        - docs/UI_UX_SNAPSHOT.txt: diperbarui verbatim 29/29 file presentasi
+          (20.520 baris kode; 21.333 baris snapshot).
+        - Status TD: TD-QF-070 CLOSED; TD-QF-025 PARTIAL (0 audio berlisensi);
+          TD-QF-029 PARTIAL (6.219/6.236 ayat, 99,73%, 17 ayat bersih);
+          TD-QF-005 tetap OPEN — GATE RELEASE di tahap paling akhir.
+        - Tidak ada git commit / git push.
+
+
+==============================================================================
+PUTARAN 71 — FITUR PRAKTIS BERDAMPAK TINGGI & AUDIT KELENGKAPAN (2026-12-04)
+==============================================================================
+Baseline: Putaran 70 (1.080/1.080 test lulus, Model 6 terverifikasi)
+Status  : SELESAI [x]
+
+1. TASK 71.1 — MUROJAAH LOOP AYAT & JEDA SINGKAT AUDIO QARI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/data/audio/qari_audio_service.dart`: dukungan `repeatCount`
+          (1x / 2x / 3x), jeda singkat aman (`repeatGap` default 650 ms),
+          status `currentRepeat` & `targetRepeats`, serta pembatalan timer
+          otomatis pada `stop()`, ganti ayat/Qari, `TickerMode` nonaktif, dan
+          `dispose()`.
+        - `lib/presentation/pages/quran_mushaf_page.dart`: tombol siklus
+          `1x`/`2x`/`3x` (`mushaf-audio-repeat`) terintegrasi ringkas di dalam
+          Live Qari Audio Island tanpa menambah baris kontrol.
+
+2. TASK 71.2 — LOMPAT CEPAT SURAH/AYAT & PIL "ULANG (N)" PADA MUSHAF
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/pages/quran_mushaf_page.dart`: memuat status
+          `needsReview` surah aktif dari `QuranMemorizationStore.statusesFor`
+          untuk menampilkan pil `Ulang (N)` (`mushaf-review-jump`) yang
+          melompat siklis ke ayat perlu ulang berikutnya.
+        - Menambahkan pil `Lompat` (`mushaf-quick-jump`) dengan lembar
+          pencarian ringkas `_MushafQuickJumpSheet` yang menerima rujukan
+          langsung `surah:ayah` (mis. `67:3`), nomor surah, atau nama surah —
+          bebas overflow pada 320 px @200% dan menjaga Mode Tes Tajwid bebas
+          bocoran.
+
+3. TASK 71.3 — RINGKASAN FOKUS KELEMAHAN TAJWID & AKAR KATA
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/domain/usecases/weak_focus_summary.dart`: agregasi deterministik
+          hukum Tajwid terlemah dan akar kata Kosakata terlemah dari
+          `StudyProgressStats.weakItems`.
+        - `lib/presentation/pages/study/study_screen.dart`: menampilkan chip
+          inline `Fokus Tajwid` & `Fokus Akar` di dalam hero StudyScreen (tanpa
+          kartu baru) yang langsung membuka latihan pada hukum/akar terlemah.
+
+4. TASK 71.4 — AUDIT 17 AYAT BERSIH (TD-QF-029) & KESIAPAN AUDIO (TD-QF-025)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Audit menyeluruh terhadap 17 ayat bersih sebelumnya:
+          * 1 ayat valid ditambahkan ke `lib/data/corpus/tajwid_generated_batch_10.dart`:
+            `74:1` (`[mad_munfasil]يَـٰٓ[/mad_munfasil]أَيُّهَا ٱلۡمُدَّثِّرُ` —
+            Mad Ja'iz Munfasil Hukmi, teks Arab asli identik 100%).
+          * 16 ayat tersisa (`18:85`, `20:1`, `55:17`, `74:3`, `74:7`, `74:19`,
+            `75:8`, `75:9`, `77:9`, `77:11`, `80:30`, `84:3`, `88:18`, `88:20`,
+            `89:3`, `90:13`) jujur dipertahankan bersih karena hanya memuat
+            Mad Wajib Muttasil (`77:9`, `80:30`, `88:18`), Mad Layyin (`55:17`),
+            Mad Iwad (`18:85`), huruf muqatta'ah (`20:1`), atau alif wasl.
+        - Cakupan TD-QF-029: 6.219/6.236 (99,73%, 17 bersih) -> 6.220/6.236
+          (99,74%, 16 bersih).
+
+5. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Test baru (7 test):
+          * `test/domain/usecases/putaran71_features_test.dart` (5)
+          * `test/integration/putaran71_e2e_test.dart` (2)
+        - `dart format --output=none --set-exit-if-changed .`: exit 0 (385 file,
+          0 berubah).
+        - `flutter analyze --no-pub`: exit 0, “No issues found!”.
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari terdaftar,
+          2 resmi, 0 berkas audio berlisensi; TD-QF-025 tetap PARTIAL).
+        - `flutter test --no-pub --concurrency=2`: 1.087/1.087 lulus (100%,
+          0 skip).
+        - `docs/UI_UX_SNAPSHOT.txt`: diperbarui verbatim 29/29 blok presentasi
+          (20.806 baris kode; 21.618 baris snapshot).
+        - Status TD: TD-QF-071 CLOSED; TD-QF-025 PARTIAL; TD-QF-029 PARTIAL
+          (6.220/6.236, 16 ayat bersih); TD-QF-005 tetap OPEN — GATE RELEASE.
+        - Tidak ada git commit / git push.
+
+
+==============================================================================
+PUTARAN 71 — FITUR PRAKTIS MUROJAAH LOOP, LOMPAT CEPAT, FOKUS KELEMAHAN &
+             AUDIT 17 AYAT BERSIH (2026-12-04)
+==============================================================================
+Baseline: hasil Putaran 70 (1.080/1.080 test lulus, Model 6)
+Status  : SELESAI [x]
+
+1. TASK 71.1 — MUROJAAH LOOP AYAT & JEDA SINGKAT AUDIO QARI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/data/audio/qari_audio_service.dart`: dukungan pengulangan 1x/2x/3x
+          (`setRepeatCount`, `currentRepeat`/`targetRepeats` pada `QariAudioState`)
+          dengan jeda singkat `repeatGap` (default 650 ms) antar-putaran.
+          Timer jeda dibatalkan aman pada `stop()`, ganti ayat/Qari, `TickerMode`
+          nonaktif, dan `dispose()`.
+        - `lib/presentation/pages/quran_mushaf_page.dart`: tombol siklus ringkas
+          `1x`/`2x`/`3x` (atau `2/3x` saat berjalan) di dalam Live Qari Audio
+          Island tanpa menambah baris atau clutter.
+
+2. TASK 71.2 — LOMPAT CEPAT SURAH/AYAT & PIL "PERLU ULANG" MUSHAF
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/pages/quran_mushaf_page.dart`: memuat penanda
+          `needsReview` surah aktif (`QuranMemorizationStore.statusesFor`),
+          menampilkan pil ringkas `Ulang (N)` saat ada ayat perlu diulang untuk
+          melompat berurutan, serta pil `Lompat` yang membuka `_MushafQuickJumpSheet`
+          (mendukung rujukan langsung `surah:ayah` seperti `67:3`, nomor surah,
+          dan pencarian nama surah). Bebas overflow pada 320 px @200%.
+
+3. TASK 71.3 — RINGKASAN FOKUS KELEMAHAN TAJWID & AKAR KATA
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/domain/usecases/weak_focus_summary.dart`: agregator deterministik
+          hukum Tajwid terlemah dan akar kata Kosakata terlemah dari
+          `StudyWeakItem`.
+        - `lib/presentation/pages/study/study_screen.dart`: menampilkan chip
+          inline `Fokus Tajwid` & `Fokus Akar` di dalam hero Study (hanya bila
+          ada item lemah) untuk langsung membuka latihan pada hukum/akar terlemah.
+
+4. TASK 71.4 — AUDIT 17 AYAT BERSIH (TD-QF-029) & KESIAPAN AUDIO (TD-QF-025)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/data/corpus/tajwid_generated_batch_10.dart`: menambahkan anotasi
+          valid Mad Ja'iz Munfasil Hukmi pada `74:1` (`يَـٰٓأَيُّهَا ٱلۡمُدَّثِّرُ`)
+          tanpa mengubah teks Arab asli. Cakupan naik dari 6.219/6.236 (99,73%,
+          17 bersih) menjadi 6.220/6.236 (99,74%, 16 bersih).
+        - 16 ayat tersisa (termasuk 3 Mad Wajib Muttasil: 77:9, 80:30, 88:18;
+          Mad Layyin 55:17; Mad Iwad 18:85; huruf muqatta'ah 20:1; alif wasl)
+          dibiarkan bersih agar tidak ada false positive di luar 12 hukum katalog.
+
+5. VERIFIKASI & TEST BARU (+7 test; total 1.087/1.087 lulus)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - test/domain/usecases/putaran71_features_test.dart (5): repeat loop 2x
+          + jeda singkat, cancel timer saat `stop()`, `WeakFocusSummary`
+          deterministik & kosong, serta audit `74:1` Mad Munfasil (6.220/6.236).
+        - test/integration/putaran71_e2e_test.dart (2): pil `Ulang (N)` & lembar
+          `Lompat` cepat `67:3` di 320 px @200% bebas overflow, serta chip
+          `Fokus Tajwid` & `Fokus Akar` pada `StudyScreen`.
+        - flutter analyze --no-pub: exit 0, “No issues found!”.
+        - dart format --output=none --set-exit-if-changed .: exit 0 (385 file,
+          0 berubah).
+        - dart run tool/validate_qari_audio.dart: exit 0 (manifest valid; 7 Qari
+          terdaftar, 2 resmi; 0 berkas audio berlisensi; TD-QF-025 tetap PARTIAL).
+        - flutter test --no-pub --concurrency=2: 1.087/1.087 lulus (100%, 0 skip).
+        - docs/UI_UX_SNAPSHOT.txt: diperbarui verbatim 29/29 file presentasi
+          (20.806 baris kode; 21.618 baris snapshot).
+        - Status TD: TD-QF-071 CLOSED; TD-QF-025 PARTIAL; TD-QF-029 PARTIAL
+          (6.220/6.236, 99,74%, 16 bersih); TD-QF-005 tetap OPEN — GATE RELEASE.
+        - Tidak ada git commit / git push.

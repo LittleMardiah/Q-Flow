@@ -2102,6 +2102,55 @@ class QFlowCorpus {
     ),
   ];
 
+  /// Pilihan surah untuk korpus sampel. Nomor surah diturunkan dari
+  /// `surahNumber`, atau dari id `surah:ayah` bila metadata lama kosong.
+  static List<QuranSurahOption> get surahOptions {
+    final Map<int, QuranSurahOption> byNumber = <int, QuranSurahOption>{};
+    for (final QuranVerse verse in verses) {
+      final int number = verse.surahNumber ?? _surahNumberFromId(verse.id);
+      if (number < 1) {
+        continue;
+      }
+      final QuranSurahOption? existing = byNumber[number];
+      if (existing == null) {
+        byNumber[number] = QuranSurahOption(
+          number: number,
+          name: verse.surah,
+          ayahCount: 1,
+        );
+      } else {
+        byNumber[number] = QuranSurahOption(
+          number: existing.number,
+          name: existing.name,
+          ayahCount: existing.ayahCount + 1,
+        );
+      }
+    }
+    final List<QuranSurahOption> options = byNumber.values.toList()
+      ..sort((QuranSurahOption a, QuranSurahOption b) => a.number - b.number);
+    return options;
+  }
+
+  /// Seluruh ayat satu surah pada korpus sampel, berurutan menurut ayat.
+  static List<QuranVerse> versesForSurah(int surahNumber) {
+    if (surahNumber < 1) {
+      return const <QuranVerse>[];
+    }
+    final List<QuranVerse> result = verses.where((QuranVerse verse) {
+      final int number = verse.surahNumber ?? _surahNumberFromId(verse.id);
+      return number == surahNumber;
+    }).toList()..sort((QuranVerse a, QuranVerse b) => a.ayah - b.ayah);
+    return result;
+  }
+
+  static int _surahNumberFromId(String id) {
+    final RegExpMatch? match = RegExp(r'^(\d+):(\d+)$').firstMatch(id.trim());
+    if (match == null) {
+      return 0;
+    }
+    return int.tryParse(match.group(1) ?? '') ?? 0;
+  }
+
   static List<String> surahsForJuz(int juz) {
     final List<String> result = <String>[];
     for (final QuranVerse verse in verses) {

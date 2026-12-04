@@ -66,10 +66,10 @@ void main() {
   });
 
   test('catalog is curated, unique, and covers every supported law', () {
-    expect(TajwidCatalog.items.length, 6219);
+    expect(TajwidCatalog.items.length, 6220);
     expect(
       TajwidCatalog.items.map((TajwidItem item) => item.verseId).toSet(),
-      hasLength(6219),
+      hasLength(6220),
     );
     expect(
       TajwidCatalog.items
@@ -309,8 +309,8 @@ void main() {
       tajwidGeneratedBatchMarkups.keys.toSet(),
     );
     expect(tajwidGeneratedBatchMarkups.keys.first, '82:4');
-    expect(TajwidCatalog.annotatedVerseIds, hasLength(6219));
-    expect(TajwidCatalog.items, hasLength(6219));
+    expect(TajwidCatalog.annotatedVerseIds, hasLength(6220));
+    expect(TajwidCatalog.items, hasLength(6220));
 
     // Sampel: mad lintas kata sebelum alif wasl tidak dipaksakan.
     expect(
@@ -499,13 +499,14 @@ void main() {
     expect(TajwidCatalog.lawsForVerse('77:13'), <String>['Qalqalah']);
     expect(TajwidCatalog.lawsForVerse('53:57'), <String>['Mad Badal']);
     expect(TajwidCatalog.lawsForVerse('92:6'), <String>['Mad Thabi’i']);
-    expect(TajwidCatalog.annotatedVerseIds, hasLength(6219));
-    expect(TajwidCatalog.items, hasLength(6219));
+    expect(TajwidCatalog.annotatedVerseIds, hasLength(6220));
+    expect(TajwidCatalog.items, hasLength(6220));
   });
 
-  test('final audit adds only qalqalah kubra on 84:18', () {
-    expect(tajwidGeneratedBatch10Markups, hasLength(1));
+  test('final audit adds qalqalah kubra on 84:18 and mad munfasil on 74:1', () {
+    expect(tajwidGeneratedBatch10Markups, hasLength(2));
     expect(tajwidGeneratedBatch10PrimaryLaw, <String, String>{
+      '74:1': 'Mad Munfasil',
       '84:18': 'Qalqalah',
     });
     const String arabic = 'وَٱلۡقَمَرِ إِذَا ٱتَّسَقَ';
@@ -514,8 +515,8 @@ void main() {
     expect(QuranVerse.isValidTajwidMarkup(markup, arabic), isTrue);
     expect(TajwidRuleEngine.stripTags(markup), arabic);
     expect(TajwidCatalog.lawsForVerse('84:18'), <String>['Qalqalah']);
-    expect(TajwidCatalog.items, hasLength(6219));
-    expect(TajwidCatalog.annotatedVerseIds, hasLength(6219));
+    expect(TajwidCatalog.items, hasLength(6220));
+    expect(TajwidCatalog.annotatedVerseIds, hasLength(6220));
   });
 
   test('every catalog markup reconstructs the active full-corpus verse', () {
@@ -534,7 +535,7 @@ void main() {
       }
     }
 
-    expect(TajwidCatalog.items, hasLength(6219));
+    expect(TajwidCatalog.items, hasLength(6220));
     for (final TajwidItem item in TajwidCatalog.items) {
       final String? arabic = arabicByVerse[item.verseId];
       expect(arabic, isNotNull, reason: '${item.verseId} harus ada di korpus.');

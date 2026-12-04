@@ -129,8 +129,8 @@ void main() {
       tajwidGeneratedBatch7Markups.keys.toSet(),
       tajwidGeneratedBatch7PrimaryLaw.keys.toSet(),
     );
-    expect(TajwidCatalog.items, hasLength(6219));
-    expect(TajwidCatalog.annotatedVerseIds, hasLength(6219));
+    expect(TajwidCatalog.items, hasLength(6220));
+    expect(TajwidCatalog.annotatedVerseIds, hasLength(6220));
     expect(TajwidCatalog.lawsForVerse('108:2'), <String>['Izhar Halqi']);
     expect(TajwidCatalog.lawsForVerse('88:22'), <String>['Ikhfa Syafawi']);
     expect(TajwidCatalog.lawsForVerse('78:29'), <String>[
@@ -182,8 +182,8 @@ void main() {
       tajwidGeneratedBatch8Markups.keys.toSet(),
       tajwidGeneratedBatch8PrimaryLaw.keys.toSet(),
     );
-    expect(TajwidCatalog.items, hasLength(6219));
-    expect(TajwidCatalog.annotatedVerseIds, hasLength(6219));
+    expect(TajwidCatalog.items, hasLength(6220));
+    expect(TajwidCatalog.annotatedVerseIds, hasLength(6220));
     expect(TajwidCatalog.lawsForVerse('77:6'), <String>['Izhar Halqi']);
     expect(TajwidCatalog.lawsForVerse('80:28'), <String>['Idgham Bighunnah']);
     expect(TajwidCatalog.lawsForVerse('89:22'), <String>['Ikhfa']);
