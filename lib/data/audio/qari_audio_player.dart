@@ -40,7 +40,12 @@ class JustAudioQariPlayer implements QariAudioPlayer {
   Stream<Object> get errors => _errors.stream;
 
   @override
-  Future<void> setFilePath(String path) => _player.setFilePath(path);
+  Future<void> setFilePath(String path) {
+    if (path.startsWith('https://') || path.startsWith('http://')) {
+      return _player.setUrl(path);
+    }
+    return _player.setFilePath(path);
+  }
 
   @override
   Future<void> play() async {

@@ -49,6 +49,11 @@ typedef QariAssetLookup = Future<QariAudioAsset?> Function({
   required String verseKey,
 });
 
+typedef QariStreamUrlResolver = String? Function({
+  required String qariId,
+  required QuranVerse verse,
+});
+
 /// Satu pemilik playback Qari untuk satu layar.
 ///
 /// - Hanya ada satu player aktif; memulai ayat lain menghentikan dan membuang
@@ -59,6 +64,7 @@ typedef QariAssetLookup = Future<QariAudioAsset?> Function({
 class QariAudioService extends ChangeNotifier {
   QariAudioService({
     QariAssetLookup? resolveAsset,
+    this.resolveStreamUrl,
     QariLocalAudioStore? localStore,
     QariAudioPlayer Function()? playerFactory,
     this.repeatGap = const Duration(milliseconds: 650),
@@ -67,6 +73,7 @@ class QariAudioService extends ChangeNotifier {
        _playerFactory = playerFactory ?? JustAudioQariPlayer.new;
 
   final QariAssetLookup _resolveAsset;
+  final QariStreamUrlResolver? resolveStreamUrl;
   final QariLocalAudioStore _localStore;
   final QariAudioPlayer Function() _playerFactory;
   final Duration repeatGap;
@@ -194,6 +201,16 @@ class QariAudioService extends ChangeNotifier {
           if (!_isCurrent(token)) {
             return _cancelledResult();
           }
+        }
+      }
+
+      if (path == null || path.isEmpty) {
+        final String? streamUrl = resolveStreamUrl?.call(
+          qariId: qariId,
+          verse: verse,
+        );
+        if (streamUrl != null && streamUrl.isNotEmpty) {
+          path = streamUrl;
         }
       }
 

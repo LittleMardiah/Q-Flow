@@ -93,6 +93,19 @@ class QFlowL10n {
   String get pauseAudio => t('❚❚ Jeda Audio', '❚❚ Pause Audio');
   String get quickJumpHint =>
       t('Cari surah atau ketik 67:3...', 'Search surah or type 67:3...');
+  String get verseActionPlay => t('Putar Ayat', 'Play Verse');
+  String get verseActionCopyArabic => t('Salin Ayat', 'Copy Verse');
+  String get verseActionCopyTranslation =>
+      t('Salin Terjemahan', 'Copy Translation');
+  String get verseActionShare => t('Bagikan Ayat', 'Share Verse');
+  String get copiedArabicMsg =>
+      t('Ayat Arab disalin ke clipboard.', 'Arabic verse copied to clipboard.');
+  String get copiedTranslationMsg =>
+      t('Terjemahan disalin ke clipboard.', 'Translation copied to clipboard.');
+  String get sharedVerseMsg => t(
+    'Teks ayat siap dibagikan (disalin ke clipboard).',
+    'Verse ready to share (copied to clipboard).',
+  );
 
   // ─── Kosakata, Latihan & Review ──────────────────────────────────────
   String get studyHubEyebrow => t('RUANG BELAJAR UTAMA', 'MAIN PRACTICE HUB');

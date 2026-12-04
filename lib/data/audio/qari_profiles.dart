@@ -111,4 +111,28 @@ class QariProfiles {
   static Map<String, String> get manifestNames => <String, String>{
     for (final QariProfile profile in official) profile.id: profile.name,
   };
+
+  /// Endpoint streaming murottal per-ayat (EveryAyah 128 kbps HTTPS) untuk
+  /// Qari resmi saat berkas lokal/bundle tidak tersedia di perangkat.
+  static String? streamUrlFor({
+    required String qariId,
+    required int surahNumber,
+    required int ayah,
+  }) {
+    if (surahNumber < 1 || surahNumber > 114 || ayah < 1) {
+      return null;
+    }
+    final String? folder;
+    switch (qariId.trim()) {
+      case 'qari-alafasy':
+        folder = 'Alafasy_128kbps';
+      case 'qari-maher':
+        folder = 'MaherAlMuaiqly128kbps';
+      default:
+        return null;
+    }
+    final String s = surahNumber.toString().padLeft(3, '0');
+    final String a = ayah.toString().padLeft(3, '0');
+    return 'https://everyayah.com/data/$folder/$s$a.mp3';
+  }
 }

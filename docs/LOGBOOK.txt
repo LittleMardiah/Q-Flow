@@ -11907,3 +11907,71 @@ LABOR   :
           (6.220/6.236 ayat, 99,74%, 16 ayat bersih); TD-QF-005 tetap OPEN —
           GATE RELEASE.
         - Tidak ada git commit / git push.
+
+
+==============================================================================
+PUTARAN 77 — BOTTOM SHEET AKSI AYAT MUSHAF & INTEGRASI STREAMING AUDIO QARI (2026-12-04)
+==============================================================================
+Baseline: Putaran 76 (6265a2c, 1.105/1.105 test lulus)
+Status  : SELESAI [x]
+
+1. TASK 77.1 — BOTTOM SHEET AKSI AYAT DI HALAMAN QURAN (`QuranMushafPage`)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/pages/quran_mushaf_page.dart` &
+          `lib/presentation/l10n/qflow_l10n.dart`:
+          * Mengetuk ayat pada mode Lembaran (`mushaf-verse-<id>`) maupun
+            Fokus Ayat (`mushaf-focus-verse-<id>`) kini membuka bottom sheet
+            rapi (`mushaf-verse-action-sheet`) berisi 4 aksi praktis:
+              1. `Putar Ayat` / `Play Verse` (`mushaf-action-play`)
+              2. `Salin Ayat` / `Copy Verse` (`mushaf-action-copy-arabic`)
+              3. `Salin Terjemahan` / `Copy Translation` (`mushaf-action-copy-translation`)
+              4. `Bagikan Ayat` / `Share Verse` (`mushaf-action-share`)
+          * Seluruh label & notifikasi konfirmasi clipboard reaktif terhadap
+            bahasa `id` / `en` (`QFlowL10n`), bebas overflow di 320px @200%,
+            serta tetap menjaga ketukan huruf Tajwid (`Tajwid Kilat`) dan
+            scrolling 6.236 ayat tanpa konflik gesture.
+
+2. TASK 77.2 — INTEGRASI STREAMING AUDIO QARI RESMI (`QariAudioService` & `TD-QF-025`)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/data/audio/qari_profiles.dart`: menambahkan
+          `QariProfiles.streamUrlFor` yang memetakan endpoint HTTPS MP3
+          per-ayat publik resmi EveryAyah (128 kbps) untuk `qari-alafasy`
+          (`Alafasy_128kbps`) dan `qari-maher` (`MaherAlMuaiqly128kbps`) tanpa
+          membengkakkan repositori dengan ribuan berkas MP3 mentah.
+        - `lib/data/audio/qari_audio_player.dart`: `JustAudioQariPlayer`
+          mendeteksi URL `https://`/`http://` dan memanggil `_player.setUrl`
+          sehingga pemutaran berfungsi di Web maupun mobile.
+        - `lib/data/audio/qari_audio_service.dart` &
+          `lib/presentation/pages/quran_mushaf_page.dart`: menambahkan
+          `resolveStreamUrl` opsional pada `QariAudioService` dan
+          menghubungkannya di `QuranMushafPage` agar `Putar Ayat` dan Live
+          Qari Audio Island dapat memutar murottal saat berkas lokal tidak ada,
+          serta menampilkan status error yang tenang jika offline/gagal.
+        - `assets/audio/qari/manifest.json` tetap patuh kebijakan lisensi
+          `assets/audio/qari/README.md` (0 berkas MP3 tidak berlisensi di repo),
+          validator `dart run tool/validate_qari_audio.dart` tetap exit 0.
+
+3. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Test baru: `test/integration/putaran77_verse_actions_audio_e2e_test.dart`
+          (4 test: URL streaming EveryAyah untuk `qari-alafasy` & `qari-maher`,
+          pemutaran stream + fallback offline `QariAudioService`, bottom sheet
+          4 aksi di `QuranMushafPage` ID, serta lokalisasi EN + 320px @200%).
+        - `dart format --output=none --set-exit-if-changed .`: exit 0 (392 file,
+          0 berubah).
+        - `flutter analyze --no-pub`: exit 0, “No issues found!”.
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari terdaftar,
+          2 resmi, 0 berkas audio berlisensi di disk).
+        - `flutter test --no-pub --concurrency=2`: 1.109/1.109 lulus (0 skip).
+        - `docs/UI_UX_SNAPSHOT.txt`: diperbarui verbatim 30/30 blok presentasi.
+        - Status TD: TD-QF-077 CLOSED; TD-QF-025 PARTIAL (streaming resmi
+          EveryAyah 128 kbps terintegrasi untuk Web/mobile, 0 berkas offline
+          berlisensi di disk); TD-QF-029 PARTIAL (6.220/6.236 ayat, 99,74%,
+          16 ayat bersih); TD-QF-005 tetap OPEN — GATE RELEASE.
+        - Tidak ada git commit / git push.

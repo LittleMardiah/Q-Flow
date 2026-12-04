@@ -2638,3 +2638,33 @@ TD-QF-076 | Kejelasan interaksi spotlight Tajwid di Baca Quran & pembedaan
           Alafasy & Maher, 0 audio berlisensi di disk); `TD-QF-029` PARTIAL
           (6.220/6.236 ayat, 99,74%, 16 ayat bersih); `TD-QF-005` tetap OPEN —
           GATE RELEASE di tahap paling akhir. Tidak ada commit/push.
+
+
+==============================================================================
+
+TD-QF-077 | Bottom sheet aksi ayat di halaman Quran & integrasi streaming
+          audio Qari resmi Putaran 77 selesai 2026-12-04.
+          1) Bottom Sheet Aksi Ayat (`quran_mushaf_page.dart`, `qflow_l10n.dart`):
+             ketukan ayat pada mode Lembaran maupun Fokus Ayat membuka bottom
+             sheet (`mushaf-verse-action-sheet`) berisi 4 aksi (`Putar Ayat`,
+             `Salin Ayat`, `Salin Terjemahan`, `Bagikan Ayat`) dengan lokalisasi
+             `id`/`en` reaktif, bebas overflow pada 320px @200%, dan tanpa
+             konflik dengan ketukan huruf Tajwid maupun scrolling.
+          2) Integrasi Streaming Audio Qari (`qari_profiles.dart`,
+             `qari_audio_player.dart`, `qari_audio_service.dart`,
+             `quran_mushaf_page.dart`): menambahkan endpoint HTTPS MP3 per-ayat
+             resmi EveryAyah 128 kbps untuk `qari-alafasy` dan `qari-maher`
+             sebagai fallback saat berkas lokal tidak tersedia, dengan dukungan
+             `_player.setUrl` di Web/mobile dan penanganan error offline yang
+             tenang tanpa melanggar kebijakan lisensi `assets/audio/qari/README.md`.
+          Empat test baru ditambahkan (`putaran77_verse_actions_audio_e2e_test.dart`);
+          seluruh 1.105 test lama tetap lulus. Total 1.109/1.109 lulus (0 skip),
+          `flutter analyze --no-pub` 0 issues, `dart format` exit 0 (392 file),
+          `validate_qari_audio.dart` exit 0.
+          Status : CLOSED (2026-12-04).
+          Catatan: `TD-QF-025` tetap PARTIAL secara jujur (streaming resmi
+          EveryAyah untuk `qari-alafasy` & `qari-maher` terintegrasi untuk
+          Web/mobile tanpa membengkakkan repo; berkas audio offline berlisensi
+          di disk masih 0 dan uji perangkat fisik tetap di `TD-QF-005`);
+          `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat bersih);
+          `TD-QF-005` tetap OPEN — GATE RELEASE. Tidak ada commit/push.

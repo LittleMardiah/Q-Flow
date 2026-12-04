@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/audio/qari_audio_service.dart';
@@ -130,7 +131,17 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         QuranCorpusRepository(db: widget.db, loadFullCorpusFromAsset: true);
     _memorization = widget.memorization ?? QuranMemorizationStore(widget.db);
     _ownsAudio = widget.audioService == null;
-    _audio = widget.audioService ?? QariAudioService();
+    _audio =
+        widget.audioService ??
+        QariAudioService(
+          resolveStreamUrl:
+              ({required String qariId, required QuranVerse verse}) =>
+                  QariProfiles.streamUrlFor(
+                    qariId: qariId,
+                    surahNumber: verse.surahNumber ?? _surahNumber,
+                    ayah: verse.ayah,
+                  ),
+        );
     _settings = widget.settingsListenable?.value ?? widget.settings;
     _mode = widget.initialMode;
     _showTranslation = _settings.showTranslation;
@@ -1113,6 +1124,113 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     );
   }
 
+  Future<void> _copyToClipboard(String text, String confirmation) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(confirmation)));
+  }
+
+  Future<void> _openVerseActionsSheet(QuranVerse verse) async {
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (BuildContext sheetContext) {
+        return SafeArea(
+          child: SingleChildScrollView(
+            key: const ValueKey<String>('mushaf-verse-action-sheet'),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  verse.reference,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: scheme.primary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  verse.plainArabic,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  textDirection: TextDirection.rtl,
+                  style: QFlowArabicTypography.style(
+                    fontSize: 18,
+                    height: 1.7,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Divider(color: scheme.outlineVariant, height: 1),
+                ListTile(
+                  key: const ValueKey<String>('mushaf-action-play'),
+                  leading: Icon(
+                    Icons.play_circle_outline,
+                    color: scheme.primary,
+                  ),
+                  title: Text(l10n.verseActionPlay),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(_toggleAudio(verse));
+                  },
+                ),
+                ListTile(
+                  key: const ValueKey<String>('mushaf-action-copy-arabic'),
+                  leading: const Icon(Icons.copy_outlined),
+                  title: Text(l10n.verseActionCopyArabic),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(
+                      _copyToClipboard(verse.plainArabic, l10n.copiedArabicMsg),
+                    );
+                  },
+                ),
+                ListTile(
+                  key: const ValueKey<String>('mushaf-action-copy-translation'),
+                  leading: const Icon(Icons.translate_outlined),
+                  title: Text(l10n.verseActionCopyTranslation),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(
+                      _copyToClipboard(
+                        '${verse.translation} (${verse.reference})',
+                        l10n.copiedTranslationMsg,
+                      ),
+                    );
+                  },
+                ),
+                ListTile(
+                  key: const ValueKey<String>('mushaf-action-share'),
+                  leading: const Icon(Icons.share_outlined),
+                  title: Text(l10n.verseActionShare),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    final String shareText =
+                        '${verse.plainArabic}\n\n'
+                        '"${verse.translation}"\n'
+                        '— QS. ${verse.reference} (Q-Flow)';
+                    unawaited(_copyToClipboard(shareText, l10n.sharedVerseMsg));
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildFlowingVerse(QuranVerse verse, ColorScheme scheme) {
     final bool dimmed =
         _spotlightLaw != null && !_verseHasLaw(verse, _spotlightLaw!);
@@ -1121,7 +1239,11 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       opacity: dimmed ? 0.52 : 1,
       child: GestureDetector(
         key: ValueKey<String>('mushaf-verse-${verse.id}'),
-        onTap: () => _goToAyah(verse.ayah),
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          _goToAyah(verse.ayah);
+          unawaited(_openVerseActionsSheet(verse));
+        },
         child: Container(
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
@@ -1280,17 +1402,22 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      QuranArabicText(
-                        verse: verse,
-                        showTajwid: _showTajwid && _enabledLawCount > 0,
-                        fontSize: _settings.arabicFontSize,
-                        maxHeight: 420,
-                        textAlign: TextAlign.center,
-                        tajwidDetailEnabled: _spotlightLaw == null,
-                        mutedRules: _mutedRules,
-                        spotlightRules: _spotlightLaw == null
-                            ? null
-                            : TajwidLawRules.rulesForKey(_spotlightLaw!),
+                      GestureDetector(
+                        key: ValueKey<String>('mushaf-focus-verse-${verse.id}'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => unawaited(_openVerseActionsSheet(verse)),
+                        child: QuranArabicText(
+                          verse: verse,
+                          showTajwid: _showTajwid && _enabledLawCount > 0,
+                          fontSize: _settings.arabicFontSize,
+                          maxHeight: 420,
+                          textAlign: TextAlign.center,
+                          tajwidDetailEnabled: _spotlightLaw == null,
+                          mutedRules: _mutedRules,
+                          spotlightRules: _spotlightLaw == null
+                              ? null
+                              : TajwidLawRules.rulesForKey(_spotlightLaw!),
+                        ),
                       ),
                       if (_showTranslation) ...<Widget>[
                         const SizedBox(height: 14),
