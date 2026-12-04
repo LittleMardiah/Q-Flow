@@ -27,8 +27,8 @@ void main() {
     expect(find.text('Home'), findsWidgets);
     expect(find.text('Quran'), findsWidgets);
     expect(find.text('Latihan'), findsWidgets);
-    expect(find.text('Kosakata'), findsWidgets);
     expect(find.text('Review'), findsWidgets);
+    expect(find.byKey(const ValueKey<String>('main-nav-vocab')), findsNothing);
     expect(
       find.byKey(const ValueKey<String>('main-stats-shortcut')),
       findsOneWidget,

@@ -8,6 +8,7 @@ import '../../../data/repositories/settings_repository_impl.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/weak_focus_summary.dart';
+import '../../l10n/qflow_l10n.dart';
 import 'general_search_flow.dart';
 import 'quran_study_flow.dart';
 import 'tajwid_study_flow.dart';
@@ -564,18 +565,18 @@ class _StudyScreenState extends State<StudyScreen> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: <Widget>[
         Text(
-          'RUANG BELAJAR UTAMA',
+          QFlowL10n.of(context).studyHubEyebrow,
           style: Theme.of(context).textTheme.labelSmall
               ?.copyWith(color: scheme.primary, letterSpacing: 0.9),
         ),
         const SizedBox(height: 4),
         Text(
-          'Mau latihan apa sekarang?',
+          QFlowL10n.of(context).studyHubHeading,
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 4),
         Text(
-          'Pilih kategori. Semua progres tersimpan offline.',
+          QFlowL10n.of(context).studyHubSubtitle,
           style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 16),

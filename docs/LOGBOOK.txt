@@ -11682,3 +11682,65 @@ LABOR   :
           (6.220/6.236 ayat, 16 ayat bersih); TD-QF-005 tetap OPEN — GATE
           RELEASE.
         - Tidak ada git commit / git push.
+
+
+==============================================================================
+PUTARAN 74 — BUNDLING FONT AMIRI NYATA, NAVIGASI 4 TAB & INTEGRASI KOSAKATA (2026-12-04)
+==============================================================================
+Baseline: Putaran 73 (c403d4a, 1.092/1.092 test lulus)
+Status  : SELESAI [x]
+
+1. TASK 74.1 — BUNDLING ASET FONT ARAB AMIRI (SIL OFL) NYATA
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Menemukan akar masalah kenyamanan font Arab di perangkat nyata:
+          `pubspec.yaml` belum memiliki seksi `fonts:` maupun berkas TTF,
+          sehingga `fontFamily: 'Amiri'` jatuh ke font sistem Android.
+        - Membundel aset resmi SIL OFL: `assets/fonts/Amiri-Regular.ttf`
+          (422 KB), `assets/fonts/Amiri-Bold.ttf` (404 KB), dan
+          `assets/fonts/OFL.txt`, lalu mendaftarkan `family: Amiri` di
+          `pubspec.yaml`.
+
+2. TASK 74.2 — PERAMPINGAN NAVIGASI 4 TAB & INTEGRASI KOSAKATA KE LATIHAN
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/widgets/main_scaffold.dart`: menghapus tab
+          `Kosakata` terpisah (`vocabularyIndex` & `_vocabularyFlowRequest`)
+          yang sebelumnya menduplikasi `StudyScreen` dan membingungkan saat
+          tombol kembali ditekan.
+        - Kapsul navigasi bawah kini memiliki 4 tab: `Home`, `Quran`,
+          `Latihan`, dan `Review` (dengan pintasan `Statistik` & `Setelan` di
+          header). Tombol Kosakata di `Home` membuka `VocabularyStudyFlow`
+          langsung di dalam tab `Latihan` (`StudyRouteRequest(StudyFlow.vocabulary)`).
+
+3. TASK 74.3 — KONSISTENSI BAHASA HUB LATIHAN
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/l10n/qflow_l10n.dart` &
+          `lib/presentation/pages/study/study_screen.dart`: melokalisasi header
+          hub `Latihan` (`RUANG BELAJAR UTAMA` / `MAIN PRACTICE HUB`, dsb.)
+          agar konsisten saat berpindah bahasa `id` <-> `en`.
+
+4. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Test baru: `test/integration/putaran74_4tab_typography_e2e_test.dart`
+          (2 test: validasi aset font Amiri + navigasi 4 tab & integrasi
+          Kosakata ke Latihan).
+        - `dart format --output=none --set-exit-if-changed .`: exit 0 (389 file,
+          0 berubah).
+        - `flutter analyze --no-pub`: exit 0, “No issues found!”.
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari terdaftar,
+          2 resmi, 0 berkas audio berlisensi; TD-QF-025 tetap PARTIAL).
+        - `flutter test --no-pub --concurrency=2`: 1.094/1.094 lulus (100%,
+          0 skip).
+        - `docs/UI_UX_SNAPSHOT.txt`: diperbarui verbatim 30/30 blok presentasi
+          (21.083 baris kode; 21.899 baris snapshot).
+        - Status TD: TD-QF-074 CLOSED; TD-QF-025 PARTIAL; TD-QF-029 PARTIAL
+          (6.220/6.236 ayat, 16 ayat bersih); TD-QF-005 tetap OPEN — GATE
+          RELEASE.
+        - Tidak ada git commit / git push.

@@ -44,16 +44,14 @@ class _MainScaffoldState extends State<MainScaffold>
   static const int homeIndex = 0;
   static const int quranIndex = 1;
   static const int studyIndex = 2;
-  static const int vocabularyIndex = 3;
-  static const int reviewIndex = 4;
-  static const int statsIndex = 5;
-  static const int settingsIndex = 6;
+  static const int reviewIndex = 3;
+  static const int statsIndex = 4;
+  static const int settingsIndex = 5;
 
   List<String> _localizedTitles(QFlowL10n l10n) => <String>[
     l10n.titleHome,
     l10n.titleQuran,
     l10n.titlePractice,
-    l10n.titleVocabulary,
     l10n.titleReview,
     l10n.titleStats,
     l10n.titleSettings,
@@ -76,8 +74,6 @@ class _MainScaffoldState extends State<MainScaffold>
   final ValueNotifier<int> _studyRevision = ValueNotifier<int>(0);
   final ValueNotifier<int> _restoreRevision = ValueNotifier<int>(0);
   final ValueNotifier<StudyRouteRequest?> _studyFlowRequest =
-      ValueNotifier<StudyRouteRequest?>(null);
-  final ValueNotifier<StudyRouteRequest?> _vocabularyFlowRequest =
       ValueNotifier<StudyRouteRequest?>(null);
   final ValueNotifier<MushafTarget?> _mushafTarget =
       ValueNotifier<MushafTarget?>(null);
@@ -124,7 +120,6 @@ class _MainScaffoldState extends State<MainScaffold>
     _studyRevision.dispose();
     _restoreRevision.dispose();
     _studyFlowRequest.dispose();
-    _vocabularyFlowRequest.dispose();
     _mushafTarget.dispose();
     _tabController.dispose();
     super.dispose();
@@ -216,7 +211,10 @@ class _MainScaffoldState extends State<MainScaffold>
       settingsListenable: _settingsListenable,
       tajwidLawCount: _activeLawCount(_settingsListenable.value),
       onOpenMushaf: _openMushaf,
-      onOpenVocabulary: () => _selectTab(vocabularyIndex),
+      onOpenVocabulary: () {
+        _studyFlowRequest.value = const StudyRouteRequest(StudyFlow.vocabulary);
+        _selectTab(studyIndex);
+      },
       onOpenReview: () => _selectTab(reviewIndex),
       onOpenStudy: () {
         _studyFlowRequest.value = const StudyRouteRequest.quran();
@@ -272,16 +270,6 @@ class _MainScaffoldState extends State<MainScaffold>
           restoreListenable: _restoreRevision,
           onStudyDataChanged: () => _studyRevision.value++,
         );
-      case vocabularyIndex:
-        return StudyScreen(
-          key: const ValueKey<String>('study-vocabulary-tab'),
-          db: widget.db,
-          settingsListenable: _settingsListenable,
-          flowRequest: _vocabularyFlowRequest,
-          initialFlow: StudyFlow.vocabulary,
-          restoreListenable: _restoreRevision,
-          onStudyDataChanged: () => _studyRevision.value++,
-        );
       case reviewIndex:
         return ReviewHubScreen(
           db: widget.db,
@@ -306,7 +294,7 @@ class _MainScaffoldState extends State<MainScaffold>
 
   List<Widget> _buildLayers() {
     return <Widget>[
-      for (int index = 0; index < 7; index++)
+      for (int index = 0; index < 6; index++)
         if (_eagerTabs.contains(index) || _visitedTabs.contains(index))
           // Home dibangun ulang agar metrik Tajwid mengikuti Setelan; tab lain
           // di-cache supaya state (posisi baca, sesi, deck) tidak hilang.
@@ -426,7 +414,6 @@ class _FloatingGlassNavCapsule extends StatelessWidget {
         (Icons.home_outlined, Icons.home, l10n.navHome),
         (Icons.menu_book_outlined, Icons.menu_book, l10n.navQuran),
         (Icons.school_outlined, Icons.school, l10n.navPractice),
-        (Icons.translate_outlined, Icons.translate, l10n.navVocabulary),
         (Icons.auto_awesome_outlined, Icons.auto_awesome, l10n.navReview),
       ];
 
@@ -484,8 +471,6 @@ class _FloatingGlassNavCapsule extends StatelessWidget {
         return 'quran';
       case 2:
         return 'study';
-      case 3:
-        return 'vocab';
       default:
         return 'review';
     }

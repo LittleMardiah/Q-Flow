@@ -2,17 +2,17 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-12-04 (Putaran 73 — Palet Tajwid Model 6 Cerah bebas coklat
-          kusam >=4.5:1 di Sunlit Sand & Basalt Night, Tipografi Arab kanonik
-          QFlowArabicTypography, pil pencarian Kosakata, dan SnackBar mengambang
-          di atas kapsul navigasi)
+Update  : 2026-12-04 (Putaran 74 — Bundling Font Arab Amiri Nyata di
+          assets/fonts & pubspec.yaml, Perampingan Navigasi Utama 4 Tab
+          Home/Quran/Latihan/Review + Integrasi Kosakata ke Latihan, dan
+          Lokalisasi Hub Latihan ID/EN)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-12-04, Putaran 73)
+RINGKASAN STATUS KANONIK (per 2026-12-04, Putaran 74)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -69,6 +69,7 @@ RINGKASAN STATUS KANONIK (per 2026-12-04, Putaran 73)
   071 CLOSED (Murojaah loop Qari, lompat cepat & Ulang Mushaf, fokus kelemahan, audit 74:1)
   072 CLOSED (Korpus penuh 114 surah Mushaf, tipografi Arab inline, l10n ID/EN, polish Home)
   073 CLOSED (Palet Tajwid cerah >=4.5:1, tipografi Arab kanonik, polish Kosakata & SnackBar)
+  074 CLOSED (Bundling font Amiri OFL nyata, navigasi 4 tab, integrasi Kosakata ke Latihan)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -2355,6 +2356,36 @@ TD-QF-071 | Fitur praktis Putaran 71 & audit kelengkapan diselesaikan 2026-12-04
 
 ==============================================================================
 
+TD-QF-074 | Perbaikan nyata font Arab, perampingan navigasi 4 tab, dan stabilitas
+          alur utama Putaran 74 selesai 2026-12-04.
+          1) Bundling font Arab nyata (`assets/fonts/Amiri-Regular.ttf`,
+             `assets/fonts/Amiri-Bold.ttf`, `assets/fonts/OFL.txt`, `pubspec.yaml`):
+             sebelumnya `fontFamily: 'Amiri'` tidak memiliki berkas TTF di bundle
+             sehingga jatuh ke font sans-serif sistem Android yang rapat. Kini
+             font Amiri (SIL OFL) benar-benar dibundel dan terdaftar di
+             `pubspec.yaml`, dipakai seragam oleh `QFlowArabicTypography`.
+          2) Navigasi utama 4 tab (`lib/presentation/widgets/main_scaffold.dart`):
+             menghapus tab `Kosakata` terpisah (yang sebelumnya menduplikasi
+             `StudyScreen` dan membuat tombol kembali membingungkan). Kapsul
+             navigasi bawah kini 4 tab (`Home`, `Quran`, `Latihan`, `Review`),
+             dan seluruh pintu masuk Kosakata dari `Home` mengarah langsung ke
+             `VocabularyStudyFlow` di dalam `Latihan` dengan tombol kembali
+             menuju hub `Latihan`.
+          3) Konsistensi bahasa & alur (`qflow_l10n.dart`, `study_screen.dart`):
+             header hub `Latihan` kini ikut reaktif terhadap bahasa `id`/`en`.
+          Dua test baru ditambahkan (`putaran74_4tab_typography_e2e_test.dart`);
+          seluruh 1.092 test lama tetap lulus (ekspektasi 5-tab di `widget_test`
+          & `putaran72_e2e_test` disesuaikan ke 4-tab). Total 1.094/1.094 lulus
+          (0 skip), `flutter analyze --no-pub` 0 issues, `dart format` exit 0
+          (389 file), `validate_qari_audio.dart` exit 0.
+          Status : CLOSED (2026-12-04).
+          Catatan: `TD-QF-025` tetap PARTIAL (2 Qari resmi siap, 0 audio
+          berlisensi); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat
+          bersih); `TD-QF-005` tetap OPEN — GATE RELEASE di tahap paling akhir.
+          Tidak ada commit/push.
+
+==============================================================================
+
 TD-QF-073 | Perbaikan visual, tipografi Arab kanonik, dan palet Tajwid cerah
           Putaran 73 selesai 2026-12-04.
           1) Palet Tajwid (`TajwidPalette` di `quran_study_widgets.dart`):
@@ -2378,6 +2409,36 @@ TD-QF-073 | Perbaikan visual, tipografi Arab kanonik, dan palet Tajwid cerah
           seluruh 1.090 test lama tetap lulus. Total 1.092/1.092 lulus (0 skip),
           `flutter analyze --no-pub` 0 issues, `dart format` exit 0 (388 file),
           `validate_qari_audio.dart` exit 0.
+          Status : CLOSED (2026-12-04).
+          Catatan: `TD-QF-025` tetap PARTIAL (2 Qari resmi siap, 0 audio
+          berlisensi); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat
+          bersih); `TD-QF-005` tetap OPEN — GATE RELEASE di tahap paling akhir.
+          Tidak ada commit/push.
+
+==============================================================================
+
+TD-QF-074 | Perbaikan nyata font Arab, perampingan navigasi 4 tab, dan stabilitas
+          alur utama Putaran 74 selesai 2026-12-04.
+          1) Bundling font Arab nyata (`assets/fonts/Amiri-Regular.ttf`,
+             `assets/fonts/Amiri-Bold.ttf`, `assets/fonts/OFL.txt`, `pubspec.yaml`):
+             sebelumnya `fontFamily: 'Amiri'` tidak memiliki berkas TTF di bundle
+             sehingga jatuh ke font sans-serif sistem Android yang rapat. Kini
+             font Amiri (SIL OFL) benar-benar dibundel dan terdaftar di
+             `pubspec.yaml`, dipakai seragam oleh `QFlowArabicTypography`.
+          2) Navigasi utama 4 tab (`lib/presentation/widgets/main_scaffold.dart`):
+             menghapus tab `Kosakata` terpisah (yang sebelumnya menduplikasi
+             `StudyScreen` dan membuat tombol kembali membingungkan). Kapsul
+             navigasi bawah kini 4 tab (`Home`, `Quran`, `Latihan`, `Review`),
+             dan seluruh pintu masuk Kosakata dari `Home` mengarah langsung ke
+             `VocabularyStudyFlow` di dalam `Latihan` dengan tombol kembali
+             menuju hub `Latihan`.
+          3) Konsistensi bahasa & alur (`qflow_l10n.dart`, `study_screen.dart`):
+             header hub `Latihan` kini ikut reaktif terhadap bahasa `id`/`en`.
+          Dua test baru ditambahkan (`putaran74_4tab_typography_e2e_test.dart`);
+          seluruh 1.092 test lama tetap lulus (ekspektasi 5-tab di `widget_test`
+          & `putaran72_e2e_test` disesuaikan ke 4-tab). Total 1.094/1.094 lulus
+          (0 skip), `flutter analyze --no-pub` 0 issues, `dart format` exit 0
+          (389 file), `validate_qari_audio.dart` exit 0.
           Status : CLOSED (2026-12-04).
           Catatan: `TD-QF-025` tetap PARTIAL (2 Qari resmi siap, 0 audio
           berlisensi); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat
@@ -2423,6 +2484,36 @@ TD-QF-072 | Evaluasi visual & perbaikan 4 masalah krusial Putaran 72 selesai
 
 ==============================================================================
 
+TD-QF-074 | Perbaikan nyata font Arab, perampingan navigasi 4 tab, dan stabilitas
+          alur utama Putaran 74 selesai 2026-12-04.
+          1) Bundling font Arab nyata (`assets/fonts/Amiri-Regular.ttf`,
+             `assets/fonts/Amiri-Bold.ttf`, `assets/fonts/OFL.txt`, `pubspec.yaml`):
+             sebelumnya `fontFamily: 'Amiri'` tidak memiliki berkas TTF di bundle
+             sehingga jatuh ke font sans-serif sistem Android yang rapat. Kini
+             font Amiri (SIL OFL) benar-benar dibundel dan terdaftar di
+             `pubspec.yaml`, dipakai seragam oleh `QFlowArabicTypography`.
+          2) Navigasi utama 4 tab (`lib/presentation/widgets/main_scaffold.dart`):
+             menghapus tab `Kosakata` terpisah (yang sebelumnya menduplikasi
+             `StudyScreen` dan membuat tombol kembali membingungkan). Kapsul
+             navigasi bawah kini 4 tab (`Home`, `Quran`, `Latihan`, `Review`),
+             dan seluruh pintu masuk Kosakata dari `Home` mengarah langsung ke
+             `VocabularyStudyFlow` di dalam `Latihan` dengan tombol kembali
+             menuju hub `Latihan`.
+          3) Konsistensi bahasa & alur (`qflow_l10n.dart`, `study_screen.dart`):
+             header hub `Latihan` kini ikut reaktif terhadap bahasa `id`/`en`.
+          Dua test baru ditambahkan (`putaran74_4tab_typography_e2e_test.dart`);
+          seluruh 1.092 test lama tetap lulus (ekspektasi 5-tab di `widget_test`
+          & `putaran72_e2e_test` disesuaikan ke 4-tab). Total 1.094/1.094 lulus
+          (0 skip), `flutter analyze --no-pub` 0 issues, `dart format` exit 0
+          (389 file), `validate_qari_audio.dart` exit 0.
+          Status : CLOSED (2026-12-04).
+          Catatan: `TD-QF-025` tetap PARTIAL (2 Qari resmi siap, 0 audio
+          berlisensi); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat
+          bersih); `TD-QF-005` tetap OPEN — GATE RELEASE di tahap paling akhir.
+          Tidak ada commit/push.
+
+==============================================================================
+
 TD-QF-073 | Perbaikan visual, tipografi Arab kanonik, dan palet Tajwid cerah
           Putaran 73 selesai 2026-12-04.
           1) Palet Tajwid (`TajwidPalette` di `quran_study_widgets.dart`):
@@ -2446,6 +2537,36 @@ TD-QF-073 | Perbaikan visual, tipografi Arab kanonik, dan palet Tajwid cerah
           seluruh 1.090 test lama tetap lulus. Total 1.092/1.092 lulus (0 skip),
           `flutter analyze --no-pub` 0 issues, `dart format` exit 0 (388 file),
           `validate_qari_audio.dart` exit 0.
+          Status : CLOSED (2026-12-04).
+          Catatan: `TD-QF-025` tetap PARTIAL (2 Qari resmi siap, 0 audio
+          berlisensi); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat
+          bersih); `TD-QF-005` tetap OPEN — GATE RELEASE di tahap paling akhir.
+          Tidak ada commit/push.
+
+==============================================================================
+
+TD-QF-074 | Perbaikan nyata font Arab, perampingan navigasi 4 tab, dan stabilitas
+          alur utama Putaran 74 selesai 2026-12-04.
+          1) Bundling font Arab nyata (`assets/fonts/Amiri-Regular.ttf`,
+             `assets/fonts/Amiri-Bold.ttf`, `assets/fonts/OFL.txt`, `pubspec.yaml`):
+             sebelumnya `fontFamily: 'Amiri'` tidak memiliki berkas TTF di bundle
+             sehingga jatuh ke font sans-serif sistem Android yang rapat. Kini
+             font Amiri (SIL OFL) benar-benar dibundel dan terdaftar di
+             `pubspec.yaml`, dipakai seragam oleh `QFlowArabicTypography`.
+          2) Navigasi utama 4 tab (`lib/presentation/widgets/main_scaffold.dart`):
+             menghapus tab `Kosakata` terpisah (yang sebelumnya menduplikasi
+             `StudyScreen` dan membuat tombol kembali membingungkan). Kapsul
+             navigasi bawah kini 4 tab (`Home`, `Quran`, `Latihan`, `Review`),
+             dan seluruh pintu masuk Kosakata dari `Home` mengarah langsung ke
+             `VocabularyStudyFlow` di dalam `Latihan` dengan tombol kembali
+             menuju hub `Latihan`.
+          3) Konsistensi bahasa & alur (`qflow_l10n.dart`, `study_screen.dart`):
+             header hub `Latihan` kini ikut reaktif terhadap bahasa `id`/`en`.
+          Dua test baru ditambahkan (`putaran74_4tab_typography_e2e_test.dart`);
+          seluruh 1.092 test lama tetap lulus (ekspektasi 5-tab di `widget_test`
+          & `putaran72_e2e_test` disesuaikan ke 4-tab). Total 1.094/1.094 lulus
+          (0 skip), `flutter analyze --no-pub` 0 issues, `dart format` exit 0
+          (389 file), `validate_qari_audio.dart` exit 0.
           Status : CLOSED (2026-12-04).
           Catatan: `TD-QF-025` tetap PARTIAL (2 Qari resmi siap, 0 audio
           berlisensi); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat

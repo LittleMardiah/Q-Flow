@@ -71,12 +71,14 @@ void main() {
       }
 
       expect(find.text('Practice'), findsOneWidget);
-      expect(find.text('Vocabulary'), findsOneWidget);
       expect(find.text('Continue Reading Mushaf'), findsOneWidget);
       await revealOnHome(tester, find.text('MAIN SPACES'));
       expect(find.text('MAIN SPACES'), findsOneWidget);
       expect(find.text('Latihan'), findsNothing);
-      expect(find.text('Kosakata'), findsNothing);
+      expect(
+        find.byKey(const ValueKey<String>('main-nav-vocab')),
+        findsNothing,
+      );
     },
   );
 

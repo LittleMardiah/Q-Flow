@@ -3,10 +3,11 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Audit    : 2026-12-04 (Putaran 73 — Palet Tajwid Model 6 Cerah, Tipografi Arab Kanonik & Polish Visual) — 30/30 blok verbatim;
-           TajwidPalette jernih (bebas coklat kusam, >=4.5:1 di Sunlit Sand & Basalt Night),
-           QFlowArabicTypography (Amiri + fallback Arab), pil cari Kosakata, SnackBar mengambang;
-           total 21.090 baris kode.
+Audit    : 2026-12-04 (Putaran 74 — Bundling Font Amiri Nyata, Navigasi 4 Tab & Integrasi Kosakata) — 30/30 blok verbatim;
+           bundling Amiri-Regular.ttf & Amiri-Bold.ttf (OFL) di pubspec.yaml,
+           kapsul navigasi 4 tab (Home, Quran, Latihan, Review) tanpa duplikasi tab Kosakata,
+           lokalisasi StudyScreen hub ID/EN;
+           total 21.083 baris kode.
 Snapshot : 2026-12-02, presisi sorotan Tajwid per huruf + palet warna
            Al-Quran Indonesia, dengan detail Tajwid ketuk, posisi ayat
            terakhir persisten, dan konteks ayat pada kosakata, setelah
@@ -201,7 +202,7 @@ Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
 DAFTAR ISI (path + jumlah baris)
 ------------------------------------------------------------------------------
 1. lib/main.dart                                                107 baris
-2. lib/presentation/l10n/qflow_l10n.dart                        151 baris
+2. lib/presentation/l10n/qflow_l10n.dart                        158 baris
 3. lib/presentation/navigation/qflow_route.dart                  44 baris
 4. lib/presentation/pages/backup_restore_screen.dart            342 baris
 5. lib/presentation/pages/home_screen.dart                     1735 baris
@@ -215,14 +216,14 @@ DAFTAR ISI (path + jumlah baris)
 13. lib/presentation/pages/stats_screen.dart                    1323 baris
 14. lib/presentation/pages/study/general_search_flow.dart        685 baris
 15. lib/presentation/pages/study/quran_study_flow.dart          3566 baris
-16. lib/presentation/pages/study/study_screen.dart               878 baris
+16. lib/presentation/pages/study/study_screen.dart               879 baris
 17. lib/presentation/pages/study/tajwid_study_flow.dart         1757 baris
 18. lib/presentation/pages/study/vocabulary_study_flow.dart     2223 baris
 19. lib/presentation/pages/tutorial_screen.dart                  255 baris
 20. lib/presentation/pages/welcome_screen.dart                   166 baris
 21. lib/presentation/theme/qflow_semantic_colors.dart             72 baris
 22. lib/presentation/theme/qflow_theme.dart                      457 baris
-23. lib/presentation/widgets/main_scaffold.dart                  627 baris
+23. lib/presentation/widgets/main_scaffold.dart                  612 baris
 24. lib/presentation/widgets/qari_playback_widget.dart           247 baris
 25. lib/presentation/widgets/qari_selector_widget.dart           121 baris
 26. lib/presentation/widgets/quran_study_widgets.dart            974 baris
@@ -230,7 +231,7 @@ DAFTAR ISI (path + jumlah baris)
 28. lib/presentation/widgets/settings_tile.dart                   41 baris
 29. lib/presentation/widgets/study_flow_header.dart               54 baris
 30. lib/presentation/widgets/waveform_visualizer_widget.dart     109 baris
-TOTAL: 30 file, 21090 baris kode; 21905 baris snapshot.
+TOTAL: 30 file, 21083 baris kode; 21899 baris snapshot.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -833,7 +834,7 @@ class _QFlowAppState extends State<QFlowApp> {
 }
 ===== END FILE: lib/main.dart =====
 
-===== FILE: lib/presentation/l10n/qflow_l10n.dart (151 baris) =====
+===== FILE: lib/presentation/l10n/qflow_l10n.dart (158 baris) =====
 import 'package:flutter/material.dart';
 
 /// Sumber string terpusat Q-Flow untuk Bahasa Indonesia (`id`) dan Bahasa
@@ -930,7 +931,14 @@ class QFlowL10n {
   String get quickJumpHint =>
       t('Cari surah atau ketik 67:3...', 'Search surah or type 67:3...');
 
-  // ─── Kosakata & Review ───────────────────────────────────────────────
+  // ─── Kosakata, Latihan & Review ──────────────────────────────────────
+  String get studyHubEyebrow => t('RUANG BELAJAR UTAMA', 'MAIN PRACTICE HUB');
+  String get studyHubHeading =>
+      t('Mau latihan apa sekarang?', 'What would you like to practice?');
+  String get studyHubSubtitle => t(
+    'Pilih kategori. Semua progres tersimpan offline.',
+    'Choose a category. All progress is saved offline.',
+  );
   String get vocabHeader => t('KOSAKATA QURAN', 'QURAN VOCABULARY');
   String get reviewQueueTitle => t('Antrean Review', 'Review Queue');
   String get reviewQueueEmpty => t(
@@ -13612,7 +13620,7 @@ class _ScoreButton extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/quran_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/study_screen.dart (878 baris) =====
+===== FILE: lib/presentation/pages/study/study_screen.dart (879 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -13623,6 +13631,7 @@ import '../../../data/repositories/settings_repository_impl.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/weak_focus_summary.dart';
+import '../../l10n/qflow_l10n.dart';
 import 'general_search_flow.dart';
 import 'quran_study_flow.dart';
 import 'tajwid_study_flow.dart';
@@ -14179,18 +14188,18 @@ class _StudyScreenState extends State<StudyScreen> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: <Widget>[
         Text(
-          'RUANG BELAJAR UTAMA',
+          QFlowL10n.of(context).studyHubEyebrow,
           style: Theme.of(context).textTheme.labelSmall
               ?.copyWith(color: scheme.primary, letterSpacing: 0.9),
         ),
         const SizedBox(height: 4),
         Text(
-          'Mau latihan apa sekarang?',
+          QFlowL10n.of(context).studyHubHeading,
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         const SizedBox(height: 4),
         Text(
-          'Pilih kategori. Semua progres tersimpan offline.',
+          QFlowL10n.of(context).studyHubSubtitle,
           style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 16),
@@ -17892,7 +17901,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         .toList();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 108),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         StudyFlowHeader(
           eyebrow: QFlowL10n.of(context).vocabHeader,
@@ -19279,7 +19288,7 @@ abstract final class QFlowTheme {
           fontWeight: FontWeight.w600,
         ),
         behavior: SnackBarBehavior.floating,
-        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 86),
+        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       dividerTheme: DividerThemeData(color: ruleLine, thickness: 1, space: 1),
@@ -19441,7 +19450,7 @@ class Model6PageTransitions {
 }
 ===== END FILE: lib/presentation/theme/qflow_theme.dart =====
 
-===== FILE: lib/presentation/widgets/main_scaffold.dart (627 baris) =====
+===== FILE: lib/presentation/widgets/main_scaffold.dart (612 baris) =====
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
@@ -19488,16 +19497,14 @@ class _MainScaffoldState extends State<MainScaffold>
   static const int homeIndex = 0;
   static const int quranIndex = 1;
   static const int studyIndex = 2;
-  static const int vocabularyIndex = 3;
-  static const int reviewIndex = 4;
-  static const int statsIndex = 5;
-  static const int settingsIndex = 6;
+  static const int reviewIndex = 3;
+  static const int statsIndex = 4;
+  static const int settingsIndex = 5;
 
   List<String> _localizedTitles(QFlowL10n l10n) => <String>[
     l10n.titleHome,
     l10n.titleQuran,
     l10n.titlePractice,
-    l10n.titleVocabulary,
     l10n.titleReview,
     l10n.titleStats,
     l10n.titleSettings,
@@ -19520,8 +19527,6 @@ class _MainScaffoldState extends State<MainScaffold>
   final ValueNotifier<int> _studyRevision = ValueNotifier<int>(0);
   final ValueNotifier<int> _restoreRevision = ValueNotifier<int>(0);
   final ValueNotifier<StudyRouteRequest?> _studyFlowRequest =
-      ValueNotifier<StudyRouteRequest?>(null);
-  final ValueNotifier<StudyRouteRequest?> _vocabularyFlowRequest =
       ValueNotifier<StudyRouteRequest?>(null);
   final ValueNotifier<MushafTarget?> _mushafTarget =
       ValueNotifier<MushafTarget?>(null);
@@ -19568,7 +19573,6 @@ class _MainScaffoldState extends State<MainScaffold>
     _studyRevision.dispose();
     _restoreRevision.dispose();
     _studyFlowRequest.dispose();
-    _vocabularyFlowRequest.dispose();
     _mushafTarget.dispose();
     _tabController.dispose();
     super.dispose();
@@ -19660,7 +19664,10 @@ class _MainScaffoldState extends State<MainScaffold>
       settingsListenable: _settingsListenable,
       tajwidLawCount: _activeLawCount(_settingsListenable.value),
       onOpenMushaf: _openMushaf,
-      onOpenVocabulary: () => _selectTab(vocabularyIndex),
+      onOpenVocabulary: () {
+        _studyFlowRequest.value = const StudyRouteRequest(StudyFlow.vocabulary);
+        _selectTab(studyIndex);
+      },
       onOpenReview: () => _selectTab(reviewIndex),
       onOpenStudy: () {
         _studyFlowRequest.value = const StudyRouteRequest.quran();
@@ -19716,16 +19723,6 @@ class _MainScaffoldState extends State<MainScaffold>
           restoreListenable: _restoreRevision,
           onStudyDataChanged: () => _studyRevision.value++,
         );
-      case vocabularyIndex:
-        return StudyScreen(
-          key: const ValueKey<String>('study-vocabulary-tab'),
-          db: widget.db,
-          settingsListenable: _settingsListenable,
-          flowRequest: _vocabularyFlowRequest,
-          initialFlow: StudyFlow.vocabulary,
-          restoreListenable: _restoreRevision,
-          onStudyDataChanged: () => _studyRevision.value++,
-        );
       case reviewIndex:
         return ReviewHubScreen(
           db: widget.db,
@@ -19750,7 +19747,7 @@ class _MainScaffoldState extends State<MainScaffold>
 
   List<Widget> _buildLayers() {
     return <Widget>[
-      for (int index = 0; index < 7; index++)
+      for (int index = 0; index < 6; index++)
         if (_eagerTabs.contains(index) || _visitedTabs.contains(index))
           // Home dibangun ulang agar metrik Tajwid mengikuti Setelan; tab lain
           // di-cache supaya state (posisi baca, sesi, deck) tidak hilang.
@@ -19870,7 +19867,6 @@ class _FloatingGlassNavCapsule extends StatelessWidget {
         (Icons.home_outlined, Icons.home, l10n.navHome),
         (Icons.menu_book_outlined, Icons.menu_book, l10n.navQuran),
         (Icons.school_outlined, Icons.school, l10n.navPractice),
-        (Icons.translate_outlined, Icons.translate, l10n.navVocabulary),
         (Icons.auto_awesome_outlined, Icons.auto_awesome, l10n.navReview),
       ];
 
@@ -19928,8 +19924,6 @@ class _FloatingGlassNavCapsule extends StatelessWidget {
         return 'quran';
       case 2:
         return 'study';
-      case 3:
-        return 'vocab';
       default:
         return 'review';
     }
@@ -21010,7 +21004,7 @@ class TajwidPalette {
       case TajwidRule.madMunfasil:
         return dark ? const Color(0xFFF59E0B) : const Color(0xFFB03708);
       case TajwidRule.izharHalqi:
-        return dark ? const Color(0xFF2DD4BF) : const Color(0xFF0F766E);
+        return dark ? const Color(0xFF2DD4BF) : const Color(0xFF0B6A63);
       case TajwidRule.ghunnah:
         return dark ? const Color(0xFFF472B6) : const Color(0xFFBE185D);
       case TajwidRule.none:

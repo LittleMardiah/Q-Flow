@@ -94,7 +94,14 @@ class QFlowL10n {
   String get quickJumpHint =>
       t('Cari surah atau ketik 67:3...', 'Search surah or type 67:3...');
 
-  // ─── Kosakata & Review ───────────────────────────────────────────────
+  // ─── Kosakata, Latihan & Review ──────────────────────────────────────
+  String get studyHubEyebrow => t('RUANG BELAJAR UTAMA', 'MAIN PRACTICE HUB');
+  String get studyHubHeading =>
+      t('Mau latihan apa sekarang?', 'What would you like to practice?');
+  String get studyHubSubtitle => t(
+    'Pilih kategori. Semua progres tersimpan offline.',
+    'Choose a category. All progress is saved offline.',
+  );
   String get vocabHeader => t('KOSAKATA QURAN', 'QURAN VOCABULARY');
   String get reviewQueueTitle => t('Antrean Review', 'Review Queue');
   String get reviewQueueEmpty => t(
