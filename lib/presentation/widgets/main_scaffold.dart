@@ -179,12 +179,16 @@ class _MainScaffoldState extends State<MainScaffold>
     );
     final SettingsModel updated = current.copyWith(arabicFontSize: next);
     _handleSettingsChanged(updated);
-    if (widget.db != null) {
-      await SettingsRepositoryImpl(widget.db!).updateSetting(
-        SettingsRepositoryImpl.defaultUserId,
-        'arabicFontSize',
-        next,
-      );
+    if (widget.db != null && widget.db!.isOpen) {
+      try {
+        await SettingsRepositoryImpl(widget.db!).updateSetting(
+          SettingsRepositoryImpl.defaultUserId,
+          'arabicFontSize',
+          next,
+        );
+      } catch (_) {
+        // Tetap simpan di memori sesi bila DB lokal tidak tersedia.
+      }
     }
   }
 
@@ -282,6 +286,7 @@ class _MainScaffoldState extends State<MainScaffold>
           db: widget.db,
           settingsListenable: _settingsListenable,
           onSettingsChanged: _handleSettingsChanged,
+          onOpenStats: () => _selectTab(statsIndex),
           onDataRestored: () {
             _studyRevision.value++;
             _restoreRevision.value++;
@@ -384,13 +389,29 @@ class _MainScaffoldState extends State<MainScaffold>
           key: const ValueKey<String>('main-stats-shortcut'),
           tooltip: l10n.navStats,
           onPressed: () => _selectTab(statsIndex),
-          icon: const Icon(Icons.insights_outlined, size: 20),
+          icon: Icon(
+            _currentTabIndex == statsIndex
+                ? Icons.insights
+                : Icons.insights_outlined,
+            size: 20,
+            color: _currentTabIndex == statsIndex
+                ? Theme.of(context).colorScheme.primary
+                : null,
+          ),
         ),
         IconButton(
           key: const ValueKey<String>('main-settings-shortcut'),
           tooltip: l10n.navSettings,
           onPressed: () => _selectTab(settingsIndex),
-          icon: const Icon(Icons.settings_outlined, size: 20),
+          icon: Icon(
+            _currentTabIndex == settingsIndex
+                ? Icons.settings
+                : Icons.settings_outlined,
+            size: 20,
+            color: _currentTabIndex == settingsIndex
+                ? Theme.of(context).colorScheme.primary
+                : null,
+          ),
         ),
       ],
     );

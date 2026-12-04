@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/repositories/statistics_repository_impl.dart';
 import '../../data/repositories/study_repository_impl.dart';
+import '../l10n/qflow_l10n.dart';
 import '../theme/qflow_semantic_colors.dart';
 
 class StatsScreen extends StatefulWidget {
@@ -15,7 +17,16 @@ class StatsScreen extends StatefulWidget {
   /// Perubahan progres Study/restore membuat tab statistik memuat ulang data.
   final ValueNotifier<int>? refreshListenable;
 
-  const StatsScreen({super.key, this.db, this.refreshListenable});
+  /// Di Web (di mana SQLite lokal tidak tersedia), tampilkan state kosong
+  /// yang rapi alih-alih error `Database not available`.
+  final bool allowEmptyWhenNoDb;
+
+  const StatsScreen({
+    super.key,
+    this.db,
+    this.refreshListenable,
+    this.allowEmptyWhenNoDb = kIsWeb,
+  });
 
   @override
   State<StatsScreen> createState() => _StatsScreenState();
@@ -65,7 +76,11 @@ class _StatsScreenState extends State<StatsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final bool canPop = Navigator.of(context).canPop();
     return Scaffold(
+      appBar: canPop
+          ? AppBar(title: Text(QFlowL10n.of(context).titleStats))
+          : null,
       body: Column(
         children: <Widget>[
           Material(
@@ -83,23 +98,38 @@ class _StatsScreenState extends State<StatsScreen>
               children: <Widget>[
                 KeyedSubtree(
                   key: ValueKey<String>('stats-overview-$_revision'),
-                  child: _OverviewTab(db: widget.db),
+                  child: _OverviewTab(
+                    db: widget.db,
+                    allowEmptyWhenNoDb: widget.allowEmptyWhenNoDb,
+                  ),
                 ),
                 KeyedSubtree(
                   key: ValueKey<String>('stats-study-$_revision'),
-                  child: _StudyTab(db: widget.db),
+                  child: _StudyTab(
+                    db: widget.db,
+                    allowEmptyWhenNoDb: widget.allowEmptyWhenNoDb,
+                  ),
                 ),
                 KeyedSubtree(
                   key: ValueKey<String>('stats-retention-$_revision'),
-                  child: _RetentionTab(db: widget.db),
+                  child: _RetentionTab(
+                    db: widget.db,
+                    allowEmptyWhenNoDb: widget.allowEmptyWhenNoDb,
+                  ),
                 ),
                 KeyedSubtree(
                   key: ValueKey<String>('stats-ease-$_revision'),
-                  child: _EaseFactorTab(db: widget.db),
+                  child: _EaseFactorTab(
+                    db: widget.db,
+                    allowEmptyWhenNoDb: widget.allowEmptyWhenNoDb,
+                  ),
                 ),
                 KeyedSubtree(
                   key: ValueKey<String>('stats-streak-$_revision'),
-                  child: _StreakTab(db: widget.db),
+                  child: _StreakTab(
+                    db: widget.db,
+                    allowEmptyWhenNoDb: widget.allowEmptyWhenNoDb,
+                  ),
                 ),
               ],
             ),
@@ -119,6 +149,7 @@ typedef _AsyncLoader<T> = Future<T> Function(StatisticsRepositoryImpl repo);
 
 class _StatsLoader<T> extends StatefulWidget {
   final Database? db;
+  final bool allowEmptyWhenNoDb;
   final _AsyncLoader<T> load;
   final bool Function(T data) isEmpty;
   final Widget empty;
@@ -126,6 +157,7 @@ class _StatsLoader<T> extends StatefulWidget {
 
   const _StatsLoader({
     required this.db,
+    this.allowEmptyWhenNoDb = false,
     required this.load,
     required this.isEmpty,
     required this.empty,
@@ -137,7 +169,7 @@ class _StatsLoader<T> extends StatefulWidget {
 }
 
 class _StatsLoaderState<T> extends State<_StatsLoader<T>> {
-  late Future<T> _future;
+  late Future<T?> _future;
   bool _inFlight = false;
 
   @override
@@ -146,9 +178,12 @@ class _StatsLoaderState<T> extends State<_StatsLoader<T>> {
     _future = _start();
   }
 
-  Future<T> _load() async {
+  Future<T?> _load() async {
     final Database? db = widget.db;
     if (db == null) {
+      if (widget.allowEmptyWhenNoDb) {
+        return null;
+      }
       throw StateError('Database not available');
     }
     return widget.load(StatisticsRepositoryImpl(db));
@@ -157,8 +192,8 @@ class _StatsLoaderState<T> extends State<_StatsLoader<T>> {
   /// `Future.sync` + listener error: kegagalan yang selesai sebelum
   /// FutureBuilder berlangganan (mis. retry saat DB tertutup) tidak dilaporkan
   /// sebagai unhandled, namun tetap diteruskan ke FutureBuilder.
-  Future<T> _start() {
-    final Future<T> future = Future<T>.sync(_load);
+  Future<T?> _start() {
+    final Future<T?> future = Future<T?>.sync(_load);
     _inFlight = true;
     unawaited(
       future.then<void>(
@@ -180,9 +215,9 @@ class _StatsLoaderState<T> extends State<_StatsLoader<T>> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<T>(
+    return FutureBuilder<T?>(
       future: _future,
-      builder: (BuildContext context, AsyncSnapshot<T> snapshot) {
+      builder: (BuildContext context, AsyncSnapshot<T?> snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
@@ -256,13 +291,15 @@ class _OverviewData {
 
 class _OverviewTab extends StatelessWidget {
   final Database? db;
+  final bool allowEmptyWhenNoDb;
 
-  const _OverviewTab({this.db});
+  const _OverviewTab({this.db, this.allowEmptyWhenNoDb = false});
 
   @override
   Widget build(BuildContext context) {
     return _StatsLoader<_OverviewData>(
       db: db,
+      allowEmptyWhenNoDb: allowEmptyWhenNoDb,
       load: (repo) async {
         final RetentionRateResult retention = await repo.getRetentionRate();
         final DueCardsForecast forecast = await repo.getDueCardsForecast();
@@ -566,13 +603,15 @@ class _StreakBadgeCard extends StatelessWidget {
 
 class _StudyTab extends StatelessWidget {
   final Database? db;
+  final bool allowEmptyWhenNoDb;
 
-  const _StudyTab({this.db});
+  const _StudyTab({this.db, this.allowEmptyWhenNoDb = false});
 
   @override
   Widget build(BuildContext context) {
     return _StatsLoader<StudyProgressStats>(
       db: db,
+      allowEmptyWhenNoDb: allowEmptyWhenNoDb,
       load: (_) => StudyRepositoryImpl(db!).getStats(),
       isEmpty: (stats) => stats.totalSessions == 0,
       empty: _buildEmpty(
@@ -933,13 +972,15 @@ class _WeakItemsCard extends StatelessWidget {
 
 class _RetentionTab extends StatelessWidget {
   final Database? db;
+  final bool allowEmptyWhenNoDb;
 
-  const _RetentionTab({this.db});
+  const _RetentionTab({this.db, this.allowEmptyWhenNoDb = false});
 
   @override
   Widget build(BuildContext context) {
     return _StatsLoader<List<DailyRetentionPoint>>(
       db: db,
+      allowEmptyWhenNoDb: allowEmptyWhenNoDb,
       load: (repo) => repo.getRetentionTrend(lookbackDays: 30),
       isEmpty: (points) => points.isEmpty,
       empty: _buildEmpty(Icons.show_chart, _emptyMessage),
@@ -1089,13 +1130,15 @@ class _RetentionLineChart extends StatelessWidget {
 
 class _EaseFactorTab extends StatelessWidget {
   final Database? db;
+  final bool allowEmptyWhenNoDb;
 
-  const _EaseFactorTab({this.db});
+  const _EaseFactorTab({this.db, this.allowEmptyWhenNoDb = false});
 
   @override
   Widget build(BuildContext context) {
     return _StatsLoader<EaseFactorBreakdown>(
       db: db,
+      allowEmptyWhenNoDb: allowEmptyWhenNoDb,
       load: (repo) => repo.getEaseFactorBreakdown(),
       isEmpty: (data) => data.easy == 0 && data.normal == 0 && data.hard == 0,
       empty: _buildEmpty(Icons.bar_chart, _emptyMessage),
@@ -1228,13 +1271,15 @@ class _EaseBucketRow extends StatelessWidget {
 
 class _StreakTab extends StatelessWidget {
   final Database? db;
+  final bool allowEmptyWhenNoDb;
 
-  const _StreakTab({this.db});
+  const _StreakTab({this.db, this.allowEmptyWhenNoDb = false});
 
   @override
   Widget build(BuildContext context) {
     return _StatsLoader<DailyStreakResult>(
       db: db,
+      allowEmptyWhenNoDb: allowEmptyWhenNoDb,
       load: (repo) => repo.getDailyStreak(),
       isEmpty: (data) => false,
       empty: _buildEmpty(Icons.local_fire_department, _emptyMessage),

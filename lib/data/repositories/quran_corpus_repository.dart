@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:sqflite/sqflite.dart';
 
@@ -214,12 +215,16 @@ class QuranCorpusRepository {
   Future<void>? _initialization;
   Future<TajwidStudyData>? _tajwidStudyData;
   static _QuranCorpusData? _memoryCorpus;
+  _QuranCorpusData? _customMemoryCorpus;
+
+  _QuranCorpusData? get _activeMemoryCorpus =>
+      _customMemoryCorpus ?? (loadAssetJson == null ? _memoryCorpus : null);
 
   QuranCorpusRepository({
     this.db,
     this.loadAssetJson,
-    this.loadFullCorpusFromAsset = false,
-  });
+    bool? loadFullCorpusFromAsset,
+  }) : loadFullCorpusFromAsset = loadFullCorpusFromAsset ?? kIsWeb;
 
   bool get hasFullCorpus => _full;
   String? get error => _error;
@@ -283,7 +288,13 @@ class QuranCorpusRepository {
     final Database? database = db;
     if (database == null) {
       if (loadFullCorpusFromAsset) {
+        final bool wasFull = _full;
         await _ensureMemoryCorpus();
+        if (_activeMemoryCorpus != null) {
+          _error = null;
+          _markFull(wasFull: wasFull);
+          return;
+        }
       }
       _initialized = true;
       return;
@@ -570,7 +581,13 @@ class QuranCorpusRepository {
 
   Future<List<int>> juzOptions() async {
     final Database? database = db;
-    if (!_full || database == null) {
+    if (database == null) {
+      if (_full && _activeMemoryCorpus != null) {
+        return List<int>.generate(expectedJuz, (int i) => i + 1);
+      }
+      return QFlowCorpus.juzOptions;
+    }
+    if (!_full) {
       return QFlowCorpus.juzOptions;
     }
     final List<Map<String, Object?>> rows = await database.rawQuery(
@@ -589,7 +606,17 @@ class QuranCorpusRepository {
       return const <String>[];
     }
     final Database? database = db;
-    if (!_full || database == null) {
+    if (database == null) {
+      final _QuranCorpusData? mem = _full ? _activeMemoryCorpus : null;
+      if (mem != null) {
+        return <String>[
+          for (final _SurahSeed surah in mem.surahs)
+            if (surah.ayahs.any((_AyahSeed a) => a.juz == juz)) surah.name,
+        ];
+      }
+      return QFlowCorpus.surahsForJuz(juz);
+    }
+    if (!_full) {
       return QFlowCorpus.surahsForJuz(juz);
     }
     final List<Map<String, Object?>> rows = await database.rawQuery(
@@ -607,16 +634,56 @@ class QuranCorpusRepository {
   }
 
   Future<void> _ensureMemoryCorpus() async {
-    if (_memoryCorpus != null) {
+    if (_activeMemoryCorpus != null) {
       return;
     }
     try {
       final String raw =
           await (loadAssetJson?.call() ?? rootBundle.loadString(assetPath));
-      _memoryCorpus = _parseAndValidate(raw);
-    } catch (_) {
+      final _QuranCorpusData parsed = _parseAndValidate(raw);
+      if (loadAssetJson != null) {
+        _customMemoryCorpus = parsed;
+      } else {
+        _memoryCorpus = parsed;
+      }
+    } catch (e) {
+      _error = e is QuranCorpusException ? e.message : e.toString();
       // Tetap gunakan QFlowCorpus sampel bila aset tidak tersedia di env uji.
     }
+  }
+
+  static QuranVerse _memoryVerse(_SurahSeed surah, _AyahSeed a) {
+    final String id = '${surah.number}:${a.number}';
+    return QuranVerse(
+      id: id,
+      juz: a.juz,
+      surah: surah.name,
+      surahNumber: surah.number,
+      ayah: a.number,
+      arabic: a.arabic,
+      translation: a.translation,
+      tajwidMarkup: TajwidCatalog.markupFor(id, a.arabic),
+    );
+  }
+
+  static QuranVerse? _memoryVerseById(_QuranCorpusData mem, String id) {
+    final List<String> parts = id.split(':');
+    if (parts.length != 2) {
+      return null;
+    }
+    final int? surahNumber = int.tryParse(parts[0]);
+    final int? ayahNumber = int.tryParse(parts[1]);
+    if (surahNumber == null ||
+        ayahNumber == null ||
+        surahNumber < 1 ||
+        surahNumber > mem.surahs.length) {
+      return null;
+    }
+    final _SurahSeed surah = mem.surahs[surahNumber - 1];
+    if (ayahNumber < 1 || ayahNumber > surah.ayahs.length) {
+      return null;
+    }
+    return _memoryVerse(surah, surah.ayahs[ayahNumber - 1]);
   }
 
   /// Daftar seluruh surah beserta jumlah ayatnya (1..114).
@@ -626,7 +693,7 @@ class QuranCorpusRepository {
   Future<List<QuranSurahOption>> surahOptions() async {
     final Database? database = db;
     if (!_full || database == null) {
-      final _QuranCorpusData? mem = _memoryCorpus;
+      final _QuranCorpusData? mem = _activeMemoryCorpus;
       if (mem != null && mem.surahs.length == expectedSurahs) {
         return mem.surahs
             .map(
@@ -673,23 +740,11 @@ class QuranCorpusRepository {
     }
     final Database? database = db;
     if (!_full || database == null) {
-      final _QuranCorpusData? mem = _memoryCorpus;
+      final _QuranCorpusData? mem = _activeMemoryCorpus;
       if (mem != null && surahNumber <= mem.surahs.length) {
         final _SurahSeed surah = mem.surahs[surahNumber - 1];
         return surah.ayahs
-            .map((_AyahSeed a) {
-              final String id = '${surah.number}:${a.number}';
-              return QuranVerse(
-                id: id,
-                juz: a.juz,
-                surah: surah.name,
-                surahNumber: surah.number,
-                ayah: a.number,
-                arabic: a.arabic,
-                translation: a.translation,
-                tajwidMarkup: TajwidCatalog.markupFor(id, a.arabic),
-              );
-            })
+            .map((_AyahSeed a) => _memoryVerse(surah, a))
             .toList(growable: false);
       }
       return QFlowCorpus.versesForSurah(surahNumber);
@@ -729,7 +784,32 @@ class QuranCorpusRepository {
       return const <QuranVerse>[];
     }
     final Database? database = db;
-    if (!_full || database == null) {
+    if (database == null) {
+      final _QuranCorpusData? mem = _full ? _activeMemoryCorpus : null;
+      if (mem != null) {
+        final List<QuranVerse> matches = <QuranVerse>[];
+        for (final _SurahSeed s in mem.surahs) {
+          if (s.name != trimmedSurah) {
+            continue;
+          }
+          for (final _AyahSeed a in s.ayahs) {
+            if (a.juz != juz) continue;
+            if (fromAyah != null && a.number < fromAyah) continue;
+            if (toAyah != null && a.number > toAyah) continue;
+            matches.add(_memoryVerse(s, a));
+          }
+        }
+        return _slice(matches, limit: limit, offset: offset);
+      }
+      final List<QuranVerse> fallback = QFlowCorpus.versesFor(
+        juz: juz,
+        surah: trimmedSurah,
+        fromAyah: fromAyah,
+        toAyah: toAyah,
+      );
+      return _slice(fallback, limit: limit, offset: offset);
+    }
+    if (!_full) {
       final List<QuranVerse> fallback = QFlowCorpus.versesFor(
         juz: juz,
         surah: trimmedSurah,
@@ -766,9 +846,16 @@ class QuranCorpusRepository {
       return null;
     }
     final Database? database = db;
-    if (!_full || database == null) {
+    if (database == null) {
+      final _QuranCorpusData? mem = _full ? _activeMemoryCorpus : null;
+      if (mem != null) {
+        return _memoryVerseById(mem, needle);
+      }
       // Samakan kontrak dengan jalur SQL: id ber-spasi tepi tetap menemukan
       // ayat yang sama, bukan dianggap tidak ada.
+      return QFlowCorpus.verseById(needle);
+    }
+    if (!_full) {
       return QFlowCorpus.verseById(needle);
     }
     final List<Map<String, Object?>> rows = await database.rawQuery(
@@ -799,7 +886,20 @@ class QuranCorpusRepository {
       return const <QuranVerse>[];
     }
     final Database? database = db;
-    if (!_full || database == null) {
+    if (database == null) {
+      final _QuranCorpusData? mem = _full ? _activeMemoryCorpus : null;
+      if (mem != null) {
+        return wanted
+            .map((String id) => _memoryVerseById(mem, id))
+            .whereType<QuranVerse>()
+            .toList(growable: false);
+      }
+      return wanted
+          .map(QFlowCorpus.verseById)
+          .whereType<QuranVerse>()
+          .toList(growable: false);
+    }
+    if (!_full) {
       return wanted
           .map(QFlowCorpus.verseById)
           .whereType<QuranVerse>()
@@ -870,7 +970,64 @@ class QuranCorpusRepository {
         ? 1
         : (pageSize > 100 ? 100 : pageSize);
     final Database? database = db;
-    if (!_full || database == null) {
+    if (database == null) {
+      final _QuranCorpusData? mem = _full ? _activeMemoryCorpus : null;
+      if (mem != null) {
+        if (needle.isEmpty) {
+          return QuranSearchPage(
+            verses: const <QuranVerse>[],
+            total: 0,
+            page: 1,
+            pageSize: safePageSize,
+          );
+        }
+        final String lower = needle.toLowerCase();
+        final String? reference = _referenceId(needle);
+        final List<QuranVerse> matches = <QuranVerse>[];
+        for (final _SurahSeed surah in mem.surahs) {
+          for (final _AyahSeed a in surah.ayahs) {
+            final String id = '${surah.number}:${a.number}';
+            if ((reference != null && id == reference) ||
+                a.translation.toLowerCase().contains(lower) ||
+                a.arabic.contains(needle)) {
+              matches.add(_memoryVerse(surah, a));
+            }
+          }
+        }
+        final int total = matches.length;
+        final int pageCount = total == 0
+            ? 1
+            : ((total + safePageSize - 1) ~/ safePageSize);
+        final int safe = safePage.clamp(1, pageCount);
+        return QuranSearchPage(
+          verses: _slice(
+            matches,
+            limit: safePageSize,
+            offset: (safe - 1) * safePageSize,
+          ),
+          total: total,
+          page: safe,
+          pageSize: safePageSize,
+        );
+      }
+      final List<QuranVerse> all = QFlowCorpus.search(needle);
+      final int total = all.length;
+      final int pageCount = total == 0
+          ? 1
+          : ((total + safePageSize - 1) ~/ safePageSize);
+      final int safe = safePage.clamp(1, pageCount);
+      return QuranSearchPage(
+        verses: _slice(
+          all,
+          limit: safePageSize,
+          offset: (safe - 1) * safePageSize,
+        ),
+        total: total,
+        page: safe,
+        pageSize: safePageSize,
+      );
+    }
+    if (!_full) {
       final List<QuranVerse> all = QFlowCorpus.search(needle);
       final int total = all.length;
       final int pageCount = total == 0
@@ -956,7 +1113,14 @@ class QuranCorpusRepository {
 
   Future<int> totalVerses() async {
     final Database? database = db;
-    if (!_full || database == null) {
+    if (database == null) {
+      final _QuranCorpusData? mem = _full ? _activeMemoryCorpus : null;
+      if (mem != null) {
+        return mem.totalAyahs;
+      }
+      return QFlowCorpus.verses.length;
+    }
+    if (!_full) {
       return QFlowCorpus.verses.length;
     }
     final List<Map<String, Object?>> rows = await database.rawQuery(

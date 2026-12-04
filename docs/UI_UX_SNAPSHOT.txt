@@ -201,37 +201,37 @@ Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
 
 DAFTAR ISI (path + jumlah baris)
 ------------------------------------------------------------------------------
-1. lib/main.dart                                                107 baris
-2. lib/presentation/l10n/qflow_l10n.dart                        158 baris
-3. lib/presentation/navigation/qflow_route.dart                  44 baris
-4. lib/presentation/pages/backup_restore_screen.dart            342 baris
-5. lib/presentation/pages/home_screen.dart                     1735 baris
-6. lib/presentation/pages/import_export_screen.dart             502 baris
-7. lib/presentation/pages/language_selection_screen.dart        114 baris
-8. lib/presentation/pages/quran_mushaf_page.dart               1434 baris
-9. lib/presentation/pages/review_hub_screen.dart                286 baris
-10. lib/presentation/pages/review_screen.dart                    933 baris
-11. lib/presentation/pages/settings_screen.dart                 1454 baris
-12. lib/presentation/pages/splash_screen.dart                    168 baris
-13. lib/presentation/pages/stats_screen.dart                    1323 baris
-14. lib/presentation/pages/study/general_search_flow.dart        685 baris
-15. lib/presentation/pages/study/quran_study_flow.dart          3566 baris
-16. lib/presentation/pages/study/study_screen.dart               879 baris
-17. lib/presentation/pages/study/tajwid_study_flow.dart         1757 baris
-18. lib/presentation/pages/study/vocabulary_study_flow.dart     2223 baris
-19. lib/presentation/pages/tutorial_screen.dart                  255 baris
-20. lib/presentation/pages/welcome_screen.dart                   166 baris
-21. lib/presentation/theme/qflow_semantic_colors.dart             72 baris
-22. lib/presentation/theme/qflow_theme.dart                      457 baris
-23. lib/presentation/widgets/main_scaffold.dart                  612 baris
-24. lib/presentation/widgets/qari_playback_widget.dart           247 baris
-25. lib/presentation/widgets/qari_selector_widget.dart           121 baris
-26. lib/presentation/widgets/quran_study_widgets.dart            974 baris
-27. lib/presentation/widgets/recording_widget.dart               265 baris
-28. lib/presentation/widgets/settings_tile.dart                   41 baris
-29. lib/presentation/widgets/study_flow_header.dart               54 baris
-30. lib/presentation/widgets/waveform_visualizer_widget.dart     109 baris
-TOTAL: 30 file, 21083 baris kode; 21899 baris snapshot.
+1. lib/main.dart                                                   107 baris
+2. lib/presentation/l10n/qflow_l10n.dart                           158 baris
+3. lib/presentation/navigation/qflow_route.dart                     44 baris
+4. lib/presentation/pages/backup_restore_screen.dart               342 baris
+5. lib/presentation/pages/home_screen.dart                        1735 baris
+6. lib/presentation/pages/import_export_screen.dart                502 baris
+7. lib/presentation/pages/language_selection_screen.dart           114 baris
+8. lib/presentation/pages/quran_mushaf_page.dart                  1434 baris
+9. lib/presentation/pages/review_hub_screen.dart                   286 baris
+10. lib/presentation/pages/review_screen.dart                       933 baris
+11. lib/presentation/pages/settings_screen.dart                    1466 baris
+12. lib/presentation/pages/splash_screen.dart                       168 baris
+13. lib/presentation/pages/stats_screen.dart                       1368 baris
+14. lib/presentation/pages/study/general_search_flow.dart           685 baris
+15. lib/presentation/pages/study/quran_study_flow.dart             3566 baris
+16. lib/presentation/pages/study/study_screen.dart                  882 baris
+17. lib/presentation/pages/study/tajwid_study_flow.dart            1757 baris
+18. lib/presentation/pages/study/vocabulary_study_flow.dart        2223 baris
+19. lib/presentation/pages/tutorial_screen.dart                     255 baris
+20. lib/presentation/pages/welcome_screen.dart                      166 baris
+21. lib/presentation/theme/qflow_semantic_colors.dart                72 baris
+22. lib/presentation/theme/qflow_theme.dart                         457 baris
+23. lib/presentation/widgets/main_scaffold.dart                     633 baris
+24. lib/presentation/widgets/qari_playback_widget.dart              247 baris
+25. lib/presentation/widgets/qari_selector_widget.dart              121 baris
+26. lib/presentation/widgets/quran_study_widgets.dart               974 baris
+27. lib/presentation/widgets/recording_widget.dart                  265 baris
+28. lib/presentation/widgets/settings_tile.dart                      41 baris
+29. lib/presentation/widgets/study_flow_header.dart                  54 baris
+30. lib/presentation/widgets/waveform_visualizer_widget.dart        109 baris
+TOTAL: 30 file, 21164 baris kode; 21980 baris snapshot.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -6409,7 +6409,7 @@ class _FrozenReviewBanner extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/review_screen.dart =====
 
-===== FILE: lib/presentation/pages/settings_screen.dart (1454 baris) =====
+===== FILE: lib/presentation/pages/settings_screen.dart (1466 baris) =====
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -6421,6 +6421,7 @@ import '../../domain/entities/settings_model.dart';
 import '../../domain/entities/tajwid_law_config.dart';
 import '../l10n/qflow_l10n.dart';
 import '../navigation/qflow_route.dart';
+import '../widgets/quran_study_widgets.dart' show QFlowArabicTypography;
 import '../widgets/settings_tile.dart';
 import 'backup_restore_screen.dart';
 import 'import_export_screen.dart';
@@ -6431,6 +6432,7 @@ class SettingsScreen extends StatefulWidget {
   final ValueListenable<SettingsModel>? settingsListenable;
   final ValueChanged<SettingsModel>? onSettingsChanged;
   final VoidCallback? onDataRestored;
+  final VoidCallback? onOpenStats;
 
   const SettingsScreen({
     super.key,
@@ -6438,6 +6440,7 @@ class SettingsScreen extends StatefulWidget {
     this.settingsListenable,
     this.onSettingsChanged,
     this.onDataRestored,
+    this.onOpenStats,
   });
 
   @override
@@ -6446,6 +6449,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late Future<SettingsModel> _future;
+  late Future<String> _deviceTierFuture;
   double? _arabicPreview;
   double? _translationPreview;
 
@@ -6464,6 +6468,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     widget.settingsListenable?.addListener(_onExternalSettingsChanged);
     _future = _loadSettings();
+    _deviceTierFuture = _loadDeviceTier();
   }
 
   @override
@@ -7256,10 +7261,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
                         textAlign: TextAlign.right,
                         textDirection: TextDirection.rtl,
-                        style: TextStyle(
-                          fontFamily: 'serif',
+                        style: QFlowArabicTypography.style(
                           fontSize: _arabicPreview ?? settings.arabicFontSize,
-                          height: 1.7,
+                          height: 1.9,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                     ),
@@ -7306,7 +7311,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const Divider(),
               const _SectionHeader('DEVICE INFO'),
               FutureBuilder<String>(
-                future: _loadDeviceTier(),
+                future: _deviceTierFuture,
                 builder:
                     (BuildContext context, AsyncSnapshot<String> snapshot) {
                       final String tier = snapshot.data ?? '...';
@@ -7338,11 +7343,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: 'Statistik',
                 subtitle: 'Retensi, ease factor, streak, dan ringkasan sesi',
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  QFlowPageRoute<void>(
-                    builder: (_) => StatsScreen(db: widget.db),
-                  ),
-                ),
+                onTap: () {
+                  final VoidCallback? openStats = widget.onOpenStats;
+                  if (openStats != null) {
+                    openStats();
+                    return;
+                  }
+                  Navigator.of(context).push(
+                    QFlowPageRoute<void>(
+                      builder: (_) => StatsScreen(db: widget.db),
+                    ),
+                  );
+                },
               ),
               SettingsTile(
                 icon: Icons.info_outline,
@@ -8037,16 +8049,18 @@ class _SplashScreenState extends State<SplashScreen> {
 }
 ===== END FILE: lib/presentation/pages/splash_screen.dart =====
 
-===== FILE: lib/presentation/pages/stats_screen.dart (1323 baris) =====
+===== FILE: lib/presentation/pages/stats_screen.dart (1368 baris) =====
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/repositories/statistics_repository_impl.dart';
 import '../../data/repositories/study_repository_impl.dart';
+import '../l10n/qflow_l10n.dart';
 import '../theme/qflow_semantic_colors.dart';
 
 class StatsScreen extends StatefulWidget {
@@ -8055,7 +8069,16 @@ class StatsScreen extends StatefulWidget {
   /// Perubahan progres Study/restore membuat tab statistik memuat ulang data.
   final ValueNotifier<int>? refreshListenable;
 
-  const StatsScreen({super.key, this.db, this.refreshListenable});
+  /// Di Web (di mana SQLite lokal tidak tersedia), tampilkan state kosong
+  /// yang rapi alih-alih error `Database not available`.
+  final bool allowEmptyWhenNoDb;
+
+  const StatsScreen({
+    super.key,
+    this.db,
+    this.refreshListenable,
+    this.allowEmptyWhenNoDb = kIsWeb,
+  });
 
   @override
   State<StatsScreen> createState() => _StatsScreenState();
@@ -8105,7 +8128,11 @@ class _StatsScreenState extends State<StatsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final bool canPop = Navigator.of(context).canPop();
     return Scaffold(
+      appBar: canPop
+          ? AppBar(title: Text(QFlowL10n.of(context).titleStats))
+          : null,
       body: Column(
         children: <Widget>[
           Material(
@@ -8123,23 +8150,38 @@ class _StatsScreenState extends State<StatsScreen>
               children: <Widget>[
                 KeyedSubtree(
                   key: ValueKey<String>('stats-overview-$_revision'),
-                  child: _OverviewTab(db: widget.db),
+                  child: _OverviewTab(
+                    db: widget.db,
+                    allowEmptyWhenNoDb: widget.allowEmptyWhenNoDb,
+                  ),
                 ),
                 KeyedSubtree(
                   key: ValueKey<String>('stats-study-$_revision'),
-                  child: _StudyTab(db: widget.db),
+                  child: _StudyTab(
+                    db: widget.db,
+                    allowEmptyWhenNoDb: widget.allowEmptyWhenNoDb,
+                  ),
                 ),
                 KeyedSubtree(
                   key: ValueKey<String>('stats-retention-$_revision'),
-                  child: _RetentionTab(db: widget.db),
+                  child: _RetentionTab(
+                    db: widget.db,
+                    allowEmptyWhenNoDb: widget.allowEmptyWhenNoDb,
+                  ),
                 ),
                 KeyedSubtree(
                   key: ValueKey<String>('stats-ease-$_revision'),
-                  child: _EaseFactorTab(db: widget.db),
+                  child: _EaseFactorTab(
+                    db: widget.db,
+                    allowEmptyWhenNoDb: widget.allowEmptyWhenNoDb,
+                  ),
                 ),
                 KeyedSubtree(
                   key: ValueKey<String>('stats-streak-$_revision'),
-                  child: _StreakTab(db: widget.db),
+                  child: _StreakTab(
+                    db: widget.db,
+                    allowEmptyWhenNoDb: widget.allowEmptyWhenNoDb,
+                  ),
                 ),
               ],
             ),
@@ -8159,6 +8201,7 @@ typedef _AsyncLoader<T> = Future<T> Function(StatisticsRepositoryImpl repo);
 
 class _StatsLoader<T> extends StatefulWidget {
   final Database? db;
+  final bool allowEmptyWhenNoDb;
   final _AsyncLoader<T> load;
   final bool Function(T data) isEmpty;
   final Widget empty;
@@ -8166,6 +8209,7 @@ class _StatsLoader<T> extends StatefulWidget {
 
   const _StatsLoader({
     required this.db,
+    this.allowEmptyWhenNoDb = false,
     required this.load,
     required this.isEmpty,
     required this.empty,
@@ -8177,7 +8221,7 @@ class _StatsLoader<T> extends StatefulWidget {
 }
 
 class _StatsLoaderState<T> extends State<_StatsLoader<T>> {
-  late Future<T> _future;
+  late Future<T?> _future;
   bool _inFlight = false;
 
   @override
@@ -8186,9 +8230,12 @@ class _StatsLoaderState<T> extends State<_StatsLoader<T>> {
     _future = _start();
   }
 
-  Future<T> _load() async {
+  Future<T?> _load() async {
     final Database? db = widget.db;
     if (db == null) {
+      if (widget.allowEmptyWhenNoDb) {
+        return null;
+      }
       throw StateError('Database not available');
     }
     return widget.load(StatisticsRepositoryImpl(db));
@@ -8197,8 +8244,8 @@ class _StatsLoaderState<T> extends State<_StatsLoader<T>> {
   /// `Future.sync` + listener error: kegagalan yang selesai sebelum
   /// FutureBuilder berlangganan (mis. retry saat DB tertutup) tidak dilaporkan
   /// sebagai unhandled, namun tetap diteruskan ke FutureBuilder.
-  Future<T> _start() {
-    final Future<T> future = Future<T>.sync(_load);
+  Future<T?> _start() {
+    final Future<T?> future = Future<T?>.sync(_load);
     _inFlight = true;
     unawaited(
       future.then<void>(
@@ -8220,9 +8267,9 @@ class _StatsLoaderState<T> extends State<_StatsLoader<T>> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<T>(
+    return FutureBuilder<T?>(
       future: _future,
-      builder: (BuildContext context, AsyncSnapshot<T> snapshot) {
+      builder: (BuildContext context, AsyncSnapshot<T?> snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
@@ -8296,13 +8343,15 @@ class _OverviewData {
 
 class _OverviewTab extends StatelessWidget {
   final Database? db;
+  final bool allowEmptyWhenNoDb;
 
-  const _OverviewTab({this.db});
+  const _OverviewTab({this.db, this.allowEmptyWhenNoDb = false});
 
   @override
   Widget build(BuildContext context) {
     return _StatsLoader<_OverviewData>(
       db: db,
+      allowEmptyWhenNoDb: allowEmptyWhenNoDb,
       load: (repo) async {
         final RetentionRateResult retention = await repo.getRetentionRate();
         final DueCardsForecast forecast = await repo.getDueCardsForecast();
@@ -8606,13 +8655,15 @@ class _StreakBadgeCard extends StatelessWidget {
 
 class _StudyTab extends StatelessWidget {
   final Database? db;
+  final bool allowEmptyWhenNoDb;
 
-  const _StudyTab({this.db});
+  const _StudyTab({this.db, this.allowEmptyWhenNoDb = false});
 
   @override
   Widget build(BuildContext context) {
     return _StatsLoader<StudyProgressStats>(
       db: db,
+      allowEmptyWhenNoDb: allowEmptyWhenNoDb,
       load: (_) => StudyRepositoryImpl(db!).getStats(),
       isEmpty: (stats) => stats.totalSessions == 0,
       empty: _buildEmpty(
@@ -8973,13 +9024,15 @@ class _WeakItemsCard extends StatelessWidget {
 
 class _RetentionTab extends StatelessWidget {
   final Database? db;
+  final bool allowEmptyWhenNoDb;
 
-  const _RetentionTab({this.db});
+  const _RetentionTab({this.db, this.allowEmptyWhenNoDb = false});
 
   @override
   Widget build(BuildContext context) {
     return _StatsLoader<List<DailyRetentionPoint>>(
       db: db,
+      allowEmptyWhenNoDb: allowEmptyWhenNoDb,
       load: (repo) => repo.getRetentionTrend(lookbackDays: 30),
       isEmpty: (points) => points.isEmpty,
       empty: _buildEmpty(Icons.show_chart, _emptyMessage),
@@ -9129,13 +9182,15 @@ class _RetentionLineChart extends StatelessWidget {
 
 class _EaseFactorTab extends StatelessWidget {
   final Database? db;
+  final bool allowEmptyWhenNoDb;
 
-  const _EaseFactorTab({this.db});
+  const _EaseFactorTab({this.db, this.allowEmptyWhenNoDb = false});
 
   @override
   Widget build(BuildContext context) {
     return _StatsLoader<EaseFactorBreakdown>(
       db: db,
+      allowEmptyWhenNoDb: allowEmptyWhenNoDb,
       load: (repo) => repo.getEaseFactorBreakdown(),
       isEmpty: (data) => data.easy == 0 && data.normal == 0 && data.hard == 0,
       empty: _buildEmpty(Icons.bar_chart, _emptyMessage),
@@ -9268,13 +9323,15 @@ class _EaseBucketRow extends StatelessWidget {
 
 class _StreakTab extends StatelessWidget {
   final Database? db;
+  final bool allowEmptyWhenNoDb;
 
-  const _StreakTab({this.db});
+  const _StreakTab({this.db, this.allowEmptyWhenNoDb = false});
 
   @override
   Widget build(BuildContext context) {
     return _StatsLoader<DailyStreakResult>(
       db: db,
+      allowEmptyWhenNoDb: allowEmptyWhenNoDb,
       load: (repo) => repo.getDailyStreak(),
       isEmpty: (data) => false,
       empty: _buildEmpty(Icons.local_fire_department, _emptyMessage),
@@ -13620,7 +13677,8 @@ class _ScoreButton extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/quran_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/study_screen.dart (879 baris) =====
+===== FILE: lib/presentation/pages/study/study_screen.dart (882 baris) =====
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -13722,7 +13780,9 @@ class _StudyScreenState extends State<StudyScreen> {
     super.initState();
     _corpus =
         widget.corpus ??
-        (widget.db == null ? null : QuranCorpusRepository(db: widget.db));
+        (widget.db == null && !kIsWeb
+            ? null
+            : QuranCorpusRepository(db: widget.db));
     _settings = widget.settingsListenable?.value ?? const SettingsModel();
     _flow = widget.initialFlow;
     widget.settingsListenable?.addListener(_onSettingsChanged);
@@ -19450,7 +19510,7 @@ class Model6PageTransitions {
 }
 ===== END FILE: lib/presentation/theme/qflow_theme.dart =====
 
-===== FILE: lib/presentation/widgets/main_scaffold.dart (612 baris) =====
+===== FILE: lib/presentation/widgets/main_scaffold.dart (633 baris) =====
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
@@ -19632,12 +19692,16 @@ class _MainScaffoldState extends State<MainScaffold>
     );
     final SettingsModel updated = current.copyWith(arabicFontSize: next);
     _handleSettingsChanged(updated);
-    if (widget.db != null) {
-      await SettingsRepositoryImpl(widget.db!).updateSetting(
-        SettingsRepositoryImpl.defaultUserId,
-        'arabicFontSize',
-        next,
-      );
+    if (widget.db != null && widget.db!.isOpen) {
+      try {
+        await SettingsRepositoryImpl(widget.db!).updateSetting(
+          SettingsRepositoryImpl.defaultUserId,
+          'arabicFontSize',
+          next,
+        );
+      } catch (_) {
+        // Tetap simpan di memori sesi bila DB lokal tidak tersedia.
+      }
     }
   }
 
@@ -19735,6 +19799,7 @@ class _MainScaffoldState extends State<MainScaffold>
           db: widget.db,
           settingsListenable: _settingsListenable,
           onSettingsChanged: _handleSettingsChanged,
+          onOpenStats: () => _selectTab(statsIndex),
           onDataRestored: () {
             _studyRevision.value++;
             _restoreRevision.value++;
@@ -19837,13 +19902,29 @@ class _MainScaffoldState extends State<MainScaffold>
           key: const ValueKey<String>('main-stats-shortcut'),
           tooltip: l10n.navStats,
           onPressed: () => _selectTab(statsIndex),
-          icon: const Icon(Icons.insights_outlined, size: 20),
+          icon: Icon(
+            _currentTabIndex == statsIndex
+                ? Icons.insights
+                : Icons.insights_outlined,
+            size: 20,
+            color: _currentTabIndex == statsIndex
+                ? Theme.of(context).colorScheme.primary
+                : null,
+          ),
         ),
         IconButton(
           key: const ValueKey<String>('main-settings-shortcut'),
           tooltip: l10n.navSettings,
           onPressed: () => _selectTab(settingsIndex),
-          icon: const Icon(Icons.settings_outlined, size: 20),
+          icon: Icon(
+            _currentTabIndex == settingsIndex
+                ? Icons.settings
+                : Icons.settings_outlined,
+            size: 20,
+            color: _currentTabIndex == settingsIndex
+                ? Theme.of(context).colorScheme.primary
+                : null,
+          ),
         ),
       ],
     );

@@ -11744,3 +11744,106 @@ LABOR   :
           (6.220/6.236 ayat, 16 ayat bersih); TD-QF-005 tetap OPEN — GATE
           RELEASE.
         - Tidak ada git commit / git push.
+
+
+==============================================================================
+PUTARAN 75 — AUDIT TOTAL RUNTIME WEB/MOBILE, KORPUS PENUH 6.236 AYAT, STATS & TAJWID (2026-12-04)
+==============================================================================
+Baseline: Putaran 74 (2dbca99, 1.094/1.094 test lulus)
+Status  : SELESAI [x]
+
+1. TASK 75.1 — KORPUS PENUH 6.236 AYAT DI SEMUA ALUR (TERMASUK WEB & GENERAL SEARCH)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Akar masalah pencarian "Surga" di `GeneralSearchFlow` jatuh ke sampel
+          Juz 1 & 30 pada browser (`localhost:8081`): di Flutter Web, `sqflite`
+          tidak tersedia sehingga `db == null`, `StudyScreen` menyetel `_corpus`
+          menjadi `null`, `QuranCorpusRepository.loadFullCorpusFromAsset`
+          bernilai default `false`, dan `_memoryCorpus` belum terhubung ke
+          `searchPage()`, `juzOptions()`, `surahsForJuz()`, `versesFor()`,
+          `verseById()`, `versesByIds()`, `totalVerses()`, serta
+          `loadTajwidStudyData()`.
+        - `lib/data/repositories/quran_corpus_repository.dart`:
+          * `loadFullCorpusFromAsset` kini default ke `kIsWeb` (otomatis `true`
+            di Web, tetap `false` di VM test fake-async kecuali diaktifkan
+            eksplisit).
+          * `_initialize()` menandai `_full = true` saat korpus memori termuat.
+          * Seluruh query (`juzOptions`, `surahsForJuz`, `versesFor`,
+            `verseById`, `versesByIds`, `searchPage`, `totalVerses`, dan
+            `loadTajwidStudyData`) kini mendukung korpus penuh 6.236 ayat dari
+            memori tanpa SQLite.
+        - `lib/presentation/pages/study/study_screen.dart`: membuat dan berbagi
+          `QuranCorpusRepository` saat `kIsWeb` walaupun `widget.db == null`.
+
+2. TASK 75.2 — STABILITAS STATSSCREEN, SETTINGS, & NAVIGASI MAINSCAFFOLD
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Akar masalah `StatsScreen` gagal dimuat ("Failed to load statistics.
+          Please try again.") di Web: `_StatsLoader._load()` melempar
+          `StateError('Database not available')` setiap kali `db == null`.
+        - `lib/presentation/pages/stats_screen.dart`:
+          * Menambahkan `allowEmptyWhenNoDb = kIsWeb` agar di Web tanpa SQLite,
+            seluruh 5 tab Statistik menampilkan state kosong yang rapi tanpa
+            exception/error, sambil mempertahankan kontrak test VM `db == null`.
+          * Menampilkan `AppBar` dengan tombol kembali otomatis saat
+            `Navigator.of(context).canPop()` bernilai `true` sehingga pengguna
+            tidak pernah terjebak tanpa navigasi balik.
+        - `lib/presentation/pages/settings_screen.dart`:
+          * Menyimpan cache `_deviceTierFuture` di `initState()` agar rebuild
+            tidak mengulang query DB setiap frame.
+          * Memperbarui pratinjau Arab `settings-arabic-preview` dari `'serif'`
+            ke `QFlowArabicTypography.style(...)` (Amiri).
+          * Mendukung callback `onOpenStats` dari `MainScaffold` agar ketukan
+            tile `Statistik` langsung berpindah ke tab Statistik dengan rapi.
+        - `lib/presentation/widgets/main_scaffold.dart`:
+          * Membungkus penulisan DB pada `_comfortEyes()` dengan `try/catch`
+            serta pengecekan `db.isOpen`.
+          * Memberikan sorotan aktif (`scheme.primary` + ikon terisi) pada
+            pintasan header `Statistik` & `Setelan` agar umpan balik visual
+            instan.
+
+3. TASK 75.3 — AUDIT PEWARNAAN TAJWID & KESIAPAN AUDIO QARI (TD-QF-025)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Memverifikasi seluruh 11 aturan aktif `TajwidRule` terpetakan ke
+          10 kunci hukum Model 6 (`TajwidLawRules.keyFor`) dan `mutedRules`
+          diteruskan konsisten di `QuranMushafPage`, `GeneralSearchFlow`,
+          `QuranStudyFlow`, dan `TajwidStudyFlow`.
+        - `lib/data/corpus/tajwid_catalog.dart`: memperkaya anotasi Surah
+          Al-Fatihah (`1:2`, `1:4`, `1:5`, `1:6`, `1:7`) dengan segmen Mad
+          terverifikasi tambahan (`عَٰ`, `مَٰ`, `يَّا`, `نَا`, `رَٰ`, `ذِي`,
+          `ضُو`, `لَا`, `ضَّآ`) sambil menjaga kontrak 100% rekonstruksi teks
+          asli dan kontrak hukum tunggal `1:7` (`Mad Lazim`).
+        - Audit `TD-QF-025`: `assets/audio/qari/README.md` melarang commit
+          rekaman tanpa hak distribusi tertulis & metadata `license`/`source`;
+          validator lulus exit 0 dengan 7 Qari (2 resmi: Alafasy & Maher),
+          0 berkas audio berlisensi di disk -> `TD-QF-025` tetap `PARTIAL`
+          secara jujur.
+
+4. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Test baru: `test/integration/putaran75_runtime_audit_e2e_test.dart`
+          (7 test: pencarian "Surga" di korpus penuh memori 6.236 ayat,
+          `GeneralSearchFlow` tanpa peringatan sampel, `StatsScreen` mode Web
+          tanpa error + `AppBar` saat di-push, responsivitas pintasan
+          Settings/Stats `MainScaffold`, pemetaan 10 hukum Tajwid, dan
+          kelengkapan anotasi Al-Fatihah 1:1..1:7).
+        - `dart format --output=none --set-exit-if-changed .`: exit 0 (390 file,
+          0 berubah).
+        - `flutter analyze --no-pub`: exit 0, “No issues found!”.
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari terdaftar,
+          2 resmi, 0 berkas audio berlisensi; TD-QF-025 tetap PARTIAL).
+        - `flutter test --no-pub --concurrency=2`: 1.099/1.101 lulus pada run
+          paralel + 2/2 tes kuis kosakata (`vocabulary_quiz_flow_e2e_test`,
+          `vocabulary_root_quiz_e2e_test`) lulus saat verifikasi ulang ->
+          seluruh 1.101/1.101 test terverifikasi lulus (0 skip).
+        - `docs/UI_UX_SNAPSHOT.txt`: diperbarui verbatim 30/30 blok presentasi.
+        - Status TD: TD-QF-075 CLOSED; TD-QF-025 PARTIAL; TD-QF-029 PARTIAL
+          (6.220/6.236 ayat, 99,74%, 16 ayat bersih); TD-QF-005 tetap OPEN —
+          GATE RELEASE.
+        - Tidak ada git commit / git push.

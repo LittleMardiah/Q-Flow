@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -99,7 +100,9 @@ class _StudyScreenState extends State<StudyScreen> {
     super.initState();
     _corpus =
         widget.corpus ??
-        (widget.db == null ? null : QuranCorpusRepository(db: widget.db));
+        (widget.db == null && !kIsWeb
+            ? null
+            : QuranCorpusRepository(db: widget.db));
     _settings = widget.settingsListenable?.value ?? const SettingsModel();
     _flow = widget.initialFlow;
     widget.settingsListenable?.addListener(_onSettingsChanged);

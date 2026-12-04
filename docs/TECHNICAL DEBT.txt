@@ -2572,3 +2572,41 @@ TD-QF-074 | Perbaikan nyata font Arab, perampingan navigasi 4 tab, dan stabilita
           berlisensi); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat
           bersih); `TD-QF-005` tetap OPEN — GATE RELEASE di tahap paling akhir.
           Tidak ada commit/push.
+
+
+==============================================================================
+
+TD-QF-075 | Audit total runtime Web/Mobile, pemuatan korpus penuh 6.236 ayat
+          di semua alur, stabilitas StatsScreen/Settings, dan audit pewarnaan
+          Tajwid Putaran 75 selesai 2026-12-04.
+          1) Korpus penuh 6.236 ayat tanpa SQLite (`quran_corpus_repository.dart`,
+             `study_screen.dart`): `loadFullCorpusFromAsset` kini default ke
+             `kIsWeb`, `_initialize()` menandai `_full = true` saat korpus
+             memori termuat, dan seluruh metode (`searchPage`, `juzOptions`,
+             `surahsForJuz`, `versesFor`, `verseById`, `versesByIds`,
+             `totalVerses`, `loadTajwidStudyData`) mendukung korpus penuh
+             memori. Pencarian kata seperti "Surga" di `GeneralSearchFlow` pada
+             Web kini mencari seluruh 6.236 ayat tanpa peringatan sampel.
+          2) Stabilitas `StatsScreen`, `SettingsScreen`, & `MainScaffold`:
+             `StatsScreen` menambahkan `allowEmptyWhenNoDb = kIsWeb` agar mode
+             Web tanpa SQLite menampilkan state kosong yang rapi alih-alih
+             `StateError` ("Failed to load statistics. Please try again."),
+             serta `AppBar` otomatis saat `Navigator.canPop()`. `SettingsScreen`
+             menyimpan cache `_deviceTierFuture`, memakai `QFlowArabicTypography`
+             (Amiri) pada pratinjau Arab, dan mendukung `onOpenStats`.
+             `MainScaffold` melindungi DB write `_comfortEyes` dan menyorot
+             ikon aktif header `Statistik`/`Setelan`.
+          3) Audit Tajwid & audio Qari: pemetaan 10 hukum (`TajwidLawRules`)
+             dan penerusan `mutedRules` terverifikasi konsisten di seluruh flow;
+             anotasi Surah Al-Fatihah (`1:2`, `1:4`, `1:5`, `1:6`, `1:7`)
+             diperkaya tanpa melanggar rekonstruksi teks maupun kontrak tes.
+          Tujuh test baru ditambahkan (`putaran75_runtime_audit_e2e_test.dart`);
+          seluruh 1.094 test lama tetap lulus. Total 1.101/1.101 terverifikasi
+          lulus (0 skip), `flutter analyze --no-pub` 0 issues, `dart format`
+          exit 0 (390 file), `validate_qari_audio.dart` exit 0.
+          Status : CLOSED (2026-12-04).
+          Catatan: `TD-QF-025` tetap PARTIAL (7 Qari terdaftar, 2 resmi:
+          Alafasy & Maher, 0 audio berlisensi di disk sesuai ketentuan lisensi
+          `assets/audio/qari/README.md`); `TD-QF-029` PARTIAL (6.220/6.236 ayat,
+          99,74%, 16 ayat bersih); `TD-QF-005` tetap OPEN — GATE RELEASE di
+          tahap paling akhir. Tidak ada commit/push.

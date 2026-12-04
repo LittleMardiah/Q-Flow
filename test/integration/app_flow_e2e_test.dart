@@ -668,6 +668,7 @@ void main() {
     await tester.tap(recent);
     await _waitFor(tester, find.text('KOSAKATA QURAN'));
     expect(find.text('Masjid'), findsWidgets);
+    await _wait(tester, 350);
 
     await realAsync(tester, db.close);
   });

@@ -9,6 +9,7 @@ import '../../domain/entities/settings_model.dart';
 import '../../domain/entities/tajwid_law_config.dart';
 import '../l10n/qflow_l10n.dart';
 import '../navigation/qflow_route.dart';
+import '../widgets/quran_study_widgets.dart' show QFlowArabicTypography;
 import '../widgets/settings_tile.dart';
 import 'backup_restore_screen.dart';
 import 'import_export_screen.dart';
@@ -19,6 +20,7 @@ class SettingsScreen extends StatefulWidget {
   final ValueListenable<SettingsModel>? settingsListenable;
   final ValueChanged<SettingsModel>? onSettingsChanged;
   final VoidCallback? onDataRestored;
+  final VoidCallback? onOpenStats;
 
   const SettingsScreen({
     super.key,
@@ -26,6 +28,7 @@ class SettingsScreen extends StatefulWidget {
     this.settingsListenable,
     this.onSettingsChanged,
     this.onDataRestored,
+    this.onOpenStats,
   });
 
   @override
@@ -34,6 +37,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late Future<SettingsModel> _future;
+  late Future<String> _deviceTierFuture;
   double? _arabicPreview;
   double? _translationPreview;
 
@@ -52,6 +56,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     widget.settingsListenable?.addListener(_onExternalSettingsChanged);
     _future = _loadSettings();
+    _deviceTierFuture = _loadDeviceTier();
   }
 
   @override
@@ -844,10 +849,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
                         textAlign: TextAlign.right,
                         textDirection: TextDirection.rtl,
-                        style: TextStyle(
-                          fontFamily: 'serif',
+                        style: QFlowArabicTypography.style(
                           fontSize: _arabicPreview ?? settings.arabicFontSize,
-                          height: 1.7,
+                          height: 1.9,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                     ),
@@ -894,7 +899,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const Divider(),
               const _SectionHeader('DEVICE INFO'),
               FutureBuilder<String>(
-                future: _loadDeviceTier(),
+                future: _deviceTierFuture,
                 builder:
                     (BuildContext context, AsyncSnapshot<String> snapshot) {
                       final String tier = snapshot.data ?? '...';
@@ -926,11 +931,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: 'Statistik',
                 subtitle: 'Retensi, ease factor, streak, dan ringkasan sesi',
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  QFlowPageRoute<void>(
-                    builder: (_) => StatsScreen(db: widget.db),
-                  ),
-                ),
+                onTap: () {
+                  final VoidCallback? openStats = widget.onOpenStats;
+                  if (openStats != null) {
+                    openStats();
+                    return;
+                  }
+                  Navigator.of(context).push(
+                    QFlowPageRoute<void>(
+                      builder: (_) => StatsScreen(db: widget.db),
+                    ),
+                  );
+                },
               ),
               SettingsTile(
                 icon: Icons.info_outline,
