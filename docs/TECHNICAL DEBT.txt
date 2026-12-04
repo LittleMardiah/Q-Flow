@@ -2,17 +2,17 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-12-04 (Putaran 72 — Korpus Penuh 114 Surah/6.236 Ayat di Baca
-          Quran termasuk jalur memori, Tipografi Arab Amiri + segel ﴿١﴾ inline +
-          ListView.builder, Lokalisasi ID/EN konsisten lintas layar via
-          QFlowL10n, serta polish editorial Home & Deck)
+Update  : 2026-12-04 (Putaran 73 — Palet Tajwid Model 6 Cerah bebas coklat
+          kusam >=4.5:1 di Sunlit Sand & Basalt Night, Tipografi Arab kanonik
+          QFlowArabicTypography, pil pencarian Kosakata, dan SnackBar mengambang
+          di atas kapsul navigasi)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-12-04, Putaran 72)
+RINGKASAN STATUS KANONIK (per 2026-12-04, Putaran 73)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -68,6 +68,7 @@ RINGKASAN STATUS KANONIK (per 2026-12-04, Putaran 72)
   070 CLOSED (Model 6 Bespoke Editorial, Mushaf Full Surah, 10 hukum Tajwid granular & Qari)
   071 CLOSED (Murojaah loop Qari, lompat cepat & Ulang Mushaf, fokus kelemahan, audit 74:1)
   072 CLOSED (Korpus penuh 114 surah Mushaf, tipografi Arab inline, l10n ID/EN, polish Home)
+  073 CLOSED (Palet Tajwid cerah >=4.5:1, tipografi Arab kanonik, polish Kosakata & SnackBar)
 
 CATATAN: tidak ada nomor TD yang dipakai untuk dua isu berbeda. Nomor 022
 sengaja kosong (retired) setelah terbukti duplikat TD-QF-012.
@@ -2354,6 +2355,37 @@ TD-QF-071 | Fitur praktis Putaran 71 & audit kelengkapan diselesaikan 2026-12-04
 
 ==============================================================================
 
+TD-QF-073 | Perbaikan visual, tipografi Arab kanonik, dan palet Tajwid cerah
+          Putaran 73 selesai 2026-12-04.
+          1) Palet Tajwid (`TajwidPalette` di `quran_study_widgets.dart`):
+             mengganti warna gelap/coklat kusam (mis. `#92400E` Mad, `#155E75`
+             Iqlab) dengan spektrum Model 6 yang jernih dan cerah (`#BE1B1B`
+             Ikhfa, `#4338CA` Ikhfa Syafawi, `#147236` Qalqalah, `#7E22CE`
+             Idgham Bighunnah, `#475569` Idgham Bilaghunnah, `#0369A1` Iqlab,
+             `#A64B08` Mad Thabi'i, `#B03708` Mad Far'i, `#0B6A63` Izhar Halqi,
+             `#BE185D` Ghunnah di tema terang; serta varian bercahaya di tema
+             gelap Basalt Night) — seluruhnya lulus kontras WCAG AA >= 4,5:1
+             termasuk pada chip berlatar alpha 10%.
+          2) Tipografi Arab konsisten (`QFlowArabicTypography`): `Amiri` +
+             fallback Arab (`Noto Naskh Arabic`, `Scheherazade New`, `serif`)
+             dipakai seragam di `QuranArabicText` dan `QuranActiveRecallText`.
+          3) Polish Kosakata & permukaan (`vocabulary_study_flow.dart`,
+             `qflow_theme.dart`): kolom pencarian Kosakata memakai kapsul pil
+             berpermukaan `surfaceContainerLowest`, dan `SnackBarThemeData`
+             memakai `behavior: floating` + `insetPadding` bersih agar
+             notifikasi mengambang rapi tanpa menabrak navigasi.
+          Dua test baru ditambahkan (`putaran73_typography_palette_test.dart`);
+          seluruh 1.090 test lama tetap lulus. Total 1.092/1.092 lulus (0 skip),
+          `flutter analyze --no-pub` 0 issues, `dart format` exit 0 (388 file),
+          `validate_qari_audio.dart` exit 0.
+          Status : CLOSED (2026-12-04).
+          Catatan: `TD-QF-025` tetap PARTIAL (2 Qari resmi siap, 0 audio
+          berlisensi); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat
+          bersih); `TD-QF-005` tetap OPEN — GATE RELEASE di tahap paling akhir.
+          Tidak ada commit/push.
+
+==============================================================================
+
 TD-QF-072 | Evaluasi visual & perbaikan 4 masalah krusial Putaran 72 selesai
           2026-12-04.
           1) Korpus penuh 114 surah / 6.236 ayat (`quran_corpus_repository.dart`,
@@ -2382,6 +2414,37 @@ TD-QF-072 | Evaluasi visual & perbaikan 4 masalah krusial Putaran 72 selesai
           Tiga test baru ditambahkan (`test/integration/putaran72_e2e_test.dart`);
           seluruh 1.087 test lama tetap lulus. Total 1.090/1.090 lulus (0 skip),
           `flutter analyze --no-pub` 0 issues, `dart format` exit 0 (387 file),
+          `validate_qari_audio.dart` exit 0.
+          Status : CLOSED (2026-12-04).
+          Catatan: `TD-QF-025` tetap PARTIAL (2 Qari resmi siap, 0 audio
+          berlisensi); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat
+          bersih); `TD-QF-005` tetap OPEN — GATE RELEASE di tahap paling akhir.
+          Tidak ada commit/push.
+
+==============================================================================
+
+TD-QF-073 | Perbaikan visual, tipografi Arab kanonik, dan palet Tajwid cerah
+          Putaran 73 selesai 2026-12-04.
+          1) Palet Tajwid (`TajwidPalette` di `quran_study_widgets.dart`):
+             mengganti warna gelap/coklat kusam (mis. `#92400E` Mad, `#155E75`
+             Iqlab) dengan spektrum Model 6 yang jernih dan cerah (`#BE1B1B`
+             Ikhfa, `#4338CA` Ikhfa Syafawi, `#147236` Qalqalah, `#7E22CE`
+             Idgham Bighunnah, `#475569` Idgham Bilaghunnah, `#0369A1` Iqlab,
+             `#A64B08` Mad Thabi'i, `#B03708` Mad Far'i, `#0B6A63` Izhar Halqi,
+             `#BE185D` Ghunnah di tema terang; serta varian bercahaya di tema
+             gelap Basalt Night) — seluruhnya lulus kontras WCAG AA >= 4,5:1
+             termasuk pada chip berlatar alpha 10%.
+          2) Tipografi Arab konsisten (`QFlowArabicTypography`): `Amiri` +
+             fallback Arab (`Noto Naskh Arabic`, `Scheherazade New`, `serif`)
+             dipakai seragam di `QuranArabicText` dan `QuranActiveRecallText`.
+          3) Polish Kosakata & permukaan (`vocabulary_study_flow.dart`,
+             `qflow_theme.dart`): kolom pencarian Kosakata memakai kapsul pil
+             berpermukaan `surfaceContainerLowest`, dan `SnackBarThemeData`
+             memakai `behavior: floating` + `insetPadding` bersih agar
+             notifikasi mengambang rapi tanpa menabrak navigasi.
+          Dua test baru ditambahkan (`putaran73_typography_palette_test.dart`);
+          seluruh 1.090 test lama tetap lulus. Total 1.092/1.092 lulus (0 skip),
+          `flutter analyze --no-pub` 0 issues, `dart format` exit 0 (388 file),
           `validate_qari_audio.dart` exit 0.
           Status : CLOSED (2026-12-04).
           Catatan: `TD-QF-025` tetap PARTIAL (2 Qari resmi siap, 0 audio

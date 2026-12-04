@@ -11627,3 +11627,58 @@ LABOR   :
           (6.220/6.236 ayat, 16 ayat bersih); TD-QF-005 tetap OPEN — GATE
           RELEASE.
         - Tidak ada git commit / git push.
+
+
+==============================================================================
+PUTARAN 73 — PALET TAJWID CERAH, TIPOGRAFI ARAB KANONIK & POLISH VISUAL (2026-12-04)
+==============================================================================
+Baseline: Putaran 72 (b8c3ce0, 1.090/1.090 test lulus)
+Status  : SELESAI [x]
+
+1. TASK 73.1 — PALET TAJWID MODEL 6 CERAH & TIPOGRAFI ARAB KANONIK
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/widgets/quran_study_widgets.dart`:
+          * Memperbarui `TajwidPalette.colorFor` dari warna gelap/coklat kusam
+            (`#92400E`, `#155E75`) ke palet Model 6 yang jernih dan cerah di
+            tema terang `Sunlit Sand` (`#BE1B1B`, `#4338CA`, `#147236`,
+            `#7E22CE`, `#475569`, `#0369A1`, `#A64B08`, `#B03708`, `#0B6A63`,
+            `#BE185D`) serta tema gelap `Basalt Night` (`#FF6B6B`, `#818CF8`,
+            `#4ADE80`, `#C084FC`, `#94A3B8`, `#38BDF8`, `#FBBF24`, `#F59E0B`,
+            `#2DD4BF`, `#F472B6`), seluruhnya lulus kontras WCAG AA >= 4,5:1
+            termasuk pada chip alpha 10%.
+          * Menambahkan `QFlowArabicTypography` (`Amiri` + fallback `Noto Naskh
+            Arabic`, `Scheherazade New`, `serif`) agar tipografi Arab seragam
+            di `QuranArabicText` dan `QuranActiveRecallText`.
+
+2. TASK 73.2 — POLISH VISUAL KOSAKATA & PERMUKAAN MENGAMBANG
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/pages/study/vocabulary_study_flow.dart`: kolom
+          pencarian Kosakata memakai kapsul pil (`borderRadius: 999`) dengan
+          permukaan `surfaceContainerLowest` yang hangat sesuai `model_6.html`.
+        - `lib/presentation/theme/qflow_theme.dart`: `SnackBarThemeData`
+          memakai `behavior: SnackBarBehavior.floating` dan `insetPadding`
+          bersih agar notifikasi/error audio mengambang rapi di atas kapsul
+          navigasi.
+
+3. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Test baru: `test/widget/putaran73_typography_palette_test.dart` (2).
+        - `dart format --output=none --set-exit-if-changed .`: exit 0 (388 file,
+          0 berubah).
+        - `flutter analyze --no-pub`: exit 0, “No issues found!”.
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari terdaftar,
+          2 resmi, 0 berkas audio berlisensi; TD-QF-025 tetap PARTIAL).
+        - `flutter test --no-pub --concurrency=2`: 1.092/1.092 lulus (100%,
+          0 skip).
+        - `docs/UI_UX_SNAPSHOT.txt`: diperbarui verbatim 30/30 blok presentasi
+          (21.090 baris kode; 21.905 baris snapshot).
+        - Status TD: TD-QF-073 CLOSED; TD-QF-025 PARTIAL; TD-QF-029 PARTIAL
+          (6.220/6.236 ayat, 16 ayat bersih); TD-QF-005 tetap OPEN — GATE
+          RELEASE.
+        - Tidak ada git commit / git push.

@@ -288,14 +288,15 @@ abstract final class QFlowTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: isDark
-            ? cs.surfaceContainerHighest
-            : const Color(0xFF11241C),
-        contentTextStyle: TextStyle(
-          color: isDark ? canvas : const Color(0xFFF7FBF8),
+            ? const Color(0xFF1E2925)
+            : const Color(0xFF163026),
+        contentTextStyle: const TextStyle(
+          color: Color(0xFFF6F3EC),
           fontWeight: FontWeight.w600,
         ),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       dividerTheme: DividerThemeData(color: ruleLine, thickness: 1, space: 1),
 

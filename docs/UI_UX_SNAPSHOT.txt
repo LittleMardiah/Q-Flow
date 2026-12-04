@@ -3,11 +3,10 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Audit    : 2026-12-04 (Putaran 72 — Korpus Penuh 114 Surah, Tipografi Arab Inline, Lokalisasi ID/EN & Polish Home) — 30/30 blok verbatim;
-           korpus penuh 114 surah/6.236 ayat (termasuk jalur memori),
-           tipografi Arab Amiri height 2.05 + segel ﴿١﴾ inline + ListView.builder,
-           QFlowL10n ID/EN konsisten lintas layar (tanpa DECK VOCABULARY di ID),
-           total 21.055 baris kode.
+Audit    : 2026-12-04 (Putaran 73 — Palet Tajwid Model 6 Cerah, Tipografi Arab Kanonik & Polish Visual) — 30/30 blok verbatim;
+           TajwidPalette jernih (bebas coklat kusam, >=4.5:1 di Sunlit Sand & Basalt Night),
+           QFlowArabicTypography (Amiri + fallback Arab), pil cari Kosakata, SnackBar mengambang;
+           total 21.090 baris kode.
 Snapshot : 2026-12-02, presisi sorotan Tajwid per huruf + palet warna
            Al-Quran Indonesia, dengan detail Tajwid ketuk, posisi ayat
            terakhir persisten, dan konteks ayat pada kosakata, setelah
@@ -208,7 +207,7 @@ DAFTAR ISI (path + jumlah baris)
 5. lib/presentation/pages/home_screen.dart                     1735 baris
 6. lib/presentation/pages/import_export_screen.dart             502 baris
 7. lib/presentation/pages/language_selection_screen.dart        114 baris
-8. lib/presentation/pages/quran_mushaf_page.dart               1432 baris
+8. lib/presentation/pages/quran_mushaf_page.dart               1434 baris
 9. lib/presentation/pages/review_hub_screen.dart                286 baris
 10. lib/presentation/pages/review_screen.dart                    933 baris
 11. lib/presentation/pages/settings_screen.dart                 1454 baris
@@ -218,20 +217,20 @@ DAFTAR ISI (path + jumlah baris)
 15. lib/presentation/pages/study/quran_study_flow.dart          3566 baris
 16. lib/presentation/pages/study/study_screen.dart               878 baris
 17. lib/presentation/pages/study/tajwid_study_flow.dart         1757 baris
-18. lib/presentation/pages/study/vocabulary_study_flow.dart     2209 baris
+18. lib/presentation/pages/study/vocabulary_study_flow.dart     2223 baris
 19. lib/presentation/pages/tutorial_screen.dart                  255 baris
 20. lib/presentation/pages/welcome_screen.dart                   166 baris
 21. lib/presentation/theme/qflow_semantic_colors.dart             72 baris
-22. lib/presentation/theme/qflow_theme.dart                      456 baris
+22. lib/presentation/theme/qflow_theme.dart                      457 baris
 23. lib/presentation/widgets/main_scaffold.dart                  627 baris
 24. lib/presentation/widgets/qari_playback_widget.dart           247 baris
 25. lib/presentation/widgets/qari_selector_widget.dart           121 baris
-26. lib/presentation/widgets/quran_study_widgets.dart            956 baris
+26. lib/presentation/widgets/quran_study_widgets.dart            974 baris
 27. lib/presentation/widgets/recording_widget.dart               265 baris
 28. lib/presentation/widgets/settings_tile.dart                   41 baris
 29. lib/presentation/widgets/study_flow_header.dart               54 baris
 30. lib/presentation/widgets/waveform_visualizer_widget.dart     109 baris
-TOTAL: 30 file, 21055 baris kode; 21871 baris snapshot.
+TOTAL: 30 file, 21090 baris kode; 21905 baris snapshot.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -3740,7 +3739,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
 }
 ===== END FILE: lib/presentation/pages/language_selection_screen.dart =====
 
-===== FILE: lib/presentation/pages/quran_mushaf_page.dart (1432 baris) =====
+===== FILE: lib/presentation/pages/quran_mushaf_page.dart (1434 baris) =====
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -3868,7 +3867,9 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   @override
   void initState() {
     super.initState();
-    _corpus = widget.corpus ?? QuranCorpusRepository(db: widget.db);
+    _corpus =
+        widget.corpus ??
+        QuranCorpusRepository(db: widget.db, loadFullCorpusFromAsset: true);
     _memorization = widget.memorization ?? QuranMemorizationStore(widget.db);
     _ownsAudio = widget.audioService == null;
     _audio = widget.audioService ?? QariAudioService();
@@ -16252,7 +16253,7 @@ class _TajwidLegend extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (2209 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (2223 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -17891,7 +17892,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         .toList();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 108),
       children: <Widget>[
         StudyFlowHeader(
           eyebrow: QFlowL10n.of(context).vocabHeader,
@@ -17951,6 +17952,20 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           decoration: InputDecoration(
             hintText: 'Kata, arti, akar (3–4 huruf), atau teks Arab…',
             prefixIcon: const Icon(Icons.search),
+            filled: true,
+            fillColor: scheme.surfaceContainerLowest,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(999),
+              borderSide: BorderSide(color: scheme.outlineVariant),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(999),
+              borderSide: BorderSide(color: scheme.outlineVariant),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(999),
+              borderSide: BorderSide(color: scheme.primary, width: 1.4),
+            ),
             suffixIcon: _query.text.isEmpty
                 ? null
                 : IconButton(
@@ -18966,7 +18981,7 @@ class QFlowSemanticColors extends ThemeExtension<QFlowSemanticColors> {
 }
 ===== END FILE: lib/presentation/theme/qflow_semantic_colors.dart =====
 
-===== FILE: lib/presentation/theme/qflow_theme.dart (456 baris) =====
+===== FILE: lib/presentation/theme/qflow_theme.dart (457 baris) =====
 import 'package:flutter/material.dart';
 
 import 'qflow_semantic_colors.dart';
@@ -19257,14 +19272,15 @@ abstract final class QFlowTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: isDark
-            ? cs.surfaceContainerHighest
-            : const Color(0xFF11241C),
-        contentTextStyle: TextStyle(
-          color: isDark ? canvas : const Color(0xFFF7FBF8),
+            ? const Color(0xFF1E2925)
+            : const Color(0xFF163026),
+        contentTextStyle: const TextStyle(
+          color: Color(0xFFF6F3EC),
           fontWeight: FontWeight.w600,
         ),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 86),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       dividerTheme: DividerThemeData(color: ruleLine, thickness: 1, space: 1),
 
@@ -20429,7 +20445,7 @@ class _QariEntry {
 }
 ===== END FILE: lib/presentation/widgets/qari_selector_widget.dart =====
 
-===== FILE: lib/presentation/widgets/quran_study_widgets.dart (956 baris) =====
+===== FILE: lib/presentation/widgets/quran_study_widgets.dart (974 baris) =====
 import 'dart:async';
 import 'dart:io';
 
@@ -20711,17 +20727,10 @@ class _QuranArabicTextState extends State<QuranArabicText> {
         : <TajwidSegment>[
             TajwidSegment(widget.verse.plainArabic, TajwidRule.none),
           ];
-    final TextStyle base = TextStyle(
-      fontFamily: 'Amiri',
-      fontFamilyFallback: const <String>[
-        'Noto Naskh Arabic',
-        'Scheherazade New',
-        'serif',
-      ],
+    final TextStyle base = QFlowArabicTypography.style(
       fontSize: widget.fontSize,
-      height: 2.05,
+      height: widget.scrollable ? 1.75 : 2.05,
       color: scheme.onSurface,
-      fontWeight: FontWeight.w400,
     );
     // Recognizer lama dibuang setiap rebuild agar tidak menumpuk saat ayat
     // berganti (mis. lompat cepat antarayat) atau mode tes dinyalakan.
@@ -20838,12 +20847,10 @@ class QuranActiveRecallText extends StatelessWidget {
         mutedRules: mutedRules,
       );
     }
-    final TextStyle base = TextStyle(
-      fontFamily: 'serif',
+    final TextStyle base = QFlowArabicTypography.style(
       fontSize: fontSize,
-      height: 1.75,
+      height: 1.85,
       color: scheme.onSurface,
-      fontWeight: FontWeight.w500,
     );
 
     if (mode == QuranRecallMode.continuation) {
@@ -20946,39 +20953,66 @@ class QuranActiveRecallText extends StatelessWidget {
   }
 }
 
-/// Warna potongan tajwid yang mengikuti standar aplikasi Al-Quran Indonesia.
+/// Tipografi Arab kanonik Q-Flow (`Amiri` + fallback Arab yang jelas & nyaman
+/// di mata) dipakai konsisten di Quran, Latihan, Kosakata, dan Review.
+abstract final class QFlowArabicTypography {
+  static const String fontFamily = 'Amiri';
+  static const List<String> fontFamilyFallback = <String>[
+    'Noto Naskh Arabic',
+    'Scheherazade New',
+    'serif',
+  ];
+
+  static TextStyle style({
+    required double fontSize,
+    required Color color,
+    double height = 1.95,
+    FontWeight fontWeight = FontWeight.w400,
+  }) {
+    return TextStyle(
+      fontFamily: fontFamily,
+      fontFamilyFallback: fontFamilyFallback,
+      fontSize: fontSize,
+      height: height,
+      color: color,
+      fontWeight: fontWeight,
+    );
+  }
+}
+
+/// Warna potongan tajwid yang mengikuti standar aplikasi Al-Quran Indonesia
+/// dan palet Model 6 (`docs/model_6.html`).
 ///
-/// Ikhfa merah, Qalqalah hijau, Idgham Bighunnah ungu, Idgham Bilaghunnah
-/// abu-abu biru, Iqlab biru muda, Mad oranye/emas, dan Izhar biru/tosca.
-/// Seluruh warna tetap terbaca pada tema terang maupun gelap.
+/// Seluruh warna bersih, jernih (bebas kesan kusam/coklat redup), dan lulus
+/// kontras WCAG AA >= 4.5:1 di tema Sunlit Sand (terang) maupun Basalt Night
+/// (gelap).
 class TajwidPalette {
   TajwidPalette._();
 
   static Color colorFor(ColorScheme scheme, TajwidRule rule) {
     final bool dark = scheme.brightness == Brightness.dark;
     switch (rule) {
-      // Varian terang memakai shade lebih gelap dari palet 500 agar teks
-      // kecil (chip/lencana) tetap >= 4.5:1 di atas surface terang. Varian
-      // gelap sudah >= 4.5:1 di atas surface gelap.
       case TajwidRule.ikhfa:
+        return dark ? const Color(0xFFFF6B6B) : const Color(0xFFBE1B1B);
       case TajwidRule.ikhfaSyafawi:
-        return dark ? const Color(0xFFF43F5E) : const Color(0xFFB91C1C);
+        return dark ? const Color(0xFF818CF8) : const Color(0xFF4338CA);
       case TajwidRule.qalqalah:
-        return dark ? const Color(0xFF22C55E) : const Color(0xFF166534);
+        return dark ? const Color(0xFF4ADE80) : const Color(0xFF147236);
       case TajwidRule.idghamBighunnah:
         return dark ? const Color(0xFFC084FC) : const Color(0xFF7E22CE);
       case TajwidRule.idgham:
         return dark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
       case TajwidRule.iqlab:
-        return dark ? const Color(0xFF38BDF8) : const Color(0xFF155E75);
+        return dark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1);
       case TajwidRule.mad:
+        return dark ? const Color(0xFFFBBF24) : const Color(0xFFA64B08);
       case TajwidRule.madBadal:
       case TajwidRule.madMunfasil:
-        return dark ? const Color(0xFFFB923C) : const Color(0xFF92400E);
+        return dark ? const Color(0xFFF59E0B) : const Color(0xFFB03708);
       case TajwidRule.izharHalqi:
-        return dark ? const Color(0xFF2DD4BF) : const Color(0xFF0369A1);
+        return dark ? const Color(0xFF2DD4BF) : const Color(0xFF0F766E);
       case TajwidRule.ghunnah:
-        return dark ? const Color(0xFFF9A8D4) : const Color(0xFFBE185D);
+        return dark ? const Color(0xFFF472B6) : const Color(0xFFBE185D);
       case TajwidRule.none:
         return scheme.onSurface;
     }

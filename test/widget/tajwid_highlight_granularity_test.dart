@@ -60,23 +60,23 @@ void main() {
 
     expect(
       TajwidPalette.colorFor(light, TajwidRule.ikhfa),
-      const Color(0xFFB91C1C),
+      const Color(0xFFBE1B1B),
     );
     expect(
       TajwidPalette.colorFor(dark, TajwidRule.ikhfa),
-      const Color(0xFFF43F5E),
+      const Color(0xFFFF6B6B),
     );
     expect(
       TajwidPalette.colorFor(light, TajwidRule.ikhfaSyafawi),
-      const Color(0xFFB91C1C),
+      const Color(0xFF4338CA),
     );
     expect(
       TajwidPalette.colorFor(light, TajwidRule.qalqalah),
-      const Color(0xFF166534),
+      const Color(0xFF147236),
     );
     expect(
       TajwidPalette.colorFor(dark, TajwidRule.qalqalah),
-      const Color(0xFF22C55E),
+      const Color(0xFF4ADE80),
     );
     expect(
       TajwidPalette.colorFor(light, TajwidRule.idghamBighunnah),
@@ -92,7 +92,7 @@ void main() {
     );
     expect(
       TajwidPalette.colorFor(light, TajwidRule.iqlab),
-      const Color(0xFF155E75),
+      const Color(0xFF0369A1),
     );
     expect(
       TajwidPalette.colorFor(dark, TajwidRule.iqlab),
@@ -100,25 +100,25 @@ void main() {
     );
     expect(
       TajwidPalette.colorFor(light, TajwidRule.mad),
-      const Color(0xFF92400E),
+      const Color(0xFFA64B08),
     );
     expect(
       TajwidPalette.colorFor(dark, TajwidRule.madMunfasil),
-      const Color(0xFFFB923C),
+      const Color(0xFFF59E0B),
     );
     expect(
       TajwidPalette.colorFor(light, TajwidRule.izharHalqi),
-      const Color(0xFF0369A1),
+      const Color(0xFF0B6A63),
     );
     expect(
       TajwidPalette.colorFor(dark, TajwidRule.izharHalqi),
       const Color(0xFF2DD4BF),
     );
 
-    expect(TajwidPalette.colorForLaw(light, 'Ikhfa'), const Color(0xFFB91C1C));
+    expect(TajwidPalette.colorForLaw(light, 'Ikhfa'), const Color(0xFFBE1B1B));
     expect(
       TajwidPalette.colorForLaw(light, 'Qalqalah'),
-      const Color(0xFF166534),
+      const Color(0xFF147236),
     );
     expect(
       TajwidPalette.colorForLaw(light, 'Idgham Bighunnah'),
@@ -128,14 +128,14 @@ void main() {
       TajwidPalette.colorForLaw(light, 'Idgham Bilaghunnah'),
       const Color(0xFF475569),
     );
-    expect(TajwidPalette.colorForLaw(light, 'Iqlab'), const Color(0xFF155E75));
+    expect(TajwidPalette.colorForLaw(light, 'Iqlab'), const Color(0xFF0369A1));
     expect(
       TajwidPalette.colorForLaw(light, 'Mad Lazim'),
-      const Color(0xFF92400E),
+      const Color(0xFFA64B08),
     );
     expect(
       TajwidPalette.colorForLaw(light, 'Izhar Halqi'),
-      const Color(0xFF0369A1),
+      const Color(0xFF0B6A63),
     );
   });
 

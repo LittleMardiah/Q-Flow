@@ -279,17 +279,10 @@ class _QuranArabicTextState extends State<QuranArabicText> {
         : <TajwidSegment>[
             TajwidSegment(widget.verse.plainArabic, TajwidRule.none),
           ];
-    final TextStyle base = TextStyle(
-      fontFamily: 'Amiri',
-      fontFamilyFallback: const <String>[
-        'Noto Naskh Arabic',
-        'Scheherazade New',
-        'serif',
-      ],
+    final TextStyle base = QFlowArabicTypography.style(
       fontSize: widget.fontSize,
       height: widget.scrollable ? 1.75 : 2.05,
       color: scheme.onSurface,
-      fontWeight: FontWeight.w400,
     );
     // Recognizer lama dibuang setiap rebuild agar tidak menumpuk saat ayat
     // berganti (mis. lompat cepat antarayat) atau mode tes dinyalakan.
@@ -406,12 +399,10 @@ class QuranActiveRecallText extends StatelessWidget {
         mutedRules: mutedRules,
       );
     }
-    final TextStyle base = TextStyle(
-      fontFamily: 'serif',
+    final TextStyle base = QFlowArabicTypography.style(
       fontSize: fontSize,
-      height: 1.75,
+      height: 1.85,
       color: scheme.onSurface,
-      fontWeight: FontWeight.w500,
     );
 
     if (mode == QuranRecallMode.continuation) {
@@ -514,39 +505,66 @@ class QuranActiveRecallText extends StatelessWidget {
   }
 }
 
-/// Warna potongan tajwid yang mengikuti standar aplikasi Al-Quran Indonesia.
+/// Tipografi Arab kanonik Q-Flow (`Amiri` + fallback Arab yang jelas & nyaman
+/// di mata) dipakai konsisten di Quran, Latihan, Kosakata, dan Review.
+abstract final class QFlowArabicTypography {
+  static const String fontFamily = 'Amiri';
+  static const List<String> fontFamilyFallback = <String>[
+    'Noto Naskh Arabic',
+    'Scheherazade New',
+    'serif',
+  ];
+
+  static TextStyle style({
+    required double fontSize,
+    required Color color,
+    double height = 1.95,
+    FontWeight fontWeight = FontWeight.w400,
+  }) {
+    return TextStyle(
+      fontFamily: fontFamily,
+      fontFamilyFallback: fontFamilyFallback,
+      fontSize: fontSize,
+      height: height,
+      color: color,
+      fontWeight: fontWeight,
+    );
+  }
+}
+
+/// Warna potongan tajwid yang mengikuti standar aplikasi Al-Quran Indonesia
+/// dan palet Model 6 (`docs/model_6.html`).
 ///
-/// Ikhfa merah, Qalqalah hijau, Idgham Bighunnah ungu, Idgham Bilaghunnah
-/// abu-abu biru, Iqlab biru muda, Mad oranye/emas, dan Izhar biru/tosca.
-/// Seluruh warna tetap terbaca pada tema terang maupun gelap.
+/// Seluruh warna bersih, jernih (bebas kesan kusam/coklat redup), dan lulus
+/// kontras WCAG AA >= 4.5:1 di tema Sunlit Sand (terang) maupun Basalt Night
+/// (gelap).
 class TajwidPalette {
   TajwidPalette._();
 
   static Color colorFor(ColorScheme scheme, TajwidRule rule) {
     final bool dark = scheme.brightness == Brightness.dark;
     switch (rule) {
-      // Varian terang memakai shade lebih gelap dari palet 500 agar teks
-      // kecil (chip/lencana) tetap >= 4.5:1 di atas surface terang. Varian
-      // gelap sudah >= 4.5:1 di atas surface gelap.
       case TajwidRule.ikhfa:
+        return dark ? const Color(0xFFFF6B6B) : const Color(0xFFBE1B1B);
       case TajwidRule.ikhfaSyafawi:
-        return dark ? const Color(0xFFF43F5E) : const Color(0xFFB91C1C);
+        return dark ? const Color(0xFF818CF8) : const Color(0xFF4338CA);
       case TajwidRule.qalqalah:
-        return dark ? const Color(0xFF22C55E) : const Color(0xFF166534);
+        return dark ? const Color(0xFF4ADE80) : const Color(0xFF147236);
       case TajwidRule.idghamBighunnah:
         return dark ? const Color(0xFFC084FC) : const Color(0xFF7E22CE);
       case TajwidRule.idgham:
         return dark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
       case TajwidRule.iqlab:
-        return dark ? const Color(0xFF38BDF8) : const Color(0xFF155E75);
+        return dark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1);
       case TajwidRule.mad:
+        return dark ? const Color(0xFFFBBF24) : const Color(0xFFA64B08);
       case TajwidRule.madBadal:
       case TajwidRule.madMunfasil:
-        return dark ? const Color(0xFFFB923C) : const Color(0xFF92400E);
+        return dark ? const Color(0xFFF59E0B) : const Color(0xFFB03708);
       case TajwidRule.izharHalqi:
-        return dark ? const Color(0xFF2DD4BF) : const Color(0xFF0369A1);
+        return dark ? const Color(0xFF2DD4BF) : const Color(0xFF0B6A63);
       case TajwidRule.ghunnah:
-        return dark ? const Color(0xFFF9A8D4) : const Color(0xFFBE185D);
+        return dark ? const Color(0xFFF472B6) : const Color(0xFFBE185D);
       case TajwidRule.none:
         return scheme.onSurface;
     }
