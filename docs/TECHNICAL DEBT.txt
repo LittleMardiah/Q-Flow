@@ -2610,3 +2610,31 @@ TD-QF-075 | Audit total runtime Web/Mobile, pemuatan korpus penuh 6.236 ayat
           `assets/audio/qari/README.md`); `TD-QF-029` PARTIAL (6.220/6.236 ayat,
           99,74%, 16 ayat bersih); `TD-QF-005` tetap OPEN — GATE RELEASE di
           tahap paling akhir. Tidak ada commit/push.
+
+
+==============================================================================
+
+TD-QF-076 | Kejelasan interaksi spotlight Tajwid di Baca Quran & pembedaan
+          palet warna 10 hukum Tajwid Putaran 76 selesai 2026-12-04.
+          1) Interaksi Spotlight Baca Quran (`quran_mushaf_page.dart`):
+             menambahkan banner status `Mode Sorot` (`mushaf-spotlight-banner`)
+             yang menampilkan nama hukum, jumlah ayat cocok di surah aktif
+             (atau keterangan jujur "tidak ada di surah ini"), dan tombol
+             1-ketuk `Tampilkan Semua` (`mushaf-spotlight-reset`); memperjelas
+             pil sorot aktif vs pil lain serta menaikkan opasitas ayat non-sorot
+             dari 0,32 ke 0,52 agar tetap nyaman dibaca.
+          2) Pembedaan Warna 10 Hukum (`quran_study_widgets.dart`,
+             `tajwid_law_config.dart`): memisahkan `Mad Far'i` ke Zaitun Emas
+             (`#556B00` terang / `#A3E635` gelap) dari `Mad Thabi'i` (`#A64B08`
+             terang / `#FACC15` gelap) dengan pemisahan rona HSV > 35–47°,
+             menyelaraskan 100% warna `TajwidLawConfig` dengan `TajwidPalette`,
+             serta lulus kontras WCAG AA >= 4,5:1 pada tema terang dan gelap.
+          Empat test baru ditambahkan (`putaran76_spotlight_palette_e2e_test.dart`);
+          seluruh 1.101 test lama tetap lulus. Total 1.105/1.105 lulus (0 skip),
+          `flutter analyze --no-pub` 0 issues, `dart format` exit 0 (391 file),
+          `validate_qari_audio.dart` exit 0.
+          Status : CLOSED (2026-12-04).
+          Catatan: `TD-QF-025` tetap PARTIAL (7 Qari terdaftar, 2 resmi:
+          Alafasy & Maher, 0 audio berlisensi di disk); `TD-QF-029` PARTIAL
+          (6.220/6.236 ayat, 99,74%, 16 ayat bersih); `TD-QF-005` tetap OPEN —
+          GATE RELEASE di tahap paling akhir. Tidak ada commit/push.

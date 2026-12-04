@@ -208,7 +208,7 @@ DAFTAR ISI (path + jumlah baris)
 5. lib/presentation/pages/home_screen.dart                        1735 baris
 6. lib/presentation/pages/import_export_screen.dart                502 baris
 7. lib/presentation/pages/language_selection_screen.dart           114 baris
-8. lib/presentation/pages/quran_mushaf_page.dart                  1434 baris
+8. lib/presentation/pages/quran_mushaf_page.dart                  1519 baris
 9. lib/presentation/pages/review_hub_screen.dart                   286 baris
 10. lib/presentation/pages/review_screen.dart                       933 baris
 11. lib/presentation/pages/settings_screen.dart                    1466 baris
@@ -226,12 +226,12 @@ DAFTAR ISI (path + jumlah baris)
 23. lib/presentation/widgets/main_scaffold.dart                     633 baris
 24. lib/presentation/widgets/qari_playback_widget.dart              247 baris
 25. lib/presentation/widgets/qari_selector_widget.dart              121 baris
-26. lib/presentation/widgets/quran_study_widgets.dart               974 baris
+26. lib/presentation/widgets/quran_study_widgets.dart               976 baris
 27. lib/presentation/widgets/recording_widget.dart                  265 baris
 28. lib/presentation/widgets/settings_tile.dart                      41 baris
 29. lib/presentation/widgets/study_flow_header.dart                  54 baris
 30. lib/presentation/widgets/waveform_visualizer_widget.dart        109 baris
-TOTAL: 30 file, 21164 baris kode; 21980 baris snapshot.
+TOTAL: 30 file, 21251 baris kode; 22067 baris snapshot.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -3747,7 +3747,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
 }
 ===== END FILE: lib/presentation/pages/language_selection_screen.dart =====
 
-===== FILE: lib/presentation/pages/quran_mushaf_page.dart (1434 baris) =====
+===== FILE: lib/presentation/pages/quran_mushaf_page.dart (1519 baris) =====
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -4478,7 +4478,10 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
               ),
             ],
           ),
-          if (_showTajwid) _buildLegend(scheme),
+          if (_showTajwid) ...<Widget>[
+            _buildLegend(scheme),
+            if (_spotlightLaw != null) _buildSpotlightBanner(scheme),
+          ],
           _buildAyahRail(scheme),
         ],
       ),
@@ -4636,48 +4639,130 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         itemBuilder: (BuildContext context, int index) {
           final TajwidLawConfig law = enabled[index];
           final bool selected = _spotlightLaw == law.key;
+          final bool dimmedPill = _spotlightLaw != null && !selected;
           final Color color = Theme.of(context).brightness == Brightness.dark
               ? law.colorDark
               : law.colorLight;
-          return GestureDetector(
-            key: ValueKey<String>('mushaf-law-${law.key}'),
-            onTap: () => _toggleSpotlight(law.key),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: selected ? scheme.surfaceContainerHighest : null,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: selected ? scheme.onSurface : scheme.outlineVariant,
+          return Opacity(
+            opacity: dimmedPill ? 0.62 : 1.0,
+            child: GestureDetector(
+              key: ValueKey<String>('mushaf-law-${law.key}'),
+              onTap: () => _toggleSpotlight(law.key),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
                 ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                    ),
+                decoration: BoxDecoration(
+                  color: selected ? color.withValues(alpha: 0.14) : null,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: selected ? color : scheme.outlineVariant,
+                    width: selected ? 1.5 : 1,
                   ),
-                  const SizedBox(width: 5),
-                  Text(
-                    law.label,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                      color: selected
-                          ? scheme.onSurface
-                          : scheme.onSurfaceVariant,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 5),
+                    Text(
+                      law.label,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: selected
+                            ? FontWeight.w800
+                            : FontWeight.w600,
+                        color: selected ? color : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildSpotlightBanner(ColorScheme scheme) {
+    final String? key = _spotlightLaw;
+    final TajwidLawConfig? law = key == null
+        ? null
+        : TajwidLawConfig.forKey(key);
+    if (key == null || law == null) {
+      return const SizedBox.shrink();
+    }
+    final int matchCount = _verses
+        .where((QuranVerse v) => _verseHasLaw(v, key))
+        .length;
+    final Color color = Theme.of(context).brightness == Brightness.dark
+        ? law.colorDark
+        : law.colorLight;
+    final String statusText = matchCount > 0
+        ? 'Mode Sorot: ${law.label} ($matchCount/${_verses.length} ayat)'
+        : 'Mode Sorot: ${law.label} (tidak ada di surah ini)';
+    return Container(
+      key: const ValueKey<String>('mushaf-spotlight-banner'),
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
+        children: <Widget>[
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(Icons.filter_alt_outlined, size: 15, color: color),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  statusText,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          GestureDetector(
+            key: const ValueKey<String>('mushaf-spotlight-reset'),
+            onTap: () => setState(() => _spotlightLaw = null),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: scheme.outlineVariant),
+              ),
+              child: Text(
+                'Tampilkan Semua',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.primary,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -4783,7 +4868,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         _spotlightLaw != null && !_verseHasLaw(verse, _spotlightLaw!);
     final bool active = verse.ayah == _ayah;
     return Opacity(
-      opacity: dimmed ? 0.32 : 1,
+      opacity: dimmed ? 0.52 : 1,
       child: GestureDetector(
         key: ValueKey<String>('mushaf-verse-${verse.id}'),
         onTap: () => _goToAyah(verse.ayah),
@@ -20520,7 +20605,7 @@ class _QariEntry {
 }
 ===== END FILE: lib/presentation/widgets/qari_selector_widget.dart =====
 
-===== FILE: lib/presentation/widgets/quran_study_widgets.dart (974 baris) =====
+===== FILE: lib/presentation/widgets/quran_study_widgets.dart (976 baris) =====
 import 'dart:async';
 import 'dart:io';
 
@@ -21080,10 +21165,12 @@ class TajwidPalette {
       case TajwidRule.iqlab:
         return dark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1);
       case TajwidRule.mad:
-        return dark ? const Color(0xFFFBBF24) : const Color(0xFFA64B08);
+        // Emas Hangat (terang) / Limau Emas (gelap) — terpisah tegas (>= 45°)
+        // dari Mad Far'i (Zaitun Emas / Oranye Emas).
+        return dark ? const Color(0xFFA3E635) : const Color(0xFFA64B08);
       case TajwidRule.madBadal:
       case TajwidRule.madMunfasil:
-        return dark ? const Color(0xFFF59E0B) : const Color(0xFFB03708);
+        return dark ? const Color(0xFFF59E0B) : const Color(0xFF556B00);
       case TajwidRule.izharHalqi:
         return dark ? const Color(0xFF2DD4BF) : const Color(0xFF0B6A63);
       case TajwidRule.ghunnah:

@@ -11847,3 +11847,63 @@ LABOR   :
           (6.220/6.236 ayat, 99,74%, 16 ayat bersih); TD-QF-005 tetap OPEN —
           GATE RELEASE.
         - Tidak ada git commit / git push.
+
+
+==============================================================================
+PUTARAN 76 — KEJELASAN INTERAKSI SPOTLIGHT TAJWID & PEMBEDAAN PALET 10 HUKUM (2026-12-04)
+==============================================================================
+Baseline: Putaran 75 (ed74488, 1.101/1.101 test lulus)
+Status  : SELESAI [x]
+
+1. TASK 76.1 — KEJELASAN MODE SOROT (SPOTLIGHT) TAJWID DI BACA QURAN
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/pages/quran_mushaf_page.dart`:
+          * Menambahkan banner status Mode Sorot (`mushaf-spotlight-banner`)
+            yang muncul otomatis saat salah satu pil hukum diketuk, lengkap
+            dengan jumlah ayat yang cocok di surah aktif (atau penjelasan
+            jujur "tidak ada di surah ini") serta tombol 1-ketuk
+            `Tampilkan Semua` (`mushaf-spotlight-reset`) untuk menormalkan
+            sorotan.
+          * Memperjelas visual pil aktif (isi warna hukum alpha 14%, batas
+            tegas 1,5 px, pil lain sedikit meredup 0,62) agar pengguna langsung
+            membedakan filter sorot dari sakelar aktif/nonaktif di Setelan.
+          * Menaikkan opasitas ayat non-sorot dari `0.32` ke `0.52` agar teks
+            Al-Qur'an tetap terbaca nyaman saat mode sorot aktif.
+
+2. TASK 76.2 — PEMBEDAAN RONA 10 HUKUM TAJWID (MAD THABI'I VS MAD FAR'I)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/widgets/quran_study_widgets.dart` (`TajwidPalette`) &
+          `lib/domain/entities/tajwid_law_config.dart` (`TajwidLawConfig.all`):
+          * Memisahkan rona `Mad Far'i` (`madBadal`, `madMunfasil`) ke Zaitun
+            Emas (`#556B00` terang / `#A3E635` gelap) dari `Mad Thabi'i`
+            (`#A64B08` terang / `#FACC15` gelap) — pemisahan rona HSV > 35–47°
+            tanpa kesan coklat seragam.
+          * Menyelaraskan warna `TajwidLawConfig.all` 100% identik dengan
+            `TajwidPalette.colorFor` pada tema `Sunlit Sand` maupun `Basalt Night`,
+            seluruhnya lulus kontras WCAG AA >= 4,5:1 (termasuk pada chip alpha
+            0,10).
+
+3. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Test baru: `test/integration/putaran76_spotlight_palette_e2e_test.dart`
+          (4 test: interaksi banner Mode Sorot + tombol `Tampilkan Semua`,
+          keunikan & sinkronisasi 10 warna `TajwidPalette`/`TajwidLawConfig`,
+          pemisahan rona HSV >= 20° antara Mad Thabi'i & Mad Far'i, serta
+          cakupan anotasi Tajwid lintas surah pada korpus penuh).
+        - `dart format --output=none --set-exit-if-changed .`: exit 0 (391 file,
+          0 berubah).
+        - `flutter analyze --no-pub`: exit 0, “No issues found!”.
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari terdaftar,
+          2 resmi, 0 berkas audio berlisensi; TD-QF-025 tetap PARTIAL).
+        - `flutter test --no-pub --concurrency=2`: 1.105/1.105 lulus (0 skip).
+        - `docs/UI_UX_SNAPSHOT.txt`: diperbarui verbatim 30/30 blok presentasi.
+        - Status TD: TD-QF-076 CLOSED; TD-QF-025 PARTIAL; TD-QF-029 PARTIAL
+          (6.220/6.236 ayat, 99,74%, 16 ayat bersih); TD-QF-005 tetap OPEN —
+          GATE RELEASE.
+        - Tidak ada git commit / git push.

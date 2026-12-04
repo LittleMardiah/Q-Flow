@@ -30,7 +30,7 @@ class TajwidLawConfig {
       readingTip:
           'Nun sukun/tanwin dibaca samar mendekati huruf berikutnya '
           'disertai dengung 2 harakat.',
-      colorLight: Color(0xFFD92D20),
+      colorLight: Color(0xFFBE1B1B),
       colorDark: Color(0xFFFF6B6B),
     ),
     TajwidLawConfig(
@@ -38,7 +38,7 @@ class TajwidLawConfig {
       label: 'Qalqalah',
       colorName: 'Hijau',
       readingTip: 'Huruf ق ط ب ج د yang bersukun atau diwaqafkan dipantulkan dengan jelas.',
-      colorLight: Color(0xFF15803D),
+      colorLight: Color(0xFF147236),
       colorDark: Color(0xFF4ADE80),
     ),
     TajwidLawConfig(
@@ -63,23 +63,23 @@ class TajwidLawConfig {
       label: 'Iqlab',
       colorName: 'Biru Muda',
       readingTip: 'Nun sukun/tanwin bertemu huruf ب berubah menjadi bunyi mim ringan berdengung.',
-      colorLight: Color(0xFF0284C7),
+      colorLight: Color(0xFF0369A1),
       colorDark: Color(0xFF38BDF8),
     ),
     TajwidLawConfig(
       key: 'mad_thabii',
       label: 'Mad Thabi’i / Asli',
-      colorName: 'Kuning Emas',
+      colorName: 'Emas Hangat',
       readingTip: 'Huruf mad dipanjangkan 2 harakat secara alami.',
-      colorLight: Color(0xFFD97706),
-      colorDark: Color(0xFFFBBF24),
+      colorLight: Color(0xFFA64B08),
+      colorDark: Color(0xFFA3E635),
     ),
     TajwidLawConfig(
       key: 'mad_farqi',
       label: 'Mad Far’i',
-      colorName: 'Oranye Emas',
+      colorName: 'Zaitun Emas',
       readingTip: 'Bacaan panjang turunan (4–6 harakat) karena bertemu hamzah, sukun, atau waqaf.',
-      colorLight: Color(0xFFB45309),
+      colorLight: Color(0xFF556B00),
       colorDark: Color(0xFFF59E0B),
     ),
     TajwidLawConfig(
@@ -87,13 +87,13 @@ class TajwidLawConfig {
       label: 'Izhar Halqi',
       colorName: 'Tosca',
       readingTip: 'Nun sukun/tanwin dibaca jelas tanpa dengung saat bertemu huruf tenggorokan.',
-      colorLight: Color(0xFF0F766E),
+      colorLight: Color(0xFF0B6A63),
       colorDark: Color(0xFF2DD4BF),
     ),
     TajwidLawConfig(
       key: 'ghunnah',
       label: 'Ghunnah Musyaddadah',
-      colorName: 'Pink',
+      colorName: 'Magenta',
       readingTip: 'Huruf مّ atau نّ bertasydid ditahan dengan dengung lembut selama 2 harakat.',
       colorLight: Color(0xFFBE185D),
       colorDark: Color(0xFFF472B6),

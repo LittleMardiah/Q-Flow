@@ -557,10 +557,12 @@ class TajwidPalette {
       case TajwidRule.iqlab:
         return dark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1);
       case TajwidRule.mad:
-        return dark ? const Color(0xFFFBBF24) : const Color(0xFFA64B08);
+        // Emas Hangat (terang) / Limau Emas (gelap) — terpisah tegas (>= 45°)
+        // dari Mad Far'i (Zaitun Emas / Oranye Emas).
+        return dark ? const Color(0xFFA3E635) : const Color(0xFFA64B08);
       case TajwidRule.madBadal:
       case TajwidRule.madMunfasil:
-        return dark ? const Color(0xFFF59E0B) : const Color(0xFFB03708);
+        return dark ? const Color(0xFFF59E0B) : const Color(0xFF556B00);
       case TajwidRule.izharHalqi:
         return dark ? const Color(0xFF2DD4BF) : const Color(0xFF0B6A63);
       case TajwidRule.ghunnah:
