@@ -169,14 +169,17 @@ class _MainScaffoldState extends State<MainScaffold>
     }
   }
 
-  /// Tombol cepat `ع+` — Mode Nyaman Mata: memperbesar teks Arab satu langkah
-  /// (24–42 px) lalu menyimpannya persisten.
-  Future<void> _comfortEyes() async {
+  /// Tombol cepat `ع-` / `ع+` — mengubah ukuran teks Arab satu langkah
+  /// (±2 px dalam rentang 24–42 px) lalu menyimpannya persisten.
+  Future<void> _adjustArabicFontSize(double delta) async {
     final SettingsModel current = _settingsListenable.value;
-    final double next = (current.arabicFontSize + 2).clamp(
+    final double next = (current.arabicFontSize + delta).clamp(
       SettingsModel.defaultArabicFontSizeMin,
       SettingsModel.defaultArabicFontSizeMax,
     );
+    if (next == current.arabicFontSize) {
+      return;
+    }
     final SettingsModel updated = current.copyWith(arabicFontSize: next);
     _handleSettingsChanged(updated);
     if (widget.db != null && widget.db!.isOpen) {
@@ -377,17 +380,40 @@ class _MainScaffoldState extends State<MainScaffold>
       ),
       actions: <Widget>[
         IconButton(
+          key: const ValueKey<String>('main-ayn-minus'),
+          tooltip: l10n.shrinkArabicTooltip,
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+          onPressed:
+              _settingsListenable.value.arabicFontSize <=
+                  SettingsModel.defaultArabicFontSizeMin
+              ? null
+              : () => _adjustArabicFontSize(-2),
+          icon: const Text(
+            'ع-',
+            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+          ),
+        ),
+        IconButton(
           key: const ValueKey<String>('main-ayn-plus'),
           tooltip: l10n.comfortEyesTooltip,
-          onPressed: _comfortEyes,
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+          onPressed:
+              _settingsListenable.value.arabicFontSize >=
+                  SettingsModel.defaultArabicFontSizeMax
+              ? null
+              : () => _adjustArabicFontSize(2),
           icon: const Text(
             'ع+',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
           ),
         ),
         IconButton(
           key: const ValueKey<String>('main-stats-shortcut'),
           tooltip: l10n.navStats,
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
           onPressed: () => _selectTab(statsIndex),
           icon: Icon(
             _currentTabIndex == statsIndex
@@ -402,6 +428,8 @@ class _MainScaffoldState extends State<MainScaffold>
         IconButton(
           key: const ValueKey<String>('main-settings-shortcut'),
           tooltip: l10n.navSettings,
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
           onPressed: () => _selectTab(settingsIndex),
           icon: Icon(
             _currentTabIndex == settingsIndex

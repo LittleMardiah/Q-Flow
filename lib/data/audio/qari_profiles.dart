@@ -119,20 +119,40 @@ class QariProfiles {
     required int surahNumber,
     required int ayah,
   }) {
+    final List<String> urls = streamUrlsFor(
+      qariId: qariId,
+      surahNumber: surahNumber,
+      ayah: ayah,
+    );
+    return urls.isEmpty ? null : urls.first;
+  }
+
+  /// Daftar berurutan endpoint streaming murottal per-ayat (utama + cadangan
+  /// CDN Quran.com) agar pemutaran tetap andal di Web maupun mobile bila
+  /// salah satu host jaringan/CORS gagal.
+  static List<String> streamUrlsFor({
+    required String qariId,
+    required int surahNumber,
+    required int ayah,
+  }) {
     if (surahNumber < 1 || surahNumber > 114 || ayah < 1) {
-      return null;
-    }
-    final String? folder;
-    switch (qariId.trim()) {
-      case 'qari-alafasy':
-        folder = 'Alafasy_128kbps';
-      case 'qari-maher':
-        folder = 'MaherAlMuaiqly128kbps';
-      default:
-        return null;
+      return const <String>[];
     }
     final String s = surahNumber.toString().padLeft(3, '0');
     final String a = ayah.toString().padLeft(3, '0');
-    return 'https://everyayah.com/data/$folder/$s$a.mp3';
+    switch (qariId.trim()) {
+      case 'qari-alafasy':
+        return <String>[
+          'https://everyayah.com/data/Alafasy_128kbps/$s$a.mp3',
+          'https://verses.quran.com/Alafasy/mp3/$s$a.mp3',
+        ];
+      case 'qari-maher':
+        return <String>[
+          'https://everyayah.com/data/MaherAlMuaiqly128kbps/$s$a.mp3',
+          'https://verses.quran.com/MaherAlMuaiqly/mp3/$s$a.mp3',
+        ];
+      default:
+        return const <String>[];
+    }
   }
 }

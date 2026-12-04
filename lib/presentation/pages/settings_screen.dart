@@ -512,6 +512,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         active++;
       }
     }
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Column(
@@ -521,7 +522,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: <Widget>[
               Expanded(
                 child: Text(
-                  'Pengaturan 10 Hukum Tajwid',
+                  l10n.tajwidLawsTitle,
                   style: const TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
@@ -531,7 +532,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  '$active / 10 Aktif',
+                  l10n.lawsActiveBadge(active),
                   key: const ValueKey<String>('settings-law-badge'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -550,13 +551,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             key: const ValueKey<String>('settings-tajwid-master'),
             contentPadding: EdgeInsets.zero,
             dense: true,
-            title: const Text(
-              'Aktifkan Pewarnaan Tajwid',
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+            title: Text(
+              l10n.masterTajwidTitle,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-            subtitle: const Text(
-              'Sakelar utama seluruh 10 hukum di Mushaf & Latihan.',
-              style: TextStyle(fontSize: 11.5),
+            subtitle: Text(
+              l10n.masterTajwidDesc,
+              style: const TextStyle(fontSize: 11.5),
             ),
             value: active > 0,
             onChanged: (bool value) =>
@@ -576,7 +580,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   for (final TajwidLawConfig law in TajwidLawConfig.all)
                     law.key: true,
                 }),
-                child: const Text('✓ Nyalakan Semua (10)'),
+                child: Text(l10n.enableAllLaws),
               ),
               OutlinedButton(
                 key: const ValueKey<String>('settings-laws-all-off'),
@@ -584,7 +588,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   for (final TajwidLawConfig law in TajwidLawConfig.all)
                     law.key: false,
                 }),
-                child: const Text('✕ Matikan Semua'),
+                child: Text(l10n.disableAllLaws),
               ),
             ],
           ),
@@ -698,45 +702,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           final SettingsModel settings = snapshot.data ?? const SettingsModel();
+          final QFlowL10n l10n = QFlowL10n.of(context);
+          final double activeArabicSize =
+              _arabicPreview ?? settings.arabicFontSize;
           return ListView(
             padding: const EdgeInsets.only(bottom: 96),
             scrollCacheExtent: const ScrollCacheExtent.pixels(0),
             children: <Widget>[
-              const _SectionHeader('APPEARANCE'),
+              _SectionHeader(l10n.settingsAppearanceHeader),
               SettingsTile(
                 icon: Icons.language,
-                title: 'Language',
+                title: l10n.settingsLanguageTitle,
                 subtitle: settings.languageCode,
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _showLanguageModal(settings),
               ),
               SettingsTile(
                 icon: Icons.palette_outlined,
-                title: 'Theme',
+                title: l10n.settingsThemeTitle,
                 subtitle: settings.themeMode,
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _showThemeModal(settings),
               ),
               const Divider(),
-              const _SectionHeader('STUDY SETTINGS'),
+              _SectionHeader(l10n.settingsStudyHeader),
               SettingsTile(
                 icon: Icons.tune,
-                title: 'FSRS Settings',
+                title: l10n.settingsFsrsTitle,
                 subtitle: _fsrsSubtitle(settings),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _showFsrsModal(settings),
               ),
               const Divider(),
               const Divider(),
-              const _SectionHeader('AUDIO SETTINGS'),
+              _SectionHeader(l10n.settingsAudioHeader),
               SettingsTile(
                 icon: Icons.settings_input_antenna,
-                title: 'Audio Settings',
+                title: l10n.settingsAudioTitle,
                 subtitle: _audioSubtitle(settings),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _showAudioSettingsModal(settings),
               ),
-              const _SectionHeader('STUDY DISPLAY'),
+              _SectionHeader(l10n.settingsStudyDisplayHeader),
               Card(
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 child: Padding(
@@ -749,23 +756,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         runSpacing: 6,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: <Widget>[
-                          const Row(
+                          Row(
                             mainAxisSize: MainAxisSize.min,
                             children: <Widget>[
-                              Icon(Icons.translate, size: 20),
-                              SizedBox(width: 10),
-                              Flexible(child: Text('Show Translation')),
+                              const Icon(Icons.translate, size: 20),
+                              const SizedBox(width: 10),
+                              Flexible(
+                                child: Text(l10n.settingsShowTranslationShort),
+                              ),
                             ],
                           ),
                           SegmentedButton<bool>(
-                            segments: const <ButtonSegment<bool>>[
+                            segments: <ButtonSegment<bool>>[
                               ButtonSegment<bool>(
                                 value: true,
-                                label: Text('Tampil'),
+                                label: Text(l10n.settingsShowLabel),
                               ),
                               ButtonSegment<bool>(
                                 value: false,
-                                label: Text('Sembunyi'),
+                                label: Text(l10n.settingsHideLabel),
                               ),
                             ],
                             selected: <bool>{settings.showTranslation},
@@ -782,7 +791,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Matikan untuk fokus membaca teks Arab saja.',
+                        l10n.settingsShowTranslationHint,
                         style: TextStyle(
                           fontSize: 11.5,
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -799,13 +808,63 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: <Widget>[
                     Row(
                       children: <Widget>[
-                        const Expanded(child: Text('Arabic font size')),
+                        Expanded(child: Text(l10n.settingsArabicFontSize)),
+                        IconButton(
+                          key: const ValueKey<String>(
+                            'settings-arabic-font-minus',
+                          ),
+                          tooltip: l10n.shrinkArabicTooltip,
+                          visualDensity: VisualDensity.compact,
+                          onPressed:
+                              activeArabicSize <=
+                                  SettingsModel.defaultArabicFontSizeMin
+                              ? null
+                              : () {
+                                  final double next = (activeArabicSize - 2)
+                                      .clamp(
+                                        SettingsModel.defaultArabicFontSizeMin,
+                                        SettingsModel.defaultArabicFontSizeMax,
+                                      );
+                                  setState(() => _arabicPreview = null);
+                                  _applySetting(
+                                    key: 'arabicFontSize',
+                                    value: next,
+                                    before: settings,
+                                  );
+                                },
+                          icon: const Icon(Icons.remove_circle_outline),
+                        ),
                         Text(
-                          '${(_arabicPreview ?? settings.arabicFontSize).round()} px',
+                          '${activeArabicSize.round()} px',
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: Theme.of(context).colorScheme.primary,
                           ),
+                        ),
+                        IconButton(
+                          key: const ValueKey<String>(
+                            'settings-arabic-font-plus',
+                          ),
+                          tooltip: l10n.comfortEyesTooltip,
+                          visualDensity: VisualDensity.compact,
+                          onPressed:
+                              activeArabicSize >=
+                                  SettingsModel.defaultArabicFontSizeMax
+                              ? null
+                              : () {
+                                  final double next = (activeArabicSize + 2)
+                                      .clamp(
+                                        SettingsModel.defaultArabicFontSizeMin,
+                                        SettingsModel.defaultArabicFontSizeMax,
+                                      );
+                                  setState(() => _arabicPreview = null);
+                                  _applySetting(
+                                    key: 'arabicFontSize',
+                                    value: next,
+                                    before: settings,
+                                  );
+                                },
+                          icon: const Icon(Icons.add_circle_outline),
                         ),
                       ],
                     ),
@@ -813,12 +872,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       key: const ValueKey<String>(
                         'settings-arabic-font-slider',
                       ),
-                      value: _arabicPreview ?? settings.arabicFontSize,
+                      value: activeArabicSize,
                       min: SettingsModel.defaultArabicFontSizeMin,
                       max: SettingsModel.defaultArabicFontSizeMax,
                       divisions: 18,
-                      label:
-                          '${(_arabicPreview ?? settings.arabicFontSize).round()} px',
+                      label: '${activeArabicSize.round()} px',
                       onChanged: (double value) {
                         setState(() => _arabicPreview = value);
                       },
@@ -850,7 +908,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         textAlign: TextAlign.right,
                         textDirection: TextDirection.rtl,
                         style: QFlowArabicTypography.style(
-                          fontSize: _arabicPreview ?? settings.arabicFontSize,
+                          fontSize: activeArabicSize,
                           height: 1.9,
                           color: Theme.of(context).colorScheme.onSurface,
                         ),
@@ -858,7 +916,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     Row(
                       children: <Widget>[
-                        const Expanded(child: Text('Translation font size')),
+                        Expanded(child: Text(l10n.settingsTranslationFontSize)),
                         Text(
                           '${(_translationPreview ?? settings.translationFontSize).round()} px',
                           style: TextStyle(
@@ -892,12 +950,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const Divider(),
-              const _SectionHeader('BACA QURAN · MODEL 6'),
+              _SectionHeader(l10n.settingsModel6Header),
               _buildQariSection(settings),
               _buildTajwidLawsSection(settings),
               _buildCanvasThemeSection(settings),
               const Divider(),
-              const _SectionHeader('DEVICE INFO'),
+              _SectionHeader(l10n.settingsDeviceInfoHeader),
               FutureBuilder<String>(
                 future: _deviceTierFuture,
                 builder:
@@ -905,31 +963,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       final String tier = snapshot.data ?? '...';
                       return SettingsTile(
                         icon: Icons.devices,
-                        title: 'Device Tier',
+                        title: l10n.settingsDeviceTierTitle,
                         subtitle: _tierLabel(tier),
                         trailing: const Icon(Icons.lock_outline),
                       );
                     },
               ),
               const Divider(),
-              const _SectionHeader('ACTIONS'),
+              _SectionHeader(l10n.settingsActionsHeader),
               SettingsTile(
                 icon: Icons.upload_file,
-                title: 'Export Deck',
+                title: l10n.settingsExportDeck,
                 trailing: const Icon(Icons.chevron_right),
                 onTap: _openImportExport,
               ),
               SettingsTile(
                 icon: Icons.download,
-                title: 'Import Deck',
+                title: l10n.settingsImportDeck,
                 trailing: const Icon(Icons.chevron_right),
                 onTap: _openImportExport,
               ),
               SettingsTile(
                 key: const ValueKey<String>('settings-stats-tile'),
                 icon: Icons.insights_outlined,
-                title: 'Statistik',
-                subtitle: 'Retensi, ease factor, streak, dan ringkasan sesi',
+                title: l10n.settingsStatsTitle,
+                subtitle: l10n.settingsStatsSubtitle,
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () {
                   final VoidCallback? openStats = widget.onOpenStats;
@@ -946,14 +1004,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               SettingsTile(
                 icon: Icons.info_outline,
-                title: 'About Q-Flow',
+                title: l10n.settingsAboutTitle,
                 trailing: const Icon(Icons.chevron_right),
                 onTap: _showAbout,
               ),
               SettingsTile(
                 icon: Icons.backup_outlined,
-                title: 'Backup & Restore',
-                subtitle: 'Progres, deck, dan riwayat dalam satu JSON',
+                title: l10n.settingsBackupTitle,
+                subtitle: l10n.settingsBackupSubtitle,
                 trailing: const Icon(Icons.chevron_right),
                 onTap: _openBackupRestore,
               ),

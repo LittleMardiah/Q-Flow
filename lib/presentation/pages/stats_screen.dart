@@ -77,10 +77,10 @@ class _StatsScreenState extends State<StatsScreen>
   @override
   Widget build(BuildContext context) {
     final bool canPop = Navigator.of(context).canPop();
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    final List<String> tabLabels = l10n.statsTabs;
     return Scaffold(
-      appBar: canPop
-          ? AppBar(title: Text(QFlowL10n.of(context).titleStats))
-          : null,
+      appBar: canPop ? AppBar(title: Text(l10n.titleStats)) : null,
       body: Column(
         children: <Widget>[
           Material(
@@ -89,7 +89,7 @@ class _StatsScreenState extends State<StatsScreen>
               controller: _tabController,
               isScrollable: true,
               tabAlignment: TabAlignment.start,
-              tabs: _tabs.map((String t) => Tab(text: t)).toList(),
+              tabs: tabLabels.map((String t) => Tab(text: t)).toList(),
             ),
           ),
           Expanded(
@@ -139,10 +139,6 @@ class _StatsScreenState extends State<StatsScreen>
     );
   }
 }
-
-const String _errorMessage = 'Failed to load statistics. Please try again.';
-const String _emptyMessage =
-    'No review data yet. Start studying to see your progress.';
 
 typedef _AsyncBuilder<T> = Widget Function(BuildContext context, T data);
 typedef _AsyncLoader<T> = Future<T> Function(StatisticsRepositoryImpl repo);
@@ -223,7 +219,7 @@ class _StatsLoaderState<T> extends State<_StatsLoader<T>> {
         }
 
         if (snapshot.hasError) {
-          return _buildError(onRetry: _retry);
+          return _buildError(context, onRetry: _retry);
         }
 
         final T? data = snapshot.data;
@@ -237,7 +233,8 @@ class _StatsLoaderState<T> extends State<_StatsLoader<T>> {
   }
 }
 
-Widget _buildError({required VoidCallback onRetry}) {
+Widget _buildError(BuildContext context, {required VoidCallback onRetry}) {
+  final QFlowL10n l10n = QFlowL10n.of(context);
   return Center(
     child: Padding(
       padding: const EdgeInsets.all(24),
@@ -246,12 +243,12 @@ Widget _buildError({required VoidCallback onRetry}) {
         children: [
           const Icon(Icons.error_outline, size: 48, color: Colors.blueGrey),
           const SizedBox(height: 12),
-          const Text(_errorMessage, textAlign: TextAlign.center),
+          Text(l10n.statsErrorMessage, textAlign: TextAlign.center),
           const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: onRetry,
             icon: const Icon(Icons.refresh),
-            label: const Text('Try again'),
+            label: Text(l10n.statsTryAgain),
           ),
         ],
       ),
@@ -311,7 +308,10 @@ class _OverviewTab extends StatelessWidget {
         );
       },
       isEmpty: (data) => data.retention.totalReviews == 0,
-      empty: _buildEmpty(Icons.insights, _emptyMessage),
+      empty: _buildEmpty(
+        Icons.insights,
+        QFlowL10n.of(context).statsEmptyMessage,
+      ),
       builder: (context, data) {
         return ListView(
           padding: const EdgeInsets.all(16),
@@ -352,7 +352,7 @@ class _RetentionRateCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Retention Rate (30 days)',
+              QFlowL10n.of(context).statsRetentionTitle,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
@@ -414,7 +414,7 @@ class _DueForecastCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Due Cards Forecast',
+              QFlowL10n.of(context).statsForecastTitle,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 16),
@@ -616,8 +616,7 @@ class _StudyTab extends StatelessWidget {
       isEmpty: (stats) => stats.totalSessions == 0,
       empty: _buildEmpty(
         Icons.school_outlined,
-        'Belum ada sesi Study. Mulai dari tab Study untuk melihat sebaran '
-        'evaluasi 3 tingkat.',
+        QFlowL10n.of(context).statsStudyEmpty,
       ),
       builder: (context, stats) => _StudyStatsBody(stats: stats),
     );
@@ -677,7 +676,7 @@ class _StudyStatsBody extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        'Retensi Sesi Study',
+                        QFlowL10n.of(context).statsStudyRetentionTitle,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 4),
@@ -983,8 +982,12 @@ class _RetentionTab extends StatelessWidget {
       allowEmptyWhenNoDb: allowEmptyWhenNoDb,
       load: (repo) => repo.getRetentionTrend(lookbackDays: 30),
       isEmpty: (points) => points.isEmpty,
-      empty: _buildEmpty(Icons.show_chart, _emptyMessage),
+      empty: _buildEmpty(
+        Icons.show_chart,
+        QFlowL10n.of(context).statsEmptyMessage,
+      ),
       builder: (context, points) {
+        final QFlowL10n l10n = QFlowL10n.of(context);
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -995,12 +998,12 @@ class _RetentionTab extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Daily Retention (last 30 days)',
+                      l10n.statsDailyRetentionTitle,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Percentage of reviews with score >= 3 per day.',
+                      l10n.statsDailyRetentionDesc,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 16),
@@ -1141,8 +1144,12 @@ class _EaseFactorTab extends StatelessWidget {
       allowEmptyWhenNoDb: allowEmptyWhenNoDb,
       load: (repo) => repo.getEaseFactorBreakdown(),
       isEmpty: (data) => data.easy == 0 && data.normal == 0 && data.hard == 0,
-      empty: _buildEmpty(Icons.bar_chart, _emptyMessage),
+      empty: _buildEmpty(
+        Icons.bar_chart,
+        QFlowL10n.of(context).statsEmptyMessage,
+      ),
       builder: (context, data) {
+        final QFlowL10n l10n = QFlowL10n.of(context);
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -1153,12 +1160,12 @@ class _EaseFactorTab extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Ease Factor Distribution',
+                      l10n.statsEaseDistTitle,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Review scores bucketed into easy / normal / hard.',
+                      l10n.statsEaseDistDesc,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 16),
@@ -1282,9 +1289,13 @@ class _StreakTab extends StatelessWidget {
       allowEmptyWhenNoDb: allowEmptyWhenNoDb,
       load: (repo) => repo.getDailyStreak(),
       isEmpty: (data) => false,
-      empty: _buildEmpty(Icons.local_fire_department, _emptyMessage),
+      empty: _buildEmpty(
+        Icons.local_fire_department,
+        QFlowL10n.of(context).statsEmptyMessage,
+      ),
       builder: (context, data) {
         final ColorScheme scheme = Theme.of(context).colorScheme;
+        final QFlowL10n l10n = QFlowL10n.of(context);
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -1292,7 +1303,7 @@ class _StreakTab extends StatelessWidget {
               icon: Icons.local_fire_department,
               iconColor: scheme.onTertiaryContainer,
               iconBackground: scheme.tertiaryContainer,
-              title: 'Current Streak',
+              title: l10n.statsCurrentStreak,
               value: data.currentStreak,
             ),
             const SizedBox(height: 16),
@@ -1300,7 +1311,7 @@ class _StreakTab extends StatelessWidget {
               icon: Icons.emoji_events,
               iconColor: scheme.onSecondaryContainer,
               iconBackground: scheme.secondaryContainer,
-              title: 'Longest Streak',
+              title: l10n.statsLongestStreak,
               value: data.longestStreak,
             ),
           ],

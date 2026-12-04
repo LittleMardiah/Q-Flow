@@ -54,6 +54,11 @@ typedef QariStreamUrlResolver = String? Function({
   required QuranVerse verse,
 });
 
+typedef QariStreamUrlsResolver = List<String> Function({
+  required String qariId,
+  required QuranVerse verse,
+});
+
 /// Satu pemilik playback Qari untuk satu layar.
 ///
 /// - Hanya ada satu player aktif; memulai ayat lain menghentikan dan membuang
@@ -65,6 +70,7 @@ class QariAudioService extends ChangeNotifier {
   QariAudioService({
     QariAssetLookup? resolveAsset,
     this.resolveStreamUrl,
+    this.resolveStreamUrls,
     QariLocalAudioStore? localStore,
     QariAudioPlayer Function()? playerFactory,
     this.repeatGap = const Duration(milliseconds: 650),
@@ -74,6 +80,7 @@ class QariAudioService extends ChangeNotifier {
 
   final QariAssetLookup _resolveAsset;
   final QariStreamUrlResolver? resolveStreamUrl;
+  final QariStreamUrlsResolver? resolveStreamUrls;
   final QariLocalAudioStore _localStore;
   final QariAudioPlayer Function() _playerFactory;
   final Duration repeatGap;
@@ -171,18 +178,35 @@ class QariAudioService extends ChangeNotifier {
     );
 
     QariAudioPlayer? player;
+    bool usingStream = false;
+    final bool hasStreamResolver =
+        resolveStreamUrls != null || resolveStreamUrl != null;
     try {
-      String? path = await _localStore.findExisting(
-        qariId: qariId,
-        surahNumber: verse.surahNumber,
-        surahName: verse.surah,
-        ayah: verse.ayah,
-      );
+      String? path;
+      // Di Flutter Web, path_provider (getApplicationDocumentsDirectory) tidak
+      // tersedia dan melempar MissingPluginException/UnsupportedError. Lewati
+      // penyimpanan berkas lokal pada Web (atau bila gagal saat fallback stream
+      // tersedia) agar alur langsung memakai stream HTTPS.
+      if (!kIsWeb) {
+        try {
+          path = await _localStore.findExisting(
+            qariId: qariId,
+            surahNumber: verse.surahNumber,
+            surahName: verse.surah,
+            ayah: verse.ayah,
+          );
+        } catch (_) {
+          if (!hasStreamResolver) {
+            rethrow;
+          }
+          path = null;
+        }
+      }
       if (!_isCurrent(token)) {
         return _cancelledResult();
       }
 
-      if (path == null) {
+      if (path == null && !kIsWeb) {
         final QariAudioAsset? asset = await _resolveAsset(
           qariId: qariId,
           verseKey: verse.audioKey,
@@ -191,30 +215,54 @@ class QariAudioService extends ChangeNotifier {
           return _cancelledResult();
         }
         if (asset != null) {
-          path = await _localStore.cacheAsset(
-            asset,
-            qariId: qariId,
-            surahNumber: verse.surahNumber,
-            surahName: verse.surah,
-            ayah: verse.ayah,
-          );
+          try {
+            path = await _localStore.cacheAsset(
+              asset,
+              qariId: qariId,
+              surahNumber: verse.surahNumber,
+              surahName: verse.surah,
+              ayah: verse.ayah,
+            );
+          } catch (_) {
+            if (!hasStreamResolver) {
+              rethrow;
+            }
+            path = null;
+          }
           if (!_isCurrent(token)) {
             return _cancelledResult();
           }
         }
       }
 
-      if (path == null || path.isEmpty) {
-        final String? streamUrl = resolveStreamUrl?.call(
+      final List<String> candidates = <String>[];
+      if (path != null && path.isNotEmpty) {
+        candidates.add(path);
+      } else {
+        final List<String>? multi = resolveStreamUrls?.call(
           qariId: qariId,
           verse: verse,
         );
-        if (streamUrl != null && streamUrl.isNotEmpty) {
-          path = streamUrl;
+        if (multi != null) {
+          for (final String url in multi) {
+            if (url.isNotEmpty && !candidates.contains(url)) {
+              candidates.add(url);
+            }
+          }
         }
+        final String? single = resolveStreamUrl?.call(
+          qariId: qariId,
+          verse: verse,
+        );
+        if (single != null &&
+            single.isNotEmpty &&
+            !candidates.contains(single)) {
+          candidates.add(single);
+        }
+        usingStream = candidates.isNotEmpty;
       }
 
-      if (path == null || path.isEmpty) {
+      if (candidates.isEmpty) {
         final String message =
             'Murottal $qariName untuk ${verse.reference} belum tersedia '
             'di perangkat.';
@@ -229,22 +277,45 @@ class QariAudioService extends ChangeNotifier {
         return QariAudioResult(QariAudioStatus.missing, message);
       }
 
-      final QariAudioPlayer activePlayer = _playerFactory();
-      player = activePlayer;
-      _player = activePlayer;
-      await activePlayer.setFilePath(path);
-      if (!_isCurrent(token)) {
-        if (identical(_player, activePlayer)) {
-          await _releasePlayer();
+      Object? lastError;
+      String? loadedPath;
+      QariAudioPlayer? activePlayer;
+      for (final String candidate in candidates) {
+        final QariAudioPlayer attemptPlayer = _playerFactory();
+        player = attemptPlayer;
+        _player = attemptPlayer;
+        try {
+          await attemptPlayer.setFilePath(candidate);
+          if (!_isCurrent(token)) {
+            if (identical(_player, attemptPlayer)) {
+              await _releasePlayer();
+            }
+            return _cancelledResult();
+          }
+          activePlayer = attemptPlayer;
+          loadedPath = candidate;
+          lastError = null;
+          break;
+        } catch (error) {
+          lastError = error;
+          if (identical(_player, attemptPlayer)) {
+            await _releasePlayer();
+          }
+          if (!_isCurrent(token)) {
+            return _cancelledResult();
+          }
         }
-        return _cancelledResult();
+      }
+
+      if (activePlayer == null || loadedPath == null) {
+        throw lastError ?? StateError('Audio source unavailable');
       }
 
       _completionSubscription = activePlayer.completed.listen((_) {
-        _handleCompleted(token, activePlayer);
+        _handleCompleted(token, activePlayer!);
       });
       _errorSubscription = activePlayer.errors.listen((Object error) {
-        _handlePlaybackError(token, activePlayer, error);
+        _handlePlaybackError(token, activePlayer!, error);
       });
 
       await activePlayer.play();
@@ -259,7 +330,7 @@ class QariAudioService extends ChangeNotifier {
         return _cancelledResult();
       }
 
-      _activeFilePath = path;
+      _activeFilePath = loadedPath;
       _setState(
         QariAudioState(
           verseId: verse.id,
@@ -277,9 +348,11 @@ class QariAudioService extends ChangeNotifier {
       if (!_isCurrent(token)) {
         return _cancelledResult();
       }
-      final String message =
-          'Gagal memutar murottal ${verse.reference}. '
-          'Berkas audio mungkin rusak atau tidak dapat dibaca.';
+      final String message = usingStream
+          ? 'Gagal memutar aliran murottal $qariName (${verse.reference}). '
+                'Periksa koneksi internet, izin audio browser, atau coba lagi.'
+          : 'Gagal memutar murottal ${verse.reference}. '
+                'Berkas audio mungkin rusak atau tidak dapat dibaca.';
       _setState(
         QariAudioState(
           verseId: verse.id,

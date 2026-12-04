@@ -11975,3 +11975,101 @@ LABOR   :
           berlisensi di disk); TD-QF-029 PARTIAL (6.220/6.236 ayat, 99,74%,
           16 ayat bersih); TD-QF-005 tetap OPEN — GATE RELEASE.
         - Tidak ada git commit / git push.
+
+
+==============================================================================
+PUTARAN 78 — AUDIT AUDIO WEB/MOBILE, SINKRONISASI 3 BAHASA (ID/EN/AR) & KONTROL FONT -/+ (2026-12-04)
+==============================================================================
+Baseline: Putaran 77 (37e9ed7, 1.109/1.109 test lulus)
+Status  : SELESAI [x]
+
+1. TASK 78.1 — PERBAIKAN AUDIO MUROTTAL WEB/MOBILE & RESPONS AKSI AYAT
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Akar masalah `Gagal memutar murottal... Berkas audio mungkin rusak`
+          di browser/Web: `QariAudioService._start()` memanggil
+          `_localStore.findExisting()` -> `AudioStorage.create()` ->
+          `getApplicationDocumentsDirectory()` (`path_provider`) SEBELUM
+          mencapai `resolveStreamUrl`, sehingga di Flutter Web melempar
+          `MissingPluginException`/`UnsupportedError` dan langsung masuk blok
+          `catch` dengan pesan berkas rusak. Selain itu,
+          `android/app/src/main/AndroidManifest.xml` belum memiliki izin
+          `INTERNET` untuk build release Android.
+        - `lib/data/audio/qari_audio_service.dart`:
+          * Melewati lookup filesystem lokal pada `kIsWeb` dan menangkap error
+            storage lokal saat resolver stream tersedia agar alur langsung
+            memakai streaming HTTPS.
+          * Menambahkan dukungan `resolveStreamUrls` berurutan (mencoba host
+            utama lalu otomatis berpindah ke host cadangan bila gagal) serta
+            membedakan pesan error jaringan/stream/browser vs berkas lokal.
+        - `lib/data/audio/qari_profiles.dart`: menambahkan `streamUrlsFor`
+          dengan urutan EveryAyah 128 kbps -> cadangan Quran.com CDN
+          (`verses.quran.com`) untuk `qari-alafasy` dan `qari-maher`.
+        - `android/app/src/main/AndroidManifest.xml`: menambahkan
+          `<uses-permission android:name="android.permission.INTERNET" />`.
+        - `lib/presentation/pages/quran_mushaf_page.dart`:
+          * Menggunakan `resolveStreamUrls` pada `QariAudioService` default.
+          * Menambahkan ikon menu aksi ayat khusus (`mushaf-verse-menu-<id>`
+            dalam `Wrap` aman 320px @200% di Lembaran dan
+            `mushaf-focus-menu-<id>` di Fokus Ayat) selain ketukan badan ayat
+            agar bottom sheet aksi ayat (Putar, Salin Ayat, Salin Terjemahan,
+            Bagikan) selalu responsif tanpa terhalang `TapGestureRecognizer`
+            huruf Tajwid.
+
+2. TASK 78.2 — SINKRONISASI BAHASA MENYELURUH (`id`, `en`, & `ar`)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Akar masalah memilih Bahasa Arab (`ar` / `العربية`) tidak mengubah
+          apa pun: `QFlowL10n` sebelumnya hanya memeriksa `languageCode == 'en'`,
+          sehingga `ar` diam-diam jatuh ke Bahasa Indonesia; selain itu
+          `StatsScreen` dan sebagian besar label `SettingsScreen`/`QuranMushafPage`
+          masih hardcoded.
+        - `lib/presentation/l10n/qflow_l10n.dart`: menambahkan dukungan penuh
+          3 bahasa (`id`, `en`, dan `ar`) untuk seluruh navigasi, Home, Mushaf,
+          Latihan, Review, `StatsScreen` (tab, judul kartu, deskripsi, state
+          kosong/error), dan `SettingsScreen` (seluruh seksi & tombol).
+        - `lib/presentation/pages/stats_screen.dart`,
+          `lib/presentation/pages/settings_screen.dart`, dan
+          `lib/presentation/pages/quran_mushaf_page.dart`: menghubungkan
+          seluruh label & pesan ke `QFlowL10n.of(context)` secara reaktif
+          sambil menjaga 100% kompatibilitas seluruh test eksisting.
+
+3. TASK 78.3 — KONTROL UKURAN HURUF ARAB TAMBAH & KURANG (`-` / `+`)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/widgets/main_scaffold.dart`: menambahkan tombol
+          `ع-` (`main-ayn-minus`, `-2 px`) di samping `ع+` (`main-ayn-plus`,
+          `+2 px`) pada AppBar header dengan rentang aman 24–42 px, status
+          nonaktif di batas min/maks, serta `VisualDensity.compact` agar bebas
+          overflow di 320px @200%.
+        - `lib/presentation/pages/settings_screen.dart`: menambahkan tombol
+          cepat `-` (`settings-arabic-font-minus`) dan `+`
+          (`settings-arabic-font-plus`) di samping indikator `px` & slider
+          ukuran huruf Arab.
+
+4. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Test baru: `test/integration/putaran78_audio_l10n_font_e2e_test.dart`
+          (8 test: multi-CDN `streamUrlsFor`, bypass error `localStore` Web +
+          fallback CDN cadangan, pesan error jaringan jelas, menu aksi ayat di
+          Lembaran & Fokus Ayat, sinkronisasi Arab `ar` di `StatsScreen` &
+          `SettingsScreen`, alih bahasa langsung ke `ar` di `MainScaffold`,
+          serta kontrol ukuran huruf Arab `ع-`/`ع+` di header 320px @200% &
+          `-`/`+` di Setelan).
+        - `dart format --output=none --set-exit-if-changed .`: exit 0 (393 file,
+          0 berubah).
+        - `flutter analyze --no-pub`: exit 0, “No issues found!”.
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari terdaftar,
+          2 resmi, 0 berkas audio berlisensi di disk).
+        - `flutter test --no-pub --concurrency=2`: 1.117/1.117 lulus (0 skip).
+        - `docs/UI_UX_SNAPSHOT.txt`: diperbarui verbatim 30/30 blok presentasi.
+        - Status TD: TD-QF-078 CLOSED; TD-QF-025 PARTIAL (streaming multi-CDN
+          EveryAyah -> Quran.com terintegrasi & aman di Web/mobile, 0 berkas
+          offline berlisensi di disk); TD-QF-029 PARTIAL (6.220/6.236 ayat,
+          99,74%, 16 ayat bersih); TD-QF-005 tetap OPEN — GATE RELEASE.
+        - Tidak ada git commit / git push.

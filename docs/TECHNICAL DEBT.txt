@@ -2668,3 +2668,41 @@ TD-QF-077 | Bottom sheet aksi ayat di halaman Quran & integrasi streaming
           di disk masih 0 dan uji perangkat fisik tetap di `TD-QF-005`);
           `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat bersih);
           `TD-QF-005` tetap OPEN — GATE RELEASE. Tidak ada commit/push.
+
+
+==============================================================================
+
+TD-QF-078 | Audit audio murottal Web/mobile, respons menu aksi ayat,
+          sinkronisasi penuh 3 bahasa (`id`/`en`/`ar`), dan kontrol ukuran
+          huruf Arab `-`/`+` Putaran 78 selesai 2026-12-04.
+          1) Audio Web/Mobile & Menu Aksi Ayat (`qari_audio_service.dart`,
+             `qari_profiles.dart`, `AndroidManifest.xml`, `quran_mushaf_page.dart`):
+             memperbaiki bug crash `path_provider` di Flutter Web yang memicu
+             pesan "Berkas audio mungkin rusak" sebelum streaming dicoba,
+             menambahkan fallback multi-CDN (`everyayah.com` ->
+             `verses.quran.com`) + izin `INTERNET` Android + pesan error
+             jaringan yang jelas, serta menambahkan ikon menu aksi ayat khusus
+             (`mushaf-verse-menu-<id>` & `mushaf-focus-menu-<id>`) agar bottom
+             sheet selalu terbuka mulus tanpa terhalang `TapGestureRecognizer`
+             huruf Tajwid.
+          2) Sinkronisasi Bahasa Penuh `id`, `en`, `ar` (`qflow_l10n.dart`,
+             `stats_screen.dart`, `settings_screen.dart`, `quran_mushaf_page.dart`):
+             mendukung penuh Bahasa Arab (`ar`) di seluruh layar termasuk
+             `StatsScreen` & `SettingsScreen` sehingga memilih `العربية` tidak
+             lagi diam atau jatuh ke Bahasa Indonesia.
+          3) Kontrol Ukuran Huruf Arab `-`/`+` (`main_scaffold.dart`,
+             `settings_screen.dart`): menambahkan tombol `ع-` (`main-ayn-minus`)
+             di samping `ع+` pada header serta tombol `-`/`+` di Setelan (24–42
+             px, bebas overflow pada 320px @200%).
+          Delapan test baru ditambahkan (`putaran78_audio_l10n_font_e2e_test.dart`);
+          seluruh 1.109 test lama tetap lulus. Total 1.117/1.117 terverifikasi
+          lulus (0 skip), `flutter analyze --no-pub` 0 issues, `dart format`
+          exit 0 (393 file), `validate_qari_audio.dart` exit 0.
+          Status : CLOSED (2026-12-04).
+          Catatan: `TD-QF-025` tetap PARTIAL secara jujur (streaming multi-CDN
+          EveryAyah -> Quran.com untuk `qari-alafasy` & `qari-maher` kini bebas
+          crash Web `path_provider` dan memiliki izin `INTERNET` Android; berkas
+          audio offline berlisensi di disk masih 0 dan uji perangkat fisik tetap
+          di `TD-QF-005`); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%,
+          16 ayat bersih); `TD-QF-005` tetap OPEN — GATE RELEASE. Tidak ada
+          commit/push.

@@ -134,9 +134,9 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     _audio =
         widget.audioService ??
         QariAudioService(
-          resolveStreamUrl:
+          resolveStreamUrls:
               ({required String qariId, required QuranVerse verse}) =>
-                  QariProfiles.streamUrlFor(
+                  QariProfiles.streamUrlsFor(
                     qariId: qariId,
                     surahNumber: verse.surahNumber ?? _surahNumber,
                     ayah: verse.ayah,
@@ -477,7 +477,9 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(result.message ?? 'Audio Qari belum tersedia.'),
+            content: Text(
+              result.message ?? QFlowL10n.of(context).audioUnavailableFallback,
+            ),
           ),
         );
     }
@@ -652,7 +654,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
               OutlinedButton.icon(
                 onPressed: _bootstrap,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Coba lagi'),
+                label: Text(QFlowL10n.of(context).retryLabel),
               ),
             ],
           ),
@@ -882,7 +884,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Text(
-          'Pewarnaan Tajwid dinonaktifkan (atur di Setelan).',
+          QFlowL10n.of(context).mushafLegendDisabled,
           key: const ValueKey<String>('mushaf-legend-empty'),
           style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
         ),
@@ -968,9 +970,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     final Color color = Theme.of(context).brightness == Brightness.dark
         ? law.colorDark
         : law.colorLight;
-    final String statusText = matchCount > 0
-        ? 'Mode Sorot: ${law.label} ($matchCount/${_verses.length} ayat)'
-        : 'Mode Sorot: ${law.label} (tidak ada di surah ini)';
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    final String statusText = l10n.spotlightStatus(
+      law.label,
+      matchCount,
+      _verses.length,
+    );
     return Container(
       key: const ValueKey<String>('mushaf-spotlight-banner'),
       margin: const EdgeInsets.only(top: 6),
@@ -1014,7 +1019,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                 border: Border.all(color: scheme.outlineVariant),
               ),
               child: Text(
-                'Tampilkan Semua',
+                l10n.spotlightReset,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -1082,9 +1087,9 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         padding: const EdgeInsets.only(bottom: 24),
         children: <Widget>[
           if (!_zen) _buildControls(scheme),
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: Text('Surah belum tersedia pada korpus.')),
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Center(child: Text(QFlowL10n.of(context).surahUnavailable)),
           ),
         ],
       );
@@ -1266,26 +1271,52 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
             scrollable: false,
             trailingSpan: WidgetSpan(
               alignment: PlaceholderAlignment.middle,
-              child: GestureDetector(
-                key: ValueKey<String>('mushaf-seal-${verse.ayah}'),
-                onTap: () => unawaited(_toggleAudio(verse)),
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 6, left: 2),
-                  child: Text(
-                    '﴿${_arabicNumber(verse.ayah)}﴾',
-                    style: TextStyle(
-                      fontFamily: 'Amiri',
-                      fontFamilyFallback: const <String>[
-                        'Noto Naskh Arabic',
-                        'serif',
-                      ],
-                      fontSize: _settings.arabicFontSize * 0.78,
-                      color: scheme.secondary,
-                      fontWeight: FontWeight.w700,
-                      height: 1.2,
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  GestureDetector(
+                    key: ValueKey<String>('mushaf-seal-${verse.ayah}'),
+                    onTap: () => unawaited(_toggleAudio(verse)),
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 6, left: 2),
+                      child: Text(
+                        '﴿${_arabicNumber(verse.ayah)}﴾',
+                        style: TextStyle(
+                          fontFamily: 'Amiri',
+                          fontFamilyFallback: const <String>[
+                            'Noto Naskh Arabic',
+                            'serif',
+                          ],
+                          fontSize: _settings.arabicFontSize * 0.78,
+                          color: scheme.secondary,
+                          fontWeight: FontWeight.w700,
+                          height: 1.2,
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  GestureDetector(
+                    key: ValueKey<String>('mushaf-verse-menu-${verse.id}'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      _goToAyah(verse.ayah);
+                      unawaited(_openVerseActionsSheet(verse));
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 2,
+                      ),
+                      child: Icon(
+                        Icons.more_horiz,
+                        size: 16,
+                        color: scheme.onSurfaceVariant,
+                        semanticLabel: QFlowL10n.of(context)
+                            .verseActionsTooltip,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -1331,9 +1362,9 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         key: const ValueKey<String>('mushaf-focus'),
         children: <Widget>[
           if (!_zen) _buildControls(scheme),
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: Text('Ayat belum tersedia.')),
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Center(child: Text(QFlowL10n.of(context).verseUnavailable)),
           ),
         ],
       );
@@ -1383,21 +1414,47 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                               color: scheme.primary,
                             ),
                           ),
-                          GestureDetector(
-                            key: const ValueKey<String>('mushaf-focus-audio'),
-                            onTap: () => unawaited(_toggleAudio(verse)),
-                            child: Text(
-                              _audio.state.verseId == verse.id &&
-                                      _audio.state.status ==
-                                          QariAudioStatus.playing
-                                  ? '❚❚ Jeda Audio'
-                                  : '▶ Putar Qari',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: scheme.secondary,
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            children: <Widget>[
+                              GestureDetector(
+                                key: const ValueKey<String>(
+                                  'mushaf-focus-audio',
+                                ),
+                                onTap: () => unawaited(_toggleAudio(verse)),
+                                child: Text(
+                                  _audio.state.verseId == verse.id &&
+                                          _audio.state.status ==
+                                              QariAudioStatus.playing
+                                      ? QFlowL10n.of(context).pauseAudio
+                                      : QFlowL10n.of(context).playQari,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: scheme.secondary,
+                                  ),
+                                ),
                               ),
-                            ),
+                              GestureDetector(
+                                key: ValueKey<String>(
+                                  'mushaf-focus-menu-${verse.id}',
+                                ),
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () =>
+                                    unawaited(_openVerseActionsSheet(verse)),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(2),
+                                  child: Icon(
+                                    Icons.more_horiz,
+                                    size: 18,
+                                    color: scheme.onSurfaceVariant,
+                                    semanticLabel: QFlowL10n.of(context)
+                                        .verseActionsTooltip,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -1588,9 +1645,9 @@ class _MushafQuickJumpSheetState extends State<_MushafQuickJumpSheet> {
               controller: _controller,
               autofocus: true,
               textInputAction: TextInputAction.go,
-              decoration: const InputDecoration(
-                hintText: 'Cari surah atau ketik 67:3...',
-                prefixIcon: Icon(Icons.search, size: 18),
+              decoration: InputDecoration(
+                hintText: QFlowL10n.of(context).quickJumpHint,
+                prefixIcon: const Icon(Icons.search, size: 18),
               ),
               onChanged: (String value) => setState(() => _query = value),
               onSubmitted: (_) => _submit(),
@@ -1602,7 +1659,8 @@ class _MushafQuickJumpSheetState extends State<_MushafQuickJumpSheet> {
                 dense: true,
                 leading: const Icon(Icons.bolt_outlined, size: 18),
                 title: Text(
-                  'Lompat ke Surah ${direct.surah} : Ayat ${direct.ayah}',
+                  QFlowL10n.of(context)
+                      .jumpToSurahAyah(direct.surah, direct.ayah),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1610,10 +1668,10 @@ class _MushafQuickJumpSheetState extends State<_MushafQuickJumpSheet> {
               ),
             Flexible(
               child: matches.isEmpty
-                  ? const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 16),
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Text(
-                        'Surah tidak ditemukan.',
+                        QFlowL10n.of(context).surahNotFound,
                         textAlign: TextAlign.center,
                       ),
                     )
