@@ -2778,3 +2778,54 @@ TD-QF-080 | Pencarian lintas bahasa akurat, bold ganda (terjemahan + kata Arab),
           aktif, 0 berkas offline berlisensi di disk); `TD-QF-029` PARTIAL
           (6.220/6.236 ayat, 99,74%, 16 ayat bersih); `TD-QF-005` tetap OPEN —
           uji perangkat fisik belum dijalankan. Tidak ada commit/push.
+
+TD-QF-081 | Hit-test tombol `⚙ Setelan` (`main-settings-shortcut`) di header
+          Web/Chrome gagal sampai pengguna zoom/resize; kotak ketuk 48×48
+          nyata & jarak aman dari tepi viewport. Putaran 81 selesai
+          2026-12-05.
+          1) Akar masalah A — kotak ketuk semu: `IconButton` di `actions`
+             memakai `visualDensity: VisualDensity.compact`, sehingga kotak
+             yang dilukis hanya 40×40 dan sisa "48 dp" hanyalah
+             `_InputPadding` transparan milik `ButtonStyleButton` yang tidak
+             terlihat pada audit layout dan mudah terpotong tepi AppBar.
+             Perbaikan (`main_scaffold.dart`): `_HeaderActionButton`
+             mengunci `SizedBox` 48×48, `visualDensity: standard`,
+             `tapTargetSize: shrinkWrap`, `minimumSize/maximumSize` 48 →
+             kotak lukis = kotak hit-test. Menu padat `ع` juga dibungkus
+             48×48.
+          2) Akar masalah B — koordinat pointer Web: `web/index.html` tanpa
+             meta viewport/reset dokumen sehingga `<body>` menyisakan margin
+             bawaan dan dokumen dapat melampaui viewport; scrollbar dokumen
+             menutupi kolom paling kanan (tepat di atas `⚙`) dan scene tidak
+             sejajar dengan koordinat pointer. Zoom/resize memicu pengukuran
+             ulang viewport lalu "menyembuhkan" gejala. Perbaikan: meta
+             viewport (zoom pengguna tetap aktif) + reset `html, body`
+             (margin/padding 0, 100%×100%, `overflow: hidden`,
+             `overscroll-behavior: none`), `touch-action: manipulation`, dan
+             `AppBar.actionsPadding` 8 dp di sisi akhir agar aksi terakhir
+             tidak pernah menempel tepi/kolom scrollbar.
+          3) Judul `AnimatedSwitcher` dibungkus `ClipRect`; ambang pemadatan
+             kontrol huruf kini diturunkan dari konstanta yang sama
+             (`_expandedActionsWidth` = 4×48 + 8, `_minTitleWidth` = 140 →
+             340 dp, atau text scale >1.3) sehingga judul dan aksi tidak
+             berhimpit.
+          Test baru `putaran81_settings_header_hit_test_e2e_test.dart`
+          (7 test): geometri ≥48×48, sisi kanan ≤ viewport−8, tidak
+          bertumpuk dengan aksi Statistik, target hit-test teratas di titik
+          tengah tombol, dan klik pertama tanpa zoom membuka `SettingsScreen`
+          pada 360×800, 392×850, 1280×800, 320×720 @1.4x, dari tab Quran,
+          serta setelah perubahan ukuran viewport. Suite penuh
+          (`flutter test --no-pub --concurrency=2`) 1.139/1.139 lulus
+          (sebelumnya 1.132; +7 test baru, 0 hilang). Tidak ada test lama yang
+          dihapus/di-skip/dilemahkan (assertion Putaran 80 tetap lulus:
+          lebar 48 ≥ 40, kanan 352 ≤ 360). `flutter analyze --no-pub`
+          0 issues, `dart format` exit 0, `validate_qari_audio.dart` exit 0.
+          Status : CLOSED (2026-12-05).
+          Catatan: verifikasi Chrome sungguhan tidak dapat dijalankan di
+          lingkungan ini (Chrome/Chromium tidak terpasang), jadi bukti
+          perilaku berasal dari widget/integration test geometri + hit-test,
+          bukan dari sesi browser; uji manual di perangkat/browser tetap
+          bagian dari `TD-QF-005`. `TD-QF-025` tetap PARTIAL (streaming
+          multi-CDN aktif, 0 berkas offline berlisensi di disk); `TD-QF-029`
+          PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat bersih); `TD-QF-005`
+          tetap OPEN — GATE RELEASE. Tidak ada commit/push.

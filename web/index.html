@@ -19,6 +19,35 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="A new Flutter project.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#F6F3EC">
+
+  <!--
+    Reset dokumen wajib untuk Flutter Web. Flutter memetakan koordinat pointer
+    terhadap kanvasnya sendiri, sementara <body> tetap memakai margin 8px
+    bawaan browser dan bisa lebih tinggi/lebar daripada viewport. Akibatnya
+    scrollbar dokumen muncul di tepi kanan (menutupi aksi terakhir AppBar) dan
+    scene tidak lagi sejajar dengan koordinat pointer, sehingga tombol header
+    seperti `⚙ Setelan` tidak merespons sampai pengguna melakukan zoom/resize
+    yang memicu pengukuran ulang viewport. `overflow: hidden` menghapus
+    scrollbar dokumen, dan reset margin/ukuran menjaga scene tetap sejajar.
+  -->
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background-color: #F6F3EC;
+    }
+
+    body {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+  </style>
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -36,7 +65,7 @@
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+    or to give users feedback during the initialization process.
 
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization

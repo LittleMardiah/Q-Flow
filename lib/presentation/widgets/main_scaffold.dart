@@ -125,6 +125,20 @@ class _MainScaffoldState extends State<MainScaffold>
     super.dispose();
   }
 
+  /// Ukuran kotak ketuk setiap aksi header (Material minimum 48 dp).
+  static const double _headerActionSize = 48;
+
+  /// Jarak aman tombol aksi terakhir dari tepi viewport.
+  static const double _headerEndGap = 8;
+
+  /// Lebar minimum yang disisakan untuk judul sebelum kontrol ukuran huruf
+  /// Arab dipadatkan menjadi satu menu.
+  static const double _minTitleWidth = 140;
+
+  /// Lebar total empat aksi header + jarak tepi (ع-, ع+, Statistik, Setelan).
+  static const double _expandedActionsWidth =
+      _headerEndGap + 4 * _headerActionSize;
+
   /// Jumlah hukum Tajwid aktif (0..10) untuk metrik Home Model 6.
   static int _activeLawCount(SettingsModel settings) {
     int count = 0;
@@ -352,69 +366,84 @@ class _MainScaffoldState extends State<MainScaffold>
     final List<String> titles = _localizedTitles(l10n);
     final double width = MediaQuery.sizeOf(context).width;
     final double textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    // Di layar sempit/teks besar, kontrol ukuran huruf dipadatkan ke satu menu
-    // agar tombol Statistik & Setelan tidak pernah terpotong atau kehilangan
-    // area ketuk pertamanya.
-    final bool compactActions = width < 340 || textScale > 1.3;
+    // Empat aksi (ع-, ع+, Statistik, Setelan) + jarak tepi memakan
+    // [_expandedActionsWidth] dp; judul harus tetap mendapat
+    // [_minTitleWidth] dp. Di bawah itu (atau saat teks sistem diperbesar)
+    // kontrol ukuran huruf dipadatkan ke satu menu agar judul dan
+    // `⚙ Setelan` tidak pernah berhimpit/terpotong.
+    final bool compactActions =
+        width < _expandedActionsWidth + _minTitleWidth || textScale > 1.3;
     return AppBar(
-      title: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 180),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        layoutBuilder: (Widget? current, List<Widget> previous) {
-          return Stack(
-            alignment: Alignment.centerLeft,
-            children: <Widget>[...previous, ?current],
-          );
-        },
-        transitionBuilder: (Widget child, Animation<double> animation) {
-          return FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, 0.12),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
-            ),
-          );
-        },
-        child: Text(
-          titles[_currentTabIndex],
-          key: ValueKey<String>('$_currentTabIndex-${l10n.languageCode}'),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+      // Jarak aman dari tepi kanan viewport: di Chrome tepi kanan dapat
+      // tertutup scrollbar dokumen (≈15 dp) yang tidak meneruskan pointer ke
+      // kanvas Flutter. Tanpa jarak ini tombol `⚙` bisa berada persis di
+      // bawah scrollbar sehingga mati walau kotak ketuknya 48 dp.
+      actionsPadding: const EdgeInsetsDirectional.only(end: _headerEndGap),
+      title: ClipRect(
+        // Judul tidak boleh melukis/menangkap pointer melewati slotnya saat
+        // transisi `AnimatedSwitcher` (dua judul hidup bersamaan) di layar
+        // sempit.
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          layoutBuilder: (Widget? current, List<Widget> previous) {
+            return Stack(
+              alignment: Alignment.centerLeft,
+              children: <Widget>[...previous, ?current],
+            );
+          },
+          transitionBuilder: (Widget child, Animation<double> animation) {
+            return FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.12),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
+            );
+          },
+          child: Text(
+            titles[_currentTabIndex],
+            key: ValueKey<String>('$_currentTabIndex-${l10n.languageCode}'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ),
       actions: <Widget>[
         if (compactActions)
-          PopupMenuButton<String>(
-            key: const ValueKey<String>('main-ayn-menu'),
-            tooltip: l10n.comfortEyesTooltip,
-            onSelected: (String value) {
-              _adjustArabicFontSize(value == 'plus' ? 2 : -2);
-            },
-            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-              PopupMenuItem<String>(
-                value: 'plus',
-                child: Text(l10n.comfortEyesTooltip),
+          SizedBox.square(
+            dimension: _headerActionSize,
+            child: PopupMenuButton<String>(
+              key: const ValueKey<String>('main-ayn-menu'),
+              tooltip: l10n.comfortEyesTooltip,
+              padding: EdgeInsets.zero,
+              onSelected: (String value) {
+                _adjustArabicFontSize(value == 'plus' ? 2 : -2);
+              },
+              itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                PopupMenuItem<String>(
+                  value: 'plus',
+                  child: Text(l10n.comfortEyesTooltip),
+                ),
+                PopupMenuItem<String>(
+                  value: 'minus',
+                  child: Text(l10n.shrinkArabicTooltip),
+                ),
+              ],
+              icon: const Text(
+                'ع',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
-              PopupMenuItem<String>(
-                value: 'minus',
-                child: Text(l10n.shrinkArabicTooltip),
-              ),
-            ],
-            icon: const Text(
-              'ع',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
           )
         else ...<Widget>[
-          IconButton(
+          _HeaderActionButton(
             key: const ValueKey<String>('main-ayn-minus'),
             tooltip: l10n.shrinkArabicTooltip,
-            visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed:
                 _settingsListenable.value.arabicFontSize <=
                     SettingsModel.defaultArabicFontSizeMin
@@ -425,11 +454,9 @@ class _MainScaffoldState extends State<MainScaffold>
               style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
             ),
           ),
-          IconButton(
+          _HeaderActionButton(
             key: const ValueKey<String>('main-ayn-plus'),
             tooltip: l10n.comfortEyesTooltip,
-            visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed:
                 _settingsListenable.value.arabicFontSize >=
                     SettingsModel.defaultArabicFontSizeMax
@@ -441,11 +468,9 @@ class _MainScaffoldState extends State<MainScaffold>
             ),
           ),
         ],
-        IconButton(
+        _HeaderActionButton(
           key: const ValueKey<String>('main-stats-shortcut'),
           tooltip: l10n.navStats,
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: () => _selectTab(statsIndex),
           icon: Icon(
             _currentTabIndex == statsIndex
@@ -457,11 +482,9 @@ class _MainScaffoldState extends State<MainScaffold>
                 : null,
           ),
         ),
-        IconButton(
+        _HeaderActionButton(
           key: const ValueKey<String>('main-settings-shortcut'),
           tooltip: l10n.navSettings,
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: () => _selectTab(settingsIndex),
           icon: Icon(
             _currentTabIndex == settingsIndex
@@ -474,6 +497,51 @@ class _MainScaffoldState extends State<MainScaffold>
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Satu aksi header dengan kotak ketuk yang **sama** dengan kotak yang
+/// dilukis (48×48 dp).
+///
+/// `IconButton` Material 3 dengan `visualDensity: compact` hanya melukis
+/// 40×40; sisa 8 dp area ketuk dibentuk `_InputPadding` yang transparan dan
+/// tidak terlihat saat audit layout. Di Web kotak transparan itu mudah
+/// terpotong tepi `AppBar`/jendela sehingga klik pertama jatuh di luar area
+/// yang benar-benar merespons. Widget ini mengunci render box ke 48×48,
+/// mematikan `_InputPadding` (`shrinkWrap`), dan menaruh ikon 20 dp di
+/// tengahnya — area yang dilukis, area yang di-hit-test, dan area yang
+/// terlihat jadi identik.
+class _HeaderActionButton extends StatelessWidget {
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final Widget icon;
+
+  const _HeaderActionButton({
+    super.key,
+    required this.tooltip,
+    required this.onPressed,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const Size box = Size.square(_MainScaffoldState._headerActionSize);
+    return SizedBox.fromSize(
+      size: box,
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.standard,
+        style: IconButton.styleFrom(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          minimumSize: box,
+          maximumSize: box,
+          padding: EdgeInsets.zero,
+        ),
+        icon: icon,
+      ),
     );
   }
 }
