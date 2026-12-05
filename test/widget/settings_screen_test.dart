@@ -36,8 +36,8 @@ void main() {
     expect(find.text('id'), findsOneWidget);
     expect(find.text('Theme'), findsOneWidget);
     expect(find.text('light'), findsOneWidget);
-    expect(find.text('FSRS Settings'), findsOneWidget);
-    expect(find.text('90% retention · 36 days'), findsOneWidget);
+    expect(find.text('Jadwal Ulang'), findsOneWidget);
+    expect(find.text('90% retensi · 36 hari'), findsOneWidget);
     expect(find.text('Audio Settings'), findsOneWidget);
     expect(find.text('64 kbps · Autoplay on · Waveform on'), findsOneWidget);
 

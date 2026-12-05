@@ -3,11 +3,16 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Audit    : 2026-12-04 (Putaran 74 — Bundling Font Amiri Nyata, Navigasi 4 Tab & Integrasi Kosakata) — 30/30 blok verbatim;
-           bundling Amiri-Regular.ttf & Amiri-Bold.ttf (OFL) di pubspec.yaml,
-           kapsul navigasi 4 tab (Home, Quran, Latihan, Review) tanpa duplikasi tab Kosakata,
-           lokalisasi StudyScreen hub ID/EN;
-           total 21.083 baris kode.
+Audit    : 2026-12-05 (Putaran 80 — Pencarian Lintas Bahasa, Bold Ganda,
+           Auto-Advance Audio & Lokalisasi Utuh) — 30/30 blok verbatim
+           diperbarui untuk 10 file presentasi yang berubah;
+           GeneralSearchFlow memakai tipografi Amiri yang sama dengan Mushaf,
+           kata kunci ditebalkan di terjemahan dan potongan kata Arab,
+           AppBar MainScaffold memadatkan kontrol huruf pada layar sempit/teks
+           besar agar tombol `⚙ Setelan` tetap 48px, dan seluruh label
+           Stats/Home/Tutorial/Review/Setelan mengikuti `id`/`en`/`ar`
+           (istilah mentah "FSRS" diganti "Jadwal Ulang"/"Review Schedule").
+           Total 22.373 baris kode.
 Snapshot : 2026-12-02, presisi sorotan Tajwid per huruf + palet warna
            Al-Quran Indonesia, dengan detail Tajwid ketuk, posisi ayat
            terakhir persisten, dan konteks ayat pada kosakata, setelah
@@ -202,36 +207,36 @@ Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
 DAFTAR ISI (path + jumlah baris)
 ------------------------------------------------------------------------------
 1. lib/main.dart                                                   107 baris
-2. lib/presentation/l10n/qflow_l10n.dart                           469 baris
+2. lib/presentation/l10n/qflow_l10n.dart                          671 baris
 3. lib/presentation/navigation/qflow_route.dart                     44 baris
 4. lib/presentation/pages/backup_restore_screen.dart               342 baris
-5. lib/presentation/pages/home_screen.dart                        1735 baris
+5. lib/presentation/pages/home_screen.dart                        1747 baris
 6. lib/presentation/pages/import_export_screen.dart                502 baris
 7. lib/presentation/pages/language_selection_screen.dart           114 baris
-8. lib/presentation/pages/quran_mushaf_page.dart                  1772 baris
-9. lib/presentation/pages/review_hub_screen.dart                   286 baris
+8. lib/presentation/pages/quran_mushaf_page.dart                  1809 baris
+9. lib/presentation/pages/review_hub_screen.dart                  286 baris
 10. lib/presentation/pages/review_screen.dart                       933 baris
-11. lib/presentation/pages/settings_screen.dart                    1524 baris
+11. lib/presentation/pages/settings_screen.dart                   1520 baris
 12. lib/presentation/pages/splash_screen.dart                       168 baris
-13. lib/presentation/pages/stats_screen.dart                       1379 baris
-14. lib/presentation/pages/study/general_search_flow.dart           687 baris
+13. lib/presentation/pages/stats_screen.dart                      1387 baris
+14. lib/presentation/pages/study/general_search_flow.dart         744 baris
 15. lib/presentation/pages/study/quran_study_flow.dart             3566 baris
 16. lib/presentation/pages/study/study_screen.dart                  882 baris
 17. lib/presentation/pages/study/tajwid_study_flow.dart            1757 baris
 18. lib/presentation/pages/study/vocabulary_study_flow.dart        2243 baris
-19. lib/presentation/pages/tutorial_screen.dart                     255 baris
+19. lib/presentation/pages/tutorial_screen.dart                   255 baris
 20. lib/presentation/pages/welcome_screen.dart                      166 baris
 21. lib/presentation/theme/qflow_semantic_colors.dart                72 baris
 22. lib/presentation/theme/qflow_theme.dart                         457 baris
-23. lib/presentation/widgets/main_scaffold.dart                     663 baris
+23. lib/presentation/widgets/main_scaffold.dart                   693 baris
 24. lib/presentation/widgets/qari_playback_widget.dart              247 baris
 25. lib/presentation/widgets/qari_selector_widget.dart              121 baris
-26. lib/presentation/widgets/quran_study_widgets.dart               976 baris
+26. lib/presentation/widgets/quran_study_widgets.dart             1071 baris
 27. lib/presentation/widgets/recording_widget.dart                  265 baris
 28. lib/presentation/widgets/settings_tile.dart                      41 baris
 29. lib/presentation/widgets/study_flow_header.dart                  54 baris
 30. lib/presentation/widgets/waveform_visualizer_widget.dart        109 baris
-TOTAL: 30 file, 21936 baris kode; 22752 baris snapshot.
+TOTAL: 30 file, 22373 baris kode; 23195 baris snapshot.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -834,7 +839,7 @@ class _QFlowAppState extends State<QFlowApp> {
 }
 ===== END FILE: lib/main.dart =====
 
-===== FILE: lib/presentation/l10n/qflow_l10n.dart (469 baris) =====
+===== FILE: lib/presentation/l10n/qflow_l10n.dart (671 baris) =====
 import 'package:flutter/material.dart';
 
 /// Sumber string terpusat Q-Flow untuk Bahasa Indonesia (`id`), Bahasa Inggris
@@ -876,7 +881,8 @@ class QFlowL10n {
       t('Ruang Latihan', 'Practice Hub', 'ساحة التدريب');
   String get titleVocabulary =>
       t('Leksikon Quran', 'Quran Lexicon', 'معجم القرآن');
-  String get titleReview => t('FSRS Review', 'FSRS Review', 'مراجعة FSRS');
+  String get titleReview =>
+      t('Review Hafalan', 'Memory Review', 'مراجعة الحفظ');
   String get titleStats => t('Statistik', 'Statistics', 'الإحصائيات');
   String get titleSettings => t('Setelan', 'Settings', 'الإعدادات');
 
@@ -913,7 +919,8 @@ class QFlowL10n {
     'متابعة قراءة المصحف',
   );
   String get metricMemorized => t('Ayat Hafal', 'Memorized', 'آيات محفوظة');
-  String get metricFsrsQueue => t('Antrean FSRS', 'FSRS Queue', 'قائمة FSRS');
+  String get metricFsrsQueue =>
+      t('Jadwal Ulang', 'Review Due', 'جدول المراجعة');
   String get metricTajwidLaws =>
       t('Hukum Tajwid', 'Tajwid Laws', 'أحكام التجويد');
   String get mainSpaces => t('RUANG UTAMA', 'MAIN SPACES', 'المساحات الرئيسية');
@@ -945,7 +952,102 @@ class QFlowL10n {
     'تعرّف على جذور كلمات القرآن مع سياقها الأصلي في الآيات.',
   );
   String get createNewDeck =>
-      t('Create New Deck', 'Create New Deck', 'إنشاء رزمة جديدة');
+      t('Buat Dek Baru', 'Create New Deck', 'إنشاء رزمة جديدة');
+
+  // ─── Home: daftar dek, status kosong & banner ────────────────────────
+  String homeDecksHeader(int count) =>
+      t('DEK ($count)', 'DECKS ($count)', 'الرزم ($count)');
+  String homeTotalDue(int count) =>
+      t('$count jatuh tempo', '$count total due', '$count مستحقة');
+  String get homeEmptyDecks => t(
+    'Belum ada dek. Ketuk "Buat Dek Baru" untuk memulai.',
+    'No decks yet. Tap "Create New Deck" to begin.',
+    'لا توجد رزم بعد. اضغط "إنشاء رزمة جديدة" للبدء.',
+  );
+  String homeFrozenBanner(int count, String date) => t(
+    '$count kartu dibekukan hingga $date — aktif otomatis saat interval '
+        'berakhir.',
+    '$count cards frozen until $date — auto-unfrozen when the interval '
+        'expires.',
+    '$count بطاقة مجمّدة حتى $date — تُفعّل تلقائيًا عند انتهاء الفاصل.',
+  );
+  String get homeFrozenLater => t('nanti', 'later', 'لاحقًا');
+  String homeDeckCards(int count) =>
+      t('$count kartu', '$count cards', '$count بطاقة');
+  String homeDeckDue(int count) =>
+      t('$count jatuh tempo', '$count due', '$count مستحقة');
+  String get homeAllCaughtUp =>
+      t('Semua tuntas', 'All caught up', 'تم إنجاز الكل');
+  String get homeDatabaseUnavailable => t(
+    'Database tidak tersedia.',
+    'Database is not available.',
+    'قاعدة البيانات غير متاحة.',
+  );
+  String get homeDeckNameLabel => t('Nama dek', 'Deck name', 'اسم الرزمة');
+  String get homeCategoryLabel => t('Kategori', 'Category', 'الفئة');
+  String get homeCancel => t('Batal', 'Cancel', 'إلغاء');
+  String get homeCreate => t('Buat', 'Create', 'إنشاء');
+  String get homeCategoryQuran => t('Quran', 'Quran', 'القرآن');
+  String get homeCategoryVocabulary => t('Kosakata', 'Vocabulary', 'المفردات');
+  String get homeCategoryTajwid => t('Tajwid', 'Tajwid', 'التجويد');
+  String get homeCategoryGeneral => t('Umum', 'General', 'عام');
+
+  // ─── Tutorial (first run) ────────────────────────────────────────────
+  String get tutorialSkip => t('Lewati', 'Skip', 'تخطّي');
+  String get tutorialNext => t('Lanjut', 'Next', 'التالي');
+  String get tutorialGetStarted =>
+      t('Mulai Sekarang', 'Get Started', 'ابدأ الآن');
+  String get tutorialSlide1Title =>
+      t('Atur Ruang Belajar', 'Organize Your Study', 'نظّم مساحة دراستك');
+  String get tutorialSlide1Body => t(
+    'Buat dek untuk apa pun yang ingin dihafal — Quran, kosakata, dan '
+        'lainnya. Setiap dek mengelompokkan kartu berdasarkan topik.',
+    'Create decks for anything you want to memorize — Quran, vocabulary, '
+        'and more. Each deck groups cards by topic.',
+    'أنشئ رزمًا لكل ما تريد حفظه — القرآن والمفردات وغيرها. كل رزمة تجمع '
+        'البطاقات حسب الموضوع.',
+  );
+  String get tutorialSlide1Feature =>
+      t('Pembuatan dek', 'Deck creation', 'إنشاء الرزم');
+  String get tutorialSlide2Title =>
+      t('Jadwal Ulang Cerdas', 'Smart Review Scheduling', 'جدولة مراجعة ذكية');
+  String get tutorialSlide2Body => t(
+    'Q-Flow menjadwalkan ulasan secara adaptif agar setiap sesi tetap '
+        'ringan. Penjadwalan masih bersifat heuristik (TD-QF-023), belum '
+        'implementasi penuh.',
+    'Q-Flow schedules reviews adaptively so each session stays light. '
+        'Scheduling is currently heuristic (TD-QF-023), not a full '
+        'implementation.',
+    'يجدول Q-Flow المراجعات بشكل تكيفي لتبقى كل جلسة خفيفة. الجدولة '
+        'حاليًا تقديرية (TD-QF-023) وليست تنفيذًا كاملًا.',
+  );
+  String get tutorialSlide2Feature => t(
+    'Penjadwalan adaptif · heuristik',
+    'Adaptive scheduling · heuristic',
+    'جدولة تكيفية · تقديرية',
+  );
+  String get tutorialSlide3Title =>
+      t('Audio Murojaah', 'Audio Murojaah', 'صوت المراجعة');
+  String get tutorialSlide3Body => t(
+    'Dengarkan bacaan Qari dan rekam suara Anda sendiri. Q-Flow '
+        'menyelaraskan audio dengan teks secara otomatis.',
+    'Listen to Qari recitations and record your own voice. Q-Flow syncs '
+        'your audio with the text automatically.',
+    'استمع إلى تلاوة القارئ وسجّل صوتك. يزامن Q-Flow الصوت مع النص تلقائيًا.',
+  );
+  String get tutorialSlide3Feature =>
+      t('Pemutaran + perekaman', 'Playback + recording', 'تشغيل + تسجيل');
+
+  // ─── Review Hub ──────────────────────────────────────────────────────
+  String get reviewHubEyebrow =>
+      t('REVIEW HAFALAN', 'MEMORY REVIEW', 'مراجعة الحفظ');
+  String get reviewQueueLoadFailed => t(
+    'Antrean review belum dapat dimuat.',
+    'The review queue could not be loaded.',
+    'تعذّر تحميل قائمة المراجعة.',
+  );
+  String get reviewQueueTryAgain =>
+      t('Coba lagi', 'Try again', 'إعادة المحاولة');
 
   // ─── Mushaf (Baca Quran) ─────────────────────────────────────────────
   String get mushafKicker => t('BACA QURAN', 'READ QURAN', 'قراءة القرآن');
@@ -1134,36 +1236,39 @@ class QFlowL10n {
 
   // ─── Statistik ───────────────────────────────────────────────────────
   List<String> get statsTabs => <String>[
-    t('Overview', 'Overview', 'نظرة عامة'),
-    t('Study', 'Study', 'الدراسة'),
-    t('Retention', 'Retention', 'الاستبقاء'),
-    t('Ease Factor', 'Ease Factor', 'معامل السهولة'),
-    t('Streak', 'Streak', 'السلسلة'),
+    t('Ringkasan', 'Overview', 'نظرة عامة'),
+    t('Belajar', 'Study', 'الدراسة'),
+    t('Retensi', 'Retention', 'الاستبقاء'),
+    t('Faktor Kemudahan', 'Ease Factor', 'معامل السهولة'),
+    t('Rentetan', 'Streak', 'السلسلة'),
   ];
   String get statsErrorMessage => t(
-    'Failed to load statistics. Please try again.',
+    'Gagal memuat statistik. Silakan coba lagi.',
     'Failed to load statistics. Please try again.',
     'تعذّر تحميل الإحصائيات. يرجى المحاولة مرة أخرى.',
   );
   String get statsEmptyMessage => t(
-    'No review data yet. Start studying to see your progress.',
+    'Belum ada data ulasan. Mulai belajar untuk melihat progres Anda.',
     'No review data yet. Start studying to see your progress.',
     'لا توجد بيانات مراجعة بعد. ابدأ الدراسة لمتابعة تقدمك.',
   );
-  String get statsTryAgain => t('Try again', 'Try again', 'إعادة المحاولة');
+  String get statsTryAgain => t('Coba lagi', 'Try again', 'إعادة المحاولة');
   String get statsRetentionTitle => t(
-    'Retention Rate (30 days)',
+    'Tingkat Retensi (30 hari)',
     'Retention Rate (30 days)',
     'معدل الاستبقاء (30 يومًا)',
   );
-  String get statsForecastTitle =>
-      t('Due Cards Forecast', 'Due Cards Forecast', 'توقعات البطاقات المستحقة');
+  String get statsForecastTitle => t(
+    'Perkiraan Kartu Jatuh Tempo',
+    'Due Cards Forecast',
+    'توقعات البطاقات المستحقة',
+  );
   String get statsCurrentStreak =>
-      t('Current Streak', 'Current Streak', 'السلسلة الحالية');
+      t('Rentetan Saat Ini', 'Current Streak', 'السلسلة الحالية');
   String get statsLongestStreak =>
-      t('Longest Streak', 'Longest Streak', 'أطول سلسلة');
+      t('Rentetan Terpanjang', 'Longest Streak', 'أطول سلسلة');
   String get statsDailyRetentionTitle => t(
-    'Daily Retention (last 30 days)',
+    'Retensi Harian (30 hari terakhir)',
     'Daily Retention (last 30 days)',
     'الاستبقاء اليومي (آخر 30 يومًا)',
   );
@@ -1173,7 +1278,7 @@ class QFlowL10n {
     'نسبة المراجعات بدرجة 3 فأكثر يوميًا.',
   );
   String get statsEaseDistTitle => t(
-    'Ease Factor Distribution',
+    'Sebaran Faktor Kemudahan',
     'Ease Factor Distribution',
     'توزيع معامل السهولة',
   );
@@ -1183,14 +1288,92 @@ class QFlowL10n {
     'توزيع درجات المراجعة إلى سهل / متوسط / صعب.',
   );
   String get statsStudyRetentionTitle => t(
-    'Retensi Sesi Study',
+    'Retensi Sesi Belajar',
     'Study Session Retention',
     'استبقاء جلسات الدراسة',
   );
   String get statsStudyEmpty => t(
-    'Belum ada sesi Study. Mulai dari tab Latihan untuk melihat sebaran evaluasi 3 tingkat.',
+    'Belum ada sesi belajar. Mulai dari tab Latihan untuk melihat sebaran evaluasi 3 tingkat.',
     'No study sessions yet. Start from Practice to see your 3-level evaluation breakdown.',
     'لا توجد جلسات دراسة بعد. ابدأ من التدريب لعرض توزيع التقييم.',
+  );
+  String statsReviewsPassed(int successful, int total) => t(
+    '$successful/$total ulasan lulus',
+    '$successful/$total reviews passed',
+    '$successful/$total مراجعة ناجحة',
+  );
+  String get statsForecastToday => t('Hari ini', 'Today', 'اليوم');
+  String statsForecastDays(int days) =>
+      t('$days hari', '$days days', '$days يوم');
+  String statsCards(int count) =>
+      t('$count kartu', '$count cards', '$count بطاقة');
+  String statsStreakUnit(int days) => days == 1
+      ? t('hari beruntun', 'day streak', 'يوم متتالٍ')
+      : t('hari beruntun', 'days streak', '$days أيام متتالية');
+  String statsBestStreak(int days) => t(
+    'Terbaik: $days hari',
+    'Best: $days day${days == 1 ? '' : 's'}',
+    'الأفضل: $days يوم',
+  );
+  String get statsLongestAllTime => t(
+    'Rentetan terpanjang sepanjang waktu',
+    'Longest streak all-time',
+    'أطول سلسلة على الإطلاق',
+  );
+  String get statsEaseEasy => t('Mudah', 'Easy', 'سهل');
+  String get statsEaseNormal => t('Normal', 'Normal', 'متوسط');
+  String get statsEaseHard => t('Sulit', 'Hard', 'صعب');
+  String get statsDistributionTitle => t(
+    'Sebaran Evaluasi 3 Tingkat',
+    '3-Level Evaluation Breakdown',
+    'توزيع التقييم ثلاثي المستويات',
+  );
+  String statsDistributionLabel(int score) {
+    switch (score) {
+      case 3:
+        return t('3 · Sangat Ingat', '3 · Strong recall', '3 · حفظ قوي');
+      case 2:
+        return t('2 · Cukup Ingat', '2 · Fair recall', '2 · حفظ متوسط');
+      default:
+        return t('1 · Masih Tidak Ingat', '1 · Not recalled', '1 · لم يُتذكر');
+    }
+  }
+
+  String statsSessionSummary(int sessions, int days, int weak) => t(
+    '$sessions sesi · $days hari aktif · $weak item perlu diulang.',
+    '$sessions sessions · $days active days · $weak items to revisit.',
+    '$sessions جلسة · $days يوم نشط · $weak عنصر يحتاج مراجعة.',
+  );
+  String get statsSessionFrequencyTitle => t(
+    'Frekuensi Sesi · 7 Hari',
+    'Session Frequency · 7 Days',
+    'تكرار الجلسات · 7 أيام',
+  );
+  String statsSessionsShown(int shown, int total) => t(
+    'Menampilkan $shown sesi terbaru dari $total sesi. Total dan retensi '
+        'tetap dihitung dari seluruh riwayat.',
+    'Showing the latest $shown of $total sessions. Totals and retention '
+        'still use the full history.',
+    'عرض أحدث $shown من $total جلسة. الإجماليات والاستبقاء محسوبان من كل السجل.',
+  );
+  String statsAllSessions(int total) =>
+      t('Semua $total sesi.', 'All $total sessions.', 'جميع الجلسات ($total).');
+  String get statsWeakTitle =>
+      t('Perlu Diulang', 'Needs Review', 'يحتاج مراجعة');
+  String get statsWeakDesc => t(
+    'Item dengan evaluasi terakhir “Masih Tidak Ingat”.',
+    'Items whose last evaluation was “Not recalled”.',
+    'عناصر كان آخر تقييم لها “لم يُتذكر”.',
+  );
+  String get statsNoWeakItems => t(
+    'Tidak ada item yang tertinggal. Pertahankan istiqamah.',
+    'Nothing is lagging behind. Keep your consistency.',
+    'لا توجد عناصر متأخرة. واظب على الاستمرار.',
+  );
+  String get statsWeakRetry => t(
+    'Evaluasi terakhir perlu diulang',
+    'Last evaluation needs a retry',
+    'التقييم الأخير يحتاج إعادة',
   );
 
   // ─── Setelan ─────────────────────────────────────────────────────────
@@ -1201,7 +1384,31 @@ class QFlowL10n {
   String get settingsStudyHeader =>
       t('STUDY SETTINGS', 'STUDY SETTINGS', 'إعدادات الدراسة');
   String get settingsFsrsTitle =>
-      t('FSRS Settings', 'FSRS Settings', 'إعدادات FSRS');
+      t('Jadwal Ulang', 'Review Schedule', 'جدول المراجعة');
+  String get settingsFsrsDialogBody => t(
+    'Pengaturan jadwal ulang lanjutan hadir di v1.1. Nilai bawaan sudah '
+        'cocok untuk sebagian besar pengguna.',
+    'Advanced review schedule settings arrive in v1.1. Defaults are tuned '
+        'for most users.',
+    'إعدادات جدول المراجعة المتقدمة ستأتي في v1.1. القيم الافتراضية مناسبة '
+        'لمعظم المستخدمين.',
+  );
+  String get settingsCurrentReadonly => t(
+    'Pengaturan saat ini (hanya baca)',
+    'Current settings (read-only)',
+    'الإعدادات الحالية (للقراءة فقط)',
+  );
+  String get settingsTargetRetention =>
+      t('Target Retensi', 'Target Retention', 'الاستبقاء المستهدف');
+  String get settingsMaxStability =>
+      t('Stabilitas Maksimum', 'Max Stability', 'الاستقرار الأقصى');
+  String settingsDays(int days) => t('$days hari', '$days days', '$days يوم');
+  String settingsScheduleSubtitle(int retentionPercent, int days) => t(
+    '$retentionPercent% retensi · $days hari',
+    '$retentionPercent% retention · $days days',
+    '$retentionPercent% استبقاء · $days يوم',
+  );
+  String get settingsOk => t('OK', 'OK', 'حسنًا');
   String get settingsAudioHeader =>
       t('AUDIO SETTINGS', 'AUDIO SETTINGS', 'إعدادات الصوت');
   String get settingsAudioTitle =>
@@ -1698,7 +1905,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
 }
 ===== END FILE: lib/presentation/pages/backup_restore_screen.dart =====
 
-===== FILE: lib/presentation/pages/home_screen.dart (1735 baris) =====
+===== FILE: lib/presentation/pages/home_screen.dart (1747 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -2035,7 +2242,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final Database? db = widget.db;
     if (db == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Database is not available.')),
+        SnackBar(content: Text(QFlowL10n.of(context).homeDatabaseUnavailable)),
       );
       return;
     }
@@ -2078,7 +2285,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onPressed: _onCreateNewDeck,
         elevation: 1,
         icon: const Icon(Icons.add),
-        label: const Text('Create New Deck'),
+        label: Text(QFlowL10n.of(context).createNewDeck),
       ),
       body: FutureBuilder<_HomeData>(
         future: _future,
@@ -2678,11 +2885,12 @@ class _DeckListHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return Row(
       children: <Widget>[
         Expanded(
           child: Text(
-            'DECKS ($deckCount)',
+            l10n.homeDecksHeader(deckCount),
             style: Theme.of(context).textTheme.labelSmall
                 ?.copyWith(color: scheme.onSurfaceVariant),
           ),
@@ -2694,7 +2902,7 @@ class _DeckListHeader extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
           ),
           child: Text(
-            '$dueCount total due',
+            l10n.homeTotalDue(dueCount),
             style: TextStyle(
               color: scheme.primary,
               fontSize: 11.5,
@@ -2713,6 +2921,7 @@ class _EmptyDeckState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 30, 24, 30),
@@ -2729,7 +2938,7 @@ class _EmptyDeckState extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              'No decks yet. Tap "Create New Deck" to begin.',
+              l10n.homeEmptyDecks,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: scheme.onSurfaceVariant, height: 1.45),
@@ -2749,7 +2958,8 @@ class _FrozenBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String date = _formatDate(until);
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    final String date = _formatDate(until) ?? l10n.homeFrozenLater;
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -2765,8 +2975,7 @@ class _FrozenBanner extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              '$count cards frozen until $date — auto-unfrozen when the '
-              'interval expires.',
+              l10n.homeFrozenBanner(count, date),
               style: TextStyle(
                 color: scheme.tertiary,
                 fontWeight: FontWeight.w600,
@@ -2780,9 +2989,9 @@ class _FrozenBanner extends StatelessWidget {
     );
   }
 
-  static String _formatDate(DateTime? date) {
+  static String? _formatDate(DateTime? date) {
     if (date == null) {
-      return 'later';
+      return null;
     }
     final String y = date.year.toString().padLeft(4, '0');
     final String m = date.month.toString().padLeft(2, '0');
@@ -2800,6 +3009,7 @@ class _DeckCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final Color accent = _parseHex(deck.colorHex);
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -2843,7 +3053,7 @@ class _DeckCard extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: <Widget>[
                         Text(
-                          '${deck.totalCards} cards',
+                          l10n.homeDeckCards(deck.totalCards),
                           style: TextStyle(
                             fontSize: 12.5,
                             color: scheme.onSurfaceVariant,
@@ -2868,7 +3078,9 @@ class _DeckCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  deck.dueCards > 0 ? '${deck.dueCards} due' : 'All caught up',
+                  deck.dueCards > 0
+                      ? l10n.homeDeckDue(deck.dueCards)
+                      : l10n.homeAllCaughtUp,
                   style: TextStyle(
                     color: deck.dueCards > 0 ? scheme.error : scheme.primary,
                     fontWeight: FontWeight.w700,
@@ -2933,8 +3145,9 @@ class _CreateDeckDialogState extends State<_CreateDeckDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return AlertDialog(
-      title: const Text('Create New Deck'),
+      title: Text(l10n.createNewDeck),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2943,7 +3156,7 @@ class _CreateDeckDialogState extends State<_CreateDeckDialog> {
             controller: _name,
             autofocus: true,
             decoration: InputDecoration(
-              labelText: 'Deck name',
+              labelText: l10n.homeDeckNameLabel,
               errorText: _error,
             ),
             onSubmitted: (_) => _submit(),
@@ -2951,17 +3164,23 @@ class _CreateDeckDialogState extends State<_CreateDeckDialog> {
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             initialValue: _category,
-            decoration: const InputDecoration(labelText: 'Category'),
-            items: const <DropdownMenuItem<String>>[
-              DropdownMenuItem<String>(value: 'quran', child: Text('Quran')),
+            decoration: InputDecoration(labelText: l10n.homeCategoryLabel),
+            items: <DropdownMenuItem<String>>[
+              DropdownMenuItem<String>(
+                value: 'quran',
+                child: Text(l10n.homeCategoryQuran),
+              ),
               DropdownMenuItem<String>(
                 value: 'vocabulary',
-                child: Text('Vocabulary'),
+                child: Text(l10n.homeCategoryVocabulary),
               ),
-              DropdownMenuItem<String>(value: 'tajwid', child: Text('Tajwid')),
+              DropdownMenuItem<String>(
+                value: 'tajwid',
+                child: Text(l10n.homeCategoryTajwid),
+              ),
               DropdownMenuItem<String>(
                 value: 'general',
-                child: Text('General'),
+                child: Text(l10n.homeCategoryGeneral),
               ),
             ],
             onChanged: (String? value) {
@@ -2975,9 +3194,9 @@ class _CreateDeckDialogState extends State<_CreateDeckDialog> {
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(l10n.homeCancel),
         ),
-        FilledButton(onPressed: _submit, child: const Text('Create')),
+        FilledButton(onPressed: _submit, child: Text(l10n.homeCreate)),
       ],
     );
   }
@@ -4058,7 +4277,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
 }
 ===== END FILE: lib/presentation/pages/language_selection_screen.dart =====
 
-===== FILE: lib/presentation/pages/quran_mushaf_page.dart (1772 baris) =====
+===== FILE: lib/presentation/pages/quran_mushaf_page.dart (1809 baris) =====
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -4183,6 +4402,8 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   bool _loading = true;
   String? _error;
   int _loadToken = 0;
+  String? _handledCompletedVerseId;
+  bool _autoAdvancing = false;
 
   @override
   void initState() {
@@ -4335,11 +4556,46 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     if (!mounted) {
       return;
     }
-    if (_audio.state.status == QariAudioStatus.idle) {
-      setState(() {});
-      return;
+    final QariAudioState state = _audio.state;
+    if (state.status != QariAudioStatus.completed) {
+      // Setiap pemutaran baru (loading/playing/paused/idle) membuka kembali
+      // kesempatan auto-advance untuk ayat yang sama.
+      _handledCompletedVerseId = null;
+    } else if (state.verseId != null &&
+        state.verseId != _handledCompletedVerseId) {
+      // Satu penyelesaian ayat hanya boleh memicu satu perpindahan, agar
+      // notifikasi ulang tidak melompati dua ayat sekaligus.
+      _handledCompletedVerseId = state.verseId;
+      unawaited(_autoAdvanceAfterCompletion(state.verseId!));
     }
     setState(() {});
+  }
+
+  /// Melanjutkan murottal ke ayat berikutnya pada surah aktif setelah ayat
+  /// saat ini selesai diputar (termasuk setelah pengulangan murojaah).
+  ///
+  /// Ayat terakhir surah sengaja berhenti di status `completed` agar tidak
+  /// berpindah surah tanpa perintah pengguna.
+  Future<void> _autoAdvanceAfterCompletion(String verseId) async {
+    if (_autoAdvancing || !mounted) {
+      return;
+    }
+    final int index = _verses.indexWhere(
+      (QuranVerse verse) => verse.id == verseId,
+    );
+    if (index < 0 || index + 1 >= _verses.length) {
+      return;
+    }
+    // Jangan menimpa navigasi manual yang terjadi saat audio selesai.
+    if (_verseAt(_ayah)?.id != verseId) {
+      return;
+    }
+    _autoAdvancing = true;
+    try {
+      await _toggleAudio(_verses[index + 1]);
+    } finally {
+      _autoAdvancing = false;
+    }
   }
 
   int get _enabledLawCount {
@@ -5957,12 +6213,12 @@ class _ReviewHubScreenState extends State<ReviewHubScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  const Text('Antrean review belum dapat dimuat.'),
+                  Text(QFlowL10n.of(context).reviewQueueLoadFailed),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: _reload,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Coba lagi'),
+                    label: Text(QFlowL10n.of(context).reviewQueueTryAgain),
                   ),
                 ],
               ),
@@ -5979,7 +6235,7 @@ class _ReviewHubScreenState extends State<ReviewHubScreen> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: <Widget>[
             Text(
-              'FSRS MEMORY',
+              QFlowL10n.of(context).reviewHubEyebrow,
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w700,
@@ -7058,7 +7314,7 @@ class _FrozenReviewBanner extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/review_screen.dart =====
 
-===== FILE: lib/presentation/pages/settings_screen.dart (1524 baris) =====
+===== FILE: lib/presentation/pages/settings_screen.dart (1520 baris) =====
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -7460,9 +7716,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  static String _fsrsSubtitle(SettingsModel s) {
+  static String _fsrsSubtitle(SettingsModel s, QFlowL10n l10n) {
     final int retention = (s.fsrsTargetRetention * 100).round();
-    return '$retention% retention · ${s.fsrsMaxStability.round()} days';
+    return l10n.settingsScheduleSubtitle(retention, s.fsrsMaxStability.round());
   }
 
   static String _audioSubtitle(SettingsModel s) {
@@ -7790,7 +8046,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SettingsTile(
                 icon: Icons.tune,
                 title: l10n.settingsFsrsTitle,
-                subtitle: _fsrsSubtitle(settings),
+                subtitle: _fsrsSubtitle(settings, l10n),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _showFsrsModal(settings),
               ),
@@ -7875,7 +8131,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             'settings-arabic-font-minus',
                           ),
                           tooltip: l10n.shrinkArabicTooltip,
-                          visualDensity: VisualDensity.compact,
                           onPressed:
                               activeArabicSize <=
                                   SettingsModel.defaultArabicFontSizeMin
@@ -7907,7 +8162,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             'settings-arabic-font-plus',
                           ),
                           tooltip: l10n.comfortEyesTooltip,
-                          visualDensity: VisualDensity.compact,
                           onPressed:
                               activeArabicSize >=
                                   SettingsModel.defaultArabicFontSizeMax
@@ -8515,30 +8769,28 @@ class _FsrsModalDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final int retention = (settings.fsrsTargetRetention * 100).round();
     final int maxStability = settings.fsrsMaxStability.round();
     final Color mutedColor = Theme.of(context).colorScheme.outline;
 
     return AlertDialog(
-      title: const Text('FSRS Settings'),
+      title: Text(l10n.settingsFsrsTitle),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Text(
-              'Advanced FSRS settings coming in v1.1. '
-              'Default values are tuned for most users.',
-            ),
+            Text(l10n.settingsFsrsDialogBody),
             const SizedBox(height: 16),
             Text(
-              'Current Settings (read-only)',
+              l10n.settingsCurrentReadonly,
               style: Theme.of(context).textTheme.labelMedium,
             ),
             const SizedBox(height: 4),
             for (final (String label, String value) in <(String, String)>[
-              ('Target Retention', '$retention%'),
-              ('Max Stability', '$maxStability days'),
+              (l10n.settingsTargetRetention, '$retention%'),
+              (l10n.settingsMaxStability, l10n.settingsDays(maxStability)),
             ])
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
@@ -8559,7 +8811,7 @@ class _FsrsModalDialog extends StatelessWidget {
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('OK'),
+          child: Text(l10n.settingsOk),
         ),
       ],
     );
@@ -8756,7 +9008,7 @@ class _SplashScreenState extends State<SplashScreen> {
 }
 ===== END FILE: lib/presentation/pages/splash_screen.dart =====
 
-===== FILE: lib/presentation/pages/stats_screen.dart (1379 baris) =====
+===== FILE: lib/presentation/pages/stats_screen.dart (1387 baris) =====
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -8796,18 +9048,12 @@ class _StatsScreenState extends State<StatsScreen>
   late final TabController _tabController;
   int _revision = 0;
 
-  static const _tabs = [
-    'Overview',
-    'Study',
-    'Retention',
-    'Ease Factor',
-    'Streak',
-  ];
+  static const int _tabCount = 5;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: _tabs.length, vsync: this);
+    _tabController = TabController(length: _tabCount, vsync: this);
     widget.refreshListenable?.addListener(_refreshStats);
   }
 
@@ -9100,6 +9346,7 @@ class _RetentionRateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final Color color = _retentionColor(
       data.retentionPercent,
       QFlowSemanticColors.of(context),
@@ -9125,7 +9372,10 @@ class _RetentionRateCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '${data.successfulReviews}/${data.totalReviews} reviews passed',
+              l10n.statsReviewsPassed(
+                data.successfulReviews,
+                data.totalReviews,
+              ),
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ],
@@ -9143,24 +9393,25 @@ class _DueForecastCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final List<_ForecastBar> bars = [
       _ForecastBar(
-        label: 'Today',
+        label: l10n.statsForecastToday,
         value: forecast.dueToday,
         color: scheme.primary,
       ),
       _ForecastBar(
-        label: '7 days',
+        label: l10n.statsForecastDays(7),
         value: forecast.dueIn7Days,
         color: scheme.tertiary,
       ),
       _ForecastBar(
-        label: '14 days',
+        label: l10n.statsForecastDays(14),
         value: forecast.dueIn14Days,
         color: scheme.secondary,
       ),
       _ForecastBar(
-        label: '30 days',
+        label: l10n.statsForecastDays(30),
         value: forecast.dueIn30Days,
         color: scheme.primary,
       ),
@@ -9249,7 +9500,7 @@ class _DueForecastCard extends StatelessWidget {
                             int rodIndex,
                           ) {
                             return BarTooltipItem(
-                              '${rod.toY.toInt()} cards',
+                              l10n.statsCards(rod.toY.toInt()),
                               TextStyle(color: scheme.onInverseSurface),
                             );
                           },
@@ -9290,7 +9541,7 @@ class _StreakBadgeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String unit = streak.currentStreak == 1 ? 'day' : 'days';
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -9319,7 +9570,7 @@ class _StreakBadgeCard extends StatelessWidget {
                         ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   Text(
-                    'day streak',
+                    l10n.statsStreakUnit(streak.currentStreak),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodyMedium,
@@ -9334,7 +9585,7 @@ class _StreakBadgeCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    'Best: ${streak.longestStreak} $unit',
+                    l10n.statsBestStreak(streak.longestStreak),
                     maxLines: 2,
                     textAlign: TextAlign.end,
                     overflow: TextOverflow.ellipsis,
@@ -9342,7 +9593,7 @@ class _StreakBadgeCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Longest streak all-time',
+                    l10n.statsLongestAllTime,
                     maxLines: 2,
                     textAlign: TextAlign.end,
                     overflow: TextOverflow.ellipsis,
@@ -9440,8 +9691,11 @@ class _StudyStatsBody extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${stats.totalSessions} sesi · ${stats.activeDays} hari '
-                        'aktif · ${stats.weakItems.length} item perlu diulang.',
+                        QFlowL10n.of(context).statsSessionSummary(
+                          stats.totalSessions,
+                          stats.activeDays,
+                          stats.weakItems.length,
+                        ),
                         style: TextStyle(
                           fontSize: 12.5,
                           height: 1.45,
@@ -9478,21 +9732,22 @@ class _ScoreDistributionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final QFlowSemanticColors semantic = QFlowSemanticColors.of(context);
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final List<_DistributionRow> rows = <_DistributionRow>[
       _DistributionRow(
-        label: '3 · Sangat Ingat',
+        label: l10n.statsDistributionLabel(3),
         count: stats.veryStrong,
         percent: stats.percentOf(stats.veryStrong),
         color: scheme.primary,
       ),
       _DistributionRow(
-        label: '2 · Cukup Ingat',
+        label: l10n.statsDistributionLabel(2),
         count: stats.fairlyStrong,
         percent: stats.percentOf(stats.fairlyStrong),
         color: semantic.warning,
       ),
       _DistributionRow(
-        label: '1 · Masih Tidak Ingat',
+        label: l10n.statsDistributionLabel(1),
         count: stats.notRemembered,
         percent: stats.percentOf(stats.notRemembered),
         color: semantic.danger,
@@ -9506,7 +9761,7 @@ class _ScoreDistributionCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'Sebaran Evaluasi 3 Tingkat',
+              l10n.statsDistributionTitle,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 14),
@@ -9593,7 +9848,8 @@ class _SessionFrequencyCard extends StatelessWidget {
       }
     }
     final int maxCount = counts.fold<int>(1, math.max);
-    const List<String> labels = <String>['6', '5', '4', '3', '2', '1', 'K'];
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    final List<String> labels = <String>['6', '5', '4', '3', '2', '1', 'K'];
 
     return Card(
       child: Padding(
@@ -9602,16 +9858,14 @@ class _SessionFrequencyCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'Frekuensi Sesi · 7 Hari',
+              l10n.statsSessionFrequencyTitle,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 4),
             Text(
               sessions.length < totalSessions
-                  ? 'Menampilkan ${sessions.length} sesi terbaru dari '
-                        '$totalSessions sesi. Total dan retensi tetap dihitung '
-                        'dari seluruh riwayat.'
-                  : 'Semua ${sessions.length} sesi.',
+                  ? l10n.statsSessionsShown(sessions.length, totalSessions)
+                  : l10n.statsAllSessions(sessions.length),
               style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
@@ -9676,6 +9930,7 @@ class _WeakItemsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
@@ -9683,18 +9938,18 @@ class _WeakItemsCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'Perlu Diulang',
+              l10n.statsWeakTitle,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 4),
             Text(
-              'Item dengan evaluasi terakhir “Masih Tidak Ingat”.',
+              l10n.statsWeakDesc,
               style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 10),
             if (items.isEmpty)
               Text(
-                'Tidak ada item yang tertinggal. Pertahankan istiqamah.',
+                l10n.statsNoWeakItems,
                 style: TextStyle(
                   fontSize: 12.5,
                   color: scheme.onSurfaceVariant,
@@ -9713,7 +9968,7 @@ class _WeakItemsCard extends StatelessWidget {
                   ),
                   subtitle: Text(
                     item.surah == null
-                        ? 'Evaluasi terakhir perlu diulang'
+                        ? l10n.statsWeakRetry
                         : '${item.surah} : ${item.ayah}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -9948,18 +10203,23 @@ class _EaseHistogram extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final QFlowSemanticColors semantic = QFlowSemanticColors.of(context);
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final List<_EaseBucket> buckets = [
       _EaseBucket(
-        label: 'Easy',
+        label: l10n.statsEaseEasy,
         count: breakdown.easy,
         color: semantic.success,
       ),
       _EaseBucket(
-        label: 'Normal',
+        label: l10n.statsEaseNormal,
         count: breakdown.normal,
         color: semantic.warning,
       ),
-      _EaseBucket(label: 'Hard', count: breakdown.hard, color: semantic.danger),
+      _EaseBucket(
+        label: l10n.statsEaseHard,
+        count: breakdown.hard,
+        color: semantic.danger,
+      ),
     ];
     final int maxCount = buckets
         .map((_EaseBucket b) => b.count)
@@ -10097,7 +10357,7 @@ class _StreakMetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String unit = value == 1 ? 'day' : 'days';
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -10121,7 +10381,7 @@ class _StreakMetricCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '$value $unit',
+                    l10n.settingsDays(value),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.headlineSmall
@@ -10138,13 +10398,15 @@ class _StreakMetricCard extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/stats_screen.dart =====
 
-===== FILE: lib/presentation/pages/study/general_search_flow.dart (687 baris) =====
+===== FILE: lib/presentation/pages/study/general_search_flow.dart (744 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../../data/corpus/qflow_corpus.dart';
+import '../../../data/corpus/quran_cross_language_search.dart';
+import '../../../data/corpus/quran_search_highlight.dart';
 import '../../../data/corpus/tajwid_catalog.dart';
 import '../../../data/repositories/quran_corpus_repository.dart';
 import '../../../data/repositories/study_repository_impl.dart';
@@ -10327,6 +10589,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                     showTajwid: true,
                     fontSize: widget.settings.arabicFontSize,
                     maxHeight: 240,
+                    keywordQuery: _query.text,
                     mutedRules: TajwidLawRules.mutedFor(
                       widget.settings.tajwidLawToggles,
                     ),
@@ -10334,12 +10597,12 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                 ),
                 if (widget.settings.showTranslation) ...<Widget>[
                   const SizedBox(height: 12),
-                  Text(
-                    verse.translation,
-                    style: TextStyle(
-                      fontSize: widget.settings.translationFontSize,
-                      height: 1.55,
-                      color: scheme.onSurfaceVariant,
+                  Text.rich(
+                    _translationSpan(
+                      verse.translation,
+                      _query.text,
+                      scheme,
+                      widget.settings.translationFontSize,
                     ),
                   ),
                 ],
@@ -10709,22 +10972,22 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                         ],
                       ),
                       const SizedBox(height: 7),
-                      Text(
-                        verse.arabic,
+                      Text.rich(
+                        _arabicSpan(
+                          verse.arabic,
+                          _query.text,
+                          scheme,
+                          widget.settings.arabicFontSize - 5,
+                        ),
                         textAlign: TextAlign.right,
                         textDirection: TextDirection.rtl,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'serif',
-                          fontSize: widget.settings.arabicFontSize - 5,
-                          height: 1.6,
-                        ),
                       ),
                       if (widget.settings.showTranslation) ...<Widget>[
                         const SizedBox(height: 5),
                         Text.rich(
-                          _highlight(
+                          _translationSpan(
                             verse.translation,
                             _query.text,
                             scheme,
@@ -10788,7 +11051,9 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
     );
   }
 
-  static TextSpan _highlight(
+  /// Menebalkan kata terjemahan yang cocok secara literal maupun lintas
+  /// bahasa (mis. kueri `Heaven` menebalkan kata `surga`).
+  static TextSpan _translationSpan(
     String text,
     String query,
     ColorScheme scheme,
@@ -10802,28 +11067,80 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
     if (query.trim().isEmpty) {
       return TextSpan(text: text, style: base);
     }
-    final RegExp regex = RegExp(
-      RegExp.escape(query.trim()),
-      caseSensitive: false,
+    final List<QuranHighlightRange> ranges =
+        QuranSearchHighlight.translationRanges(
+          text,
+          QuranCrossLanguageSearch.translationNeedles(query),
+        );
+    if (ranges.isEmpty) {
+      return TextSpan(text: text, style: base);
+    }
+    return TextSpan(
+      style: base,
+      children: _rangesToSpans(
+        text,
+        ranges,
+        base.copyWith(fontWeight: FontWeight.w800, color: scheme.onSurface),
+      ),
     );
+  }
+
+  /// Menebalkan potongan kata Arab yang berpadanan langsung di dalam ayat.
+  static TextSpan _arabicSpan(
+    String arabic,
+    String query,
+    ColorScheme scheme,
+    double fontSize,
+  ) {
+    final TextStyle base = QFlowArabicTypography.style(
+      fontSize: fontSize,
+      height: 1.6,
+      color: scheme.onSurface,
+    );
+    if (query.trim().isEmpty) {
+      return TextSpan(text: arabic, style: base);
+    }
+    final List<QuranHighlightRange> ranges =
+        QuranSearchHighlight.arabicWordRanges(
+          arabic,
+          QuranCrossLanguageSearch.arabicNeedles(query),
+        );
+    if (ranges.isEmpty) {
+      return TextSpan(text: arabic, style: base);
+    }
+    return TextSpan(
+      style: base,
+      children: _rangesToSpans(
+        arabic,
+        ranges,
+        base.copyWith(fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+
+  static List<InlineSpan> _rangesToSpans(
+    String text,
+    List<QuranHighlightRange> ranges,
+    TextStyle highlighted,
+  ) {
     final List<InlineSpan> spans = <InlineSpan>[];
     int cursor = 0;
-    for (final RegExpMatch match in regex.allMatches(text)) {
-      if (match.start > cursor) {
-        spans.add(TextSpan(text: text.substring(cursor, match.start)));
+    for (final QuranHighlightRange range in ranges) {
+      if (range.start > cursor) {
+        spans.add(TextSpan(text: text.substring(cursor, range.start)));
       }
       spans.add(
         TextSpan(
-          text: text.substring(match.start, match.end),
-          style: const TextStyle(fontWeight: FontWeight.w800),
+          text: text.substring(range.start, range.end),
+          style: highlighted,
         ),
       );
-      cursor = match.end;
+      cursor = range.end;
     }
     if (cursor < text.length) {
       spans.add(TextSpan(text: text.substring(cursor)));
     }
-    return TextSpan(style: base, children: spans);
+    return spans;
   }
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
@@ -19295,6 +19612,7 @@ import 'package:sqflite/sqflite.dart';
 import '../../data/datasources/local/database_init.dart';
 import '../../data/repositories/settings_repository_impl.dart';
 import '../../domain/entities/settings_model.dart';
+import '../l10n/qflow_l10n.dart';
 import '../navigation/qflow_route.dart';
 import '../widgets/main_scaffold.dart';
 
@@ -19315,34 +19633,29 @@ class TutorialScreen extends StatefulWidget {
 }
 
 class _TutorialScreenState extends State<TutorialScreen> {
-  static const List<_Slide> _slides = <_Slide>[
+  static const int _slideCount = 3;
+
+  List<_Slide> _slidesFor(QFlowL10n l10n) => <_Slide>[
     _Slide(
       icon: Icons.school_outlined,
-      color: Color(0xFF2E7D32),
-      title: 'Organize Your Study',
-      body:
-          'Create decks for anything you want to memorize — Quran, '
-          'vocabulary, and more. Each deck groups cards by topic.',
-      feature: 'Deck creation',
+      color: const Color(0xFF2E7D32),
+      title: l10n.tutorialSlide1Title,
+      body: l10n.tutorialSlide1Body,
+      feature: l10n.tutorialSlide1Feature,
     ),
     _Slide(
       icon: Icons.psychology_outlined,
-      color: Color(0xFF1565C0),
-      title: 'Smart Review Scheduling',
-      body:
-          'Q-Flow schedules reviews adaptively so each session stays '
-          'light. Scheduling is currently heuristic (TD-QF-023), not a '
-          'full FSRS-4.5 implementation.',
-      feature: 'Adaptive scheduling · heuristic',
+      color: const Color(0xFF1565C0),
+      title: l10n.tutorialSlide2Title,
+      body: l10n.tutorialSlide2Body,
+      feature: l10n.tutorialSlide2Feature,
     ),
     _Slide(
       icon: Icons.graphic_eq,
-      color: Color(0xFFE65100),
-      title: 'Audio Murojaah',
-      body:
-          'Listen to Qari recitations and record your own voice. '
-          'Q-Flow syncs your audio with the text automatically.',
-      feature: 'Playback + recording',
+      color: const Color(0xFFE65100),
+      title: l10n.tutorialSlide3Title,
+      body: l10n.tutorialSlide3Body,
+      feature: l10n.tutorialSlide3Feature,
     ),
   ];
 
@@ -19384,7 +19697,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
 
   void _goToNextPage() {
     final int next = _currentPage + 1;
-    if (next >= _slides.length) {
+    if (next >= _slideCount) {
       _finishOnboarding();
       return;
     }
@@ -19395,11 +19708,13 @@ class _TutorialScreenState extends State<TutorialScreen> {
     );
   }
 
-  bool get _isLastPage => _currentPage == _slides.length - 1;
+  bool get _isLastPage => _currentPage == _slideCount - 1;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    final List<_Slide> slides = _slidesFor(l10n);
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -19408,27 +19723,27 @@ class _TutorialScreenState extends State<TutorialScreen> {
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: _finishOnboarding,
-                child: const Text('Skip'),
+                child: Text(l10n.tutorialSkip),
               ),
             ),
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
-                itemCount: _slides.length,
+                itemCount: slides.length,
                 onPageChanged: (int index) {
                   if (mounted) {
                     setState(() => _currentPage = index);
                   }
                 },
                 itemBuilder: (BuildContext context, int index) {
-                  return _SlideView(slide: _slides[index]);
+                  return _SlideView(slide: slides[index]);
                 },
               ),
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                for (int i = 0; i < _slides.length; i++)
+                for (int i = 0; i < slides.length; i++)
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -19452,7 +19767,9 @@ class _TutorialScreenState extends State<TutorialScreen> {
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
-                  child: Text(_isLastPage ? 'Get Started' : 'Next'),
+                  child: Text(
+                    _isLastPage ? l10n.tutorialGetStarted : l10n.tutorialNext,
+                  ),
                 ),
               ),
             ),
@@ -20250,7 +20567,7 @@ class Model6PageTransitions {
 }
 ===== END FILE: lib/presentation/theme/qflow_theme.dart =====
 
-===== FILE: lib/presentation/widgets/main_scaffold.dart (663 baris) =====
+===== FILE: lib/presentation/widgets/main_scaffold.dart (693 baris) =====
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
@@ -20603,6 +20920,12 @@ class _MainScaffoldState extends State<MainScaffold>
 
   PreferredSizeWidget _buildAppBar(QFlowL10n l10n) {
     final List<String> titles = _localizedTitles(l10n);
+    final double width = MediaQuery.sizeOf(context).width;
+    final double textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    // Di layar sempit/teks besar, kontrol ukuran huruf dipadatkan ke satu menu
+    // agar tombol Statistik & Setelan tidak pernah terpotong atau kehilangan
+    // area ketuk pertamanya.
+    final bool compactActions = width < 340 || textScale > 1.3;
     return AppBar(
       title: AnimatedSwitcher(
         duration: const Duration(milliseconds: 180),
@@ -20634,41 +20957,65 @@ class _MainScaffoldState extends State<MainScaffold>
         ),
       ),
       actions: <Widget>[
-        IconButton(
-          key: const ValueKey<String>('main-ayn-minus'),
-          tooltip: l10n.shrinkArabicTooltip,
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 38, minHeight: 48),
-          onPressed:
-              _settingsListenable.value.arabicFontSize <=
-                  SettingsModel.defaultArabicFontSizeMin
-              ? null
-              : () => _adjustArabicFontSize(-2),
-          icon: const Text(
-            'ع-',
-            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+        if (compactActions)
+          PopupMenuButton<String>(
+            key: const ValueKey<String>('main-ayn-menu'),
+            tooltip: l10n.comfortEyesTooltip,
+            onSelected: (String value) {
+              _adjustArabicFontSize(value == 'plus' ? 2 : -2);
+            },
+            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+              PopupMenuItem<String>(
+                value: 'plus',
+                child: Text(l10n.comfortEyesTooltip),
+              ),
+              PopupMenuItem<String>(
+                value: 'minus',
+                child: Text(l10n.shrinkArabicTooltip),
+              ),
+            ],
+            icon: const Text(
+              'ع',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+          )
+        else ...<Widget>[
+          IconButton(
+            key: const ValueKey<String>('main-ayn-minus'),
+            tooltip: l10n.shrinkArabicTooltip,
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            onPressed:
+                _settingsListenable.value.arabicFontSize <=
+                    SettingsModel.defaultArabicFontSizeMin
+                ? null
+                : () => _adjustArabicFontSize(-2),
+            icon: const Text(
+              'ع-',
+              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+            ),
           ),
-        ),
-        IconButton(
-          key: const ValueKey<String>('main-ayn-plus'),
-          tooltip: l10n.comfortEyesTooltip,
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 38, minHeight: 48),
-          onPressed:
-              _settingsListenable.value.arabicFontSize >=
-                  SettingsModel.defaultArabicFontSizeMax
-              ? null
-              : () => _adjustArabicFontSize(2),
-          icon: const Text(
-            'ع+',
-            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+          IconButton(
+            key: const ValueKey<String>('main-ayn-plus'),
+            tooltip: l10n.comfortEyesTooltip,
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            onPressed:
+                _settingsListenable.value.arabicFontSize >=
+                    SettingsModel.defaultArabicFontSizeMax
+                ? null
+                : () => _adjustArabicFontSize(2),
+            icon: const Text(
+              'ع+',
+              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+            ),
           ),
-        ),
+        ],
         IconButton(
           key: const ValueKey<String>('main-stats-shortcut'),
           tooltip: l10n.navStats,
           visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: () => _selectTab(statsIndex),
           icon: Icon(
             _currentTabIndex == statsIndex
@@ -20684,7 +21031,7 @@ class _MainScaffoldState extends State<MainScaffold>
           key: const ValueKey<String>('main-settings-shortcut'),
           tooltip: l10n.navSettings,
           visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: () => _selectTab(settingsIndex),
           icon: Icon(
             _currentTabIndex == settingsIndex
@@ -21290,7 +21637,7 @@ class _QariEntry {
 }
 ===== END FILE: lib/presentation/widgets/qari_selector_widget.dart =====
 
-===== FILE: lib/presentation/widgets/quran_study_widgets.dart (976 baris) =====
+===== FILE: lib/presentation/widgets/quran_study_widgets.dart (1071 baris) =====
 import 'dart:async';
 import 'dart:io';
 
@@ -21303,6 +21650,8 @@ import 'package:record/record.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/audio/qari_audio_service.dart';
+import '../../data/corpus/quran_cross_language_search.dart';
+import '../../data/corpus/quran_search_highlight.dart';
 import '../../data/corpus/tajwid_catalog.dart';
 import '../../domain/entities/qflow_content.dart';
 import '../../domain/usecases/quran_recall_exercise.dart';
@@ -21474,6 +21823,10 @@ class QuranArabicText extends StatefulWidget {
   /// menyatu rapi dengan baris terakhir teks Arab).
   final InlineSpan? trailingSpan;
 
+  /// Kata kunci hasil pencarian; potongan kata Arab yang berpadanan
+  /// ditebalkan tanpa mengubah teks asli ayat.
+  final String? keywordQuery;
+
   const QuranArabicText({
     super.key,
     required this.verse,
@@ -21486,6 +21839,7 @@ class QuranArabicText extends StatefulWidget {
     this.spotlightRules,
     this.scrollable = true,
     this.trailingSpan,
+    this.keywordQuery,
   });
 
   @override
@@ -21581,15 +21935,34 @@ class _QuranArabicTextState extends State<QuranArabicText> {
     // berganti (mis. lompat cepat antarayat) atau mode tes dinyalakan.
     _clearRecognizers();
     final bool tappable = widget.showTajwid && widget.tajwidDetailEnabled;
+    final List<QuranHighlightRange> keywordRanges =
+        (widget.keywordQuery?.trim().isEmpty ?? true)
+        ? const <QuranHighlightRange>[]
+        : QuranSearchHighlight.arabicWordRanges(
+            widget.verse.arabic,
+            QuranCrossLanguageSearch.arabicNeedles(widget.keywordQuery!),
+          );
 
+    final List<InlineSpan> spans = <InlineSpan>[];
+    int offset = 0;
+    for (final TajwidSegment segment in segments) {
+      spans.addAll(
+        _spansFor(
+          segment,
+          base,
+          scheme,
+          tappable,
+          offset: offset,
+          keywordRanges: keywordRanges,
+        ),
+      );
+      offset += segment.text.length;
+    }
+    if (widget.trailingSpan != null) {
+      spans.add(widget.trailingSpan!);
+    }
     final Widget richText = Text.rich(
-      TextSpan(
-        children: <InlineSpan>[
-          for (final TajwidSegment segment in segments)
-            _spanFor(segment, base, scheme, tappable),
-          if (widget.trailingSpan != null) widget.trailingSpan!,
-        ],
-      ),
+      TextSpan(children: spans),
       textAlign: widget.textAlign,
       textDirection: TextDirection.rtl,
     );
@@ -21610,28 +21983,97 @@ class _QuranArabicTextState extends State<QuranArabicText> {
     );
   }
 
-  InlineSpan _spanFor(
+  List<InlineSpan> _spansFor(
     TajwidSegment segment,
     TextStyle base,
     ColorScheme scheme,
-    bool tappable,
-  ) {
-    if (segment.rule == TajwidRule.none ||
+    bool tappable, {
+    required int offset,
+    required List<QuranHighlightRange> keywordRanges,
+  }) {
+    final bool neutral =
+        segment.rule == TajwidRule.none ||
         widget.mutedRules.contains(segment.rule) ||
         (widget.spotlightRules != null &&
-            !widget.spotlightRules!.contains(segment.rule))) {
-      return TextSpan(text: segment.text, style: base);
+            !widget.spotlightRules!.contains(segment.rule));
+    final TextStyle style = neutral
+        ? base
+        : base.copyWith(color: TajwidPalette.colorFor(scheme, segment.rule));
+    final bool canTap =
+        !neutral && tappable && TajwidRuleDetail.forRule(segment.rule) != null;
+
+    final int segmentStart = offset;
+    final int segmentEnd = offset + segment.text.length;
+    final List<QuranHighlightRange> local = keywordRanges
+        .where(
+          (QuranHighlightRange range) =>
+              range.start < segmentEnd && range.end > segmentStart,
+        )
+        .toList(growable: false);
+    if (local.isEmpty) {
+      return <InlineSpan>[_textSpan(segment.text, style, segment.rule, canTap)];
     }
-    final TextStyle style = base.copyWith(
-      color: TajwidPalette.colorFor(scheme, segment.rule),
-    );
-    if (!tappable || TajwidRuleDetail.forRule(segment.rule) == null) {
-      return TextSpan(text: segment.text, style: style);
+
+    // Pecah segmen tajwid tepat di batas kata kunci; warna tajwid tetap
+    // dipertahankan dan hanya bobot huruf yang bertambah.
+    final List<int> boundaries = <int>[0];
+    for (final QuranHighlightRange range in local) {
+      final int start = (range.start - segmentStart).clamp(
+        0,
+        segment.text.length,
+      );
+      final int end = (range.end - segmentStart).clamp(0, segment.text.length);
+      if (start > 0) boundaries.add(start);
+      if (end < segment.text.length) boundaries.add(end);
+    }
+    boundaries.sort();
+    final List<int> unique = <int>[];
+    for (final int boundary in boundaries) {
+      if (unique.isEmpty || unique.last != boundary) {
+        unique.add(boundary);
+      }
+    }
+    if (unique.last != segment.text.length) {
+      unique.add(segment.text.length);
+    }
+
+    final List<InlineSpan> spans = <InlineSpan>[];
+    for (int i = 0; i < unique.length - 1; i++) {
+      final int start = unique[i];
+      final int end = unique[i + 1];
+      if (end <= start) {
+        continue;
+      }
+      final int absoluteStart = segmentStart + start;
+      final bool highlighted = local.any(
+        (QuranHighlightRange range) =>
+            absoluteStart >= range.start && absoluteStart < range.end,
+      );
+      spans.add(
+        _textSpan(
+          segment.text.substring(start, end),
+          highlighted ? style.copyWith(fontWeight: FontWeight.w800) : style,
+          segment.rule,
+          canTap,
+        ),
+      );
+    }
+    return spans;
+  }
+
+  TextSpan _textSpan(
+    String text,
+    TextStyle style,
+    TajwidRule rule,
+    bool canTap,
+  ) {
+    if (!canTap) {
+      return TextSpan(text: text, style: style);
     }
     final TapGestureRecognizer recognizer = TapGestureRecognizer()
-      ..onTap = () => _showDetail(segment.rule);
+      ..onTap = () => _showDetail(rule);
     _recognizers.add(recognizer);
-    return TextSpan(text: segment.text, style: style, recognizer: recognizer);
+    return TextSpan(text: text, style: style, recognizer: recognizer);
   }
 }
 

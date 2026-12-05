@@ -124,11 +124,13 @@ void main() {
         await tester.pump();
 
         expect(
-          find.text('Failed to load statistics. Please try again.'),
+          find.text('Gagal memuat statistik. Silakan coba lagi.'),
           findsNothing,
         );
         expect(
-          find.text('No review data yet. Start studying to see your progress.'),
+          find.text(
+            'Belum ada data ulasan. Mulai belajar untuk melihat progres Anda.',
+          ),
           findsOneWidget,
         );
       },

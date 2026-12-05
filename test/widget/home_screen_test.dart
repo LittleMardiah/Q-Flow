@@ -44,8 +44,8 @@ void main() {
     await revealOnHome(tester, find.text('Alpha Deck'));
     expect(find.text('Alpha Deck'), findsOneWidget);
     expect(find.text('Beta Deck'), findsOneWidget);
-    expect(find.text('2 cards'), findsOneWidget);
-    expect(find.text('5 cards'), findsOneWidget);
+    expect(find.text('2 kartu'), findsOneWidget);
+    expect(find.text('5 kartu'), findsOneWidget);
 
     await realAsync(tester, db.close);
   });
@@ -76,7 +76,7 @@ void main() {
 
     await revealOnHome(tester, find.text('No Due Deck'));
     expect(find.text('No Due Deck'), findsOneWidget);
-    expect(find.text('All caught up'), findsOneWidget);
+    expect(find.text('Semua tuntas'), findsOneWidget);
 
     await realAsync(tester, db.close);
   });
@@ -109,8 +109,10 @@ void main() {
 
     await revealOnHome(tester, find.text('Due Deck'));
     expect(find.text('Due Deck'), findsOneWidget);
-    expect(find.text('2 due'), findsOneWidget);
-    expect(find.text('All caught up'), findsNothing);
+    // Chip total di header dan chip deck sama-sama memakai istilah `id`
+    // yang sudah dilokalisasi.
+    expect(find.text('2 jatuh tempo'), findsNWidgets(2));
+    expect(find.text('Semua tuntas'), findsNothing);
 
     await realAsync(tester, db.close);
   });
@@ -120,14 +122,14 @@ void main() {
 
     await pumpRealAsync(tester, MaterialApp(home: HomeScreen(db: db)));
 
-    await tester.tap(find.text('Create New Deck'));
+    await tester.tap(find.text('Buat Dek Baru'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.widgetWithText(AlertDialog, 'Create New Deck'), findsOneWidget);
-    expect(find.text('Deck name'), findsOneWidget);
-    expect(find.text('Category'), findsOneWidget);
-    expect(find.text('Create'), findsOneWidget);
+    expect(find.widgetWithText(AlertDialog, 'Buat Dek Baru'), findsOneWidget);
+    expect(find.text('Nama dek'), findsOneWidget);
+    expect(find.text('Kategori'), findsOneWidget);
+    expect(find.text('Buat'), findsOneWidget);
 
     await realAsync(tester, db.close);
   });

@@ -121,12 +121,12 @@ class _ReviewHubScreenState extends State<ReviewHubScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  const Text('Antrean review belum dapat dimuat.'),
+                  Text(QFlowL10n.of(context).reviewQueueLoadFailed),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: _reload,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Coba lagi'),
+                    label: Text(QFlowL10n.of(context).reviewQueueTryAgain),
                   ),
                 ],
               ),
@@ -143,7 +143,7 @@ class _ReviewHubScreenState extends State<ReviewHubScreen> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
           children: <Widget>[
             Text(
-              'FSRS MEMORY',
+              QFlowL10n.of(context).reviewHubEyebrow,
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w700,

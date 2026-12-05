@@ -92,18 +92,18 @@ void main() {
     ) async {
       await tester.pumpWidget(const MaterialApp(home: TutorialScreen()));
 
-      expect(find.text('Organize Your Study'), findsOneWidget);
+      expect(find.text('Atur Ruang Belajar'), findsOneWidget);
 
-      await tester.tap(find.text('Next'));
+      await tester.tap(find.text('Lanjut'));
       await tester.pumpAndSettle();
-      expect(find.text('Smart Review Scheduling'), findsOneWidget);
+      expect(find.text('Jadwal Ulang Cerdas'), findsOneWidget);
 
-      await tester.tap(find.text('Next'));
+      await tester.tap(find.text('Lanjut'));
       await tester.pumpAndSettle();
       expect(find.text('Audio Murojaah'), findsOneWidget);
-      expect(find.text('Get Started'), findsOneWidget);
+      expect(find.text('Mulai Sekarang'), findsOneWidget);
 
-      await tester.tap(find.text('Get Started'));
+      await tester.tap(find.text('Mulai Sekarang'));
       await tester.pumpAndSettle();
 
       expect(find.byType(MainScaffold), findsOneWidget);
@@ -114,7 +114,7 @@ void main() {
     ) async {
       await tester.pumpWidget(const MaterialApp(home: TutorialScreen()));
 
-      await tester.tap(find.text('Skip'));
+      await tester.tap(find.text('Lewati'));
       await tester.pumpAndSettle();
 
       expect(find.byType(MainScaffold), findsOneWidget);

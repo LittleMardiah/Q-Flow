@@ -122,6 +122,8 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   bool _loading = true;
   String? _error;
   int _loadToken = 0;
+  String? _handledCompletedVerseId;
+  bool _autoAdvancing = false;
 
   @override
   void initState() {
@@ -274,11 +276,46 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     if (!mounted) {
       return;
     }
-    if (_audio.state.status == QariAudioStatus.idle) {
-      setState(() {});
-      return;
+    final QariAudioState state = _audio.state;
+    if (state.status != QariAudioStatus.completed) {
+      // Setiap pemutaran baru (loading/playing/paused/idle) membuka kembali
+      // kesempatan auto-advance untuk ayat yang sama.
+      _handledCompletedVerseId = null;
+    } else if (state.verseId != null &&
+        state.verseId != _handledCompletedVerseId) {
+      // Satu penyelesaian ayat hanya boleh memicu satu perpindahan, agar
+      // notifikasi ulang tidak melompati dua ayat sekaligus.
+      _handledCompletedVerseId = state.verseId;
+      unawaited(_autoAdvanceAfterCompletion(state.verseId!));
     }
     setState(() {});
+  }
+
+  /// Melanjutkan murottal ke ayat berikutnya pada surah aktif setelah ayat
+  /// saat ini selesai diputar (termasuk setelah pengulangan murojaah).
+  ///
+  /// Ayat terakhir surah sengaja berhenti di status `completed` agar tidak
+  /// berpindah surah tanpa perintah pengguna.
+  Future<void> _autoAdvanceAfterCompletion(String verseId) async {
+    if (_autoAdvancing || !mounted) {
+      return;
+    }
+    final int index = _verses.indexWhere(
+      (QuranVerse verse) => verse.id == verseId,
+    );
+    if (index < 0 || index + 1 >= _verses.length) {
+      return;
+    }
+    // Jangan menimpa navigasi manual yang terjadi saat audio selesai.
+    if (_verseAt(_ayah)?.id != verseId) {
+      return;
+    }
+    _autoAdvancing = true;
+    try {
+      await _toggleAudio(_verses[index + 1]);
+    } finally {
+      _autoAdvancing = false;
+    }
   }
 
   int get _enabledLawCount {

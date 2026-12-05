@@ -156,7 +156,7 @@ void main() {
       await tester.tap(bottomTab('Stats'));
       await wait(tester, 1500);
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Retention Rate (30 days)'), findsOneWidget);
+      expect(find.text('Tingkat Retensi (30 hari)'), findsOneWidget);
       expect(find.textContaining('NaN'), findsNothing);
       expect(tester.takeException(), isNull);
 
@@ -171,11 +171,11 @@ void main() {
       }
 
       for (final String label in <String>[
-        'Study',
-        'Retention',
-        'Ease Factor',
-        'Streak',
-        'Overview',
+        'Belajar',
+        'Retensi',
+        'Faktor Kemudahan',
+        'Rentetan',
+        'Ringkasan',
       ]) {
         await openStatsTab(label);
         expect(tester.takeException(), isNull, reason: 'Stats tab $label');
@@ -183,9 +183,9 @@ void main() {
       }
 
       // Streak = 45 hari berturut-turut walau ada baris tanggal rusak.
-      await openStatsTab('Streak');
-      expect(find.text('Current Streak'), findsOneWidget);
-      expect(find.text('45 days'), findsNWidgets(2));
+      await openStatsTab('Rentetan');
+      expect(find.text('Rentetan Saat Ini'), findsOneWidget);
+      expect(find.text('45 hari'), findsNWidgets(2));
 
       // Settings: ubah preferensi lalu langsung berpindah tab berkali-kali.
       await tester.tap(bottomTab('Settings'));
@@ -238,8 +238,8 @@ void main() {
       await tester.tap(bottomTab('Stats'));
       await wait(tester, 1200);
       await tester.pump(const Duration(milliseconds: 300));
-      await openStatsTab('Overview');
-      expect(find.text('Retention Rate (30 days)'), findsOneWidget);
+      await openStatsTab('Ringkasan');
+      expect(find.text('Tingkat Retensi (30 hari)'), findsOneWidget);
       expect(find.textContaining('NaN'), findsNothing);
       expect(tester.takeException(), isNull);
     },

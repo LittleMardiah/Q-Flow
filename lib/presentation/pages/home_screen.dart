@@ -334,7 +334,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final Database? db = widget.db;
     if (db == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Database is not available.')),
+        SnackBar(content: Text(QFlowL10n.of(context).homeDatabaseUnavailable)),
       );
       return;
     }
@@ -377,7 +377,7 @@ class _HomeScreenState extends State<HomeScreen> {
         onPressed: _onCreateNewDeck,
         elevation: 1,
         icon: const Icon(Icons.add),
-        label: const Text('Create New Deck'),
+        label: Text(QFlowL10n.of(context).createNewDeck),
       ),
       body: FutureBuilder<_HomeData>(
         future: _future,
@@ -977,11 +977,12 @@ class _DeckListHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return Row(
       children: <Widget>[
         Expanded(
           child: Text(
-            'DECKS ($deckCount)',
+            l10n.homeDecksHeader(deckCount),
             style: Theme.of(context).textTheme.labelSmall
                 ?.copyWith(color: scheme.onSurfaceVariant),
           ),
@@ -993,7 +994,7 @@ class _DeckListHeader extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
           ),
           child: Text(
-            '$dueCount total due',
+            l10n.homeTotalDue(dueCount),
             style: TextStyle(
               color: scheme.primary,
               fontSize: 11.5,
@@ -1012,6 +1013,7 @@ class _EmptyDeckState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 30, 24, 30),
@@ -1028,7 +1030,7 @@ class _EmptyDeckState extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              'No decks yet. Tap "Create New Deck" to begin.',
+              l10n.homeEmptyDecks,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: scheme.onSurfaceVariant, height: 1.45),
@@ -1048,7 +1050,8 @@ class _FrozenBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String date = _formatDate(until);
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    final String date = _formatDate(until) ?? l10n.homeFrozenLater;
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -1064,8 +1067,7 @@ class _FrozenBanner extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              '$count cards frozen until $date — auto-unfrozen when the '
-              'interval expires.',
+              l10n.homeFrozenBanner(count, date),
               style: TextStyle(
                 color: scheme.tertiary,
                 fontWeight: FontWeight.w600,
@@ -1079,9 +1081,9 @@ class _FrozenBanner extends StatelessWidget {
     );
   }
 
-  static String _formatDate(DateTime? date) {
+  static String? _formatDate(DateTime? date) {
     if (date == null) {
-      return 'later';
+      return null;
     }
     final String y = date.year.toString().padLeft(4, '0');
     final String m = date.month.toString().padLeft(2, '0');
@@ -1099,6 +1101,7 @@ class _DeckCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final Color accent = _parseHex(deck.colorHex);
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -1142,7 +1145,7 @@ class _DeckCard extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: <Widget>[
                         Text(
-                          '${deck.totalCards} cards',
+                          l10n.homeDeckCards(deck.totalCards),
                           style: TextStyle(
                             fontSize: 12.5,
                             color: scheme.onSurfaceVariant,
@@ -1167,7 +1170,9 @@ class _DeckCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  deck.dueCards > 0 ? '${deck.dueCards} due' : 'All caught up',
+                  deck.dueCards > 0
+                      ? l10n.homeDeckDue(deck.dueCards)
+                      : l10n.homeAllCaughtUp,
                   style: TextStyle(
                     color: deck.dueCards > 0 ? scheme.error : scheme.primary,
                     fontWeight: FontWeight.w700,
@@ -1232,8 +1237,9 @@ class _CreateDeckDialogState extends State<_CreateDeckDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return AlertDialog(
-      title: const Text('Create New Deck'),
+      title: Text(l10n.createNewDeck),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1242,7 +1248,7 @@ class _CreateDeckDialogState extends State<_CreateDeckDialog> {
             controller: _name,
             autofocus: true,
             decoration: InputDecoration(
-              labelText: 'Deck name',
+              labelText: l10n.homeDeckNameLabel,
               errorText: _error,
             ),
             onSubmitted: (_) => _submit(),
@@ -1250,17 +1256,23 @@ class _CreateDeckDialogState extends State<_CreateDeckDialog> {
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             initialValue: _category,
-            decoration: const InputDecoration(labelText: 'Category'),
-            items: const <DropdownMenuItem<String>>[
-              DropdownMenuItem<String>(value: 'quran', child: Text('Quran')),
+            decoration: InputDecoration(labelText: l10n.homeCategoryLabel),
+            items: <DropdownMenuItem<String>>[
+              DropdownMenuItem<String>(
+                value: 'quran',
+                child: Text(l10n.homeCategoryQuran),
+              ),
               DropdownMenuItem<String>(
                 value: 'vocabulary',
-                child: Text('Vocabulary'),
+                child: Text(l10n.homeCategoryVocabulary),
               ),
-              DropdownMenuItem<String>(value: 'tajwid', child: Text('Tajwid')),
+              DropdownMenuItem<String>(
+                value: 'tajwid',
+                child: Text(l10n.homeCategoryTajwid),
+              ),
               DropdownMenuItem<String>(
                 value: 'general',
-                child: Text('General'),
+                child: Text(l10n.homeCategoryGeneral),
               ),
             ],
             onChanged: (String? value) {
@@ -1274,9 +1286,9 @@ class _CreateDeckDialogState extends State<_CreateDeckDialog> {
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(l10n.homeCancel),
         ),
-        FilledButton(onPressed: _submit, child: const Text('Create')),
+        FilledButton(onPressed: _submit, child: Text(l10n.homeCreate)),
       ],
     );
   }

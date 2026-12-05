@@ -37,18 +37,12 @@ class _StatsScreenState extends State<StatsScreen>
   late final TabController _tabController;
   int _revision = 0;
 
-  static const _tabs = [
-    'Overview',
-    'Study',
-    'Retention',
-    'Ease Factor',
-    'Streak',
-  ];
+  static const int _tabCount = 5;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: _tabs.length, vsync: this);
+    _tabController = TabController(length: _tabCount, vsync: this);
     widget.refreshListenable?.addListener(_refreshStats);
   }
 
@@ -341,6 +335,7 @@ class _RetentionRateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final Color color = _retentionColor(
       data.retentionPercent,
       QFlowSemanticColors.of(context),
@@ -366,7 +361,10 @@ class _RetentionRateCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              '${data.successfulReviews}/${data.totalReviews} reviews passed',
+              l10n.statsReviewsPassed(
+                data.successfulReviews,
+                data.totalReviews,
+              ),
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ],
@@ -384,24 +382,25 @@ class _DueForecastCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final List<_ForecastBar> bars = [
       _ForecastBar(
-        label: 'Today',
+        label: l10n.statsForecastToday,
         value: forecast.dueToday,
         color: scheme.primary,
       ),
       _ForecastBar(
-        label: '7 days',
+        label: l10n.statsForecastDays(7),
         value: forecast.dueIn7Days,
         color: scheme.tertiary,
       ),
       _ForecastBar(
-        label: '14 days',
+        label: l10n.statsForecastDays(14),
         value: forecast.dueIn14Days,
         color: scheme.secondary,
       ),
       _ForecastBar(
-        label: '30 days',
+        label: l10n.statsForecastDays(30),
         value: forecast.dueIn30Days,
         color: scheme.primary,
       ),
@@ -490,7 +489,7 @@ class _DueForecastCard extends StatelessWidget {
                             int rodIndex,
                           ) {
                             return BarTooltipItem(
-                              '${rod.toY.toInt()} cards',
+                              l10n.statsCards(rod.toY.toInt()),
                               TextStyle(color: scheme.onInverseSurface),
                             );
                           },
@@ -531,7 +530,7 @@ class _StreakBadgeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String unit = streak.currentStreak == 1 ? 'day' : 'days';
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -560,7 +559,7 @@ class _StreakBadgeCard extends StatelessWidget {
                         ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                   Text(
-                    'day streak',
+                    l10n.statsStreakUnit(streak.currentStreak),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodyMedium,
@@ -575,7 +574,7 @@ class _StreakBadgeCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    'Best: ${streak.longestStreak} $unit',
+                    l10n.statsBestStreak(streak.longestStreak),
                     maxLines: 2,
                     textAlign: TextAlign.end,
                     overflow: TextOverflow.ellipsis,
@@ -583,7 +582,7 @@ class _StreakBadgeCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Longest streak all-time',
+                    l10n.statsLongestAllTime,
                     maxLines: 2,
                     textAlign: TextAlign.end,
                     overflow: TextOverflow.ellipsis,
@@ -681,8 +680,11 @@ class _StudyStatsBody extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${stats.totalSessions} sesi · ${stats.activeDays} hari '
-                        'aktif · ${stats.weakItems.length} item perlu diulang.',
+                        QFlowL10n.of(context).statsSessionSummary(
+                          stats.totalSessions,
+                          stats.activeDays,
+                          stats.weakItems.length,
+                        ),
                         style: TextStyle(
                           fontSize: 12.5,
                           height: 1.45,
@@ -719,21 +721,22 @@ class _ScoreDistributionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final QFlowSemanticColors semantic = QFlowSemanticColors.of(context);
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final List<_DistributionRow> rows = <_DistributionRow>[
       _DistributionRow(
-        label: '3 · Sangat Ingat',
+        label: l10n.statsDistributionLabel(3),
         count: stats.veryStrong,
         percent: stats.percentOf(stats.veryStrong),
         color: scheme.primary,
       ),
       _DistributionRow(
-        label: '2 · Cukup Ingat',
+        label: l10n.statsDistributionLabel(2),
         count: stats.fairlyStrong,
         percent: stats.percentOf(stats.fairlyStrong),
         color: semantic.warning,
       ),
       _DistributionRow(
-        label: '1 · Masih Tidak Ingat',
+        label: l10n.statsDistributionLabel(1),
         count: stats.notRemembered,
         percent: stats.percentOf(stats.notRemembered),
         color: semantic.danger,
@@ -747,7 +750,7 @@ class _ScoreDistributionCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'Sebaran Evaluasi 3 Tingkat',
+              l10n.statsDistributionTitle,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 14),
@@ -834,7 +837,8 @@ class _SessionFrequencyCard extends StatelessWidget {
       }
     }
     final int maxCount = counts.fold<int>(1, math.max);
-    const List<String> labels = <String>['6', '5', '4', '3', '2', '1', 'K'];
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    final List<String> labels = <String>['6', '5', '4', '3', '2', '1', 'K'];
 
     return Card(
       child: Padding(
@@ -843,16 +847,14 @@ class _SessionFrequencyCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'Frekuensi Sesi · 7 Hari',
+              l10n.statsSessionFrequencyTitle,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 4),
             Text(
               sessions.length < totalSessions
-                  ? 'Menampilkan ${sessions.length} sesi terbaru dari '
-                        '$totalSessions sesi. Total dan retensi tetap dihitung '
-                        'dari seluruh riwayat.'
-                  : 'Semua ${sessions.length} sesi.',
+                  ? l10n.statsSessionsShown(sessions.length, totalSessions)
+                  : l10n.statsAllSessions(sessions.length),
               style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
@@ -917,6 +919,7 @@ class _WeakItemsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
@@ -924,18 +927,18 @@ class _WeakItemsCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'Perlu Diulang',
+              l10n.statsWeakTitle,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 4),
             Text(
-              'Item dengan evaluasi terakhir “Masih Tidak Ingat”.',
+              l10n.statsWeakDesc,
               style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 10),
             if (items.isEmpty)
               Text(
-                'Tidak ada item yang tertinggal. Pertahankan istiqamah.',
+                l10n.statsNoWeakItems,
                 style: TextStyle(
                   fontSize: 12.5,
                   color: scheme.onSurfaceVariant,
@@ -954,7 +957,7 @@ class _WeakItemsCard extends StatelessWidget {
                   ),
                   subtitle: Text(
                     item.surah == null
-                        ? 'Evaluasi terakhir perlu diulang'
+                        ? l10n.statsWeakRetry
                         : '${item.surah} : ${item.ayah}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -1189,18 +1192,23 @@ class _EaseHistogram extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final QFlowSemanticColors semantic = QFlowSemanticColors.of(context);
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final List<_EaseBucket> buckets = [
       _EaseBucket(
-        label: 'Easy',
+        label: l10n.statsEaseEasy,
         count: breakdown.easy,
         color: semantic.success,
       ),
       _EaseBucket(
-        label: 'Normal',
+        label: l10n.statsEaseNormal,
         count: breakdown.normal,
         color: semantic.warning,
       ),
-      _EaseBucket(label: 'Hard', count: breakdown.hard, color: semantic.danger),
+      _EaseBucket(
+        label: l10n.statsEaseHard,
+        count: breakdown.hard,
+        color: semantic.danger,
+      ),
     ];
     final int maxCount = buckets
         .map((_EaseBucket b) => b.count)
@@ -1338,7 +1346,7 @@ class _StreakMetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String unit = value == 1 ? 'day' : 'days';
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -1362,7 +1370,7 @@ class _StreakMetricCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '$value $unit',
+                    l10n.settingsDays(value),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.headlineSmall

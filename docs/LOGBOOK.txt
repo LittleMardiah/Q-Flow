@@ -12157,3 +12157,126 @@ LABOR   :
           berlisensi di disk); TD-QF-029 PARTIAL (6.220/6.236 ayat, 99,74%,
           16 ayat bersih); TD-QF-005 tetap OPEN — GATE RELEASE.
         - Tidak ada git commit / git push.
+
+PUTARAN 80 — PENCARIAN LINTAS BAHASA AKURAT, BOLD GANDA (TERJEMAHAN + KATA ARAB), AUTO-ADVANCE AUDIO, SETELAN RESPONSIF & LOKALISASI UTUH (2026-12-05)
+==============================================================================
+
+0. AKAR MASALAH (temuan sebelum perbaikan)
+LABOR   :
+        - Pencarian `Maut`/`Istana` tidak punya grup konsep sehingga hanya
+          menemukan kemunculan literal (6 ayat) dan tidak menyatu dengan
+          `Death`/`kematian`/`الموت`; fallback lintas bahasa lama hanya
+          berjalan saat hasil literal 0, jadi hasil kecil tetap terbelah.
+        - Penebalan hasil pencarian hanya memakai regex literal pada
+          terjemahan; kata Arab di dalam ayat tidak pernah ditebalkan, dan
+          pratinjau `GeneralSearchFlow` masih memakai `fontFamily: 'serif'`.
+        - Tombol `⚙ Setelan` berbagi AppBar dengan 4 kontrol lain; pada layar
+          sempit/teks besar area ketuk pertama bisa terhimpit.
+        - `QariAudioService` sudah memancarkan status `completed`, tetapi
+          `QuranMushafPage` mengabaikannya sehingga murottal berhenti di ayat
+          pertama.
+        - `StatsScreen` (tab/metrik), `HomeScreen` (empty-state/dek/banner),
+          `TutorialScreen`, `ReviewHub`, dan modal Setelan masih memuat string
+          Inggris hardcoded saat bahasa `id`; istilah mentah "FSRS" tampil di UI.
+
+1. TASK 80.1 — PENCARIAN LINTAS BAHASA AKURAT PADA KORPUS PENUH
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/data/corpus/quran_cross_language_search.dart`: menambah grup
+          konsep `maut/kematian/mati/death/الموت/موت/يموت/ميت` dan
+          `istana/palace/castle/قصر/صرح/قصور`; menambah `containsArabic`,
+          `arabicNeedles()` (jangkar Arab dari kueri Latin) dan
+          `translationNeedles()` (istilah terjemahan lintas bahasa) agar mesin
+          pencarian dan penebalan memakai sumber istilah yang sama.
+        - `lib/data/repositories/quran_corpus_repository.dart`: hasil literal
+          yang sedikit (<20) kini digabung dengan pemindaian konsep lintas
+          bahasa (bukan hanya saat 0 hasil), baik di jalur memori/Web maupun
+          SQLite, tanpa duplikasi id. Korpus Inggris hanya dimuat eager saat
+          bahasa tampilan `en`; UI `id`/`ar` memakai jangkar Arab sehingga
+          pencarian tidak menunggu I/O 968 KB (dan tidak menggantung di test).
+
+2. TASK 80.2 — BOLD GANDA & TIPOGRAFI AMIRI DI GENERAL SEARCH
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/data/corpus/quran_search_highlight.dart` (baru): memetakan
+          rentang kata Arab per token setelah normalisasi harakat/tanwin dan
+          `الـ` (tanpa mengubah teks asli ayat), serta rentang kata terjemahan
+          lintas bahasa dengan penggabungan rentang yang tumpang tindih.
+        - `lib/presentation/pages/study/general_search_flow.dart`: kartu hasil,
+          cuplikan, dan pratinjau memakai `QFlowArabicTypography` (Amiri) yang
+          sama dengan Mushaf; kata kunci ditebalkan di terjemahan dan di
+          potongan kata Arab; warna tebakan memakai `scheme.onSurface` agar
+          kontras aman di Sunlit Sand maupun Basalt Night.
+        - `lib/presentation/widgets/quran_study_widgets.dart`: `QuranArabicText`
+          menerima `keywordQuery` dan memecah segmen Tajwid tepat di batas kata
+          kunci, sehingga warna Tajwid tetap dan hanya bobot huruf bertambah.
+
+3. TASK 80.3 — TOMBOL `⚙ Setelan` RESPONSIF & AREA SENTUH 48PX
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/widgets/main_scaffold.dart`: pada lebar <340 atau
+          text scale >1.3, kontrol ukuran huruf dipadatkan ke satu menu `ع`
+          agar judul dan tombol Statistik/Setelan tidak terpotong; pada layar
+          normal tombol `ع-`/`ع+` tetap langsung. Semua pintasan AppBar memakai
+          `minWidth: 48, minHeight: 48`.
+        - `lib/presentation/pages/settings_screen.dart`: tombol ukuran huruf
+          Arab melepas `visualDensity.compact` sehingga area sentuh kembali
+          48px (audit geometri 320px).
+
+4. TASK 80.4 — AUTO-ADVANCE MUROTTAL KE AYAT BERIKUTNYA
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/pages/quran_mushaf_page.dart`: listener audio
+          memproses `QariAudioStatus.completed` sekali per ayat
+          (`_handledCompletedVerseId`) dan memanggil ayat berikutnya pada surah
+          aktif; berpindah hanya bila ayat aktif masih sama, tidak menimpa
+          navigasi manual, dan berhenti di ayat terakhir surah (tidak
+          berpindah surah otomatis). `Pause`/`Stop` dan status error tetap
+          ditangani `QariAudioService` tanpa mengubah ayat.
+
+5. TASK 80.5 — LOKALISASI UTUH `id`/`en`/`ar` & PENGGANTIAN ISTILAH "FSRS"
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/l10n/qflow_l10n.dart`: menambah getter `id`/`en`/
+          `ar` untuk tab & metrik Statistik, empty-state/daftar dek/banner Home,
+          3 slide Tutorial, Review Hub, dan modal Setelan. Istilah mentah
+          "FSRS" diganti `Jadwal Ulang` (id), `Review Schedule` (en),
+          `جدول المراجعة` (ar); "FSRS Review" menjadi `Review Hafalan`.
+        - `stats_screen.dart`, `home_screen.dart` (termasuk label FAB
+          `Buat Dek Baru`), `tutorial_screen.dart`, `review_hub_screen.dart`,
+          `settings_screen.dart`: seluruh label memakai `QFlowL10n` aktif.
+
+6. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Test baru `test/integration/putaran80_cross_search_highlight_audio_l10n_e2e_test.dart`
+          (10 test): pencarian `Surga`/`Heaven`/`Paradise`/`Neraka`/`Hell`/
+          `Maut`/`Death`/`Istana`/`Palace`/`جنة`/`الموت` pada korpus penuh
+          (id & en), irisan `Maut`↔`Death`, bold terjemahan + kata Arab dengan
+          Amiri di tema Sunlit Sand & Basalt Night, Setelan 360px @1.4x lintas
+          4 tab, auto-advance ayat 1→2 + Stop, error pemutaran tidak
+          auto-advance dan tidak nyangkut, lokalisasi `id` bebas string
+          Inggris/FSRS, dan UI Mushaf bebas "FSRS".
+        - Test lama yang menyesuaikan istilah `id` yang kini benar (bukan
+          dilemahkan): tab Statistik `Study`→`Belajar`, `Retensi Sesi
+          Study`→`Retensi Sesi Belajar`, Tutorial `id`, chip `2 jatuh tempo`
+          (header + deck), kontrol `ع` pada 320px @200% memakai menu padat.
+        - `dart format --output=none --set-exit-if-changed .`: exit 0.
+        - `flutter analyze --no-pub`: 0 issues.
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari terdaftar,
+          2 resmi, 0 berkas audio di disk).
+        - `flutter test --no-pub --concurrency=2`: 1.132/1.132 lulus
+          (0 failure, 0 skip) — termasuk 10 test Putaran 80 baru.
+        - `docs/UI_UX_SNAPSHOT.txt`: 10 blok file presentasi yang berubah
+          diperbarui verbatim + daftar isi/total baris.
+        - Status TD: TD-QF-080 CLOSED; TD-QF-025 tetap PARTIAL (streaming
+          multi-CDN, 0 berkas offline berlisensi); TD-QF-029 tetap PARTIAL
+          (6.220/6.236 ayat, 99,74%, 16 ayat bersih); TD-QF-005 tetap OPEN —
+          GATE RELEASE, belum uji perangkat fisik.
+        - Tidak ada git commit / git push.

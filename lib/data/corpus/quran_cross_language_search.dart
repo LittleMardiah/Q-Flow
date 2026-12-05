@@ -37,6 +37,29 @@ abstract final class QuranCrossLanguageSearch {
       'جنات',
     ],
     <String>['neraka', 'hell', 'hellfire', 'jahannam', 'fire', 'جهنم', 'نار'],
+    <String>[
+      'maut',
+      'kematian',
+      'mati',
+      'meninggal',
+      'death',
+      'dead',
+      'die',
+      'الموت',
+      'موت',
+      'يموت',
+      'ميت',
+    ],
+    <String>[
+      'istana',
+      'kastil',
+      'palace',
+      'castle',
+      'castles',
+      'قصر',
+      'صرح',
+      'قصور',
+    ],
     <String>['allah', 'god', 'tuhan', 'الله'],
     <String>[
       'rahmat',
@@ -95,6 +118,52 @@ abstract final class QuranCrossLanguageSearch {
     <String>['hati', 'heart', 'hearts', 'qalb', 'قلب', 'قلوب'],
     <String>['kiamat', 'akhirat', 'hereafter', 'resurrection', 'قيامه', 'اخره'],
   ];
+
+  /// Apakah teks mengandung huruf Arab (bukan sekadar harakat).
+  static bool containsArabic(String input) =>
+      RegExp(r'[\u0621-\u064A]').hasMatch(input);
+
+  /// Needle Arab ternormalisasi untuk penebalan kata di dalam ayat.
+  ///
+  /// Kueri Latin seperti `Death` tetap menghasilkan jangkar Arab dari grup
+  /// konsepnya (`الموت`, `موت`, ...) sehingga kata Arab yang berpadanan ikut
+  /// ditebalkan walau pengguna mengetik dalam bahasa lain.
+  static List<String> arabicNeedles(String rawQuery) {
+    final String trimmed = rawQuery.trim();
+    if (trimmed.isEmpty) {
+      return const <String>[];
+    }
+    final Set<String> needles = <String>{};
+    final String normalizedQuery = normalizeArabic(trimmed);
+    if (containsArabic(normalizedQuery) && normalizedQuery.length >= 2) {
+      needles.add(normalizedQuery);
+    }
+    for (final String term in expandTerms(trimmed)) {
+      if (!containsArabic(term)) {
+        continue;
+      }
+      final String normalized = normalizeArabic(term);
+      if (normalized.length >= 2) {
+        needles.add(normalized);
+      }
+    }
+    return needles.toList(growable: false);
+  }
+
+  /// Istilah Latin/Indonesia/Inggris yang layak ditebalkan pada terjemahan.
+  static List<String> translationNeedles(String rawQuery) {
+    final String trimmed = rawQuery.trim();
+    if (trimmed.isEmpty) {
+      return const <String>[];
+    }
+    final Set<String> needles = <String>{trimmed.toLowerCase()};
+    for (final String term in expandTerms(trimmed)) {
+      if (!containsArabic(term) && term.length >= 2) {
+        needles.add(term.toLowerCase());
+      }
+    }
+    return needles.toList(growable: false);
+  }
 
   /// Mengembalikan daftar istilah pencarian yang diperluas (termasuk kueri
   /// asli) untuk pencocokan lintas bahasa.

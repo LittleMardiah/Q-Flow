@@ -170,7 +170,7 @@ void main() {
     await tester.tap(bottomTab('Stats'));
     await wait(tester, 1200);
     await tester.tap(
-      find.descendant(of: find.byType(TabBar), matching: find.text('Study')),
+      find.descendant(of: find.byType(TabBar), matching: find.text('Belajar')),
     );
     await wait(tester, 1200);
     await waitFor(tester, find.textContaining('2 sesi'));

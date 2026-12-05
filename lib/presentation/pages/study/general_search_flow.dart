@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../../data/corpus/qflow_corpus.dart';
+import '../../../data/corpus/quran_cross_language_search.dart';
+import '../../../data/corpus/quran_search_highlight.dart';
 import '../../../data/corpus/tajwid_catalog.dart';
 import '../../../data/repositories/quran_corpus_repository.dart';
 import '../../../data/repositories/study_repository_impl.dart';
@@ -186,6 +188,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                     showTajwid: true,
                     fontSize: widget.settings.arabicFontSize,
                     maxHeight: 240,
+                    keywordQuery: _query.text,
                     mutedRules: TajwidLawRules.mutedFor(
                       widget.settings.tajwidLawToggles,
                     ),
@@ -193,12 +196,12 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                 ),
                 if (widget.settings.showTranslation) ...<Widget>[
                   const SizedBox(height: 12),
-                  Text(
-                    verse.translation,
-                    style: TextStyle(
-                      fontSize: widget.settings.translationFontSize,
-                      height: 1.55,
-                      color: scheme.onSurfaceVariant,
+                  Text.rich(
+                    _translationSpan(
+                      verse.translation,
+                      _query.text,
+                      scheme,
+                      widget.settings.translationFontSize,
                     ),
                   ),
                 ],
@@ -568,22 +571,22 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                         ],
                       ),
                       const SizedBox(height: 7),
-                      Text(
-                        verse.arabic,
+                      Text.rich(
+                        _arabicSpan(
+                          verse.arabic,
+                          _query.text,
+                          scheme,
+                          widget.settings.arabicFontSize - 5,
+                        ),
                         textAlign: TextAlign.right,
                         textDirection: TextDirection.rtl,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'serif',
-                          fontSize: widget.settings.arabicFontSize - 5,
-                          height: 1.6,
-                        ),
                       ),
                       if (widget.settings.showTranslation) ...<Widget>[
                         const SizedBox(height: 5),
                         Text.rich(
-                          _highlight(
+                          _translationSpan(
                             verse.translation,
                             _query.text,
                             scheme,
@@ -647,7 +650,9 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
     );
   }
 
-  static TextSpan _highlight(
+  /// Menebalkan kata terjemahan yang cocok secara literal maupun lintas
+  /// bahasa (mis. kueri `Heaven` menebalkan kata `surga`).
+  static TextSpan _translationSpan(
     String text,
     String query,
     ColorScheme scheme,
@@ -661,27 +666,79 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
     if (query.trim().isEmpty) {
       return TextSpan(text: text, style: base);
     }
-    final RegExp regex = RegExp(
-      RegExp.escape(query.trim()),
-      caseSensitive: false,
+    final List<QuranHighlightRange> ranges =
+        QuranSearchHighlight.translationRanges(
+          text,
+          QuranCrossLanguageSearch.translationNeedles(query),
+        );
+    if (ranges.isEmpty) {
+      return TextSpan(text: text, style: base);
+    }
+    return TextSpan(
+      style: base,
+      children: _rangesToSpans(
+        text,
+        ranges,
+        base.copyWith(fontWeight: FontWeight.w800, color: scheme.onSurface),
+      ),
     );
+  }
+
+  /// Menebalkan potongan kata Arab yang berpadanan langsung di dalam ayat.
+  static TextSpan _arabicSpan(
+    String arabic,
+    String query,
+    ColorScheme scheme,
+    double fontSize,
+  ) {
+    final TextStyle base = QFlowArabicTypography.style(
+      fontSize: fontSize,
+      height: 1.6,
+      color: scheme.onSurface,
+    );
+    if (query.trim().isEmpty) {
+      return TextSpan(text: arabic, style: base);
+    }
+    final List<QuranHighlightRange> ranges =
+        QuranSearchHighlight.arabicWordRanges(
+          arabic,
+          QuranCrossLanguageSearch.arabicNeedles(query),
+        );
+    if (ranges.isEmpty) {
+      return TextSpan(text: arabic, style: base);
+    }
+    return TextSpan(
+      style: base,
+      children: _rangesToSpans(
+        arabic,
+        ranges,
+        base.copyWith(fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+
+  static List<InlineSpan> _rangesToSpans(
+    String text,
+    List<QuranHighlightRange> ranges,
+    TextStyle highlighted,
+  ) {
     final List<InlineSpan> spans = <InlineSpan>[];
     int cursor = 0;
-    for (final RegExpMatch match in regex.allMatches(text)) {
-      if (match.start > cursor) {
-        spans.add(TextSpan(text: text.substring(cursor, match.start)));
+    for (final QuranHighlightRange range in ranges) {
+      if (range.start > cursor) {
+        spans.add(TextSpan(text: text.substring(cursor, range.start)));
       }
       spans.add(
         TextSpan(
-          text: text.substring(match.start, match.end),
-          style: const TextStyle(fontWeight: FontWeight.w800),
+          text: text.substring(range.start, range.end),
+          style: highlighted,
         ),
       );
-      cursor = match.end;
+      cursor = range.end;
     }
     if (cursor < text.length) {
       spans.add(TextSpan(text: text.substring(cursor)));
     }
-    return TextSpan(style: base, children: spans);
+    return spans;
   }
 }

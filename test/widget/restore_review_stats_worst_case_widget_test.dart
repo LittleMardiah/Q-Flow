@@ -178,7 +178,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Overview'), findsOneWidget);
+    expect(find.text('Ringkasan'), findsOneWidget);
     final List<String> texts = tester
         .widgetList<Text>(find.byType(Text))
         .map((Text t) => t.data ?? '')

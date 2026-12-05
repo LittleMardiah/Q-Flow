@@ -49,7 +49,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Statistik'), findsWidgets);
-    expect(find.text('Overview'), findsOneWidget);
+    expect(find.text('Ringkasan'), findsOneWidget);
 
     await tester.tap(
       find.byKey(const ValueKey<String>('main-settings-shortcut')),

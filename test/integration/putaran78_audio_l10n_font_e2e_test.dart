@@ -380,26 +380,30 @@ void main() {
         );
         await tester.pump();
 
+        // Pada 320px @200% kontrol ukuran huruf dipadatkan ke satu menu agar
+        // tombol `⚙ Setelan` tetap mendapat area ketuk pertamanya.
+        Future<void> adjust(String label) async {
+          await tester.tap(find.byKey(const ValueKey<String>('main-ayn-menu')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(label).last);
+          await tester.pumpAndSettle();
+        }
+
         // Default 28 -> tambah (+) -> 30 -> tambah (+) -> 32.
-        await tester.tap(find.byKey(const ValueKey<String>('main-ayn-plus')));
-        await tester.pump();
+        await adjust('Mode Nyaman Mata — perbesar teks Arab');
         expect(latest?.arabicFontSize, 30.0);
 
-        await tester.tap(find.byKey(const ValueKey<String>('main-ayn-plus')));
-        await tester.pump();
+        await adjust('Mode Nyaman Mata — perbesar teks Arab');
         expect(latest?.arabicFontSize, 32.0);
 
         // Kurang (-) -> 30 -> kurang (-) -> 28 -> kurang (-) -> 26.
-        await tester.tap(find.byKey(const ValueKey<String>('main-ayn-minus')));
-        await tester.pump();
+        await adjust('Perkecil teks Arab');
         expect(latest?.arabicFontSize, 30.0);
 
-        await tester.tap(find.byKey(const ValueKey<String>('main-ayn-minus')));
-        await tester.pump();
+        await adjust('Perkecil teks Arab');
         expect(latest?.arabicFontSize, 28.0);
 
-        await tester.tap(find.byKey(const ValueKey<String>('main-ayn-minus')));
-        await tester.pump();
+        await adjust('Perkecil teks Arab');
         expect(latest?.arabicFontSize, 26.0);
 
         expect(tester.takeException(), isNull);

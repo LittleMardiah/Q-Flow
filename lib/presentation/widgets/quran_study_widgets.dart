@@ -10,6 +10,8 @@ import 'package:record/record.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/audio/qari_audio_service.dart';
+import '../../data/corpus/quran_cross_language_search.dart';
+import '../../data/corpus/quran_search_highlight.dart';
 import '../../data/corpus/tajwid_catalog.dart';
 import '../../domain/entities/qflow_content.dart';
 import '../../domain/usecases/quran_recall_exercise.dart';
@@ -181,6 +183,10 @@ class QuranArabicText extends StatefulWidget {
   /// menyatu rapi dengan baris terakhir teks Arab).
   final InlineSpan? trailingSpan;
 
+  /// Kata kunci hasil pencarian; potongan kata Arab yang berpadanan
+  /// ditebalkan tanpa mengubah teks asli ayat.
+  final String? keywordQuery;
+
   const QuranArabicText({
     super.key,
     required this.verse,
@@ -193,6 +199,7 @@ class QuranArabicText extends StatefulWidget {
     this.spotlightRules,
     this.scrollable = true,
     this.trailingSpan,
+    this.keywordQuery,
   });
 
   @override
@@ -288,15 +295,34 @@ class _QuranArabicTextState extends State<QuranArabicText> {
     // berganti (mis. lompat cepat antarayat) atau mode tes dinyalakan.
     _clearRecognizers();
     final bool tappable = widget.showTajwid && widget.tajwidDetailEnabled;
+    final List<QuranHighlightRange> keywordRanges =
+        (widget.keywordQuery?.trim().isEmpty ?? true)
+        ? const <QuranHighlightRange>[]
+        : QuranSearchHighlight.arabicWordRanges(
+            widget.verse.arabic,
+            QuranCrossLanguageSearch.arabicNeedles(widget.keywordQuery!),
+          );
 
+    final List<InlineSpan> spans = <InlineSpan>[];
+    int offset = 0;
+    for (final TajwidSegment segment in segments) {
+      spans.addAll(
+        _spansFor(
+          segment,
+          base,
+          scheme,
+          tappable,
+          offset: offset,
+          keywordRanges: keywordRanges,
+        ),
+      );
+      offset += segment.text.length;
+    }
+    if (widget.trailingSpan != null) {
+      spans.add(widget.trailingSpan!);
+    }
     final Widget richText = Text.rich(
-      TextSpan(
-        children: <InlineSpan>[
-          for (final TajwidSegment segment in segments)
-            _spanFor(segment, base, scheme, tappable),
-          if (widget.trailingSpan != null) widget.trailingSpan!,
-        ],
-      ),
+      TextSpan(children: spans),
       textAlign: widget.textAlign,
       textDirection: TextDirection.rtl,
     );
@@ -317,28 +343,97 @@ class _QuranArabicTextState extends State<QuranArabicText> {
     );
   }
 
-  InlineSpan _spanFor(
+  List<InlineSpan> _spansFor(
     TajwidSegment segment,
     TextStyle base,
     ColorScheme scheme,
-    bool tappable,
-  ) {
-    if (segment.rule == TajwidRule.none ||
+    bool tappable, {
+    required int offset,
+    required List<QuranHighlightRange> keywordRanges,
+  }) {
+    final bool neutral =
+        segment.rule == TajwidRule.none ||
         widget.mutedRules.contains(segment.rule) ||
         (widget.spotlightRules != null &&
-            !widget.spotlightRules!.contains(segment.rule))) {
-      return TextSpan(text: segment.text, style: base);
+            !widget.spotlightRules!.contains(segment.rule));
+    final TextStyle style = neutral
+        ? base
+        : base.copyWith(color: TajwidPalette.colorFor(scheme, segment.rule));
+    final bool canTap =
+        !neutral && tappable && TajwidRuleDetail.forRule(segment.rule) != null;
+
+    final int segmentStart = offset;
+    final int segmentEnd = offset + segment.text.length;
+    final List<QuranHighlightRange> local = keywordRanges
+        .where(
+          (QuranHighlightRange range) =>
+              range.start < segmentEnd && range.end > segmentStart,
+        )
+        .toList(growable: false);
+    if (local.isEmpty) {
+      return <InlineSpan>[_textSpan(segment.text, style, segment.rule, canTap)];
     }
-    final TextStyle style = base.copyWith(
-      color: TajwidPalette.colorFor(scheme, segment.rule),
-    );
-    if (!tappable || TajwidRuleDetail.forRule(segment.rule) == null) {
-      return TextSpan(text: segment.text, style: style);
+
+    // Pecah segmen tajwid tepat di batas kata kunci; warna tajwid tetap
+    // dipertahankan dan hanya bobot huruf yang bertambah.
+    final List<int> boundaries = <int>[0];
+    for (final QuranHighlightRange range in local) {
+      final int start = (range.start - segmentStart).clamp(
+        0,
+        segment.text.length,
+      );
+      final int end = (range.end - segmentStart).clamp(0, segment.text.length);
+      if (start > 0) boundaries.add(start);
+      if (end < segment.text.length) boundaries.add(end);
+    }
+    boundaries.sort();
+    final List<int> unique = <int>[];
+    for (final int boundary in boundaries) {
+      if (unique.isEmpty || unique.last != boundary) {
+        unique.add(boundary);
+      }
+    }
+    if (unique.last != segment.text.length) {
+      unique.add(segment.text.length);
+    }
+
+    final List<InlineSpan> spans = <InlineSpan>[];
+    for (int i = 0; i < unique.length - 1; i++) {
+      final int start = unique[i];
+      final int end = unique[i + 1];
+      if (end <= start) {
+        continue;
+      }
+      final int absoluteStart = segmentStart + start;
+      final bool highlighted = local.any(
+        (QuranHighlightRange range) =>
+            absoluteStart >= range.start && absoluteStart < range.end,
+      );
+      spans.add(
+        _textSpan(
+          segment.text.substring(start, end),
+          highlighted ? style.copyWith(fontWeight: FontWeight.w800) : style,
+          segment.rule,
+          canTap,
+        ),
+      );
+    }
+    return spans;
+  }
+
+  TextSpan _textSpan(
+    String text,
+    TextStyle style,
+    TajwidRule rule,
+    bool canTap,
+  ) {
+    if (!canTap) {
+      return TextSpan(text: text, style: style);
     }
     final TapGestureRecognizer recognizer = TapGestureRecognizer()
-      ..onTap = () => _showDetail(segment.rule);
+      ..onTap = () => _showDetail(rule);
     _recognizers.add(recognizer);
-    return TextSpan(text: segment.text, style: style, recognizer: recognizer);
+    return TextSpan(text: text, style: style, recognizer: recognizer);
   }
 }
 

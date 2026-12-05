@@ -132,11 +132,11 @@ void main() {
 
     await switchTabAsync(tester, navItem('Stats'));
     await _wait(tester, 700);
-    await tester.tap(find.widgetWithText(Tab, 'Study'));
+    await tester.tap(find.widgetWithText(Tab, 'Belajar'));
     await _wait(tester, 1000);
-    await _waitFor(tester, find.text('Retensi Sesi Study'));
+    await _waitFor(tester, find.text('Retensi Sesi Belajar'));
 
-    expect(find.text('Retensi Sesi Study'), findsOneWidget);
+    expect(find.text('Retensi Sesi Belajar'), findsOneWidget);
     expect(find.textContaining('1 sesi · 1 hari aktif'), findsOneWidget);
     expect(find.text('3 · Sangat Ingat'), findsOneWidget);
     expect(find.text('1 · 100%'), findsOneWidget);
@@ -368,7 +368,7 @@ void main() {
     await tester.tap(find.byTooltip('Back'));
     await _wait(tester, 900);
     expect(find.text('Deck Review Home'), findsOneWidget);
-    expect(find.text('0 total due'), findsOneWidget);
+    expect(find.text('0 jatuh tempo'), findsOneWidget);
 
     final int reviews = await realAsync(tester, () async {
       return Sqflite.firstIntValue(

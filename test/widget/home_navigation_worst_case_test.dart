@@ -39,11 +39,11 @@ void main() {
 
     // Hero Model 6 berada di atas lipatan; ringkasan deck ada di bawahnya.
     expect(find.text('Mulai istiqamah hari ini'), findsOneWidget);
-    await revealOnHome(tester, find.text('DECKS (0)'));
-    expect(find.text('DECKS (0)'), findsOneWidget);
-    expect(find.text('0 total due'), findsOneWidget);
+    await revealOnHome(tester, find.text('DEK (0)'));
+    expect(find.text('DEK (0)'), findsOneWidget);
+    expect(find.text('0 jatuh tempo'), findsOneWidget);
     expect(
-      find.text('No decks yet. Tap "Create New Deck" to begin.'),
+      find.text('Belum ada dek. Ketuk "Buat Dek Baru" untuk memulai.'),
       findsOneWidget,
     );
     expect(find.byType(CircularProgressIndicator), findsNothing);

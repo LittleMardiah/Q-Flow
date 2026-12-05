@@ -4,6 +4,7 @@ import 'package:sqflite/sqflite.dart';
 import '../../data/datasources/local/database_init.dart';
 import '../../data/repositories/settings_repository_impl.dart';
 import '../../domain/entities/settings_model.dart';
+import '../l10n/qflow_l10n.dart';
 import '../navigation/qflow_route.dart';
 import '../widgets/main_scaffold.dart';
 
@@ -24,34 +25,29 @@ class TutorialScreen extends StatefulWidget {
 }
 
 class _TutorialScreenState extends State<TutorialScreen> {
-  static const List<_Slide> _slides = <_Slide>[
+  static const int _slideCount = 3;
+
+  List<_Slide> _slidesFor(QFlowL10n l10n) => <_Slide>[
     _Slide(
       icon: Icons.school_outlined,
-      color: Color(0xFF2E7D32),
-      title: 'Organize Your Study',
-      body:
-          'Create decks for anything you want to memorize — Quran, '
-          'vocabulary, and more. Each deck groups cards by topic.',
-      feature: 'Deck creation',
+      color: const Color(0xFF2E7D32),
+      title: l10n.tutorialSlide1Title,
+      body: l10n.tutorialSlide1Body,
+      feature: l10n.tutorialSlide1Feature,
     ),
     _Slide(
       icon: Icons.psychology_outlined,
-      color: Color(0xFF1565C0),
-      title: 'Smart Review Scheduling',
-      body:
-          'Q-Flow schedules reviews adaptively so each session stays '
-          'light. Scheduling is currently heuristic (TD-QF-023), not a '
-          'full FSRS-4.5 implementation.',
-      feature: 'Adaptive scheduling · heuristic',
+      color: const Color(0xFF1565C0),
+      title: l10n.tutorialSlide2Title,
+      body: l10n.tutorialSlide2Body,
+      feature: l10n.tutorialSlide2Feature,
     ),
     _Slide(
       icon: Icons.graphic_eq,
-      color: Color(0xFFE65100),
-      title: 'Audio Murojaah',
-      body:
-          'Listen to Qari recitations and record your own voice. '
-          'Q-Flow syncs your audio with the text automatically.',
-      feature: 'Playback + recording',
+      color: const Color(0xFFE65100),
+      title: l10n.tutorialSlide3Title,
+      body: l10n.tutorialSlide3Body,
+      feature: l10n.tutorialSlide3Feature,
     ),
   ];
 
@@ -93,7 +89,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
 
   void _goToNextPage() {
     final int next = _currentPage + 1;
-    if (next >= _slides.length) {
+    if (next >= _slideCount) {
       _finishOnboarding();
       return;
     }
@@ -104,11 +100,13 @@ class _TutorialScreenState extends State<TutorialScreen> {
     );
   }
 
-  bool get _isLastPage => _currentPage == _slides.length - 1;
+  bool get _isLastPage => _currentPage == _slideCount - 1;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    final List<_Slide> slides = _slidesFor(l10n);
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -117,27 +115,27 @@ class _TutorialScreenState extends State<TutorialScreen> {
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: _finishOnboarding,
-                child: const Text('Skip'),
+                child: Text(l10n.tutorialSkip),
               ),
             ),
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
-                itemCount: _slides.length,
+                itemCount: slides.length,
                 onPageChanged: (int index) {
                   if (mounted) {
                     setState(() => _currentPage = index);
                   }
                 },
                 itemBuilder: (BuildContext context, int index) {
-                  return _SlideView(slide: _slides[index]);
+                  return _SlideView(slide: slides[index]);
                 },
               ),
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                for (int i = 0; i < _slides.length; i++)
+                for (int i = 0; i < slides.length; i++)
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -161,7 +159,9 @@ class _TutorialScreenState extends State<TutorialScreen> {
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
-                  child: Text(_isLastPage ? 'Get Started' : 'Next'),
+                  child: Text(
+                    _isLastPage ? l10n.tutorialGetStarted : l10n.tutorialNext,
+                  ),
                 ),
               ),
             ),

@@ -1034,7 +1034,10 @@ class QuranCorpusRepository {
     final int safePageSize = pageSize < 1
         ? 1
         : (pageSize > 100 ? 100 : pageSize);
-    if (languageCode == 'en' && _full && _activeEnglishTranslations == null) {
+    // Korpus Inggris hanya wajib saat bahasa tampilan `en`; pencarian
+    // lintas bahasa dari UI `id`/`ar` memakai jangkar Arab pada kelompok
+    // konsep (`Heaven` -> `جنه`) sehingga tidak perlu menunggu I/O 968 KB.
+    if (_full && languageCode == 'en' && _activeEnglishTranslations == null) {
       await ensureEnglishTranslations();
     }
     final Map<String, String>? enMap = _activeEnglishTranslations;
@@ -1086,13 +1089,23 @@ class QuranCorpusRepository {
             }
           }
         }
-        if (matches.isEmpty) {
-          final List<String> expanded = QuranCrossLanguageSearch.expandTerms(
-            needle,
-          );
+        final List<String> expanded = QuranCrossLanguageSearch.expandTerms(
+          needle,
+        );
+        // Kueri konsep yang hasil literalnya sangat sedikit (mis. "Maut"
+        // hanya 6 ayat) tetap digabung dengan padanan lintas bahasa agar
+        // `Death`, `kematian`, dan kata Arab `الموت` menemukan himpunan yang
+        // sama. Kueri besar seperti "Allah"/"Surga" tidak dipindai ulang.
+        if (matches.isEmpty || (matches.length < 20 && expanded.length > 1)) {
+          final Set<String> seen = matches
+              .map((QuranVerse verse) => verse.id)
+              .toSet();
           for (final _SurahSeed surah in mem.surahs) {
             for (final _AyahSeed a in surah.ayahs) {
               final String id = '${surah.number}:${a.number}';
+              if (!seen.add(id)) {
+                continue;
+              }
               if (QuranCrossLanguageSearch.matchesVerse(
                 terms: expanded,
                 rawNeedle: needle,
@@ -1179,7 +1192,12 @@ class QuranCorpusRepository {
       args,
     );
     final int total = (countRows.first['c'] as num?)?.toInt() ?? 0;
-    if (total > 0) {
+    final List<String> expanded = QuranCrossLanguageSearch.expandTerms(needle);
+    // Hasil literal yang sangat sedikit (mis. "Maut" = 6 ayat) digabung
+    // dengan padanan lintas bahasa supaya konsep yang sama tidak terbelah
+    // menjadi himpunan hasil yang berbeda antar bahasa.
+    final bool mergeConcept = total < 20 && expanded.length > 1;
+    if (total > 0 && !mergeConcept) {
       final int pageCount = (total + safePageSize - 1) ~/ safePageSize;
       final int safe = safePage.clamp(1, pageCount);
       final List<Map<String, Object?>> rows = await database.rawQuery(
@@ -1201,18 +1219,36 @@ class QuranCorpusRepository {
       );
     }
 
-    // Fallback pencarian lintas bahasa (EN/ID/Arab bebas harakat) saat kueri
-    // langsung pada SQL tidak menemukan kecocokan (mis. "Heaven", "Hell", "جنه").
-    final List<String> expanded = QuranCrossLanguageSearch.expandTerms(needle);
+    // Gabungkan hasil langsung (bila ada) dengan pemindaian lintas bahasa
+    // (EN/ID/Arab bebas harakat) untuk "Heaven", "Hell", "Death", "جنه".
+    final List<QuranVerse> crossMatches = <QuranVerse>[];
+    final Set<String> seen = <String>{};
+    if (total > 0) {
+      final List<Map<String, Object?>> directRows = await database.rawQuery('''
+        SELECT a.*, s.name AS surah_name
+        FROM quran_ayahs a
+        JOIN quran_surahs s ON s.number = a.surah_number
+        WHERE $where
+        ORDER BY a.surah_number, a.ayah
+        ''', args);
+      for (final Map<String, Object?> row in directRows) {
+        final QuranVerse verse = _verseFromRow(row);
+        if (seen.add(verse.id)) {
+          crossMatches.add(localize(verse));
+        }
+      }
+    }
     final List<Map<String, Object?>> allRows = await database.rawQuery('''
       SELECT a.*, s.name AS surah_name
       FROM quran_ayahs a
       JOIN quran_surahs s ON s.number = a.surah_number
       ORDER BY a.surah_number, a.ayah
     ''');
-    final List<QuranVerse> crossMatches = <QuranVerse>[];
     for (final Map<String, Object?> row in allRows) {
       final String id = row['id'] as String;
+      if (!seen.add(id)) {
+        continue;
+      }
       final String arabic = row['arabic'] as String;
       final String translationId = row['translation'] as String;
       if (QuranCrossLanguageSearch.matchesVerse(

@@ -2740,3 +2740,41 @@ TD-QF-079 | Audit permanen lintas bahasa 3 bahasa (`id`/`en`/`ar`), korpus EN
           berlisensi di disk); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%,
           16 ayat bersih); `TD-QF-005` tetap OPEN — GATE RELEASE. Tidak ada
           commit/push.
+TD-QF-080 | Pencarian lintas bahasa akurat, bold ganda (terjemahan + kata Arab),
+          auto-advance audio, Setelan responsif & lokalisasi utuh Putaran 80
+          selesai 2026-12-05.
+          1) Pencarian (`quran_cross_language_search.dart`,
+             `quran_corpus_repository.dart`): grup konsep Maut/Istana
+             ditambahkan; hasil literal <20 digabung dengan pemindaian konsep
+             lintas bahasa di jalur memori & SQLite sehingga `Maut`, `Death`,
+             `الموت` menemukan himpunan yang sama. Korpus Inggris hanya dimuat
+             eager untuk bahasa `en`, bukan semua kueri Latin, agar start-up
+             pencarian `id`/`ar` tidak menunggu I/O 968 KB.
+          2) Bold ganda & tipografi (`quran_search_highlight.dart` baru,
+             `general_search_flow.dart`, `quran_study_widgets.dart`): kata kunci
+             ditebalkan pada terjemahan dan potongan kata Arab (normalisasi
+             harakat/tanwin/`الـ`) tanpa mengubah teks ayat; GeneralSearchFlow
+             memakai Amiri yang sama dengan Mushaf, kontras `onSurface` aman di
+             kedua tema. Segmen Tajwid dipecah di batas kata kunci sehingga
+             warna tetap.
+          3) Setelan responsif (`main_scaffold.dart`, `settings_screen.dart`):
+             pintasan AppBar 48px; kontrol `ع` dipadatkan ke menu hanya pada
+             <340px atau text scale >1.3; tombol ukuran huruf di Setelan tidak
+             lagi `visualDensity.compact` (48px).
+          4) Audio (`quran_mushaf_page.dart`): auto-advance satu kali per ayat
+             selesai ke ayat berikutnya pada surah aktif, aman terhadap
+             navigasi manual/Stop, dan berhenti di akhir surah.
+          5) Lokalisasi (`qflow_l10n.dart` + layar): Stats/Home/Tutorial/
+             Review/Setelan memakai `id`/`en`/`ar`; istilah mentah "FSRS"
+             diganti "Jadwal Ulang"/"Review Schedule"/"جدول المراجعة"; FAB Home
+             memakai label terlokalisasi.
+          Test baru `putaran80_cross_search_highlight_audio_l10n_e2e_test.dart`
+          (9 test) ditambahkan; test lama yang mengunci label Inggris saat
+          bahasa `id` diperbarui ke istilah Indonesia yang benar tanpa
+          mengurangi assertion. `flutter analyze --no-pub` 0 issues,
+          `dart format` exit 0, `validate_qari_audio.dart` exit 0.
+          Status : CLOSED (2026-12-05).
+          Catatan: `TD-QF-025` tetap PARTIAL secara jujur (streaming multi-CDN
+          aktif, 0 berkas offline berlisensi di disk); `TD-QF-029` PARTIAL
+          (6.220/6.236 ayat, 99,74%, 16 ayat bersih); `TD-QF-005` tetap OPEN —
+          uji perangkat fisik belum dijalankan. Tidak ada commit/push.

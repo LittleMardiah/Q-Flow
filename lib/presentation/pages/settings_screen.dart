@@ -399,9 +399,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  static String _fsrsSubtitle(SettingsModel s) {
+  static String _fsrsSubtitle(SettingsModel s, QFlowL10n l10n) {
     final int retention = (s.fsrsTargetRetention * 100).round();
-    return '$retention% retention · ${s.fsrsMaxStability.round()} days';
+    return l10n.settingsScheduleSubtitle(retention, s.fsrsMaxStability.round());
   }
 
   static String _audioSubtitle(SettingsModel s) {
@@ -729,7 +729,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               SettingsTile(
                 icon: Icons.tune,
                 title: l10n.settingsFsrsTitle,
-                subtitle: _fsrsSubtitle(settings),
+                subtitle: _fsrsSubtitle(settings, l10n),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _showFsrsModal(settings),
               ),
@@ -814,7 +814,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             'settings-arabic-font-minus',
                           ),
                           tooltip: l10n.shrinkArabicTooltip,
-                          visualDensity: VisualDensity.compact,
                           onPressed:
                               activeArabicSize <=
                                   SettingsModel.defaultArabicFontSizeMin
@@ -846,7 +845,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             'settings-arabic-font-plus',
                           ),
                           tooltip: l10n.comfortEyesTooltip,
-                          visualDensity: VisualDensity.compact,
                           onPressed:
                               activeArabicSize >=
                                   SettingsModel.defaultArabicFontSizeMax
@@ -1454,30 +1452,28 @@ class _FsrsModalDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final int retention = (settings.fsrsTargetRetention * 100).round();
     final int maxStability = settings.fsrsMaxStability.round();
     final Color mutedColor = Theme.of(context).colorScheme.outline;
 
     return AlertDialog(
-      title: const Text('FSRS Settings'),
+      title: Text(l10n.settingsFsrsTitle),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Text(
-              'Advanced FSRS settings coming in v1.1. '
-              'Default values are tuned for most users.',
-            ),
+            Text(l10n.settingsFsrsDialogBody),
             const SizedBox(height: 16),
             Text(
-              'Current Settings (read-only)',
+              l10n.settingsCurrentReadonly,
               style: Theme.of(context).textTheme.labelMedium,
             ),
             const SizedBox(height: 4),
             for (final (String label, String value) in <(String, String)>[
-              ('Target Retention', '$retention%'),
-              ('Max Stability', '$maxStability days'),
+              (l10n.settingsTargetRetention, '$retention%'),
+              (l10n.settingsMaxStability, l10n.settingsDays(maxStability)),
             ])
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
@@ -1498,7 +1494,7 @@ class _FsrsModalDialog extends StatelessWidget {
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('OK'),
+          child: Text(l10n.settingsOk),
         ),
       ],
     );

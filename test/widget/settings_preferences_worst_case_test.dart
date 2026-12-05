@@ -115,7 +115,7 @@ void main() {
     expect(find.text('light'), findsOneWidget);
     expect(find.text('64 kbps · Autoplay on · Waveform on'), findsOneWidget);
     // 5.0 dijepit ke batas valid 0.99 -> 99%.
-    expect(find.text('99% retention · 36 days'), findsOneWidget);
+    expect(find.text('99% retensi · 36 hari'), findsOneWidget);
 
     final List<Slider> sliders = tester
         .widgetList<Slider>(find.byType(Slider))

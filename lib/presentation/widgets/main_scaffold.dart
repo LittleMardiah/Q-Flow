@@ -350,6 +350,12 @@ class _MainScaffoldState extends State<MainScaffold>
 
   PreferredSizeWidget _buildAppBar(QFlowL10n l10n) {
     final List<String> titles = _localizedTitles(l10n);
+    final double width = MediaQuery.sizeOf(context).width;
+    final double textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    // Di layar sempit/teks besar, kontrol ukuran huruf dipadatkan ke satu menu
+    // agar tombol Statistik & Setelan tidak pernah terpotong atau kehilangan
+    // area ketuk pertamanya.
+    final bool compactActions = width < 340 || textScale > 1.3;
     return AppBar(
       title: AnimatedSwitcher(
         duration: const Duration(milliseconds: 180),
@@ -381,41 +387,65 @@ class _MainScaffoldState extends State<MainScaffold>
         ),
       ),
       actions: <Widget>[
-        IconButton(
-          key: const ValueKey<String>('main-ayn-minus'),
-          tooltip: l10n.shrinkArabicTooltip,
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 38, minHeight: 48),
-          onPressed:
-              _settingsListenable.value.arabicFontSize <=
-                  SettingsModel.defaultArabicFontSizeMin
-              ? null
-              : () => _adjustArabicFontSize(-2),
-          icon: const Text(
-            'ع-',
-            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+        if (compactActions)
+          PopupMenuButton<String>(
+            key: const ValueKey<String>('main-ayn-menu'),
+            tooltip: l10n.comfortEyesTooltip,
+            onSelected: (String value) {
+              _adjustArabicFontSize(value == 'plus' ? 2 : -2);
+            },
+            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+              PopupMenuItem<String>(
+                value: 'plus',
+                child: Text(l10n.comfortEyesTooltip),
+              ),
+              PopupMenuItem<String>(
+                value: 'minus',
+                child: Text(l10n.shrinkArabicTooltip),
+              ),
+            ],
+            icon: const Text(
+              'ع',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+          )
+        else ...<Widget>[
+          IconButton(
+            key: const ValueKey<String>('main-ayn-minus'),
+            tooltip: l10n.shrinkArabicTooltip,
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            onPressed:
+                _settingsListenable.value.arabicFontSize <=
+                    SettingsModel.defaultArabicFontSizeMin
+                ? null
+                : () => _adjustArabicFontSize(-2),
+            icon: const Text(
+              'ع-',
+              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+            ),
           ),
-        ),
-        IconButton(
-          key: const ValueKey<String>('main-ayn-plus'),
-          tooltip: l10n.comfortEyesTooltip,
-          visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 38, minHeight: 48),
-          onPressed:
-              _settingsListenable.value.arabicFontSize >=
-                  SettingsModel.defaultArabicFontSizeMax
-              ? null
-              : () => _adjustArabicFontSize(2),
-          icon: const Text(
-            'ع+',
-            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+          IconButton(
+            key: const ValueKey<String>('main-ayn-plus'),
+            tooltip: l10n.comfortEyesTooltip,
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            onPressed:
+                _settingsListenable.value.arabicFontSize >=
+                    SettingsModel.defaultArabicFontSizeMax
+                ? null
+                : () => _adjustArabicFontSize(2),
+            icon: const Text(
+              'ع+',
+              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+            ),
           ),
-        ),
+        ],
         IconButton(
           key: const ValueKey<String>('main-stats-shortcut'),
           tooltip: l10n.navStats,
           visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: () => _selectTab(statsIndex),
           icon: Icon(
             _currentTabIndex == statsIndex
@@ -431,7 +461,7 @@ class _MainScaffoldState extends State<MainScaffold>
           key: const ValueKey<String>('main-settings-shortcut'),
           tooltip: l10n.navSettings,
           visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: () => _selectTab(settingsIndex),
           icon: Icon(
             _currentTabIndex == settingsIndex

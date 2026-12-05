@@ -104,17 +104,17 @@ void main() {
     expect(find.textContaining('NaN'), findsNothing);
 
     for (final String tab in <String>[
-      'Study',
-      'Retention',
-      'Ease Factor',
-      'Streak',
-      'Overview',
+      'Belajar',
+      'Retensi',
+      'Faktor Kemudahan',
+      'Rentetan',
+      'Ringkasan',
     ]) {
       await switchTab(tester, tab);
       expect(tester.takeException(), isNull, reason: 'tab $tab overflow/error');
     }
 
-    expect(find.text('Retention Rate (30 days)'), findsOneWidget);
+    expect(find.text('Tingkat Retensi (30 hari)'), findsOneWidget);
     expect(find.textContaining('NaN'), findsNothing);
     await realAsync(tester, db.close);
   });
@@ -172,11 +172,11 @@ void main() {
     });
 
     await pumpStats(tester, db);
-    await switchTab(tester, 'Streak');
+    await switchTab(tester, 'Rentetan');
 
-    expect(find.text('Current Streak'), findsOneWidget);
-    expect(find.text('Longest Streak'), findsOneWidget);
-    expect(find.text('1 day'), findsNWidgets(2));
+    expect(find.text('Rentetan Saat Ini'), findsOneWidget);
+    expect(find.text('Rentetan Terpanjang'), findsOneWidget);
+    expect(find.text('1 hari'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
 
     await realAsync(tester, db.close);
@@ -190,16 +190,18 @@ void main() {
 
     await pumpStats(tester, db);
     expect(
-      find.text('No review data yet. Start studying to see your progress.'),
+      find.text(
+        'Belum ada data ulasan. Mulai belajar untuk melihat progres Anda.',
+      ),
       findsOneWidget,
     );
     expect(find.textContaining('NaN'), findsNothing);
 
     for (final String tab in <String>[
-      'Study',
-      'Retention',
-      'Ease Factor',
-      'Streak',
+      'Belajar',
+      'Retensi',
+      'Faktor Kemudahan',
+      'Rentetan',
     ]) {
       await switchTab(tester, tab);
       expect(tester.takeException(), isNull, reason: 'tab $tab');
@@ -216,18 +218,18 @@ void main() {
     await pumpStats(tester, null);
 
     expect(
-      find.text('Failed to load statistics. Please try again.'),
+      find.text('Gagal memuat statistik. Silakan coba lagi.'),
       findsOneWidget,
     );
 
-    final Finder retry = find.text('Try again');
+    final Finder retry = find.text('Coba lagi');
     await tester.tap(retry);
     await tester.tap(retry);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(
-      find.text('Failed to load statistics. Please try again.'),
+      find.text('Gagal memuat statistik. Silakan coba lagi.'),
       findsOneWidget,
     );
     expect(retry, findsOneWidget);

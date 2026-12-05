@@ -33,7 +33,9 @@ void main() {
     await pumpStats(tester, db);
 
     expect(
-      find.text('No review data yet. Start studying to see your progress.'),
+      find.text(
+        'Belum ada data ulasan. Mulai belajar untuk melihat progres Anda.',
+      ),
       findsOneWidget,
     );
 
@@ -46,10 +48,10 @@ void main() {
     await pumpStats(tester, null);
 
     expect(
-      find.text('Failed to load statistics. Please try again.'),
+      find.text('Gagal memuat statistik. Silakan coba lagi.'),
       findsOneWidget,
     );
-    expect(find.text('Try again'), findsOneWidget);
+    expect(find.text('Coba lagi'), findsOneWidget);
   });
 
   testWidgets('Overview renders retention rate, forecast and streak cards', (
@@ -93,11 +95,11 @@ void main() {
 
     await pumpStats(tester, db);
 
-    expect(find.text('Retention Rate (30 days)'), findsOneWidget);
+    expect(find.text('Tingkat Retensi (30 hari)'), findsOneWidget);
     expect(find.text('50.0%'), findsOneWidget);
-    expect(find.text('1/2 reviews passed'), findsOneWidget);
-    expect(find.text('Due Cards Forecast'), findsOneWidget);
-    expect(find.text('day streak'), findsOneWidget);
+    expect(find.text('1/2 ulasan lulus'), findsOneWidget);
+    expect(find.text('Perkiraan Kartu Jatuh Tempo'), findsOneWidget);
+    expect(find.text('hari beruntun'), findsOneWidget);
 
     await realAsync(tester, db.close);
   });
@@ -116,7 +118,9 @@ void main() {
       ),
     );
     expect(
-      find.text('No review data yet. Start studying to see your progress.'),
+      find.text(
+        'Belum ada data ulasan. Mulai belajar untuk melihat progres Anda.',
+      ),
       findsOneWidget,
     );
 
@@ -144,7 +148,7 @@ void main() {
     await tester.pump();
     await settleAsync(tester);
 
-    expect(find.text('Retention Rate (30 days)'), findsOneWidget);
+    expect(find.text('Tingkat Retensi (30 hari)'), findsOneWidget);
     expect(find.text('100.0%'), findsOneWidget);
 
     await realAsync(tester, db.close);
@@ -175,9 +179,9 @@ void main() {
     });
 
     await pumpStats(tester, db);
-    await switchTab(tester, 'Retention');
+    await switchTab(tester, 'Retensi');
 
-    expect(find.text('Daily Retention (last 30 days)'), findsOneWidget);
+    expect(find.text('Retensi Harian (30 hari terakhir)'), findsOneWidget);
 
     await realAsync(tester, db.close);
   });
@@ -207,9 +211,9 @@ void main() {
     });
 
     await pumpStats(tester, db);
-    await switchTab(tester, 'Study');
+    await switchTab(tester, 'Belajar');
 
-    expect(find.text('Retensi Sesi Study'), findsOneWidget);
+    expect(find.text('Retensi Sesi Belajar'), findsOneWidget);
     expect(find.textContaining('501 sesi ·'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.textContaining('Menampilkan 500 sesi terbaru dari 501 sesi'),
@@ -249,11 +253,11 @@ void main() {
     });
 
     await pumpStats(tester, db);
-    await switchTab(tester, 'Streak');
+    await switchTab(tester, 'Rentetan');
 
-    expect(find.text('Current Streak'), findsOneWidget);
-    expect(find.text('Longest Streak'), findsOneWidget);
-    expect(find.text('1 day'), findsNWidgets(2));
+    expect(find.text('Rentetan Saat Ini'), findsOneWidget);
+    expect(find.text('Rentetan Terpanjang'), findsOneWidget);
+    expect(find.text('1 hari'), findsNWidgets(2));
 
     await realAsync(tester, db.close);
   });

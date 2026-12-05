@@ -127,9 +127,9 @@ void main() {
         dwell: const Duration(milliseconds: 1000),
       );
 
-      expect(find.text('DECKS (0)'), findsOneWidget);
+      expect(find.text('DEK (0)'), findsOneWidget);
       expect(
-        find.text('No decks yet. Tap "Create New Deck" to begin.'),
+        find.text('Belum ada dek. Ketuk "Buat Dek Baru" untuk memulai.'),
         findsOneWidget,
       );
       expect(find.byType(CircularProgressIndicator), findsNothing);
@@ -234,7 +234,7 @@ void main() {
       ),
       dwell: const Duration(milliseconds: 900),
     );
-    expect(find.text('DECKS (0)'), findsOneWidget);
+    expect(find.text('DEK (0)'), findsOneWidget);
     expect(find.text('2 deck murojaah dari pencarian'), findsOneWidget);
     expect(
       find.byKey(const ValueKey<String>('home-recent-2:255')),

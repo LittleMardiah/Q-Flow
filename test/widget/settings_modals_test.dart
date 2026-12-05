@@ -185,21 +185,21 @@ void main() {
       tester,
     ) async {
       await pumpSettings(tester);
-      await openTile(tester, 'FSRS Settings');
+      await openTile(tester, 'Jadwal Ulang');
 
       expect(
-        find.textContaining('Advanced FSRS settings coming in v1.1'),
+        find.textContaining('Pengaturan jadwal ulang lanjutan'),
         findsOneWidget,
       );
-      expect(find.text('Target Retention'), findsOneWidget);
+      expect(find.text('Target Retensi'), findsOneWidget);
       expect(find.text('90%'), findsOneWidget);
-      expect(find.text('Max Stability'), findsOneWidget);
-      expect(find.text('36 days'), findsOneWidget);
+      expect(find.text('Stabilitas Maksimum'), findsOneWidget);
+      expect(find.text('36 hari'), findsOneWidget);
     });
 
     testWidgets('offers no Save action (nothing editable)', (tester) async {
       await pumpSettings(tester);
-      await openTile(tester, 'FSRS Settings');
+      await openTile(tester, 'Jadwal Ulang');
 
       expect(find.text('Save'), findsNothing);
       expect(find.text('OK'), findsOneWidget);

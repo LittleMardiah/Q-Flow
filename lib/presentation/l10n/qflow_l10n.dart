@@ -39,7 +39,8 @@ class QFlowL10n {
       t('Ruang Latihan', 'Practice Hub', 'ساحة التدريب');
   String get titleVocabulary =>
       t('Leksikon Quran', 'Quran Lexicon', 'معجم القرآن');
-  String get titleReview => t('FSRS Review', 'FSRS Review', 'مراجعة FSRS');
+  String get titleReview =>
+      t('Review Hafalan', 'Memory Review', 'مراجعة الحفظ');
   String get titleStats => t('Statistik', 'Statistics', 'الإحصائيات');
   String get titleSettings => t('Setelan', 'Settings', 'الإعدادات');
 
@@ -76,7 +77,8 @@ class QFlowL10n {
     'متابعة قراءة المصحف',
   );
   String get metricMemorized => t('Ayat Hafal', 'Memorized', 'آيات محفوظة');
-  String get metricFsrsQueue => t('Antrean FSRS', 'FSRS Queue', 'قائمة FSRS');
+  String get metricFsrsQueue =>
+      t('Jadwal Ulang', 'Review Due', 'جدول المراجعة');
   String get metricTajwidLaws =>
       t('Hukum Tajwid', 'Tajwid Laws', 'أحكام التجويد');
   String get mainSpaces => t('RUANG UTAMA', 'MAIN SPACES', 'المساحات الرئيسية');
@@ -108,7 +110,102 @@ class QFlowL10n {
     'تعرّف على جذور كلمات القرآن مع سياقها الأصلي في الآيات.',
   );
   String get createNewDeck =>
-      t('Create New Deck', 'Create New Deck', 'إنشاء رزمة جديدة');
+      t('Buat Dek Baru', 'Create New Deck', 'إنشاء رزمة جديدة');
+
+  // ─── Home: daftar dek, status kosong & banner ────────────────────────
+  String homeDecksHeader(int count) =>
+      t('DEK ($count)', 'DECKS ($count)', 'الرزم ($count)');
+  String homeTotalDue(int count) =>
+      t('$count jatuh tempo', '$count total due', '$count مستحقة');
+  String get homeEmptyDecks => t(
+    'Belum ada dek. Ketuk "Buat Dek Baru" untuk memulai.',
+    'No decks yet. Tap "Create New Deck" to begin.',
+    'لا توجد رزم بعد. اضغط "إنشاء رزمة جديدة" للبدء.',
+  );
+  String homeFrozenBanner(int count, String date) => t(
+    '$count kartu dibekukan hingga $date — aktif otomatis saat interval '
+        'berakhir.',
+    '$count cards frozen until $date — auto-unfrozen when the interval '
+        'expires.',
+    '$count بطاقة مجمّدة حتى $date — تُفعّل تلقائيًا عند انتهاء الفاصل.',
+  );
+  String get homeFrozenLater => t('nanti', 'later', 'لاحقًا');
+  String homeDeckCards(int count) =>
+      t('$count kartu', '$count cards', '$count بطاقة');
+  String homeDeckDue(int count) =>
+      t('$count jatuh tempo', '$count due', '$count مستحقة');
+  String get homeAllCaughtUp =>
+      t('Semua tuntas', 'All caught up', 'تم إنجاز الكل');
+  String get homeDatabaseUnavailable => t(
+    'Database tidak tersedia.',
+    'Database is not available.',
+    'قاعدة البيانات غير متاحة.',
+  );
+  String get homeDeckNameLabel => t('Nama dek', 'Deck name', 'اسم الرزمة');
+  String get homeCategoryLabel => t('Kategori', 'Category', 'الفئة');
+  String get homeCancel => t('Batal', 'Cancel', 'إلغاء');
+  String get homeCreate => t('Buat', 'Create', 'إنشاء');
+  String get homeCategoryQuran => t('Quran', 'Quran', 'القرآن');
+  String get homeCategoryVocabulary => t('Kosakata', 'Vocabulary', 'المفردات');
+  String get homeCategoryTajwid => t('Tajwid', 'Tajwid', 'التجويد');
+  String get homeCategoryGeneral => t('Umum', 'General', 'عام');
+
+  // ─── Tutorial (first run) ────────────────────────────────────────────
+  String get tutorialSkip => t('Lewati', 'Skip', 'تخطّي');
+  String get tutorialNext => t('Lanjut', 'Next', 'التالي');
+  String get tutorialGetStarted =>
+      t('Mulai Sekarang', 'Get Started', 'ابدأ الآن');
+  String get tutorialSlide1Title =>
+      t('Atur Ruang Belajar', 'Organize Your Study', 'نظّم مساحة دراستك');
+  String get tutorialSlide1Body => t(
+    'Buat dek untuk apa pun yang ingin dihafal — Quran, kosakata, dan '
+        'lainnya. Setiap dek mengelompokkan kartu berdasarkan topik.',
+    'Create decks for anything you want to memorize — Quran, vocabulary, '
+        'and more. Each deck groups cards by topic.',
+    'أنشئ رزمًا لكل ما تريد حفظه — القرآن والمفردات وغيرها. كل رزمة تجمع '
+        'البطاقات حسب الموضوع.',
+  );
+  String get tutorialSlide1Feature =>
+      t('Pembuatan dek', 'Deck creation', 'إنشاء الرزم');
+  String get tutorialSlide2Title =>
+      t('Jadwal Ulang Cerdas', 'Smart Review Scheduling', 'جدولة مراجعة ذكية');
+  String get tutorialSlide2Body => t(
+    'Q-Flow menjadwalkan ulasan secara adaptif agar setiap sesi tetap '
+        'ringan. Penjadwalan masih bersifat heuristik (TD-QF-023), belum '
+        'implementasi penuh.',
+    'Q-Flow schedules reviews adaptively so each session stays light. '
+        'Scheduling is currently heuristic (TD-QF-023), not a full '
+        'implementation.',
+    'يجدول Q-Flow المراجعات بشكل تكيفي لتبقى كل جلسة خفيفة. الجدولة '
+        'حاليًا تقديرية (TD-QF-023) وليست تنفيذًا كاملًا.',
+  );
+  String get tutorialSlide2Feature => t(
+    'Penjadwalan adaptif · heuristik',
+    'Adaptive scheduling · heuristic',
+    'جدولة تكيفية · تقديرية',
+  );
+  String get tutorialSlide3Title =>
+      t('Audio Murojaah', 'Audio Murojaah', 'صوت المراجعة');
+  String get tutorialSlide3Body => t(
+    'Dengarkan bacaan Qari dan rekam suara Anda sendiri. Q-Flow '
+        'menyelaraskan audio dengan teks secara otomatis.',
+    'Listen to Qari recitations and record your own voice. Q-Flow syncs '
+        'your audio with the text automatically.',
+    'استمع إلى تلاوة القارئ وسجّل صوتك. يزامن Q-Flow الصوت مع النص تلقائيًا.',
+  );
+  String get tutorialSlide3Feature =>
+      t('Pemutaran + perekaman', 'Playback + recording', 'تشغيل + تسجيل');
+
+  // ─── Review Hub ──────────────────────────────────────────────────────
+  String get reviewHubEyebrow =>
+      t('REVIEW HAFALAN', 'MEMORY REVIEW', 'مراجعة الحفظ');
+  String get reviewQueueLoadFailed => t(
+    'Antrean review belum dapat dimuat.',
+    'The review queue could not be loaded.',
+    'تعذّر تحميل قائمة المراجعة.',
+  );
+  String get reviewQueueTryAgain =>
+      t('Coba lagi', 'Try again', 'إعادة المحاولة');
 
   // ─── Mushaf (Baca Quran) ─────────────────────────────────────────────
   String get mushafKicker => t('BACA QURAN', 'READ QURAN', 'قراءة القرآن');
@@ -297,36 +394,39 @@ class QFlowL10n {
 
   // ─── Statistik ───────────────────────────────────────────────────────
   List<String> get statsTabs => <String>[
-    t('Overview', 'Overview', 'نظرة عامة'),
-    t('Study', 'Study', 'الدراسة'),
-    t('Retention', 'Retention', 'الاستبقاء'),
-    t('Ease Factor', 'Ease Factor', 'معامل السهولة'),
-    t('Streak', 'Streak', 'السلسلة'),
+    t('Ringkasan', 'Overview', 'نظرة عامة'),
+    t('Belajar', 'Study', 'الدراسة'),
+    t('Retensi', 'Retention', 'الاستبقاء'),
+    t('Faktor Kemudahan', 'Ease Factor', 'معامل السهولة'),
+    t('Rentetan', 'Streak', 'السلسلة'),
   ];
   String get statsErrorMessage => t(
-    'Failed to load statistics. Please try again.',
+    'Gagal memuat statistik. Silakan coba lagi.',
     'Failed to load statistics. Please try again.',
     'تعذّر تحميل الإحصائيات. يرجى المحاولة مرة أخرى.',
   );
   String get statsEmptyMessage => t(
-    'No review data yet. Start studying to see your progress.',
+    'Belum ada data ulasan. Mulai belajar untuk melihat progres Anda.',
     'No review data yet. Start studying to see your progress.',
     'لا توجد بيانات مراجعة بعد. ابدأ الدراسة لمتابعة تقدمك.',
   );
-  String get statsTryAgain => t('Try again', 'Try again', 'إعادة المحاولة');
+  String get statsTryAgain => t('Coba lagi', 'Try again', 'إعادة المحاولة');
   String get statsRetentionTitle => t(
-    'Retention Rate (30 days)',
+    'Tingkat Retensi (30 hari)',
     'Retention Rate (30 days)',
     'معدل الاستبقاء (30 يومًا)',
   );
-  String get statsForecastTitle =>
-      t('Due Cards Forecast', 'Due Cards Forecast', 'توقعات البطاقات المستحقة');
+  String get statsForecastTitle => t(
+    'Perkiraan Kartu Jatuh Tempo',
+    'Due Cards Forecast',
+    'توقعات البطاقات المستحقة',
+  );
   String get statsCurrentStreak =>
-      t('Current Streak', 'Current Streak', 'السلسلة الحالية');
+      t('Rentetan Saat Ini', 'Current Streak', 'السلسلة الحالية');
   String get statsLongestStreak =>
-      t('Longest Streak', 'Longest Streak', 'أطول سلسلة');
+      t('Rentetan Terpanjang', 'Longest Streak', 'أطول سلسلة');
   String get statsDailyRetentionTitle => t(
-    'Daily Retention (last 30 days)',
+    'Retensi Harian (30 hari terakhir)',
     'Daily Retention (last 30 days)',
     'الاستبقاء اليومي (آخر 30 يومًا)',
   );
@@ -336,7 +436,7 @@ class QFlowL10n {
     'نسبة المراجعات بدرجة 3 فأكثر يوميًا.',
   );
   String get statsEaseDistTitle => t(
-    'Ease Factor Distribution',
+    'Sebaran Faktor Kemudahan',
     'Ease Factor Distribution',
     'توزيع معامل السهولة',
   );
@@ -346,14 +446,92 @@ class QFlowL10n {
     'توزيع درجات المراجعة إلى سهل / متوسط / صعب.',
   );
   String get statsStudyRetentionTitle => t(
-    'Retensi Sesi Study',
+    'Retensi Sesi Belajar',
     'Study Session Retention',
     'استبقاء جلسات الدراسة',
   );
   String get statsStudyEmpty => t(
-    'Belum ada sesi Study. Mulai dari tab Latihan untuk melihat sebaran evaluasi 3 tingkat.',
+    'Belum ada sesi belajar. Mulai dari tab Latihan untuk melihat sebaran evaluasi 3 tingkat.',
     'No study sessions yet. Start from Practice to see your 3-level evaluation breakdown.',
     'لا توجد جلسات دراسة بعد. ابدأ من التدريب لعرض توزيع التقييم.',
+  );
+  String statsReviewsPassed(int successful, int total) => t(
+    '$successful/$total ulasan lulus',
+    '$successful/$total reviews passed',
+    '$successful/$total مراجعة ناجحة',
+  );
+  String get statsForecastToday => t('Hari ini', 'Today', 'اليوم');
+  String statsForecastDays(int days) =>
+      t('$days hari', '$days days', '$days يوم');
+  String statsCards(int count) =>
+      t('$count kartu', '$count cards', '$count بطاقة');
+  String statsStreakUnit(int days) => days == 1
+      ? t('hari beruntun', 'day streak', 'يوم متتالٍ')
+      : t('hari beruntun', 'days streak', '$days أيام متتالية');
+  String statsBestStreak(int days) => t(
+    'Terbaik: $days hari',
+    'Best: $days day${days == 1 ? '' : 's'}',
+    'الأفضل: $days يوم',
+  );
+  String get statsLongestAllTime => t(
+    'Rentetan terpanjang sepanjang waktu',
+    'Longest streak all-time',
+    'أطول سلسلة على الإطلاق',
+  );
+  String get statsEaseEasy => t('Mudah', 'Easy', 'سهل');
+  String get statsEaseNormal => t('Normal', 'Normal', 'متوسط');
+  String get statsEaseHard => t('Sulit', 'Hard', 'صعب');
+  String get statsDistributionTitle => t(
+    'Sebaran Evaluasi 3 Tingkat',
+    '3-Level Evaluation Breakdown',
+    'توزيع التقييم ثلاثي المستويات',
+  );
+  String statsDistributionLabel(int score) {
+    switch (score) {
+      case 3:
+        return t('3 · Sangat Ingat', '3 · Strong recall', '3 · حفظ قوي');
+      case 2:
+        return t('2 · Cukup Ingat', '2 · Fair recall', '2 · حفظ متوسط');
+      default:
+        return t('1 · Masih Tidak Ingat', '1 · Not recalled', '1 · لم يُتذكر');
+    }
+  }
+
+  String statsSessionSummary(int sessions, int days, int weak) => t(
+    '$sessions sesi · $days hari aktif · $weak item perlu diulang.',
+    '$sessions sessions · $days active days · $weak items to revisit.',
+    '$sessions جلسة · $days يوم نشط · $weak عنصر يحتاج مراجعة.',
+  );
+  String get statsSessionFrequencyTitle => t(
+    'Frekuensi Sesi · 7 Hari',
+    'Session Frequency · 7 Days',
+    'تكرار الجلسات · 7 أيام',
+  );
+  String statsSessionsShown(int shown, int total) => t(
+    'Menampilkan $shown sesi terbaru dari $total sesi. Total dan retensi '
+        'tetap dihitung dari seluruh riwayat.',
+    'Showing the latest $shown of $total sessions. Totals and retention '
+        'still use the full history.',
+    'عرض أحدث $shown من $total جلسة. الإجماليات والاستبقاء محسوبان من كل السجل.',
+  );
+  String statsAllSessions(int total) =>
+      t('Semua $total sesi.', 'All $total sessions.', 'جميع الجلسات ($total).');
+  String get statsWeakTitle =>
+      t('Perlu Diulang', 'Needs Review', 'يحتاج مراجعة');
+  String get statsWeakDesc => t(
+    'Item dengan evaluasi terakhir “Masih Tidak Ingat”.',
+    'Items whose last evaluation was “Not recalled”.',
+    'عناصر كان آخر تقييم لها “لم يُتذكر”.',
+  );
+  String get statsNoWeakItems => t(
+    'Tidak ada item yang tertinggal. Pertahankan istiqamah.',
+    'Nothing is lagging behind. Keep your consistency.',
+    'لا توجد عناصر متأخرة. واظب على الاستمرار.',
+  );
+  String get statsWeakRetry => t(
+    'Evaluasi terakhir perlu diulang',
+    'Last evaluation needs a retry',
+    'التقييم الأخير يحتاج إعادة',
   );
 
   // ─── Setelan ─────────────────────────────────────────────────────────
@@ -364,7 +542,31 @@ class QFlowL10n {
   String get settingsStudyHeader =>
       t('STUDY SETTINGS', 'STUDY SETTINGS', 'إعدادات الدراسة');
   String get settingsFsrsTitle =>
-      t('FSRS Settings', 'FSRS Settings', 'إعدادات FSRS');
+      t('Jadwal Ulang', 'Review Schedule', 'جدول المراجعة');
+  String get settingsFsrsDialogBody => t(
+    'Pengaturan jadwal ulang lanjutan hadir di v1.1. Nilai bawaan sudah '
+        'cocok untuk sebagian besar pengguna.',
+    'Advanced review schedule settings arrive in v1.1. Defaults are tuned '
+        'for most users.',
+    'إعدادات جدول المراجعة المتقدمة ستأتي في v1.1. القيم الافتراضية مناسبة '
+        'لمعظم المستخدمين.',
+  );
+  String get settingsCurrentReadonly => t(
+    'Pengaturan saat ini (hanya baca)',
+    'Current settings (read-only)',
+    'الإعدادات الحالية (للقراءة فقط)',
+  );
+  String get settingsTargetRetention =>
+      t('Target Retensi', 'Target Retention', 'الاستبقاء المستهدف');
+  String get settingsMaxStability =>
+      t('Stabilitas Maksimum', 'Max Stability', 'الاستقرار الأقصى');
+  String settingsDays(int days) => t('$days hari', '$days days', '$days يوم');
+  String settingsScheduleSubtitle(int retentionPercent, int days) => t(
+    '$retentionPercent% retensi · $days hari',
+    '$retentionPercent% retention · $days days',
+    '$retentionPercent% استبقاء · $days يوم',
+  );
+  String get settingsOk => t('OK', 'OK', 'حسنًا');
   String get settingsAudioHeader =>
       t('AUDIO SETTINGS', 'AUDIO SETTINGS', 'إعدادات الصوت');
   String get settingsAudioTitle =>
