@@ -19,6 +19,7 @@ import '../../../domain/usecases/vocabulary_weak_category_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_mode_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_review.dart';
 import '../../l10n/qflow_l10n.dart';
+import '../../widgets/quran_study_widgets.dart' show QFlowArabicTypography;
 import '../../widgets/study_flow_header.dart';
 
 class VocabularyStudyFlow extends StatefulWidget {
@@ -177,7 +178,8 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             textAlign: TextAlign.right,
             textDirection: TextDirection.rtl,
             style: TextStyle(
-              fontFamily: 'serif',
+              fontFamily: QFlowArabicTypography.fontFamily,
+              fontFamilyFallback: QFlowArabicTypography.fontFamilyFallback,
               fontSize: (widget.settings.arabicFontSize - 5).clamp(14, 40),
               height: 1.65,
               color: scheme.onSurface,
@@ -523,7 +525,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   textAlign: TextAlign.right,
                   textDirection: TextDirection.rtl,
                   style: TextStyle(
-                    fontFamily: 'serif',
+                    fontFamily: QFlowArabicTypography.fontFamily,
+                    fontFamilyFallback:
+                        QFlowArabicTypography.fontFamilyFallback,
                     fontSize: widget.settings.arabicFontSize,
                     height: 1.7,
                     color: scheme.primary,
@@ -567,7 +571,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                         textAlign: TextAlign.right,
                         textDirection: TextDirection.rtl,
                         style: TextStyle(
-                          fontFamily: 'serif',
+                          fontFamily: QFlowArabicTypography.fontFamily,
+                          fontFamilyFallback:
+                              QFlowArabicTypography.fontFamilyFallback,
                           fontSize: widget.settings.arabicFontSize - 4,
                           height: 1.7,
                         ),
@@ -749,7 +755,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                           question.target.arabic,
                           textDirection: TextDirection.rtl,
                           style: TextStyle(
-                            fontFamily: 'serif',
+                            fontFamily: QFlowArabicTypography.fontFamily,
+                            fontFamilyFallback:
+                                QFlowArabicTypography.fontFamilyFallback,
                             fontSize: widget.settings.arabicFontSize - 1,
                             fontWeight: FontWeight.w700,
                             color: scheme.onPrimaryContainer,
@@ -768,7 +776,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                         : null,
                     style: question.promptIsArabic
                         ? TextStyle(
-                            fontFamily: 'serif',
+                            fontFamily: QFlowArabicTypography.fontFamily,
+                            fontFamilyFallback:
+                                QFlowArabicTypography.fontFamilyFallback,
                             fontSize:
                                 question.mode ==
                                     VocabularyQuizMode.sentenceMeaning
@@ -903,7 +913,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                     textAlign: TextAlign.right,
                     textDirection: TextDirection.rtl,
                     style: TextStyle(
-                      fontFamily: 'serif',
+                      fontFamily: QFlowArabicTypography.fontFamily,
+                      fontFamilyFallback:
+                          QFlowArabicTypography.fontFamilyFallback,
                       fontSize: widget.settings.arabicFontSize - 1,
                       height: 1.6,
                       color: scheme.primary,
@@ -942,7 +954,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                     textAlign: TextAlign.right,
                     textDirection: TextDirection.rtl,
                     style: TextStyle(
-                      fontFamily: 'serif',
+                      fontFamily: QFlowArabicTypography.fontFamily,
+                      fontFamilyFallback:
+                          QFlowArabicTypography.fontFamilyFallback,
                       fontSize: widget.settings.arabicFontSize - 3,
                       height: 1.6,
                     ),
@@ -1368,7 +1382,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   textDirection: TextDirection.rtl,
                   textAlign: TextAlign.right,
                   style: TextStyle(
-                    fontFamily: 'serif',
+                    fontFamily: QFlowArabicTypography.fontFamily,
+                    fontFamilyFallback:
+                        QFlowArabicTypography.fontFamilyFallback,
                     fontWeight: FontWeight.w700,
                     color: scheme.primary,
                   ),
@@ -2032,7 +2048,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                         textAlign: TextAlign.right,
                         textDirection: TextDirection.rtl,
                         style: TextStyle(
-                          fontFamily: 'serif',
+                          fontFamily: QFlowArabicTypography.fontFamily,
+                          fontFamilyFallback:
+                              QFlowArabicTypography.fontFamilyFallback,
                           fontSize: widget.settings.arabicFontSize - 3,
                           color: scheme.primary,
                           height: 1.55,
@@ -2197,7 +2215,9 @@ class _QuizOptionButton extends StatelessWidget {
                       textDirection: TextDirection.rtl,
                       textAlign: TextAlign.right,
                       style: const TextStyle(
-                        fontFamily: 'serif',
+                        fontFamily: QFlowArabicTypography.fontFamily,
+                        fontFamilyFallback:
+                            QFlowArabicTypography.fontFamilyFallback,
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                         height: 1.5,

@@ -202,28 +202,28 @@ Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
 DAFTAR ISI (path + jumlah baris)
 ------------------------------------------------------------------------------
 1. lib/main.dart                                                   107 baris
-2. lib/presentation/l10n/qflow_l10n.dart                           407 baris
+2. lib/presentation/l10n/qflow_l10n.dart                           469 baris
 3. lib/presentation/navigation/qflow_route.dart                     44 baris
 4. lib/presentation/pages/backup_restore_screen.dart               342 baris
 5. lib/presentation/pages/home_screen.dart                        1735 baris
 6. lib/presentation/pages/import_export_screen.dart                502 baris
 7. lib/presentation/pages/language_selection_screen.dart           114 baris
-8. lib/presentation/pages/quran_mushaf_page.dart                  1704 baris
+8. lib/presentation/pages/quran_mushaf_page.dart                  1772 baris
 9. lib/presentation/pages/review_hub_screen.dart                   286 baris
 10. lib/presentation/pages/review_screen.dart                       933 baris
 11. lib/presentation/pages/settings_screen.dart                    1524 baris
 12. lib/presentation/pages/splash_screen.dart                       168 baris
 13. lib/presentation/pages/stats_screen.dart                       1379 baris
-14. lib/presentation/pages/study/general_search_flow.dart           685 baris
+14. lib/presentation/pages/study/general_search_flow.dart           687 baris
 15. lib/presentation/pages/study/quran_study_flow.dart             3566 baris
 16. lib/presentation/pages/study/study_screen.dart                  882 baris
 17. lib/presentation/pages/study/tajwid_study_flow.dart            1757 baris
-18. lib/presentation/pages/study/vocabulary_study_flow.dart        2223 baris
+18. lib/presentation/pages/study/vocabulary_study_flow.dart        2243 baris
 19. lib/presentation/pages/tutorial_screen.dart                     255 baris
 20. lib/presentation/pages/welcome_screen.dart                      166 baris
 21. lib/presentation/theme/qflow_semantic_colors.dart                72 baris
 22. lib/presentation/theme/qflow_theme.dart                         457 baris
-23. lib/presentation/widgets/main_scaffold.dart                     661 baris
+23. lib/presentation/widgets/main_scaffold.dart                     663 baris
 24. lib/presentation/widgets/qari_playback_widget.dart              247 baris
 25. lib/presentation/widgets/qari_selector_widget.dart              121 baris
 26. lib/presentation/widgets/quran_study_widgets.dart               976 baris
@@ -231,7 +231,7 @@ DAFTAR ISI (path + jumlah baris)
 28. lib/presentation/widgets/settings_tile.dart                      41 baris
 29. lib/presentation/widgets/study_flow_header.dart                  54 baris
 30. lib/presentation/widgets/waveform_visualizer_widget.dart        109 baris
-TOTAL: 30 file, 21782 baris kode; 22598 baris snapshot.
+TOTAL: 30 file, 21936 baris kode; 22752 baris snapshot.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -834,7 +834,7 @@ class _QFlowAppState extends State<QFlowApp> {
 }
 ===== END FILE: lib/main.dart =====
 
-===== FILE: lib/presentation/l10n/qflow_l10n.dart (407 baris) =====
+===== FILE: lib/presentation/l10n/qflow_l10n.dart (469 baris) =====
 import 'package:flutter/material.dart';
 
 /// Sumber string terpusat Q-Flow untuk Bahasa Indonesia (`id`), Bahasa Inggris
@@ -1055,6 +1055,68 @@ class QFlowL10n {
   );
   String get vocabHeader =>
       t('KOSAKATA QURAN', 'QURAN VOCABULARY', 'مفردات القرآن');
+  String get generalSearchEyebrow =>
+      t('GENERAL · PENCARIAN', 'GENERAL · SEARCH', 'عام · البحث');
+  String get generalSearchTitle => t(
+    'Cari Kata Kunci Al-Qur’an',
+    'Search Quran Keywords',
+    'البحث في آيات القرآن',
+  );
+  String get generalSearchHint => t(
+    'Cari kata kunci (mis. Allah, Surga, Heaven, جنة)…',
+    'Search keywords (e.g. Allah, Heaven, Surga, جنة)…',
+    'ابحث بكلمة (مثل: الله، جنة، Heaven، Surga)…',
+  );
+  String get generalSearchSampleWarning => t(
+    'Korpus penuh belum termuat; pencarian memakai sampel Juz 1 dan Juz 30.',
+    'Full corpus not loaded; searching Juz 1 and Juz 30 sample.',
+    'لم يُحمَّل المصحف الكامل؛ البحث يعتمد على عينة الجزء 1 و30.',
+  );
+
+  /// Info singkat tanda waqaf (pengayaan mikro hemat memori).
+  String? waqfDescription(String symbol) {
+    switch (symbol) {
+      case 'ۖ':
+        return t(
+          'ۖ Al-Waslu Aula (lebih utama lanjut, boleh berhenti)',
+          'ۖ Al-Waslu Aula (continuing is preferred, pause allowed)',
+          'ۖ الوصل أولى مع جواز الوقف',
+        );
+      case 'ۗ':
+        return t(
+          'ۗ Al-Waqfu Aula (lebih utama berhenti)',
+          'ۗ Al-Waqfu Aula (pausing is preferred)',
+          'ۗ الوقف أولى مع جواز الوصل',
+        );
+      case 'ۘ':
+        return t(
+          'ۘ Waqaf Lazim (harus berhenti)',
+          'ۘ Waqaf Lazim (mandatory pause)',
+          'ۘ وقف لازم',
+        );
+      case 'ۙ':
+        return t(
+          'ۙ Laa Waqfa (sebaiknya tidak berhenti)',
+          'ۙ Laa Waqfa (do not pause here)',
+          'ۙ لا وقف (يُفضّل عدم الوقف)',
+        );
+      case 'ۚ':
+        return t(
+          'ۚ Waqaf Jaiz (boleh berhenti atau lanjut)',
+          'ۚ Waqaf Jaiz (pause or continue equally)',
+          'ۚ وقف جائز',
+        );
+      case 'ۛ':
+        return t(
+          'ۛ Mu’anaqah (berhenti di salah satu titik tiga)',
+          'ۛ Mu’anaqah (pause at one of the two pairs)',
+          'ۛ وقف المعانقة (الوقف على أحد الموضعين)',
+        );
+      default:
+        return null;
+    }
+  }
+
   String get reviewQueueTitle =>
       t('Antrean Review', 'Review Queue', 'قائمة المراجعة');
   String get reviewQueueEmpty => t(
@@ -3996,7 +4058,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
 }
 ===== END FILE: lib/presentation/pages/language_selection_screen.dart =====
 
-===== FILE: lib/presentation/pages/quran_mushaf_page.dart (1704 baris) =====
+===== FILE: lib/presentation/pages/quran_mushaf_page.dart (1772 baris) =====
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -4198,6 +4260,9 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     });
     if (qariChanged) {
       unawaited(_audio.stop());
+    }
+    if (next.languageCode == 'en') {
+      unawaited(_ensureEnglishTranslations());
     }
   }
 
@@ -5112,7 +5177,10 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 14, left: 2, right: 2),
                   child: Text(
-                    verse.translation,
+                    _corpus.localizedTranslation(
+                      verse,
+                      languageCode: _settings.languageCode,
+                    ),
                     key: ValueKey<String>('mushaf-translation-${verse.id}'),
                     style: TextStyle(
                       fontSize: _settings.translationFontSize,
@@ -5128,6 +5196,32 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     );
   }
 
+  Future<void> _ensureEnglishTranslations() async {
+    await _corpus.ensureEnglishTranslations();
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  static const List<String> _waqfSymbols = <String>[
+    'ۖ',
+    'ۗ',
+    'ۘ',
+    'ۙ',
+    'ۚ',
+    'ۛ',
+  ];
+
+  static List<String> _waqfSignsIn(String arabic) {
+    final List<String> found = <String>[];
+    for (final String symbol in _waqfSymbols) {
+      if (arabic.contains(symbol)) {
+        found.add(symbol);
+      }
+    }
+    return found;
+  }
+
   Future<void> _copyToClipboard(String text, String confirmation) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) {
@@ -5141,6 +5235,11 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   Future<void> _openVerseActionsSheet(QuranVerse verse) async {
     final QFlowL10n l10n = QFlowL10n.of(context);
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final String translation = _corpus.localizedTranslation(
+      verse,
+      languageCode: _settings.languageCode,
+    );
+    final List<String> waqfSigns = _waqfSignsIn(verse.plainArabic);
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -5175,6 +5274,34 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                     color: scheme.onSurface,
                   ),
                 ),
+                if (waqfSigns.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Container(
+                    key: const ValueKey<String>('mushaf-action-waqf-info'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        for (final String symbol in waqfSigns)
+                          if (l10n.waqfDescription(symbol) != null)
+                            Text(
+                              l10n.waqfDescription(symbol)!,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Divider(color: scheme.outlineVariant, height: 1),
                 ListTile(
@@ -5208,7 +5335,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                     Navigator.of(sheetContext).pop();
                     unawaited(
                       _copyToClipboard(
-                        '${verse.translation} (${verse.reference})',
+                        '$translation (${verse.reference})',
                         l10n.copiedTranslationMsg,
                       ),
                     );
@@ -5222,7 +5349,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                     Navigator.of(sheetContext).pop();
                     final String shareText =
                         '${verse.plainArabic}\n\n'
-                        '"${verse.translation}"\n'
+                        '"$translation"\n'
                         '— QS. ${verse.reference} (Q-Flow)';
                     unawaited(_copyToClipboard(shareText, l10n.sharedVerseMsg));
                   },
@@ -5480,7 +5607,10 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                         Divider(color: scheme.outlineVariant, height: 1),
                         const SizedBox(height: 12),
                         Text(
-                          verse.translation,
+                          _corpus.localizedTranslation(
+                            verse,
+                            languageCode: _settings.languageCode,
+                          ),
                           key: ValueKey<String>('mushaf-focus-translation'),
                           style: TextStyle(
                             fontSize: _settings.translationFontSize,
@@ -10008,7 +10138,7 @@ class _StreakMetricCard extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/stats_screen.dart =====
 
-===== FILE: lib/presentation/pages/study/general_search_flow.dart (685 baris) =====
+===== FILE: lib/presentation/pages/study/general_search_flow.dart (687 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -10020,6 +10150,7 @@ import '../../../data/repositories/quran_corpus_repository.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
+import '../../l10n/qflow_l10n.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
 
@@ -10112,6 +10243,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
         _query.text,
         page: page,
         pageSize: _pageSize,
+        languageCode: widget.settings.languageCode,
       );
       if (!mounted || token != _searchToken) {
         return;
@@ -10429,12 +10561,13 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
     final List<String> lawMatches = _lawMatches(needle);
     final List<VocabularyItem> vocabularyMatches = _vocabularyMatches(needle);
 
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         StudyFlowHeader(
-          eyebrow: 'GENERAL · PENCARIAN',
-          title: 'Cari Kata Kunci Al-Qur’an',
+          eyebrow: l10n.generalSearchEyebrow,
+          title: l10n.generalSearchTitle,
           onBack: widget.onBack,
         ),
         if (!_loading && !_fullCorpus) ...<Widget>[
@@ -10446,8 +10579,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text(
-              'Korpus penuh belum termuat; pencarian memakai sampel Juz 1 '
-              'dan Juz 30.',
+              l10n.generalSearchSampleWarning,
               style: TextStyle(fontSize: 11.5, color: scheme.onErrorContainer),
             ),
           ),
@@ -10457,7 +10589,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
           controller: _query,
           onChanged: _onQueryChanged,
           decoration: InputDecoration(
-            hintText: 'Cari kata kunci (mis. Allah, Pengasih)…',
+            hintText: l10n.generalSearchHint,
             prefixIcon: const Icon(Icons.search),
             suffixIcon: IconButton(
               onPressed: () {
@@ -16910,7 +17042,7 @@ class _TajwidLegend extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
 
-===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (2223 baris) =====
+===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (2243 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -16932,6 +17064,7 @@ import '../../../domain/usecases/vocabulary_weak_category_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_mode_quiz.dart';
 import '../../../domain/usecases/vocabulary_weak_review.dart';
 import '../../l10n/qflow_l10n.dart';
+import '../../widgets/quran_study_widgets.dart' show QFlowArabicTypography;
 import '../../widgets/study_flow_header.dart';
 
 class VocabularyStudyFlow extends StatefulWidget {
@@ -17090,7 +17223,8 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             textAlign: TextAlign.right,
             textDirection: TextDirection.rtl,
             style: TextStyle(
-              fontFamily: 'serif',
+              fontFamily: QFlowArabicTypography.fontFamily,
+              fontFamilyFallback: QFlowArabicTypography.fontFamilyFallback,
               fontSize: (widget.settings.arabicFontSize - 5).clamp(14, 40),
               height: 1.65,
               color: scheme.onSurface,
@@ -17436,7 +17570,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   textAlign: TextAlign.right,
                   textDirection: TextDirection.rtl,
                   style: TextStyle(
-                    fontFamily: 'serif',
+                    fontFamily: QFlowArabicTypography.fontFamily,
+                    fontFamilyFallback:
+                        QFlowArabicTypography.fontFamilyFallback,
                     fontSize: widget.settings.arabicFontSize,
                     height: 1.7,
                     color: scheme.primary,
@@ -17480,7 +17616,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                         textAlign: TextAlign.right,
                         textDirection: TextDirection.rtl,
                         style: TextStyle(
-                          fontFamily: 'serif',
+                          fontFamily: QFlowArabicTypography.fontFamily,
+                          fontFamilyFallback:
+                              QFlowArabicTypography.fontFamilyFallback,
                           fontSize: widget.settings.arabicFontSize - 4,
                           height: 1.7,
                         ),
@@ -17662,7 +17800,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                           question.target.arabic,
                           textDirection: TextDirection.rtl,
                           style: TextStyle(
-                            fontFamily: 'serif',
+                            fontFamily: QFlowArabicTypography.fontFamily,
+                            fontFamilyFallback:
+                                QFlowArabicTypography.fontFamilyFallback,
                             fontSize: widget.settings.arabicFontSize - 1,
                             fontWeight: FontWeight.w700,
                             color: scheme.onPrimaryContainer,
@@ -17681,7 +17821,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                         : null,
                     style: question.promptIsArabic
                         ? TextStyle(
-                            fontFamily: 'serif',
+                            fontFamily: QFlowArabicTypography.fontFamily,
+                            fontFamilyFallback:
+                                QFlowArabicTypography.fontFamilyFallback,
                             fontSize:
                                 question.mode ==
                                     VocabularyQuizMode.sentenceMeaning
@@ -17816,7 +17958,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                     textAlign: TextAlign.right,
                     textDirection: TextDirection.rtl,
                     style: TextStyle(
-                      fontFamily: 'serif',
+                      fontFamily: QFlowArabicTypography.fontFamily,
+                      fontFamilyFallback:
+                          QFlowArabicTypography.fontFamilyFallback,
                       fontSize: widget.settings.arabicFontSize - 1,
                       height: 1.6,
                       color: scheme.primary,
@@ -17855,7 +17999,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                     textAlign: TextAlign.right,
                     textDirection: TextDirection.rtl,
                     style: TextStyle(
-                      fontFamily: 'serif',
+                      fontFamily: QFlowArabicTypography.fontFamily,
+                      fontFamilyFallback:
+                          QFlowArabicTypography.fontFamilyFallback,
                       fontSize: widget.settings.arabicFontSize - 3,
                       height: 1.6,
                     ),
@@ -18281,7 +18427,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   textDirection: TextDirection.rtl,
                   textAlign: TextAlign.right,
                   style: TextStyle(
-                    fontFamily: 'serif',
+                    fontFamily: QFlowArabicTypography.fontFamily,
+                    fontFamilyFallback:
+                        QFlowArabicTypography.fontFamilyFallback,
                     fontWeight: FontWeight.w700,
                     color: scheme.primary,
                   ),
@@ -18945,7 +19093,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                         textAlign: TextAlign.right,
                         textDirection: TextDirection.rtl,
                         style: TextStyle(
-                          fontFamily: 'serif',
+                          fontFamily: QFlowArabicTypography.fontFamily,
+                          fontFamilyFallback:
+                              QFlowArabicTypography.fontFamilyFallback,
                           fontSize: widget.settings.arabicFontSize - 3,
                           color: scheme.primary,
                           height: 1.55,
@@ -19110,7 +19260,9 @@ class _QuizOptionButton extends StatelessWidget {
                       textDirection: TextDirection.rtl,
                       textAlign: TextAlign.right,
                       style: const TextStyle(
-                        fontFamily: 'serif',
+                        fontFamily: QFlowArabicTypography.fontFamily,
+                        fontFamilyFallback:
+                            QFlowArabicTypography.fontFamilyFallback,
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                         height: 1.5,
@@ -20098,7 +20250,7 @@ class Model6PageTransitions {
 }
 ===== END FILE: lib/presentation/theme/qflow_theme.dart =====
 
-===== FILE: lib/presentation/widgets/main_scaffold.dart (661 baris) =====
+===== FILE: lib/presentation/widgets/main_scaffold.dart (663 baris) =====
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
@@ -20477,6 +20629,8 @@ class _MainScaffoldState extends State<MainScaffold>
         child: Text(
           titles[_currentTabIndex],
           key: ValueKey<String>('$_currentTabIndex-${l10n.languageCode}'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
       ),
       actions: <Widget>[
@@ -20484,7 +20638,7 @@ class _MainScaffoldState extends State<MainScaffold>
           key: const ValueKey<String>('main-ayn-minus'),
           tooltip: l10n.shrinkArabicTooltip,
           visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+          constraints: const BoxConstraints(minWidth: 38, minHeight: 48),
           onPressed:
               _settingsListenable.value.arabicFontSize <=
                   SettingsModel.defaultArabicFontSizeMin
@@ -20499,7 +20653,7 @@ class _MainScaffoldState extends State<MainScaffold>
           key: const ValueKey<String>('main-ayn-plus'),
           tooltip: l10n.comfortEyesTooltip,
           visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+          constraints: const BoxConstraints(minWidth: 38, minHeight: 48),
           onPressed:
               _settingsListenable.value.arabicFontSize >=
                   SettingsModel.defaultArabicFontSizeMax
@@ -20514,7 +20668,7 @@ class _MainScaffoldState extends State<MainScaffold>
           key: const ValueKey<String>('main-stats-shortcut'),
           tooltip: l10n.navStats,
           visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
           onPressed: () => _selectTab(statsIndex),
           icon: Icon(
             _currentTabIndex == statsIndex
@@ -20530,7 +20684,7 @@ class _MainScaffoldState extends State<MainScaffold>
           key: const ValueKey<String>('main-settings-shortcut'),
           tooltip: l10n.navSettings,
           visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
           onPressed: () => _selectTab(settingsIndex),
           icon: Icon(
             _currentTabIndex == settingsIndex

@@ -218,6 +218,68 @@ class QFlowL10n {
   );
   String get vocabHeader =>
       t('KOSAKATA QURAN', 'QURAN VOCABULARY', 'مفردات القرآن');
+  String get generalSearchEyebrow =>
+      t('GENERAL · PENCARIAN', 'GENERAL · SEARCH', 'عام · البحث');
+  String get generalSearchTitle => t(
+    'Cari Kata Kunci Al-Qur’an',
+    'Search Quran Keywords',
+    'البحث في آيات القرآن',
+  );
+  String get generalSearchHint => t(
+    'Cari kata kunci (mis. Allah, Surga, Heaven, جنة)…',
+    'Search keywords (e.g. Allah, Heaven, Surga, جنة)…',
+    'ابحث بكلمة (مثل: الله، جنة، Heaven، Surga)…',
+  );
+  String get generalSearchSampleWarning => t(
+    'Korpus penuh belum termuat; pencarian memakai sampel Juz 1 dan Juz 30.',
+    'Full corpus not loaded; searching Juz 1 and Juz 30 sample.',
+    'لم يُحمَّل المصحف الكامل؛ البحث يعتمد على عينة الجزء 1 و30.',
+  );
+
+  /// Info singkat tanda waqaf (pengayaan mikro hemat memori).
+  String? waqfDescription(String symbol) {
+    switch (symbol) {
+      case 'ۖ':
+        return t(
+          'ۖ Al-Waslu Aula (lebih utama lanjut, boleh berhenti)',
+          'ۖ Al-Waslu Aula (continuing is preferred, pause allowed)',
+          'ۖ الوصل أولى مع جواز الوقف',
+        );
+      case 'ۗ':
+        return t(
+          'ۗ Al-Waqfu Aula (lebih utama berhenti)',
+          'ۗ Al-Waqfu Aula (pausing is preferred)',
+          'ۗ الوقف أولى مع جواز الوصل',
+        );
+      case 'ۘ':
+        return t(
+          'ۘ Waqaf Lazim (harus berhenti)',
+          'ۘ Waqaf Lazim (mandatory pause)',
+          'ۘ وقف لازم',
+        );
+      case 'ۙ':
+        return t(
+          'ۙ Laa Waqfa (sebaiknya tidak berhenti)',
+          'ۙ Laa Waqfa (do not pause here)',
+          'ۙ لا وقف (يُفضّل عدم الوقف)',
+        );
+      case 'ۚ':
+        return t(
+          'ۚ Waqaf Jaiz (boleh berhenti atau lanjut)',
+          'ۚ Waqaf Jaiz (pause or continue equally)',
+          'ۚ وقف جائز',
+        );
+      case 'ۛ':
+        return t(
+          'ۛ Mu’anaqah (berhenti di salah satu titik tiga)',
+          'ۛ Mu’anaqah (pause at one of the two pairs)',
+          'ۛ وقف المعانقة (الوقف على أحد الموضعين)',
+        );
+      default:
+        return null;
+    }
+  }
+
   String get reviewQueueTitle =>
       t('Antrean Review', 'Review Queue', 'قائمة المراجعة');
   String get reviewQueueEmpty => t(

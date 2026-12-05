@@ -376,6 +376,8 @@ class _MainScaffoldState extends State<MainScaffold>
         child: Text(
           titles[_currentTabIndex],
           key: ValueKey<String>('$_currentTabIndex-${l10n.languageCode}'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
       ),
       actions: <Widget>[
@@ -383,7 +385,7 @@ class _MainScaffoldState extends State<MainScaffold>
           key: const ValueKey<String>('main-ayn-minus'),
           tooltip: l10n.shrinkArabicTooltip,
           visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+          constraints: const BoxConstraints(minWidth: 38, minHeight: 48),
           onPressed:
               _settingsListenable.value.arabicFontSize <=
                   SettingsModel.defaultArabicFontSizeMin
@@ -398,7 +400,7 @@ class _MainScaffoldState extends State<MainScaffold>
           key: const ValueKey<String>('main-ayn-plus'),
           tooltip: l10n.comfortEyesTooltip,
           visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+          constraints: const BoxConstraints(minWidth: 38, minHeight: 48),
           onPressed:
               _settingsListenable.value.arabicFontSize >=
                   SettingsModel.defaultArabicFontSizeMax
@@ -413,7 +415,7 @@ class _MainScaffoldState extends State<MainScaffold>
           key: const ValueKey<String>('main-stats-shortcut'),
           tooltip: l10n.navStats,
           visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
           onPressed: () => _selectTab(statsIndex),
           icon: Icon(
             _currentTabIndex == statsIndex
@@ -429,7 +431,7 @@ class _MainScaffoldState extends State<MainScaffold>
           key: const ValueKey<String>('main-settings-shortcut'),
           tooltip: l10n.navSettings,
           visualDensity: VisualDensity.compact,
-          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 48),
           onPressed: () => _selectTab(settingsIndex),
           icon: Icon(
             _currentTabIndex == settingsIndex

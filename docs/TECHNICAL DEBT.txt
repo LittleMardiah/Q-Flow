@@ -2706,3 +2706,37 @@ TD-QF-078 | Audit audio murottal Web/mobile, respons menu aksi ayat,
           di `TD-QF-005`); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%,
           16 ayat bersih); `TD-QF-005` tetap OPEN — GATE RELEASE. Tidak ada
           commit/push.
+
+
+==============================================================================
+
+TD-QF-079 | Audit permanen lintas bahasa 3 bahasa (`id`/`en`/`ar`), korpus EN
+          6.236 ayat lazy, pencarian lintas bahasa, keseragaman font Amiri di
+          Vocabulary, area sentuh 48px Settings, & info waqaf Mushaf Putaran 79
+          selesai 2026-12-05.
+          1) Korpus EN 6.236 ayat lazy & pencarian lintas bahasa
+             (`assets/quran/quran_en.json`, `quran_cross_language_search.dart`,
+             `quran_corpus_repository.dart`, `general_search_flow.dart`):
+             membundel terjemahan Public Domain Abdullah Yusuf Ali (6.236 ayat,
+             968 KB, dimuat lazy agar start-up low-range tetap 0 ms overhead),
+             normalisasi Arab bebas harakat, serta pemetaan konsep inti
+             `id` ↔ `en` ↔ `ar` (Surga/Heaven/جنة, Neraka/Hell/جهنم, dll.)
+             dengan performa benchmark 6.236 ayat p95 = 6,60 ms.
+          2) Keseragaman font Arab `Amiri` (`vocabulary_study_flow.dart`):
+             mengganti seluruh 10 titik `fontFamily: 'serif'` di Deck Vocabulary
+             ke `QFlowArabicTypography` (`Amiri`) agar selaras dengan Mushaf.
+          3) Responsivitas Settings & pengayaan mikro waqaf (`main_scaffold.dart`,
+             `quran_mushaf_page.dart`, `qflow_l10n.dart`): menaikkan area sentuh
+             header ke `minHeight: 48` (bebas overflow 320px @200%) serta
+             menambahkan info tanda waqaf 3 bahasa (`mushaf-action-waqf-info`)
+             di bottom sheet aksi ayat.
+          Lima test baru ditambahkan (`putaran79_permanent_audit_e2e_test.dart`);
+          seluruh 1.117 test lama tetap lulus. Total 1.122/1.122 lulus (0 skip),
+          `flutter analyze --no-pub` 0 issues, `dart format` exit 0 (395 file),
+          `validate_qari_audio.dart` exit 0.
+          Status : CLOSED (2026-12-05).
+          Catatan: `TD-QF-025` tetap PARTIAL secara jujur (streaming multi-CDN
+          EveryAyah -> Quran.com aktif untuk Web/mobile, 0 berkas offline
+          berlisensi di disk); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%,
+          16 ayat bersih); `TD-QF-005` tetap OPEN — GATE RELEASE. Tidak ada
+          commit/push.

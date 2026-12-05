@@ -7,6 +7,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../domain/entities/qflow_content.dart';
 import '../corpus/qflow_corpus.dart';
+import '../corpus/quran_cross_language_search.dart';
 import '../corpus/tajwid_catalog.dart';
 import '../corpus/tajwid_study_data.dart';
 
@@ -49,6 +50,7 @@ class QuranSearchPage {
 /// sampel lokal sebagai fallback yang eksplisit.
 class QuranCorpusRepository {
   static const String assetPath = 'assets/quran/quran_id.json';
+  static const String englishAssetPath = 'assets/quran/quran_en.json';
   static const String formatName = 'qflow-quran';
   static const int formatVersion = 1;
   static const int expectedSurahs = 114;
@@ -207,6 +209,7 @@ class QuranCorpusRepository {
 
   final Database? db;
   final Future<String> Function()? loadAssetJson;
+  final Future<String> Function()? loadEnglishAssetJson;
   final bool loadFullCorpusFromAsset;
 
   bool _initialized = false;
@@ -216,15 +219,76 @@ class QuranCorpusRepository {
   Future<TajwidStudyData>? _tajwidStudyData;
   static _QuranCorpusData? _memoryCorpus;
   _QuranCorpusData? _customMemoryCorpus;
+  static Map<String, String>? _englishTranslations;
+  Map<String, String>? _customEnglishTranslations;
 
   _QuranCorpusData? get _activeMemoryCorpus =>
       _customMemoryCorpus ?? (loadAssetJson == null ? _memoryCorpus : null);
 
+  Map<String, String>? get _activeEnglishTranslations =>
+      _customEnglishTranslations ??
+      (loadEnglishAssetJson == null ? _englishTranslations : null);
+
   QuranCorpusRepository({
     this.db,
     this.loadAssetJson,
+    this.loadEnglishAssetJson,
     bool? loadFullCorpusFromAsset,
   }) : loadFullCorpusFromAsset = loadFullCorpusFromAsset ?? kIsWeb;
+
+  /// Memuat terjemahan Bahasa Inggris penuh (6.236 ayat) secara lazy agar
+  /// start-up di HP low-range tetap ringan.
+  Future<Map<String, String>> ensureEnglishTranslations() async {
+    final Map<String, String>? cached = _activeEnglishTranslations;
+    if (cached != null) {
+      return cached;
+    }
+    try {
+      final String raw =
+          await (loadEnglishAssetJson?.call() ??
+              rootBundle.loadString(englishAssetPath));
+      final Object? decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) {
+        return const <String, String>{};
+      }
+      final Object? rawMap = decoded['translations'];
+      if (rawMap is! Map) {
+        return const <String, String>{};
+      }
+      final Map<String, String> parsed = <String, String>{};
+      rawMap.forEach((Object? key, Object? value) {
+        if (key is String && value is String && value.trim().isNotEmpty) {
+          parsed[key] = value.trim();
+        }
+      });
+      if (parsed.length == expectedAyahs) {
+        if (loadEnglishAssetJson != null) {
+          _customEnglishTranslations = parsed;
+        } else {
+          _englishTranslations = parsed;
+        }
+        return parsed;
+      }
+      return parsed;
+    } catch (_) {
+      return const <String, String>{};
+    }
+  }
+
+  /// Mengembalikan terjemahan ayat sesuai bahasa aktif (`en` memakai korpus
+  /// Inggris lazy bila sudah termuat, selain itu memakai terjemahan bawaan).
+  String localizedTranslation(
+    QuranVerse verse, {
+    required String languageCode,
+  }) {
+    if (languageCode == 'en') {
+      final String? en = _activeEnglishTranslations?[verse.audioKey];
+      if (en != null && en.isNotEmpty) {
+        return en;
+      }
+    }
+    return verse.translation;
+  }
 
   bool get hasFullCorpus => _full;
   String? get error => _error;
@@ -961,6 +1025,7 @@ class QuranCorpusRepository {
     String query, {
     int page = 1,
     int pageSize = 6,
+    String languageCode = 'id',
   }) async {
     final String needle = query.trim();
     final int safePage = page < 1 ? 1 : page;
@@ -969,6 +1034,31 @@ class QuranCorpusRepository {
     final int safePageSize = pageSize < 1
         ? 1
         : (pageSize > 100 ? 100 : pageSize);
+    if (languageCode == 'en' && _full && _activeEnglishTranslations == null) {
+      await ensureEnglishTranslations();
+    }
+    final Map<String, String>? enMap = _activeEnglishTranslations;
+
+    QuranVerse localize(QuranVerse verse) {
+      if (languageCode != 'en' || enMap == null) {
+        return verse;
+      }
+      final String? en = enMap[verse.audioKey];
+      if (en == null || en.isEmpty) {
+        return verse;
+      }
+      return QuranVerse(
+        id: verse.id,
+        juz: verse.juz,
+        surah: verse.surah,
+        surahNumber: verse.surahNumber,
+        ayah: verse.ayah,
+        arabic: verse.arabic,
+        translation: en,
+        tajwidMarkup: verse.tajwidMarkup,
+      );
+    }
+
     final Database? database = db;
     if (database == null) {
       final _QuranCorpusData? mem = _full ? _activeMemoryCorpus : null;
@@ -987,10 +1077,31 @@ class QuranCorpusRepository {
         for (final _SurahSeed surah in mem.surahs) {
           for (final _AyahSeed a in surah.ayahs) {
             final String id = '${surah.number}:${a.number}';
+            final String? enText = enMap?[id];
             if ((reference != null && id == reference) ||
                 a.translation.toLowerCase().contains(lower) ||
+                (enText != null && enText.toLowerCase().contains(lower)) ||
                 a.arabic.contains(needle)) {
-              matches.add(_memoryVerse(surah, a));
+              matches.add(localize(_memoryVerse(surah, a)));
+            }
+          }
+        }
+        if (matches.isEmpty) {
+          final List<String> expanded = QuranCrossLanguageSearch.expandTerms(
+            needle,
+          );
+          for (final _SurahSeed surah in mem.surahs) {
+            for (final _AyahSeed a in surah.ayahs) {
+              final String id = '${surah.number}:${a.number}';
+              if (QuranCrossLanguageSearch.matchesVerse(
+                terms: expanded,
+                rawNeedle: needle,
+                arabic: a.arabic,
+                translationId: a.translation,
+                translationEn: enMap?[id],
+              )) {
+                matches.add(localize(_memoryVerse(surah, a)));
+              }
             }
           }
         }
@@ -1068,25 +1179,65 @@ class QuranCorpusRepository {
       args,
     );
     final int total = (countRows.first['c'] as num?)?.toInt() ?? 0;
-    final int pageCount = total == 0
-        ? 1
-        : ((total + safePageSize - 1) ~/ safePageSize);
-    final int safe = safePage.clamp(1, pageCount);
-    final List<Map<String, Object?>> rows = await database.rawQuery(
-      '''
+    if (total > 0) {
+      final int pageCount = (total + safePageSize - 1) ~/ safePageSize;
+      final int safe = safePage.clamp(1, pageCount);
+      final List<Map<String, Object?>> rows = await database.rawQuery(
+        '''
+        SELECT a.*, s.name AS surah_name
+        FROM quran_ayahs a
+        JOIN quran_surahs s ON s.number = a.surah_number
+        WHERE $where
+        ORDER BY a.surah_number, a.ayah
+        LIMIT ? OFFSET ?
+        ''',
+        <Object?>[...args, safePageSize, (safe - 1) * safePageSize],
+      );
+      return QuranSearchPage(
+        verses: rows.map(_verseFromRow).map(localize).toList(),
+        total: total,
+        page: safe,
+        pageSize: safePageSize,
+      );
+    }
+
+    // Fallback pencarian lintas bahasa (EN/ID/Arab bebas harakat) saat kueri
+    // langsung pada SQL tidak menemukan kecocokan (mis. "Heaven", "Hell", "جنه").
+    final List<String> expanded = QuranCrossLanguageSearch.expandTerms(needle);
+    final List<Map<String, Object?>> allRows = await database.rawQuery('''
       SELECT a.*, s.name AS surah_name
       FROM quran_ayahs a
       JOIN quran_surahs s ON s.number = a.surah_number
-      WHERE $where
       ORDER BY a.surah_number, a.ayah
-      LIMIT ? OFFSET ?
-      ''',
-      <Object?>[...args, safePageSize, (safe - 1) * safePageSize],
-    );
+    ''');
+    final List<QuranVerse> crossMatches = <QuranVerse>[];
+    for (final Map<String, Object?> row in allRows) {
+      final String id = row['id'] as String;
+      final String arabic = row['arabic'] as String;
+      final String translationId = row['translation'] as String;
+      if (QuranCrossLanguageSearch.matchesVerse(
+        terms: expanded,
+        rawNeedle: needle,
+        arabic: arabic,
+        translationId: translationId,
+        translationEn: enMap?[id],
+      )) {
+        crossMatches.add(localize(_verseFromRow(row)));
+      }
+    }
+    final int crossTotal = crossMatches.length;
+    final int crossPageCount = crossTotal == 0
+        ? 1
+        : ((crossTotal + safePageSize - 1) ~/ safePageSize);
+    final int crossSafe = safePage.clamp(1, crossPageCount);
     return QuranSearchPage(
-      verses: rows.map(_verseFromRow).toList(),
-      total: total,
-      page: safe,
+      verses: _slice(
+        crossMatches,
+        limit: safePageSize,
+        offset: (crossSafe - 1) * safePageSize,
+      ),
+      total: crossTotal,
+      page: crossSafe,
       pageSize: safePageSize,
     );
   }

@@ -9,6 +9,7 @@ import '../../../data/repositories/quran_corpus_repository.dart';
 import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/qflow_content.dart';
 import '../../../domain/entities/settings_model.dart';
+import '../../l10n/qflow_l10n.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
 
@@ -101,6 +102,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
         _query.text,
         page: page,
         pageSize: _pageSize,
+        languageCode: widget.settings.languageCode,
       );
       if (!mounted || token != _searchToken) {
         return;
@@ -418,12 +420,13 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
     final List<String> lawMatches = _lawMatches(needle);
     final List<VocabularyItem> vocabularyMatches = _vocabularyMatches(needle);
 
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         StudyFlowHeader(
-          eyebrow: 'GENERAL · PENCARIAN',
-          title: 'Cari Kata Kunci Al-Qur’an',
+          eyebrow: l10n.generalSearchEyebrow,
+          title: l10n.generalSearchTitle,
           onBack: widget.onBack,
         ),
         if (!_loading && !_fullCorpus) ...<Widget>[
@@ -435,8 +438,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text(
-              'Korpus penuh belum termuat; pencarian memakai sampel Juz 1 '
-              'dan Juz 30.',
+              l10n.generalSearchSampleWarning,
               style: TextStyle(fontSize: 11.5, color: scheme.onErrorContainer),
             ),
           ),
@@ -446,7 +448,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
           controller: _query,
           onChanged: _onQueryChanged,
           decoration: InputDecoration(
-            hintText: 'Cari kata kunci (mis. Allah, Pengasih)…',
+            hintText: l10n.generalSearchHint,
             prefixIcon: const Icon(Icons.search),
             suffixIcon: IconButton(
               onPressed: () {

@@ -12073,3 +12073,87 @@ LABOR   :
           offline berlisensi di disk); TD-QF-029 PARTIAL (6.220/6.236 ayat,
           99,74%, 16 ayat bersih); TD-QF-005 tetap OPEN — GATE RELEASE.
         - Tidak ada git commit / git push.
+
+
+==============================================================================
+PUTARAN 79 — KORPUS EN 6.236 AYAT LAZY, PENCARIAN LINTAS BAHASA, AMIRI VOCAB & AUDIT PERMANEN (2026-12-05)
+==============================================================================
+Baseline: Putaran 78 (be5effc, 1.117/1.117 test lulus)
+Status  : SELESAI [x]
+
+1. TASK 79.1 — KORPUS BAHASA INGGRIS PENUH (6.236 AYAT, LAZY) & PENCARIAN LINTAS BAHASA
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Mengunduh, memvalidasi (tepat 114 surah / 6.236 ayat sinkron dengan
+          `quran_id.json`), dan mendaftarkan aset Public Domain
+          `assets/quran/quran_en.json` (968 KB, Abdullah Yusuf Ali via
+          AlQuran.cloud API) pada `pubspec.yaml`. Korpus Arab (`ar`) memakai
+          teks Arab Uthmani penuh 6.236 ayat dari `quran_id.json` tanpa
+          duplikasi berkas agar ukuran aplikasi tetap ringan di HP low-range.
+        - `lib/data/repositories/quran_corpus_repository.dart`:
+          * Menambahkan `ensureEnglishTranslations()` yang dimuat secara *lazy*
+            hanya saat bahasa `en` dipakai atau diperlukan (0 ms beban startup).
+          * Menambahkan `localizedTranslation(verse, languageCode: ...)` untuk
+            menampilkan terjemahan Bahasa Inggris di `QuranMushafPage` dan
+            `GeneralSearchFlow` secara reaktif.
+        - `lib/data/corpus/quran_cross_language_search.dart`:
+          * Menambahkan normalisasi teks Arab bebas harakat (`normalizeArabic`)
+            dan pemetaan konsep inti lintas bahasa (`id` ↔ `en` ↔ `ar`,
+            termasuk Surga/Heaven/Paradise/جنة, Neraka/Hell/جهنم, nabi, buah,
+            ibadah, akhlak).
+          * `QuranCorpusRepository.searchPage()` kini mendukung pencarian lintas
+            bahasa di SQLite maupun memori Web tanpa mengorbankan performa
+            (benchmark 6.236 ayat p95 = 6,60 ms).
+        - `lib/presentation/pages/study/general_search_flow.dart`: meneruskan
+          `languageCode` aktif ke `searchPage` serta melokalisasi seluruh label
+          pencarian ke `id`, `en`, dan `ar`.
+
+2. TASK 79.2 — KESERAGAMAN FONT ARAB (`Amiri`) DI VOCABULARY STUDY FLOW
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/pages/study/vocabulary_study_flow.dart`: mengganti
+          seluruh 10 titik teks Arab yang masih memakai `fontFamily: 'serif'`
+          (daftar kata, kartu, akar kata, contoh ayat, kuis, dan rekap) ke
+          `QFlowArabicTypography.fontFamily` (`Amiri`) +
+          `QFlowArabicTypography.fontFamilyFallback` agar 100% seragam dengan
+          `QuranMushafPage`.
+
+3. TASK 79.3 — AREA SENTUH 48PX SETTINGS & PENGAYAAN MIKRO WAQAF MUSHAF
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/widgets/main_scaffold.dart`: menaikkan tinggi area
+          sentuh pintasan header (`main-settings-shortcut`, `main-stats-shortcut`,
+          `main-ayn-minus`, `main-ayn-plus`) menjadi `minHeight: 48` (dan
+          `minWidth: 44` untuk `Setelan`/`Statistik`) dengan `ellipsis` pada
+          judul AppBar agar 100% responsif tanpa overflow pada 320px @200%.
+        - `lib/presentation/pages/quran_mushaf_page.dart` &
+          `lib/presentation/l10n/qflow_l10n.dart`: menambahkan info singkat
+          tanda waqaf (`ۖ`, `ۗ`, `ۘ`, `ۙ`, `ۚ`, `ۛ`) dalam 3 bahasa (`id`, `en`,
+          `ar`) di dalam bottom sheet aksi ayat (`mushaf-action-waqf-info`)
+          secara hemat memori tanpa membebani layar utama Mushaf.
+
+4. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Test baru: `test/integration/putaran79_permanent_audit_e2e_test.dart`
+          (5 test: validasi `quran_en.json` 6.236 ayat + pencarian lintas bahasa
+          `Surga`/`Heaven`/`Neraka`/`Hell`/`جنة`, `GeneralSearchFlow` bahasa EN
+          tanpa peringatan sampel, keseragaman font `Amiri` di
+          `VocabularyStudyFlow`, responsivitas `⚙ Setelan` lintas semua 4 tab,
+          dan info tanda waqaf `Mu’anaqah` pada Al-Baqarah 2:2).
+        - `dart format --output=none --set-exit-if-changed .`: exit 0 (395 file,
+          0 berubah).
+        - `flutter analyze --no-pub`: exit 0, “No issues found!”.
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari terdaftar,
+          2 resmi, 0 berkas audio berlisensi di disk).
+        - `flutter test --no-pub --concurrency=2`: 1.122/1.122 lulus (0 skip).
+        - `docs/UI_UX_SNAPSHOT.txt`: diperbarui verbatim 30/30 blok presentasi.
+        - Status TD: TD-QF-079 CLOSED; TD-QF-025 PARTIAL (streaming multi-CDN
+          EveryAyah -> Quran.com aktif & aman di Web/mobile, 0 berkas offline
+          berlisensi di disk); TD-QF-029 PARTIAL (6.220/6.236 ayat, 99,74%,
+          16 ayat bersih); TD-QF-005 tetap OPEN — GATE RELEASE.
+        - Tidak ada git commit / git push.

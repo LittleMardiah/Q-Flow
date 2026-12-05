@@ -200,6 +200,9 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     if (qariChanged) {
       unawaited(_audio.stop());
     }
+    if (next.languageCode == 'en') {
+      unawaited(_ensureEnglishTranslations());
+    }
   }
 
   void _onTargetRequested() {
@@ -1113,7 +1116,10 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 14, left: 2, right: 2),
                   child: Text(
-                    verse.translation,
+                    _corpus.localizedTranslation(
+                      verse,
+                      languageCode: _settings.languageCode,
+                    ),
                     key: ValueKey<String>('mushaf-translation-${verse.id}'),
                     style: TextStyle(
                       fontSize: _settings.translationFontSize,
@@ -1129,6 +1135,32 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     );
   }
 
+  Future<void> _ensureEnglishTranslations() async {
+    await _corpus.ensureEnglishTranslations();
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  static const List<String> _waqfSymbols = <String>[
+    'ۖ',
+    'ۗ',
+    'ۘ',
+    'ۙ',
+    'ۚ',
+    'ۛ',
+  ];
+
+  static List<String> _waqfSignsIn(String arabic) {
+    final List<String> found = <String>[];
+    for (final String symbol in _waqfSymbols) {
+      if (arabic.contains(symbol)) {
+        found.add(symbol);
+      }
+    }
+    return found;
+  }
+
   Future<void> _copyToClipboard(String text, String confirmation) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) {
@@ -1142,6 +1174,11 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   Future<void> _openVerseActionsSheet(QuranVerse verse) async {
     final QFlowL10n l10n = QFlowL10n.of(context);
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final String translation = _corpus.localizedTranslation(
+      verse,
+      languageCode: _settings.languageCode,
+    );
+    final List<String> waqfSigns = _waqfSignsIn(verse.plainArabic);
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -1176,6 +1213,34 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                     color: scheme.onSurface,
                   ),
                 ),
+                if (waqfSigns.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 8),
+                  Container(
+                    key: const ValueKey<String>('mushaf-action-waqf-info'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        for (final String symbol in waqfSigns)
+                          if (l10n.waqfDescription(symbol) != null)
+                            Text(
+                              l10n.waqfDescription(symbol)!,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Divider(color: scheme.outlineVariant, height: 1),
                 ListTile(
@@ -1209,7 +1274,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                     Navigator.of(sheetContext).pop();
                     unawaited(
                       _copyToClipboard(
-                        '${verse.translation} (${verse.reference})',
+                        '$translation (${verse.reference})',
                         l10n.copiedTranslationMsg,
                       ),
                     );
@@ -1223,7 +1288,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                     Navigator.of(sheetContext).pop();
                     final String shareText =
                         '${verse.plainArabic}\n\n'
-                        '"${verse.translation}"\n'
+                        '"$translation"\n'
                         '— QS. ${verse.reference} (Q-Flow)';
                     unawaited(_copyToClipboard(shareText, l10n.sharedVerseMsg));
                   },
@@ -1481,7 +1546,10 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                         Divider(color: scheme.outlineVariant, height: 1),
                         const SizedBox(height: 12),
                         Text(
-                          verse.translation,
+                          _corpus.localizedTranslation(
+                            verse,
+                            languageCode: _settings.languageCode,
+                          ),
                           key: ValueKey<String>('mushaf-focus-translation'),
                           style: TextStyle(
                             fontSize: _settings.translationFontSize,

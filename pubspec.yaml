@@ -91,6 +91,7 @@ flutter:
   assets:
     - migrations/V001_initial_schema.sql
     - assets/quran/quran_id.json
+    - assets/quran/quran_en.json
     - assets/audio/qari/
 
   fonts:
