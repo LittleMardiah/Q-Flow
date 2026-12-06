@@ -15,6 +15,7 @@ import '../../data/corpus/quran_search_highlight.dart';
 import '../../data/corpus/tajwid_catalog.dart';
 import '../../domain/entities/qflow_content.dart';
 import '../../domain/usecases/quran_recall_exercise.dart';
+import '../l10n/qflow_l10n.dart';
 
 /// Penjelasan ringkas satu warna tajwid untuk ketukan huruf/klaster.
 ///
@@ -258,7 +259,8 @@ class _QuranArabicTextState extends State<QuranArabicText> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'Tajwid Kilat · ${detail.law} (${detail.colorName})',
+                      QFlowL10n.of(context)
+                          .tajwidQuickDetail(detail.law, detail.colorName),
                       style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
@@ -517,7 +519,7 @@ class QuranActiveRecallText extends StatelessWidget {
                   Text(words[index], style: base),
                 Semantics(
                   button: true,
-                  label: 'Intip $remaining kata kelanjutan ayat',
+                  label: QFlowL10n.of(context).quranPeekContinuation(remaining),
                   child: InkWell(
                     key: const ValueKey<String>('quran-recall-continuation'),
                     onTap: onRevealAll,
@@ -533,7 +535,8 @@ class QuranActiveRecallText extends StatelessWidget {
                         border: Border.all(color: scheme.outlineVariant),
                       ),
                       child: Text(
-                        '••• $remaining kata · ketuk untuk intip',
+                        QFlowL10n.of(context)
+                            .quranContinuationHidden(remaining),
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
@@ -566,7 +569,7 @@ class QuranActiveRecallText extends StatelessWidget {
                 else
                   Semantics(
                     button: true,
-                    label: 'Kata ke-${index + 1} tersembunyi',
+                    label: QFlowL10n.of(context).quranWordHidden(index + 1),
                     child: InkWell(
                       key: ValueKey<String>('quran-recall-word-$index'),
                       onTap: () => onRevealWord(index),
@@ -810,28 +813,29 @@ class _QuranAudioButtonState extends State<QuranAudioButton> {
         final bool missing = active && state.status == QariAudioStatus.missing;
         final bool failed = active && state.status == QariAudioStatus.error;
 
+        final QFlowL10n l10n = QFlowL10n.of(context);
         final String label;
         final IconData icon;
         if (loading) {
-          label = 'Memuat…';
+          label = l10n.audioLoading;
           icon = Icons.hourglass_top;
         } else if (playing) {
-          label = 'Hentikan';
+          label = l10n.audioStop;
           icon = Icons.stop;
         } else if (paused) {
-          label = 'Lanjutkan';
+          label = l10n.audioResume;
           icon = Icons.play_arrow;
         } else if (completed) {
-          label = 'Putar Ulang';
+          label = l10n.audioReplay;
           icon = Icons.replay;
         } else if (missing) {
-          label = 'Audio Belum Ada';
+          label = l10n.audioMissing;
           icon = Icons.volume_off_outlined;
         } else if (failed) {
-          label = 'Coba Lagi';
+          label = l10n.audioRetry;
           icon = Icons.error_outline;
         } else {
-          label = 'Dengar Qari';
+          label = l10n.audioListenQari;
           icon = Icons.volume_up_outlined;
         }
 
@@ -945,7 +949,7 @@ class _StudyRecorderState extends State<StudyRecorder> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _error = 'Gagal merekam: $e');
+        setState(() => _error = QFlowL10n.of(context).recorderFailed('$e'));
       }
     }
   }
@@ -960,7 +964,7 @@ class _StudyRecorderState extends State<StudyRecorder> {
       if (mounted) {
         setState(() {
           _recording = false;
-          _error = 'Gagal menghentikan rekaman: $e';
+          _error = QFlowL10n.of(context).recorderStopFailed('$e');
         });
       }
       return;
@@ -977,7 +981,9 @@ class _StudyRecorderState extends State<StudyRecorder> {
         await _player.setFilePath(path);
       } catch (e) {
         if (mounted) {
-          setState(() => _error = 'Rekaman tersimpan, tetapi gagal dibuka: $e');
+          setState(
+            () => _error = QFlowL10n.of(context).recorderOpenFailed('$e'),
+          );
         }
       }
     }
@@ -1008,7 +1014,7 @@ class _StudyRecorderState extends State<StudyRecorder> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _error = 'Gagal memutar rekaman: $e');
+        setState(() => _error = QFlowL10n.of(context).recorderPlayFailed('$e'));
       }
     }
   }
@@ -1029,7 +1035,9 @@ class _StudyRecorderState extends State<StudyRecorder> {
                   color: _recording ? scheme.error : null,
                 ),
                 label: Text(
-                  _recording ? 'Berhenti · ${_format(_elapsed)}' : 'Rekam Uji',
+                  _recording
+                      ? QFlowL10n.of(context).recorderStop(_format(_elapsed))
+                      : QFlowL10n.of(context).recorderRecord,
                 ),
               ),
             ),
@@ -1037,7 +1045,7 @@ class _StudyRecorderState extends State<StudyRecorder> {
               const SizedBox(width: 8),
               IconButton.outlined(
                 onPressed: _togglePlayback,
-                tooltip: 'Putar rekaman',
+                tooltip: QFlowL10n.of(context).recorderPlayTooltip,
                 icon: Icon(_playing ? Icons.stop : Icons.play_arrow),
               ),
             ],
@@ -1047,7 +1055,7 @@ class _StudyRecorderState extends State<StudyRecorder> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
-              'Rekaman tersimpan lokal di perangkat.',
+              QFlowL10n.of(context).recorderSaved,
               style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
             ),
           ),

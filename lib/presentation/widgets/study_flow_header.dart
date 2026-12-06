@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/qflow_l10n.dart';
+
 class StudyFlowHeader extends StatelessWidget {
   final String eyebrow;
   final String title;
@@ -21,7 +23,7 @@ class StudyFlowHeader extends StatelessWidget {
       children: <Widget>[
         IconButton.outlined(
           onPressed: onBack,
-          tooltip: 'Kembali',
+          tooltip: QFlowL10n.of(context).backTooltip,
           icon: const Icon(Icons.arrow_back),
         ),
         const SizedBox(width: 10),

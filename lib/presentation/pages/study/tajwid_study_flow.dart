@@ -16,6 +16,7 @@ import '../../../domain/usecases/tajwid_law_navigation.dart';
 import '../../../domain/usecases/tajwid_quiz_builder.dart';
 import '../../../domain/usecases/tajwid_quiz_outcome.dart';
 import '../../../domain/usecases/tajwid_quiz_review.dart';
+import '../../l10n/qflow_l10n.dart';
 import '../../theme/qflow_semantic_colors.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
@@ -61,6 +62,7 @@ class TajwidStudyFlow extends StatefulWidget {
 }
 
 class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
+  QFlowL10n get _l10n => QFlowL10n.of(context);
   late final QuranCorpusRepository _corpus;
   late final QariAudioService _qariAudio;
   late final StudyRepositoryImpl? _repository;
@@ -164,7 +166,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     if (juzs.isEmpty) {
       setState(() {
         _initializing = false;
-        _corpusWarning = 'Belum ada anotasi tajwid yang dapat dimuat.';
+        _corpusWarning = _l10n.tajwidNoAnnotations;
       });
       return;
     }
@@ -174,8 +176,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       _fullCorpus = _corpus.hasFullCorpus;
       _corpusWarning = _fullCorpus
           ? null
-          : (_corpus.error ??
-                'Korpus penuh tidak tersedia; anotasi memakai bahan sampel.');
+          : (_corpus.error ?? _l10n.tajwidSampleFallback);
       _initializing = false;
       _applyJuzValues(juzs.first);
       _applyInitialSelection();
@@ -199,16 +200,16 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
         // tujuan sedang ditampilkan. Pilih ayat beranotasi pertama secara
         // deterministik dan beri tahu pengguna tanpa menambah kontrol baru.
         _selectionNotice = index < 0
-            ? 'Ayat ${target.reference} belum memiliki anotasi tajwid. '
-                  'Menampilkan ayat beranotasi pertama pada ${target.surah}.'
+            ? _l10n.tajwidNoticeVerseNoAnnotation(
+                target.reference,
+                target.surah,
+              )
             : null;
         return;
       }
       // Verse id yang tidak ada di peta anotasi juga tidak boleh tampak
       // seolah-olah berhasil dibuka; jelaskan fallback-nya.
-      _selectionNotice =
-          'Ayat $verseId belum memiliki anotasi tajwid. Menampilkan ayat '
-          'beranotasi pertama pada pilihan awal.';
+      _selectionNotice = _l10n.tajwidNoticeIdNoAnnotation(verseId);
       return;
     }
     final String? law = widget.initialLaw;
@@ -311,15 +312,6 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     return _byLaw ? _effectiveLaw : item.law;
   }
 
-  String? get _activeSummary {
-    final TajwidItem? item = _item;
-    final String? law = _activeLaw;
-    if (item == null || law == null) {
-      return null;
-    }
-    return TajwidCatalog.summaryFor(law) ?? item.summary;
-  }
-
   List<TajwidLawCount> _lawCountsFor(TajwidItem item, QuranVerse verse) {
     final List<TajwidLawCount> canonical = TajwidCatalog.lawCountsForVerse(
       verse.audioKey,
@@ -343,8 +335,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
     if (!_byLaw || law == null || law == item.law) {
       return item.note;
     }
-    final String summary = TajwidCatalog.summaryFor(law) ?? law;
-    return '$summary. Potongan berwarna pada ayat ini menandai hukum tersebut.';
+    return _l10n.tajwidLawMarkerNote(_l10n.tajwidSummary(law));
   }
 
   @override
@@ -499,12 +490,12 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            'Contoh lain · $law',
+            _l10n.tajwidOtherExamples(law),
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 2),
           Text(
-            'Bandingkan penerapan hukum yang sama pada ayat berbeda.',
+            _l10n.tajwidOtherExamplesDesc,
             style: TextStyle(
               fontSize: 11,
               height: 1.4,
@@ -536,11 +527,8 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       availableVerseIds: _versesById.keys.toSet(),
     );
     if (questions.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Belum ada cukup ayat satu-hukum untuk menyusun kuis.'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_l10n.tajwidNotEnoughVerses)));
       return;
     }
     _stopAudio();
@@ -611,9 +599,9 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Gagal menyimpan progres: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_l10n.quranSaveProgressFailed('$e'))),
+        );
       }
     } finally {
       if (mounted) {
@@ -689,12 +677,16 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    'Kuis selesai',
+                    _l10n.tajwidQuizDone,
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    outcome.summaryLabel,
+                    _l10n.tajwidQuizSummary(
+                      outcome.correct,
+                      outcome.total,
+                      outcome.wrong,
+                    ),
                     key: const ValueKey<String>('tajwid-quiz-result'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -719,7 +711,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                           child: Column(
                             children: <Widget>[
                               Text(
-                                outcome.accuracyLabel,
+                                '${outcome.accuracyPercent}%',
                                 key: const ValueKey<String>(
                                   'tajwid-quiz-accuracy',
                                 ),
@@ -730,15 +722,18 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                                 ),
                               ),
                               const SizedBox(height: 2),
-                              const Text(
-                                'Akurasi',
-                                style: TextStyle(
+                              Text(
+                                _l10n.tajwidQuizAccuracy,
+                                style: const TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
                               Text(
-                                outcome.correctLabel,
+                                _l10n.tajwidQuizCorrectCount(
+                                  outcome.correct,
+                                  outcome.total,
+                                ),
                                 key: const ValueKey<String>(
                                   'tajwid-quiz-correct-count',
                                 ),
@@ -772,15 +767,15 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                                 ),
                               ),
                               const SizedBox(height: 2),
-                              const Text(
-                                'Soal salah',
-                                style: TextStyle(
+                              Text(
+                                _l10n.tajwidQuizWrongStat,
+                                style: const TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
                               Text(
-                                outcome.wrongLabel,
+                                _l10n.tajwidQuizWrongCount(outcome.wrong),
                                 key: const ValueKey<String>(
                                   'tajwid-quiz-wrong-count',
                                 ),
@@ -800,7 +795,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'Soal yang perlu diulang (${review.wrongCount})',
+                        _l10n.tajwidQuizWrongTitle(review.wrongCount),
                         key: const ValueKey<String>('tajwid-quiz-wrong-title'),
                         style: const TextStyle(
                           fontSize: 12.5,
@@ -826,8 +821,12 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              'Soal ${answer.questionNumber} · '
-                              '${_versesById[answer.question.verseId]?.reference ?? answer.question.verseId}',
+                              _l10n.tajwidQuizQuestionRef(
+                                answer.questionNumber,
+                                _versesById[answer.question.verseId]
+                                        ?.reference ??
+                                    answer.question.verseId,
+                              ),
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w800,
@@ -835,8 +834,10 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              'Target: ${answer.targetLaw} · '
-                              'Jawabanmu: ${answer.selectedLaw}',
+                              _l10n.tajwidQuizTargetAnswer(
+                                answer.targetLaw,
+                                answer.selectedLaw,
+                              ),
                               style: TextStyle(
                                 fontSize: 12,
                                 height: 1.4,
@@ -845,7 +846,11 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              answer.readingTipLabel,
+                              answer.question.readingTip == null
+                                  ? _l10n.tajwidReadingTipUnavailable
+                                  : _l10n.tajwidReadingTip(
+                                      answer.question.readingTip!,
+                                    ),
                               style: TextStyle(
                                 fontSize: 11.5,
                                 height: 1.45,
@@ -862,7 +867,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                       key: const ValueKey<String>('tajwid-quiz-retry-wrong'),
                       onPressed: _retryWrongQuiz,
                       icon: const Icon(Icons.replay),
-                      label: Text('Ulangi $wrong soal salah'),
+                      label: Text(_l10n.tajwidQuizRetryWrong(wrong)),
                     ),
                     const SizedBox(height: 8),
                   ],
@@ -870,13 +875,13 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                     key: const ValueKey<String>('tajwid-quiz-restart'),
                     onPressed: _startQuiz,
                     icon: const Icon(Icons.replay),
-                    label: const Text('Ulangi Kuis'),
+                    label: Text(_l10n.tajwidQuizRestart),
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton(
                     key: const ValueKey<String>('tajwid-quiz-exit'),
                     onPressed: _exitQuiz,
-                    child: const Text('Kembali ke Deck Tajwid'),
+                    child: Text(_l10n.tajwidQuizBack),
                   ),
                 ],
               ),
@@ -886,12 +891,12 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       );
     }
     if (_quizQuestions.isEmpty || _quizIndex >= _quizQuestions.length) {
-      return const Center(child: Text('Soal kuis tidak tersedia.'));
+      return Center(child: Text(_l10n.tajwidQuizUnavailable));
     }
     final TajwidQuizQuestion question = _quizQuestions[_quizIndex];
     final QuranVerse? verse = _versesById[question.verseId];
     if (verse == null) {
-      return const Center(child: Text('Ayat kuis tidak ditemukan.'));
+      return Center(child: Text(_l10n.tajwidQuizVerseMissing));
     }
     final bool answered = _quizChoice != null;
     final bool correct = _quizChoice == question.law;
@@ -901,8 +906,8 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         StudyFlowHeader(
-          eyebrow: 'KUIS TAJWID',
-          title: 'Identifikasi Hukum',
+          eyebrow: _l10n.tajwidQuizEyebrow,
+          title: _l10n.tajwidQuizHeading,
           onBack: _exitQuiz,
         ),
         const SizedBox(height: 12),
@@ -915,7 +920,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                'Soal ${_quizIndex + 1} / ${_quizQuestions.length}',
+                _l10n.tajwidQuizProgress(_quizIndex + 1, _quizQuestions.length),
                 key: const ValueKey<String>('tajwid-quiz-progress'),
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
@@ -926,7 +931,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
             ),
             const Spacer(),
             Text(
-              '$_quizCorrect benar',
+              _l10n.tajwidQuizCorrectTally(_quizCorrect),
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
@@ -972,8 +977,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                 if (!answered) ...<Widget>[
                   const SizedBox(height: 10),
                   Text(
-                    'Warna tajwid disembunyikan. Baca ayat, lalu pilih satu '
-                    'hukum yang paling tepat.',
+                    _l10n.tajwidQuizHiddenNote,
                     style: TextStyle(
                       fontSize: 12,
                       height: 1.5,
@@ -1037,8 +1041,8 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
               children: <Widget>[
                 Text(
                   correct
-                      ? 'Benar — ${question.law}'
-                      : 'Belum tepat — ${question.law}',
+                      ? _l10n.tajwidAnswerCorrect(question.law)
+                      : _l10n.tajwidAnswerWrong(question.law),
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
@@ -1046,7 +1050,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  question.summary,
+                  _l10n.tajwidSummary(question.law),
                   style: const TextStyle(fontSize: 12.5, height: 1.45),
                 ),
                 const SizedBox(height: 3),
@@ -1061,7 +1065,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                 if (question.readingTip != null) ...<Widget>[
                   const SizedBox(height: 8),
                   Text(
-                    'Cara baca: ${question.readingTip}',
+                    _l10n.tajwidReadingTip(question.readingTip!),
                     style: TextStyle(
                       fontSize: 12,
                       height: 1.45,
@@ -1085,8 +1089,8 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                 : const Icon(Icons.arrow_forward),
             label: Text(
               _quizIndex >= _quizQuestions.length - 1
-                  ? 'Lihat Hasil'
-                  : 'Soal Berikutnya',
+                  ? _l10n.tajwidSeeResult
+                  : _l10n.tajwidNextQuestion,
             ),
           ),
         ],
@@ -1102,15 +1106,15 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: <Widget>[
           StudyFlowHeader(
-            eyebrow: 'DECK TAJWID',
-            title: 'Hukum Bacaan & Mode Tes',
+            eyebrow: _l10n.tajwidEyebrow,
+            title: _l10n.tajwidSetupTitle,
             onBack: widget.onBack,
           ),
           const SizedBox(height: 60),
           const Center(child: CircularProgressIndicator()),
           const SizedBox(height: 14),
           Text(
-            'Menyiapkan anotasi tajwid…',
+            _l10n.tajwidPreparing,
             textAlign: TextAlign.center,
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
@@ -1147,8 +1151,8 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         StudyFlowHeader(
-          eyebrow: 'DECK TAJWID',
-          title: 'Hukum Bacaan & Mode Tes',
+          eyebrow: _l10n.tajwidEyebrow,
+          title: _l10n.tajwidSetupTitle,
           onBack: widget.onBack,
         ),
         if (_corpusWarning != null) ...<Widget>[
@@ -1189,14 +1193,17 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
           ),
         ],
         const SizedBox(height: 14),
-        Text('Pilih Juz', style: Theme.of(context).textTheme.labelMedium),
+        Text(
+          _l10n.quranSelectJuz,
+          style: Theme.of(context).textTheme.labelMedium,
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           children: <Widget>[
             for (final int juz in _juzOptions)
               ChoiceChip(
-                label: Text('Juz $juz'),
+                label: Text(_l10n.quranJuzChip(juz)),
                 selected: _juz == juz,
                 onSelected: (_) => _selectJuz(juz),
               ),
@@ -1204,7 +1211,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
         ),
         const SizedBox(height: 12),
         InputDecorator(
-          decoration: const InputDecoration(labelText: 'Pilih Surah'),
+          decoration: InputDecoration(labelText: _l10n.quranSelectSurah),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               isExpanded: true,
@@ -1224,10 +1231,10 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
         const SizedBox(height: 12),
         _TajwidDropdown<String>(
           dropdownKey: const ValueKey<String>('tajwid-law-filter'),
-          label: 'Filter Hukum Tajwid',
+          label: _l10n.tajwidFilterLaw,
           value: _filterLaw ?? '',
           items: <String>['', ...TajwidCatalog.laws],
-          labelFor: (String law) => law.isEmpty ? 'Semua hukum' : law,
+          labelFor: (String law) => law.isEmpty ? _l10n.tajwidAllLaws : law,
           onChanged: (String law) => _selectLawFilter(law),
         ),
         const SizedBox(height: 6),
@@ -1236,8 +1243,8 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
             Expanded(
               child: Text(
                 _filterLaw == null
-                    ? '${scope.length} ayat cocok'
-                    : '${scope.length} ayat cocok · $_filterLaw',
+                    ? _l10n.tajwidMatchCount(scope.length)
+                    : _l10n.tajwidMatchCountFiltered(scope.length, _filterLaw!),
                 key: const ValueKey<String>('tajwid-law-filter-count'),
                 style: TextStyle(
                   fontSize: 11.5,
@@ -1249,7 +1256,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
               TextButton(
                 key: const ValueKey<String>('tajwid-law-filter-clear'),
                 onPressed: () => _selectLawFilter(null),
-                child: const Text('Hapus filter'),
+                child: Text(_l10n.tajwidClearFilter),
               ),
           ],
         ),
@@ -1264,7 +1271,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                       ? () => _navigateLawVerse(-1)
                       : null,
                   icon: const Icon(Icons.arrow_back, size: 17),
-                  label: const Text('Ayat sebelumnya'),
+                  label: Text(_l10n.tajwidPrevVerse),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1275,14 +1282,15 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                       ? () => _navigateLawVerse(1)
                       : null,
                   icon: const Icon(Icons.arrow_forward, size: 17),
-                  label: const Text('Ayat berikutnya'),
+                  label: Text(_l10n.tajwidNextVerse),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
-            '${lawNavigation.positionLabel} · $_filterLaw',
+            '${lawNavigation.total <= 0 ? _l10n.tajwidNoVerses : _l10n.tajwidLawPosition(lawNavigation.safeIndex + 1, lawNavigation.total)} · '
+            '$_filterLaw',
             key: const ValueKey<String>('tajwid-law-position'),
             style: TextStyle(
               fontSize: 10.5,
@@ -1293,9 +1301,12 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
         ],
         const SizedBox(height: 6),
         SegmentedButton<bool>(
-          segments: const <ButtonSegment<bool>>[
-            ButtonSegment<bool>(value: false, label: Text('Jalur A · Ayat')),
-            ButtonSegment<bool>(value: true, label: Text('Jalur B · Hukum')),
+          segments: <ButtonSegment<bool>>[
+            ButtonSegment<bool>(
+              value: false,
+              label: Text(_l10n.tajwidPathVerse),
+            ),
+            ButtonSegment<bool>(value: true, label: Text(_l10n.tajwidPathLaw)),
           ],
           selected: <bool>{_byLaw},
           onSelectionChanged: (Set<bool> value) => _setMode(value.first),
@@ -1307,12 +1318,11 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
               padding: const EdgeInsets.all(22),
               child: Text(
                 _filterLaw == null
-                    ? 'Belum ada anotasi tajwid untuk pilihan ini. Cakupan '
-                          'anotasi ditambahkan bertahap; ayat tanpa anotasi '
-                          'tetap tampil bersih.'
-                    : 'Tidak ada ayat berhukum $_filterLaw pada '
-                          '${_surah ?? 'pilihan ini'}. Hapus filter atau pilih '
-                          'surah lain; ayat tanpa anotasi tetap tampil bersih.',
+                    ? _l10n.tajwidEmptyScope
+                    : _l10n.tajwidEmptyScopeFiltered(
+                        _filterLaw!,
+                        _surah ?? _l10n.tajwidThisSelection,
+                      ),
                 key: const ValueKey<String>('tajwid-empty-scope'),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: scheme.onSurfaceVariant, height: 1.5),
@@ -1321,7 +1331,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
           )
         else if (!_byLaw) ...<Widget>[
           _TajwidDropdown<int>(
-            label: 'Pilih Ayat',
+            label: _l10n.tajwidSelectVerse,
             value: _selectedIndex.clamp(0, scope.length - 1),
             items: <int>[for (int i = 0; i < scope.length; i++) i],
             labelFor: (int index) {
@@ -1335,7 +1345,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
           ),
         ] else ...<Widget>[
           _TajwidDropdown<String>(
-            label: 'Pilih Hukum Tajwid',
+            label: _l10n.tajwidSelectLaw,
             value: _effectiveLaw ?? '',
             items: _laws,
             labelFor: (String law) => law,
@@ -1343,7 +1353,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
           ),
           const SizedBox(height: 10),
           _TajwidDropdown<int>(
-            label: 'Pilih Ayat Terkait',
+            label: _l10n.tajwidSelectRelatedVerse,
             value: _selectedIndex.clamp(0, _lawItems.length - 1),
             items: <int>[for (int i = 0; i < _lawItems.length; i++) i],
             labelFor: (int index) {
@@ -1360,11 +1370,8 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
             child: SwitchListTile(
               value: _testMode,
               onChanged: _setTestMode,
-              title: const Text('Mode Tes Tajwid'),
-              subtitle: const Text(
-                'Sembunyikan warna dan penjelasan hukum untuk menguji '
-                'kepekaan bacaan.',
-              ),
+              title: Text(_l10n.tajwidTestModeTitle),
+              subtitle: Text(_l10n.tajwidTestModeDesc),
               secondary: Icon(
                 _testMode ? Icons.visibility_off : Icons.visibility,
                 color: scheme.primary,
@@ -1407,7 +1414,9 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          _testMode ? 'MODE TES' : activeLawLabel!,
+                          _testMode
+                              ? _l10n.tajwidTestModeBadge
+                              : activeLawLabel!,
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
@@ -1453,7 +1462,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                   if (!_testMode) ...<Widget>[
                     const SizedBox(height: 12),
                     Text(
-                      _activeSummary ?? item.summary,
+                      _l10n.tajwidSummary(_activeLaw ?? item.law),
                       style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
@@ -1478,8 +1487,9 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
-                          'Cara baca: '
-                          '${TajwidCatalog.readingTipFor(_activeLaw ?? item.law)}',
+                          _l10n.tajwidReadingTip(
+                            _l10n.tajwidReadingTipFor(_activeLaw ?? item.law),
+                          ),
                           style: TextStyle(
                             fontSize: 12,
                             height: 1.5,
@@ -1491,7 +1501,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                     if (lawCounts.isNotEmpty) ...<Widget>[
                       const SizedBox(height: 12),
                       Text(
-                        'Hukum terdeteksi pada ayat ini',
+                        _l10n.tajwidDetectedLaws,
                         key: const ValueKey<String>('tajwid-law-counts-title'),
                         style: const TextStyle(
                           fontSize: 12,
@@ -1515,8 +1525,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                   ] else ...<Widget>[
                     const SizedBox(height: 12),
                     Text(
-                      'Warna dan penjelasan hukum disembunyikan. Baca ayat, '
-                      'lalu matikan mode tes untuk memeriksa kaidah.',
+                      _l10n.tajwidTestHiddenNote,
                       style: TextStyle(
                         fontSize: 12,
                         height: 1.5,
@@ -1555,7 +1564,7 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
                 key: ValueKey<String>('tajwid-open-quran-${verse.id}'),
                 onPressed: () => widget.onOpenQuran!(verse.id),
                 icon: const Icon(Icons.auto_stories_outlined, size: 17),
-                label: const Text('Buka ayat ini di Deck Quran'),
+                label: Text(_l10n.tajwidOpenInQuran),
               ),
             ),
           ],
@@ -1569,21 +1578,16 @@ class _TajwidStudyFlowState extends State<TajwidStudyFlow> {
             enabled: !_initializing,
             onTap: _startQuiz,
             leading: Icon(Icons.quiz_outlined, color: scheme.primary),
-            title: const Text('Kuis Identifikasi Hukum'),
-            subtitle: const Text(
-              'Maksimal 8 ayat · 4 opsi · warna dibuka setelah menjawab',
-            ),
+            title: Text(_l10n.tajwidQuizTitle),
+            subtitle: Text(_l10n.tajwidQuizSubtitle),
             trailing: const Icon(Icons.chevron_right),
           ),
         ),
         const SizedBox(height: 16),
         Text(
           _fullCorpus
-              ? '${_allItems.length} contoh anotasi pada ${_juzOptions.length} '
-                    'juz. Hanya potongan yang dianotasi diberi warna; ayat lain '
-                    'tetap bersih.'
-              : 'Mode sampel: ${_allItems.length} bahan anotasi lokal. '
-                    'Korpus penuh tidak dapat dimuat pada perangkat ini.',
+              ? _l10n.tajwidCorpusNoteFull(_allItems.length, _juzOptions.length)
+              : _l10n.tajwidCorpusNoteSample(_allItems.length),
           style: TextStyle(
             fontSize: 11,
             height: 1.45,
@@ -1662,7 +1666,7 @@ class _TajwidLawCountChip extends StatelessWidget {
       backgroundColor: color.withValues(alpha: active ? 0.10 : 0.06),
       side: BorderSide(color: color.withValues(alpha: active ? 0.75 : 0.28)),
       label: Text(
-        count.label,
+        QFlowL10n.of(context).tajwidLawCount(count.law, count.segments),
         style: TextStyle(
           fontSize: 11,
           fontWeight: active ? FontWeight.w800 : FontWeight.w600,

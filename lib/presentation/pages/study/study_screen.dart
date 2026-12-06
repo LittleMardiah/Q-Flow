@@ -231,7 +231,7 @@ class _StudyScreenState extends State<StudyScreen> {
       }
       setState(() {
         _loading = false;
-        _error = 'Gagal memuat progres: $e';
+        _error = QFlowL10n.of(context).studyLoadFailed('$e');
       });
     }
   }
@@ -389,17 +389,6 @@ class _StudyScreenState extends State<StudyScreen> {
     return sessions.first;
   }
 
-  String _sessionKindLabel(String kind) {
-    switch (kind) {
-      case 'vocabulary':
-        return 'Vocabulary';
-      case 'tajwid':
-        return 'Tajwid';
-      default:
-        return 'Quran';
-    }
-  }
-
   Widget _heroFocusChip({
     required Key key,
     required String label,
@@ -541,7 +530,7 @@ class _StudyScreenState extends State<StudyScreen> {
               OutlinedButton.icon(
                 onPressed: _load,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Coba lagi'),
+                label: Text(QFlowL10n.of(context).retryAction),
               ),
             ],
           ),
@@ -549,6 +538,7 @@ class _StudyScreenState extends State<StudyScreen> {
       );
     }
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final StudyProgressStats? stats = _stats;
     final int sessions = stats?.totalSessions ?? 0;
     final int activeDays = stats?.activeDays ?? 0;
@@ -609,7 +599,7 @@ class _StudyScreenState extends State<StudyScreen> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      '$activeDays hari aktif · $sessions sesi',
+                      l10n.studyHeroActive(activeDays, sessions),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -624,8 +614,8 @@ class _StudyScreenState extends State<StudyScreen> {
               const SizedBox(height: 10),
               Text(
                 sessions == 0
-                    ? 'Mulai satu ayat hari ini.'
-                    : 'Retensi semua sesi $retention%',
+                    ? l10n.studyHeroStartTitle
+                    : l10n.studyHeroRetention(retention),
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
@@ -636,9 +626,8 @@ class _StudyScreenState extends State<StudyScreen> {
               const SizedBox(height: 4),
               Text(
                 sessions == 0
-                    ? 'Pilih deck di bawah; hasil evaluasi 1–3 akan muncul '
-                          'di Statistik.'
-                    : '$weakItems item perlu diulang. Lanjutkan dengan tenang.',
+                    ? l10n.studyHeroStartBody
+                    : l10n.studyHeroContinueBody(weakItems),
                 style: TextStyle(
                   fontSize: 12,
                   height: 1.45,
@@ -654,8 +643,10 @@ class _StudyScreenState extends State<StudyScreen> {
                     if (weakFocus.topTajwidLaw != null)
                       _heroFocusChip(
                         key: const ValueKey<String>('study-weak-tajwid-chip'),
-                        label:
-                            'Fokus Tajwid: ${weakFocus.topTajwidLaw} (${weakFocus.tajwidWeakCount})',
+                        label: l10n.studyFocusTajwid(
+                          weakFocus.topTajwidLaw!,
+                          weakFocus.tajwidWeakCount,
+                        ),
                         scheme: scheme,
                         onTap: () =>
                             _openTajwidFromSearch(law: weakFocus.topTajwidLaw),
@@ -663,8 +654,10 @@ class _StudyScreenState extends State<StudyScreen> {
                     if (weakFocus.topVocabRoot != null)
                       _heroFocusChip(
                         key: const ValueKey<String>('study-weak-root-chip'),
-                        label:
-                            'Fokus Akar: ${weakFocus.topVocabRoot} (${weakFocus.vocabWeakCount})',
+                        label: l10n.studyFocusRoot(
+                          weakFocus.topVocabRoot!,
+                          weakFocus.vocabWeakCount,
+                        ),
                         scheme: scheme,
                         onTap: () =>
                             _openVocabularyFromSearch(weakFocus.topVocabRoot!),
@@ -688,13 +681,14 @@ class _StudyScreenState extends State<StudyScreen> {
                 child: const Icon(Icons.play_arrow_rounded),
               ),
               title: Text(
-                'Lanjutkan ${latest.title}',
+                l10n.studyResume(latest.title),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               subtitle: Text(
-                '${_sessionKindLabel(latest.kind)} · ${latest.scoreLabel}',
+                '${l10n.studyKindLabel(latest.kind)} · '
+                '${latest.score >= 3 ? l10n.quranScoreStrong : (latest.score == 2 ? l10n.quranScoreFair : l10n.quranScoreWeak)}',
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _resumeSession(latest),
@@ -703,48 +697,41 @@ class _StudyScreenState extends State<StudyScreen> {
         ],
         _StudyCategoryCard(
           icon: '📖',
-          title: 'Deck Quran',
-          description:
-              '30 Juz → Surah → rentang ayat, murottal Qari per ayat, '
-              'warna Tajwid, dan 3 tingkat ingatan.',
+          title: l10n.deckQuranTitle,
+          description: l10n.deckQuranDesc,
           featured: true,
-          count: '114 surah · 6.236 ayat',
+          count: l10n.deckQuranCount,
           onTap: () => _openFlow(StudyFlow.quran),
         ),
         _StudyCategoryCard(
           icon: '🗣️',
-          title: 'Vocabulary',
-          description:
-              'Kosakata Arab per topik dengan filter langsung dan contoh '
-              'kalimat.',
-          count: '${QFlowCorpus.vocabulary.length} kata',
+          title: l10n.deckVocabTitle,
+          description: l10n.deckVocabDesc,
+          count: l10n.deckVocabCount(QFlowCorpus.vocabulary.length),
           onTap: () => _openFlow(StudyFlow.vocabulary),
         ),
         _StudyCategoryCard(
           icon: '🎨',
-          title: 'Tajwid',
-          description:
-              'Jalur pilih ayat atau pilih hukum, mode belajar/tes, audio '
-              'Qari, dan rekam uji. Anotasi bertahap pada ayat terpilih.',
-          count:
-              '${TajwidCatalog.items.length} contoh · '
-              '${TajwidCatalog.laws.length} hukum',
+          title: l10n.deckTajwidTitle,
+          description: l10n.deckTajwidDesc,
+          count: l10n.deckTajwidCount(
+            TajwidCatalog.items.length,
+            TajwidCatalog.laws.length,
+          ),
           onTap: () => _openFlow(StudyFlow.tajwid),
         ),
         _StudyCategoryCard(
           icon: '🔍',
-          title: 'General · Pencarian',
-          description:
-              'Cari kata Indonesia/Arab, buka ayat, lalu jadikan bahan '
-              'murojaah di Deck Quran.',
+          title: l10n.deckGeneralTitle,
+          description: l10n.deckGeneralDesc,
           featured: true,
-          count: '${_decks.length} deck murojaah',
+          count: l10n.deckGeneralCount(_decks.length),
           onTap: () => _openFlow(StudyFlow.general),
         ),
         if (stats != null && stats.weakItems.isNotEmpty) ...<Widget>[
           const SizedBox(height: 10),
           Text(
-            'PERLU DIULANG',
+            l10n.studyNeedsReviewHeader,
             style: Theme.of(context).textTheme.labelSmall
                 ?.copyWith(color: scheme.onSurfaceVariant, letterSpacing: 0.8),
           ),
@@ -763,8 +750,8 @@ class _StudyScreenState extends State<StudyScreen> {
                 ),
                 subtitle: Text(
                   item.surah == null
-                      ? 'Evaluasi terakhir: Masih Tidak Ingat'
-                      : '${item.surah} : ${item.ayah} · perlu diulang',
+                      ? l10n.studyWeakLastNotRecalled
+                      : l10n.studyWeakVerse(item.surah!, item.ayah ?? 0),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),

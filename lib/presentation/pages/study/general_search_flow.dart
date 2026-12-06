@@ -121,7 +121,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
       if (mounted && token == _searchToken) {
         setState(() {
           _loading = false;
-          _error = 'Gagal mencari ayat: $e';
+          _error = QFlowL10n.of(context).generalSearchFailed('$e');
         });
       }
     }
@@ -164,7 +164,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            'Baca & jadikan murojaah',
+                            QFlowL10n.of(context).generalSearchReadAndReview,
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                         ],
@@ -211,7 +211,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                 FilledButton.icon(
                   onPressed: () => _addDeck(verse),
                   icon: const Icon(Icons.bookmark_add_outlined),
-                  label: const Text('Jadikan Bahan Latihan Quran'),
+                  label: Text(QFlowL10n.of(context).generalSearchMakeDeck),
                 ),
                 if (widget.onOpenTajwidVerse != null) ...<Widget>[
                   const SizedBox(height: 8),
@@ -221,7 +221,9 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                       widget.onOpenTajwidVerse!(verse.id);
                     },
                     icon: const Icon(Icons.palette_outlined),
-                    label: const Text('Latih Tajwid Ayat Ini'),
+                    label: Text(
+                      QFlowL10n.of(context).generalSearchPractiseTajwidVerse,
+                    ),
                   ),
                 ],
               ],
@@ -237,7 +239,11 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
     if (repository == null) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Database tidak tersedia.')),
+          SnackBar(
+            content: Text(
+              QFlowL10n.of(context).generalSearchDatabaseUnavailable,
+            ),
+          ),
         );
       }
       return;
@@ -251,19 +257,26 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${deck.name} ditambahkan ke Deck Quran.'),
+          content: Text(
+            QFlowL10n.of(context).generalSearchDeckAdded(deck.name),
+          ),
           action: widget.onOpenQuran == null
               ? null
               : SnackBarAction(
-                  label: 'Buka Deck',
+                  label: QFlowL10n.of(context).generalSearchOpenDeck,
                   onPressed: widget.onOpenQuran!,
                 ),
         ),
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Gagal menambah deck: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              QFlowL10n.of(context).generalSearchAddDeckFailed('$e'),
+            ),
+          ),
+        );
       }
     }
   }
@@ -324,7 +337,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Text(
-              'LANJUTKAN KE DECK LAIN',
+              QFlowL10n.of(context).generalSearchLowerHeader,
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w800,
@@ -335,8 +348,8 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
             const SizedBox(height: 5),
             Text(
               laws.isEmpty && words.isEmpty
-                  ? 'Buka deck Tajwid atau Vocabulary dengan kata kunci ini.'
-                  : 'Kata kunci ini juga terhubung ke deck Tajwid/Vocabulary.',
+                  ? QFlowL10n.of(context).generalSearchLinkedDecks
+                  : QFlowL10n.of(context).generalSearchLinkedDecksHint,
               style: TextStyle(
                 fontSize: 11.5,
                 height: 1.4,
@@ -367,7 +380,9 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                       TajwidCatalog.exampleVerseFor(laws.first)!,
                     ),
                     icon: const Icon(Icons.menu_book_outlined, size: 16),
-                    label: const Text('Latih contoh ayat hukum ini'),
+                    label: Text(
+                      QFlowL10n.of(context).generalSearchPractiseExampleLaw,
+                    ),
                   ),
                 ),
             ],
@@ -381,13 +396,15 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                     onPressed: () =>
                         widget.onOpenTajwidLaw!(laws.isEmpty ? '' : laws.first),
                     icon: const Icon(Icons.palette_outlined, size: 17),
-                    label: const Text('Buka Deck Tajwid'),
+                    label: Text(QFlowL10n.of(context).generalSearchOpenTajwid),
                   ),
                 if (widget.onOpenVocabulary != null)
                   OutlinedButton.icon(
                     onPressed: () => widget.onOpenVocabulary!(_query.text),
                     icon: const Icon(Icons.translate, size: 17),
-                    label: const Text('Buka Deck Vocabulary'),
+                    label: Text(
+                      QFlowL10n.of(context).generalSearchOpenVocabulary,
+                    ),
                   ),
               ],
             ),
@@ -399,7 +416,8 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                   contentPadding: EdgeInsets.zero,
                   title: Text(word.word),
                   subtitle: Text(
-                    '${word.category} · ${word.exampleTranslation}',
+                    '${QFlowL10n.of(context).vocabCategoryLabel(word.category)} · '
+                    '${word.exampleTranslation}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -509,7 +527,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                   OutlinedButton.icon(
                     onPressed: () => _search(page: _page),
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Coba lagi'),
+                    label: Text(l10n.retryAction),
                   ),
                 ],
               ),
@@ -520,7 +538,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
             child: Padding(
               padding: const EdgeInsets.all(22),
               child: Text(
-                'Ketik kata kunci untuk mencari ayat pada korpus lengkap.',
+                l10n.generalSearchTypeQuery,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: scheme.onSurfaceVariant),
               ),
@@ -531,7 +549,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
             child: Padding(
               padding: const EdgeInsets.all(22),
               child: Text(
-                'Kata kunci tidak ditemukan pada korpus lengkap.',
+                l10n.generalSearchNoResults,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: scheme.onSurfaceVariant),
               ),
@@ -561,8 +579,8 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                               ),
                             ),
                           ),
-                          const Text(
-                            'Buka Ayat →',
+                          Text(
+                            l10n.generalSearchOpenVerse,
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
@@ -610,13 +628,13 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                 onPressed: _loading || _page <= 1
                     ? null
                     : () => _search(page: _page - 1),
-                child: const Text('Hal Prev'),
+                child: Text(l10n.generalSearchPrevPage),
               ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Text(
-                'Hal $_page / $_pageCount · $_total hasil',
+                l10n.generalSearchPageLabel(_page, _pageCount, _total),
                 style: TextStyle(
                   fontSize: 11.5,
                   color: scheme.onSurfaceVariant,
@@ -628,7 +646,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
                 onPressed: _loading || _page >= _pageCount
                     ? null
                     : () => _search(page: _page + 1),
-                child: const Text('Hal Next'),
+                child: Text(l10n.generalSearchNextPage),
               ),
             ),
           ],
@@ -636,10 +654,8 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
         const SizedBox(height: 12),
         Text(
           _fullCorpus
-              ? 'Pencarian mencakup teks Arab dan terjemahan pada 114 surah '
-                    '/ 6.236 ayat. Hasil dibatasi per halaman agar tetap ringan.'
-              : 'Pencarian memakai korpus sampel karena aset korpus penuh '
-                    'belum dapat dimuat.',
+              ? l10n.generalSearchCorpusNoteFull
+              : l10n.generalSearchCorpusNoteSample,
           style: TextStyle(
             fontSize: 11,
             color: scheme.onSurfaceVariant,

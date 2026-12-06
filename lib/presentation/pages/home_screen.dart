@@ -357,13 +357,18 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
       }
       _reload();
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Deck "${draft.name}" dibuat.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(QFlowL10n.of(context).homeDeckCreated(draft.name)),
+        ),
+      );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Gagal membuat deck: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(QFlowL10n.of(context).homeDeckCreateFailed('$e')),
+          ),
+        );
       }
     } finally {
       _creatingDeck = false;
@@ -451,10 +456,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: ListTile(
                     leading: const Icon(Icons.bookmark_outline),
                     title: Text(
-                      '${data.studyDecks.length} deck murojaah dari pencarian',
+                      QFlowL10n.of(context)
+                          .homeStudyDecks(data.studyDecks.length),
                     ),
-                    subtitle: const Text(
-                      'Buka Deck Quran untuk melatih ayat pilihan.',
+                    subtitle: Text(
+                      QFlowL10n.of(context).homeStudyDecksSubtitle,
                     ),
                     trailing: const Icon(Icons.arrow_forward),
                     onTap: widget.onOpenStudy,
@@ -467,7 +473,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        'RIWAYAT TERAKHIR',
+                        QFlowL10n.of(context).homeRecentHeader,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                           letterSpacing: 0.7,
@@ -481,7 +487,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         visualDensity: VisualDensity.compact,
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                       ),
-                      child: const Text('Lihat semua'),
+                      child: Text(QFlowL10n.of(context).homeSeeAll),
                     ),
                   ],
                 ),
@@ -511,7 +517,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
-                        '${session.scoreLabel} · ${session.kindLabel}',
+                        '${QFlowL10n.of(context).statsDistributionLabel(session.score)} · '
+                        '${QFlowL10n.of(context).studyKindLabel(session.kind)}',
                       ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: widget.onOpenSession == null
@@ -589,7 +596,7 @@ class _SessionHistorySheetState extends State<_SessionHistorySheet> {
       }
       setState(() {
         _loading = false;
-        _error = 'Gagal memuat riwayat: $e';
+        _error = QFlowL10n.of(context).homeHistoryLoadFailed('$e');
       });
     }
   }
@@ -621,7 +628,7 @@ class _SessionHistorySheetState extends State<_SessionHistorySheet> {
       }
       setState(() {
         _loadingMore = false;
-        _error = 'Gagal memuat riwayat: $e';
+        _error = QFlowL10n.of(context).homeHistoryLoadFailed('$e');
       });
     }
   }
@@ -646,12 +653,12 @@ class _SessionHistorySheetState extends State<_SessionHistorySheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                'Riwayat Belajar',
+                QFlowL10n.of(context).homeHistoryTitle,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 2),
               Text(
-                'Ketuk sesi untuk kembali ke ayat atau kata yang sama.',
+                QFlowL10n.of(context).homeHistorySubtitle,
                 style: TextStyle(
                   fontSize: 12.5,
                   color: scheme.onSurfaceVariant,
@@ -664,7 +671,7 @@ class _SessionHistorySheetState extends State<_SessionHistorySheet> {
                 children: <Widget>[
                   ChoiceChip(
                     key: const ValueKey<String>('history-filter-all'),
-                    label: const Text('Semua'),
+                    label: Text(QFlowL10n.of(context).homeHistoryAll),
                     selected: _kindFilter == null,
                     onSelected: (_) => _applyFilter(null),
                   ),
@@ -707,7 +714,7 @@ class _SessionHistorySheetState extends State<_SessionHistorySheet> {
               OutlinedButton.icon(
                 onPressed: _loadFirstPage,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Coba lagi'),
+                label: Text(QFlowL10n.of(context).retryAction),
               ),
             ],
           ),
@@ -718,8 +725,10 @@ class _SessionHistorySheetState extends State<_SessionHistorySheet> {
       return Center(
         child: Text(
           _kindFilter == null
-              ? 'Belum ada riwayat belajar.'
-              : 'Belum ada sesi ${_historyKindLabel(_kindFilter!)}.',
+              ? QFlowL10n.of(context).homeHistoryEmpty
+              : QFlowL10n.of(context).homeHistoryEmptyKind(
+                  QFlowL10n.of(context).studyKindLabel(_kindFilter!),
+                ),
           style: TextStyle(color: scheme.onSurfaceVariant),
         ),
       );
@@ -745,7 +754,7 @@ class _SessionHistorySheetState extends State<_SessionHistorySheet> {
                     key: const ValueKey<String>('history-load-more'),
                     onPressed: _loadMore,
                     icon: const Icon(Icons.expand_more),
-                    label: const Text('Muat sesi berikutnya'),
+                    label: Text(QFlowL10n.of(context).homeHistoryLoadMore),
                   ),
           );
         }
@@ -771,8 +780,9 @@ class _SessionHistorySheetState extends State<_SessionHistorySheet> {
             overflow: TextOverflow.ellipsis,
           ),
           subtitle: Text(
-            '${_historyKindLabel(session.kind)} · ${session.scoreLabel} · '
-            '${_formatHistoryDate(session.createdAt)}',
+            '${QFlowL10n.of(context).studyKindLabel(session.kind)} · '
+            '${QFlowL10n.of(context).statsDistributionLabel(session.score)} · '
+            '${_formatHistoryDate(context, session.createdAt)}',
           ),
           trailing: widget.onOpenSession == null
               ? null
@@ -785,44 +795,20 @@ class _SessionHistorySheetState extends State<_SessionHistorySheet> {
     );
   }
 
-  static String _historyKindLabel(String kind) {
-    switch (kind) {
-      case 'vocabulary':
-        return 'Vocabulary';
-      case 'tajwid':
-        return 'Tajwid';
-      default:
-        return 'Quran';
-    }
-  }
-
-  static String _formatHistoryDate(DateTime value) {
+  static String _formatHistoryDate(BuildContext context, DateTime value) {
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final DateTime date = value.toLocal();
     final DateTime now = DateTime.now();
     final DateTime today = DateTime(now.year, now.month, now.day);
     final DateTime day = DateTime(date.year, date.month, date.day);
     final int diff = today.difference(day).inDays;
     if (diff == 0) {
-      return 'Hari ini';
+      return l10n.homeToday;
     }
     if (diff == 1) {
-      return 'Kemarin';
+      return l10n.homeYesterday;
     }
-    const List<String> months = <String>[
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'Mei',
-      'Jun',
-      'Jul',
-      'Agu',
-      'Sep',
-      'Okt',
-      'Nov',
-      'Des',
-    ];
-    return '${date.day} ${months[date.month - 1]} ${date.year}';
+    return '${date.day} ${l10n.monthShort(date.month)} ${date.year}';
   }
 }
 
@@ -842,6 +828,7 @@ class _TodayHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -869,8 +856,8 @@ class _TodayHero extends StatelessWidget {
               Expanded(
                 child: Text(
                   activeDays == 0
-                      ? 'Mulai istiqamah hari ini'
-                      : '$activeDays hari aktif · $sessions sesi',
+                      ? l10n.homeHeroStreakStart
+                      : l10n.homeHeroActive(activeDays, sessions),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -884,7 +871,7 @@ class _TodayHero extends StatelessWidget {
           ),
           const SizedBox(height: 9),
           Text(
-            'Lanjutkan hafalan & murojaah dengan tenang.',
+            l10n.homeHeroTitle,
             style: TextStyle(
               fontSize: 19,
               height: 1.3,
@@ -900,7 +887,7 @@ class _TodayHero extends StatelessWidget {
               Expanded(
                 child: _HeroMetric(
                   value: '$deckCount',
-                  label: 'Deck aktif',
+                  label: l10n.homeHeroDeckActive,
                   color: scheme.onPrimary,
                 ),
               ),
@@ -908,7 +895,7 @@ class _TodayHero extends StatelessWidget {
               Expanded(
                 child: _HeroMetric(
                   value: '$dueCount',
-                  label: 'Kartu due',
+                  label: l10n.homeHeroCardsDue,
                   color: scheme.onPrimary,
                 ),
               ),
@@ -916,7 +903,7 @@ class _TodayHero extends StatelessWidget {
               Expanded(
                 child: _HeroMetric(
                   value: '$sessions',
-                  label: 'Sesi selesai',
+                  label: l10n.homeHeroSessionsDone,
                   color: scheme.onPrimary,
                 ),
               ),
@@ -1223,13 +1210,14 @@ class _CreateDeckDialogState extends State<_CreateDeckDialog> {
   }
 
   void _submit() {
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final String name = _name.text.trim();
     if (name.length < 2) {
-      setState(() => _error = 'Nama deck minimal 2 karakter.');
+      setState(() => _error = l10n.homeDeckNameTooShort);
       return;
     }
     if (name.length > 80) {
-      setState(() => _error = 'Nama deck maksimal 80 karakter.');
+      setState(() => _error = l10n.homeDeckNameTooLong);
       return;
     }
     Navigator.of(context).pop(_NewDeckDraft(name: name, category: _category));
@@ -1314,8 +1302,7 @@ class _HomeErrorState extends StatelessWidget {
             Icon(Icons.cloud_off_outlined, color: scheme.error, size: 30),
             const SizedBox(height: 10),
             Text(
-              'Data Home belum dapat dimuat. Data lokal tetap aman di '
-              'perangkat.',
+              QFlowL10n.of(context).homeLoadFailed,
               textAlign: TextAlign.center,
               style: TextStyle(color: scheme.onSurfaceVariant, height: 1.45),
             ),
@@ -1323,7 +1310,7 @@ class _HomeErrorState extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh),
-              label: const Text('Coba lagi'),
+              label: Text(QFlowL10n.of(context).retryAction),
             ),
           ],
         ),
@@ -1340,9 +1327,10 @@ class _CategoryTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final String label = category.trim().isEmpty
-        ? 'GENERAL'
-        : category.trim().toUpperCase();
+        ? l10n.homeCategoryGeneral.toUpperCase()
+        : _categoryLabel(l10n, category.trim());
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
@@ -1359,6 +1347,21 @@ class _CategoryTag extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String _categoryLabel(QFlowL10n l10n, String category) {
+    switch (category.toLowerCase()) {
+      case 'quran':
+        return l10n.homeCategoryQuran.toUpperCase();
+      case 'vocabulary':
+        return l10n.homeCategoryVocabulary.toUpperCase();
+      case 'tajwid':
+        return l10n.homeCategoryTajwid.toUpperCase();
+      case 'general':
+        return l10n.homeCategoryGeneral.toUpperCase();
+      default:
+        return category.toUpperCase();
+    }
   }
 }
 

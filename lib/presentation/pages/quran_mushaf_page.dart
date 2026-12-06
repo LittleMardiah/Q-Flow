@@ -118,6 +118,11 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   bool _showTajwid = true;
   bool _showTranslation = false;
   bool _zen = false;
+
+  /// Bahasa Arab sebagai bahasa UI: baris terjemahan tidak ditampilkan agar
+  /// teks Uthmani tampil bersih dan tidak bocor terjemahan Indonesia.
+  bool get _isArabicUi => _settings.languageCode == 'ar';
+  bool get _showTranslationLine => _showTranslation && !_isArabicUi;
   String? _spotlightLaw;
   bool _loading = true;
   String? _error;
@@ -245,7 +250,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         }
         setState(() {
           _loading = false;
-          _error = 'Gagal memuat surah: $e';
+          _error = QFlowL10n.of(context).quranSurahLoadFailed('$e');
         });
         return;
       }
@@ -363,7 +368,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       }
       setState(() {
         _loading = false;
-        _error = 'Gagal memuat korpus: $e';
+        _error = QFlowL10n.of(context).mushafCorpusLoadFailed;
       });
     }
   }
@@ -581,7 +586,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
           ),
           IconButton(
             key: const ValueKey<String>('mushaf-back'),
-            tooltip: 'Kembali',
+            tooltip: QFlowL10n.of(context).backTooltip,
             onPressed: () => Navigator.of(context).maybePop(),
             icon: const Icon(Icons.arrow_back_ios_new, size: 18),
           ),
@@ -748,17 +753,19 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
             children: <Widget>[
               _togglePill(
                 key: const ValueKey<String>('mushaf-tajwid-toggle'),
-                label: '● Tajwid ($_enabledLawCount/10)',
+                label: QFlowL10n.of(context)
+                    .mushafTajwidToggle(_enabledLawCount),
                 active: _showTajwid && _enabledLawCount > 0,
                 onTap: () => setState(() => _showTajwid = !_showTajwid),
               ),
-              _togglePill(
-                key: const ValueKey<String>('mushaf-translation-toggle'),
-                label: QFlowL10n.of(context).toggleTranslation,
-                active: _showTranslation,
-                onTap: () =>
-                    setState(() => _showTranslation = !_showTranslation),
-              ),
+              if (!_isArabicUi)
+                _togglePill(
+                  key: const ValueKey<String>('mushaf-translation-toggle'),
+                  label: QFlowL10n.of(context).toggleTranslation,
+                  active: _showTranslationLine,
+                  onTap: () =>
+                      setState(() => _showTranslation = !_showTranslation),
+                ),
               _togglePill(
                 key: const ValueKey<String>('mushaf-zen-toggle'),
                 label: QFlowL10n.of(context).toggleZen,
@@ -1149,7 +1156,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               _buildFlowingVerse(verse, scheme),
-              if (_showTranslation)
+              if (_showTranslationLine)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 14, left: 2, right: 2),
                   child: Text(
@@ -1578,7 +1585,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                               : TajwidLawRules.rulesForKey(_spotlightLaw!),
                         ),
                       ),
-                      if (_showTranslation) ...<Widget>[
+                      if (_showTranslationLine) ...<Widget>[
                         const SizedBox(height: 14),
                         Divider(color: scheme.outlineVariant, height: 1),
                         const SizedBox(height: 12),
@@ -1607,8 +1614,8 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                         onPressed: index <= 0
                             ? null
                             : () => _goToAyah(_verses[index - 1].ayah),
-                        child: const Text(
-                          '‹ Sebelumnya',
+                        child: Text(
+                          QFlowL10n.of(context).prevAyah,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1621,8 +1628,8 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                         onPressed: index >= _verses.length - 1
                             ? null
                             : () => _goToAyah(_verses[index + 1].ayah),
-                        child: const Text(
-                          'Berikutnya ›',
+                        child: Text(
+                          QFlowL10n.of(context).nextAyah,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),

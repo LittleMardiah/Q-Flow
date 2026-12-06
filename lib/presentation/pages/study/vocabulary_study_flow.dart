@@ -57,6 +57,8 @@ class VocabularyStudyFlow extends StatefulWidget {
 class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   static const int _pageSize = 4;
 
+  QFlowL10n get _l10n => QFlowL10n.of(context);
+
   late final TextEditingController _query;
   final ScrollController _quizScroll = ScrollController();
   String _category = 'Semua';
@@ -162,7 +164,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  "Dalam Al-Qur'an · ${verse.reference}",
+                  QFlowL10n.of(context).vocabInQuran(verse.reference),
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
@@ -328,7 +330,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text('$count kata seakar akar ${filter.root}.')),
+        SnackBar(
+          content: Text(_l10n.vocabSameRootSnackbar(count, filter.root)),
+        ),
       );
   }
 
@@ -348,17 +352,14 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   }) {
     final VocabularyQuizMode quizMode = mode ?? _mode;
     if (targets.isEmpty) {
-      _showQuizGuidance('Tidak ada kata pada filter ini untuk dilatih.');
+      _showQuizGuidance(_l10n.vocabNoWordsForQuiz);
       return;
     }
     final bool hasRootTarget = targets.any(
       (VocabularyItem item) => item.hasRoot,
     );
     if (quizMode == VocabularyQuizMode.root && !hasRootTarget) {
-      _showQuizGuidance(
-        'Kata pada filter ini belum memiliki akar kata, sehingga latihan '
-        'akar tidak dapat dibuat. Pilih kata atau kategori lain.',
-      );
+      _showQuizGuidance(_l10n.vocabNoRootsForQuiz);
       return;
     }
     final VocabularyQuizSession session;
@@ -372,9 +373,8 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
     } on ArgumentError {
       _showQuizGuidance(
         quizMode == VocabularyQuizMode.root
-            ? 'Latihan akar membutuhkan minimal empat akar kata unik. '
-                  'Pilih filter lain.'
-            : 'Latihan membutuhkan minimal empat kata. Pilih kategori lain.',
+            ? _l10n.vocabRootQuizNeedsFourRoots
+            : _l10n.vocabQuizNeedsFourWords,
       );
       return;
     }
@@ -428,9 +428,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Gagal menyimpan jawaban: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_l10n.vocabAnswerSaveFailed('$e'))),
+        );
       }
     } finally {
       if (mounted) {
@@ -475,10 +475,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         _feedback = null;
         _hintVisible = false;
       });
-      _showQuizGuidance(
-        'Kata yang salah belum bisa diulang karena pilihan soal terbatas. '
-        'Pilih latihan lain.',
-      );
+      _showQuizGuidance(_l10n.vocabMissedRetryImpossible);
       return;
     }
     setState(() {
@@ -516,7 +513,11 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                         style: Theme.of(context).textTheme.headlineSmall,
                       ),
                     ),
-                    Chip(label: Text(item.category)),
+                    Chip(
+                      label: Text(
+                        QFlowL10n.of(context).vocabCategoryLabel(item.category),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -536,7 +537,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                 if (item.hasRoot) ...<Widget>[
                   const SizedBox(height: 8),
                   Text(
-                    'Akar kata: ${item.root}',
+                    QFlowL10n.of(context).vocabHintRoot(item.root),
                     textAlign: TextAlign.right,
                     style: TextStyle(
                       fontSize: 12.5,
@@ -552,7 +553,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       ),
                       onPressed: () => Navigator.of(context).pop(-1),
                       icon: const Icon(Icons.account_tree_outlined, size: 16),
-                      label: const Text('Cari kata seakar'),
+                      label: Text(QFlowL10n.of(context).vocabSearchSameRoot),
                     ),
                   ),
                 ],
@@ -602,7 +603,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                 ],
                 const SizedBox(height: 18),
                 Text(
-                  'Bagaimana ingatanmu?',
+                  QFlowL10n.of(context).vocabHowIsRecall,
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
                 const SizedBox(height: 8),
@@ -611,14 +612,16 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () => Navigator.of(context).pop(1),
-                        child: const Text('Perlu diulang'),
+                        child: Text(
+                          QFlowL10n.of(context).vocabScoreNeedsReview,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: FilledButton(
                         onPressed: () => Navigator.of(context).pop(3),
-                        child: const Text('Sudah lancar'),
+                        child: Text(QFlowL10n.of(context).vocabScoreFluent),
                       ),
                     ),
                   ],
@@ -650,17 +653,17 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           SnackBar(
             content: Text(
               score == 1
-                  ? '"${item.word}" ditandai perlu diulang.'
-                  : '"${item.word}" tercatat sudah lancar.',
+                  ? _l10n.vocabMarkedNeedsReview(item.word)
+                  : _l10n.vocabMarkedFluent(item.word),
             ),
           ),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Gagal menyimpan progres: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_l10n.quranSaveProgressFailed('$e'))),
+        );
       }
     }
   }
@@ -686,8 +689,8 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           StudyFlowHeader(
-            eyebrow: 'LATIHAN KOSAKATA',
-            title: question.mode.title,
+            eyebrow: _l10n.vocabQuizHeader,
+            title: _l10n.vocabModeTitle(question.mode.name),
             onBack: _exitQuiz,
           ),
           const SizedBox(height: 12),
@@ -695,7 +698,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             children: <Widget>[
               Expanded(
                 child: Text(
-                  'Soal ${session.index + 1} / ${session.total}',
+                  _l10n.vocabQuizProgress(session.index + 1, session.total),
                   style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
@@ -705,7 +708,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  'Benar ${session.correctCount}',
+                  _l10n.vocabQuizCorrect(session.correctCount),
                   textAlign: TextAlign.end,
                   style: TextStyle(
                     fontSize: 12.5,
@@ -729,7 +732,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   Text(
-                    question.mode.promptLabel,
+                    _l10n.vocabModePrompt(question.mode.name),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 12.5,
@@ -801,7 +804,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   )) ...<Widget>[
                     const SizedBox(height: 4),
                     Text(
-                      question.target.category,
+                      _l10n.vocabCategoryLabel(question.target.category),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 11,
@@ -826,9 +829,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   size: 17,
                 ),
                 label: Text(
-                  _hintVisible
-                      ? 'Sembunyikan petunjuk akar & kategori'
-                      : 'Petunjuk akar & kategori',
+                  _hintVisible ? _l10n.vocabHideHint : _l10n.vocabShowHint,
                 ),
               ),
             ),
@@ -843,9 +844,14 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    for (final String line in VocabularyQuizHint(
-                      item: question.target,
-                    ).lines)
+                    for (final String line in <String>[
+                      question.target.hasRoot
+                          ? _l10n.vocabHintRoot(question.target.root)
+                          : _l10n.vocabHintRootMissing,
+                      _l10n.vocabHintCategory(
+                        _l10n.vocabCategoryLabel(question.target.category),
+                      ),
+                    ])
                       Text(
                         line,
                         style: TextStyle(
@@ -888,18 +894,28 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   Text(
                     feedback.isCorrect
                         ? question.mode == VocabularyQuizMode.root
-                              ? 'Benar — akar ${question.target.root}'
-                              : 'Benar — ${question.target.word}'
+                              ? _l10n.vocabAnswerCorrectRoot(
+                                  question.target.root,
+                                )
+                              : _l10n.vocabAnswerCorrectWord(
+                                  question.target.word,
+                                )
                         : switch (question.mode) {
                             VocabularyQuizMode.wordToMeaning =>
-                              'Belum tepat — arti: ${question.target.word}',
+                              _l10n.vocabAnswerWrongMeaning(
+                                question.target.word,
+                              ),
                             VocabularyQuizMode.sentenceMeaning =>
-                              'Belum tepat — makna: ${question.target.word}',
+                              _l10n.vocabAnswerWrongSentence(
+                                question.target.word,
+                              ),
                             VocabularyQuizMode.meaningToWord =>
-                              'Belum tepat — ${question.target.word} '
-                                  '(${question.target.arabic})',
+                              _l10n.vocabAnswerWrongWord(
+                                question.target.word,
+                                question.target.arabic,
+                              ),
                             VocabularyQuizMode.root =>
-                              'Belum tepat — akar: ${question.target.root}',
+                              _l10n.vocabAnswerWrongRoot(question.target.root),
                           },
                     style: const TextStyle(
                       fontSize: 13.5,
@@ -922,7 +938,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                     ),
                   ),
                   Text(
-                    'Arti: ${question.target.word}',
+                    _l10n.vocabMeaningLine(question.target.word),
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
@@ -931,7 +947,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   if (question.target.hasRoot) ...<Widget>[
                     const SizedBox(height: 4),
                     Text(
-                      'Akar kata: ${question.target.root}',
+                      _l10n.vocabRootLine(question.target.root),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -941,7 +957,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   ],
                   const SizedBox(height: 8),
                   Text(
-                    'Contoh kalimat',
+                    _l10n.vocabExampleSentence,
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w700,
@@ -987,15 +1003,15 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
               onPressed: _saving ? null : _nextQuestion,
               child: Text(
                 session.index + 1 >= session.total
-                    ? 'Lihat hasil'
-                    : 'Soal berikutnya',
+                    ? _l10n.vocabSeeResult
+                    : _l10n.vocabNextQuestion,
               ),
             ),
           ] else ...<Widget>[
             const SizedBox(height: 4),
             TextButton(
               onPressed: _exitQuiz,
-              child: const Text('Akhiri latihan'),
+              child: Text(_l10n.vocabEndPractice),
             ),
           ],
         ],
@@ -1073,8 +1089,8 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         StudyFlowHeader(
-          eyebrow: 'LATIHAN KOSAKATA',
-          title: 'Hasil latihan',
+          eyebrow: _l10n.vocabQuizHeader,
+          title: _l10n.vocabQuizSummaryTitle,
           onBack: _exitQuiz,
         ),
         const SizedBox(height: 16),
@@ -1092,12 +1108,12 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '${session.correctCount} dari ${session.total} benar',
+                  _l10n.vocabQuizScore(session.correctCount, session.total),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '$percent% · ${session.missed.length} kata perlu diulang',
+                  _l10n.vocabQuizScoreLine(percent, session.missed.length),
                   style: TextStyle(
                     fontSize: 12.5,
                     color: scheme.onSurfaceVariant,
@@ -1122,14 +1138,16 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       const SizedBox(width: 7),
                       Expanded(
                         child: Text(
-                          'Rekap per mode latihan',
+                          _l10n.vocabModeRecapTitle,
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
                       ),
                       Text(
-                        '${modeRecap.modes.length} mode · '
-                        '${modeRecap.totalAnswers} soal · '
-                        '${modeRecap.totalWrong} salah',
+                        _l10n.vocabModeRecapTotal(
+                          modeRecap.modes.length,
+                          modeRecap.totalAnswers,
+                          modeRecap.totalWrong,
+                        ),
                         key: const ValueKey<String>('vocab-mode-recap-total'),
                         style: TextStyle(
                           fontSize: 10.5,
@@ -1162,14 +1180,19 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                                       alpha: 0.4,
                                     ),
                               label: Text(
-                                '${row.label} · ${row.countLabel}',
+                                '${_l10n.vocabModeLabel(row.mode.name)} · '
+                                '${_l10n.vocabCorrectOfTotal(row.correct, row.total)}',
                                 style: const TextStyle(fontSize: 11.5),
                               ),
                             ),
                             Padding(
                               padding: const EdgeInsets.only(left: 4, top: 2),
                               child: Text(
-                                row.detailLabel,
+                                _l10n.vocabAnswerDetail(
+                                  row.total,
+                                  row.wrong,
+                                  (row.ratio * 100).round(),
+                                ),
                                 key: ValueKey<String>(
                                   'vocab-mode-recap-detail-${row.mode.name}',
                                 ),
@@ -1199,7 +1222,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                         ),
                         icon: const Icon(Icons.repeat_rounded, size: 17),
                         label: Text(
-                          'Latih ulang mode ${weakModeFocus.mode.label}',
+                          _l10n.vocabRetryWeakMode(
+                            _l10n.vocabModeLabel(weakModeFocus.mode.name),
+                          ),
                         ),
                       ),
                     ),
@@ -1228,12 +1253,14 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       const SizedBox(width: 7),
                       Expanded(
                         child: Text(
-                          'Rekap per kategori',
+                          _l10n.vocabCategoryRecapTitle,
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
                       ),
                       Text(
-                        'Jenis latihan: ${recap.modeLabel}',
+                        _l10n.vocabRecapModeLine(
+                          _l10n.vocabModeLabel(session.mode.name),
+                        ),
                         key: const ValueKey<String>('vocab-recap-mode'),
                         style: TextStyle(
                           fontSize: 10.5,
@@ -1245,8 +1272,11 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${recap.categories.length} kategori · '
-                    '${recap.totalAnswers} soal · ${recap.totalWrong} salah',
+                    _l10n.vocabCategoryRecapTotal(
+                      recap.categories.length,
+                      recap.totalAnswers,
+                      recap.totalWrong,
+                    ),
                     key: const ValueKey<String>('vocab-recap-total'),
                     style: TextStyle(
                       fontSize: 10.5,
@@ -1278,14 +1308,19 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                                       alpha: 0.4,
                                     ),
                               label: Text(
-                                '${row.category} · ${row.countLabel}',
+                                '${_l10n.vocabCategoryLabel(row.category)} · '
+                                '${_l10n.vocabCorrectOfTotal(row.correct, row.total)}',
                                 style: const TextStyle(fontSize: 11.5),
                               ),
                             ),
                             Padding(
                               padding: const EdgeInsets.only(left: 4, top: 2),
                               child: Text(
-                                row.detailLabel,
+                                _l10n.vocabAnswerDetail(
+                                  row.total,
+                                  row.wrong,
+                                  (row.ratio * 100).round(),
+                                ),
                                 key: ValueKey<String>(
                                   'vocab-recap-detail-${row.category}',
                                 ),
@@ -1324,7 +1359,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                                   size: 15,
                                 ),
                                 label: Text(
-                                  'Ulangi kategori ${row.category}',
+                                  _l10n.vocabRetryCategory(
+                                    _l10n.vocabCategoryLabel(row.category),
+                                  ),
                                   style: const TextStyle(fontSize: 10.5),
                                 ),
                               ),
@@ -1334,7 +1371,16 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    recap.focusHint,
+                    recap.weakest.isEmpty
+                        ? _l10n.vocabCategoryRecapAllCorrect
+                        : _l10n.vocabCategoryRecapHint(
+                            recap.weakest
+                                .map(
+                                  (VocabularyCategoryResult row) =>
+                                      _l10n.vocabCategoryLabel(row.category),
+                                )
+                                .join(', '),
+                          ),
                     key: const ValueKey<String>('vocab-recap-hint'),
                     style: TextStyle(
                       fontSize: 11.5,
@@ -1354,7 +1400,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                             _startQuiz(weakFocus.targets, seed: weakFocus.seed),
                         icon: const Icon(Icons.tune, size: 17),
                         label: Text(
-                          'Latih ulang kategori ${weakFocus.category}',
+                          _l10n.vocabRetryWeakCategory(
+                            _l10n.vocabCategoryLabel(weakFocus.category),
+                          ),
                         ),
                       ),
                     ),
@@ -1367,7 +1415,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         if (session.missed.isNotEmpty) ...<Widget>[
           const SizedBox(height: 10),
           Text(
-            'Kata yang salah (${session.missed.length})',
+            _l10n.vocabMissedWordsTitle(session.missed.length),
             style: Theme.of(context).textTheme.titleSmall,
           ),
           const SizedBox(height: 6),
@@ -1390,8 +1438,11 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   ),
                 ),
                 subtitle: Text(
-                  'Arti: ${item.word} · Kategori: ${item.category}'
-                  '${item.hasRoot ? ' · Akar: ${item.root}' : ''}',
+                  _l10n.vocabMissedMeta(
+                    item.word,
+                    _l10n.vocabCategoryLabel(item.category),
+                    item.hasRoot ? _l10n.vocabRootSuffix(item.root) : '',
+                  ),
                   key: ValueKey<String>('vocab-missed-meta-${item.id}'),
                 ),
               ),
@@ -1402,7 +1453,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             key: const ValueKey<String>('quiz-retry-missed'),
             onPressed: _restartMissed,
             icon: const Icon(Icons.replay),
-            label: Text('Ulangi ${session.missed.length} kata ini'),
+            label: Text(_l10n.vocabRetryMissed(session.missed.length)),
           ),
         ] else ...<Widget>[
           const SizedBox(height: 10),
@@ -1410,7 +1461,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             key: const ValueKey<String>('quiz-restart'),
             onPressed: () => _startQuiz(_filtered),
             icon: const Icon(Icons.replay),
-            label: const Text('Ulangi latihan'),
+            label: Text(_l10n.vocabRepeatPractice),
           ),
         ],
         if (!rootRecap.isEmpty) ...<Widget>[
@@ -1432,14 +1483,16 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       const SizedBox(width: 7),
                       Expanded(
                         child: Text(
-                          'Rekap per akar kata',
+                          _l10n.vocabRootRecapTitle,
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
                       ),
                       Text(
-                        '${rootRecap.roots.length} akar · '
-                        '${rootRecap.totalAnswers} soal · '
-                        '${rootRecap.totalWrong} salah',
+                        _l10n.vocabRootRecapTotal(
+                          rootRecap.roots.length,
+                          rootRecap.totalAnswers,
+                          rootRecap.totalWrong,
+                        ),
                         key: const ValueKey<String>('vocab-root-recap-total'),
                         style: TextStyle(
                           fontSize: 10.5,
@@ -1470,14 +1523,19 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                                       alpha: 0.4,
                                     ),
                               label: Text(
-                                '${row.root} · ${row.countLabel}',
+                                '${row.root} · '
+                                '${_l10n.vocabCorrectOfTotal(row.correct, row.total)}',
                                 style: const TextStyle(fontSize: 11.5),
                               ),
                             ),
                             Padding(
                               padding: const EdgeInsets.only(left: 4, top: 2),
                               child: Text(
-                                row.detailLabel,
+                                _l10n.vocabAnswerDetail(
+                                  row.total,
+                                  row.wrong,
+                                  (row.ratio * 100).round(),
+                                ),
                                 key: ValueKey<String>(
                                   'vocab-root-recap-detail-${row.root}',
                                 ),
@@ -1493,7 +1551,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                             Padding(
                               padding: const EdgeInsets.only(left: 4, top: 1),
                               child: Text(
-                                row.answerLabel,
+                                _l10n.vocabCorrectWrong(row.correct, row.wrong),
                                 key: ValueKey<String>(
                                   'vocab-root-recap-answers-${row.root}',
                                 ),
@@ -1532,14 +1590,15 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                                   size: 15,
                                 ),
                                 label: Text(
-                                  'Ulangi akar ${row.root}',
+                                  _l10n.vocabRetryRoot(row.root),
                                   style: const TextStyle(fontSize: 10.5),
                                 ),
                               ),
                             Tooltip(
-                              message:
-                                  'Filter akar ${row.root}: '
-                                  '${rootDeckCounts[row.root]} kata seakar',
+                              message: _l10n.vocabRootFilterTooltip(
+                                row.root,
+                                rootDeckCounts[row.root] ?? 0,
+                              ),
                               child: TextButton.icon(
                                 key: ValueKey<String>(
                                   'vocab-root-view-deck-${row.root}',
@@ -1557,8 +1616,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                                   size: 15,
                                 ),
                                 label: Text(
-                                  'Lihat di deck '
-                                  '(${rootDeckCounts[row.root]})',
+                                  _l10n.vocabViewInDeck(
+                                    rootDeckCounts[row.root] ?? 0,
+                                  ),
                                   style: const TextStyle(fontSize: 10.5),
                                 ),
                               ),
@@ -1569,7 +1629,15 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    rootRecap.focusHint,
+                    rootRecap.weakest.isEmpty
+                        ? (rootRecap.isEmpty
+                              ? _l10n.vocabRootRecapEmpty
+                              : _l10n.vocabRootRecapAllCorrect)
+                        : _l10n.vocabRootRecapHint(
+                            rootRecap.weakest
+                                .map((VocabularyRootResult row) => row.root)
+                                .join(', '),
+                          ),
                     key: const ValueKey<String>('vocab-root-recap-hint'),
                     style: TextStyle(
                       fontSize: 11.5,
@@ -1579,7 +1647,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    rootRecap.orderHint,
+                    _l10n.vocabRootRecapOrderHint,
                     key: const ValueKey<String>('vocab-root-recap-order-hint'),
                     style: TextStyle(
                       fontSize: 10.5,
@@ -1598,7 +1666,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                           seed: weakRootFocus.seed,
                         ),
                         icon: const Icon(Icons.account_tree_outlined, size: 17),
-                        label: Text('Latih ulang akar ${weakRootFocus.root}'),
+                        label: Text(
+                          _l10n.vocabRetryWeakRoot(weakRootFocus.root),
+                        ),
                       ),
                     ),
                   ],
@@ -1611,7 +1681,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         OutlinedButton(
           key: const ValueKey<String>('quiz-exit'),
           onPressed: _exitQuiz,
-          child: const Text('Selesai'),
+          child: Text(_l10n.vocabDone),
         ),
       ],
     );
@@ -1620,6 +1690,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = _l10n;
     final VocabularyQuizSession? quiz = _quiz;
     if (quiz != null) {
       return _buildQuiz(context, quiz);
@@ -1655,8 +1726,8 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         StudyFlowHeader(
-          eyebrow: QFlowL10n.of(context).vocabHeader,
-          title: 'Kosakata Bahasa Arab',
+          eyebrow: l10n.vocabHeader,
+          title: l10n.vocabTitle,
           onBack: widget.onBack,
         ),
         const SizedBox(height: 14),
@@ -1666,7 +1737,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                'Filter kategori',
+                l10n.vocabFilterCategory,
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -1686,7 +1757,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   padding: const EdgeInsets.only(right: 7),
                   child: ChoiceChip(
                     key: ValueKey<String>('vocab-category-$category'),
-                    label: Text(category),
+                    label: Text(l10n.vocabCategoryLabel(category)),
                     selected: _category == category,
                     onSelected: (_) {
                       setState(() {
@@ -1710,7 +1781,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             _rootFilter = '';
           }),
           decoration: InputDecoration(
-            hintText: 'Kata, arti, akar (3–4 huruf), atau teks Arab…',
+            hintText: l10n.vocabSearchHint,
             prefixIcon: const Icon(Icons.search),
             filled: true,
             fillColor: scheme.surfaceContainerLowest,
@@ -1729,7 +1800,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             suffixIcon: _query.text.isEmpty
                 ? null
                 : IconButton(
-                    tooltip: 'Hapus pencarian',
+                    tooltip: l10n.vocabClearSearch,
                     onPressed: () {
                       _query.clear();
                       setState(() {
@@ -1746,7 +1817,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
           children: <Widget>[
             Expanded(
               child: Text(
-                '${filtered.length} kata cocok',
+                l10n.vocabMatchCount(filtered.length),
                 key: const ValueKey<String>('vocab-result-count'),
                 style: TextStyle(
                   fontSize: 11.5,
@@ -1759,7 +1830,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
               TextButton(
                 key: const ValueKey<String>('vocab-filter-reset'),
                 onPressed: _resetDeckFilters,
-                child: const Text('Reset filter'),
+                child: Text(l10n.vocabResetFilter),
               ),
           ],
         ),
@@ -1767,7 +1838,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
         Row(
           children: <Widget>[
             Text(
-              'Mode latihan',
+              l10n.vocabPracticeMode,
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
@@ -1794,7 +1865,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                             VocabularyQuizMode.sentenceMeaning =>
                               'quiz-mode-sentence',
                           }),
-                          label: Text(mode.label),
+                          label: Text(l10n.vocabModeLabel(mode.name)),
                           selected: _mode == mode,
                           onSelected: (_) => setState(() => _mode = mode),
                         ),
@@ -1826,7 +1897,8 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Kuis cepat kategori ${categoryFocus.category}',
+                          '${l10n.vocabQuickCategoryTitle} '
+                          '${l10n.vocabCategoryLabel(categoryFocus.category)}',
                           style: const TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w800,
@@ -1837,10 +1909,12 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${categoryFocus.targets.length} kata kategori ini · '
-                    'mode ${_mode.label}. Pencarian deck tidak membatasi sesi '
-                    'cepat; maksimal '
-                    '${VocabularyQuizSession.defaultQuestionCount} soal.',
+                    l10n.vocabQuickCategoryDesc(
+                      l10n.vocabCategoryLabel(categoryFocus.category),
+                      categoryFocus.targets.length,
+                      l10n.vocabModeLabel(_mode.name),
+                      VocabularyQuizSession.defaultQuestionCount,
+                    ),
                     style: TextStyle(
                       fontSize: 11.5,
                       height: 1.4,
@@ -1855,7 +1929,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       seed: categoryFocus.seed,
                     ),
                     icon: const Icon(Icons.play_arrow_rounded),
-                    label: const Text('Mulai kuis cepat'),
+                    label: Text(l10n.vocabStartQuickQuiz),
                   ),
                 ],
               ),
@@ -1876,9 +1950,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                     children: <Widget>[
                       Icon(Icons.replay, size: 19, color: scheme.error),
                       const SizedBox(width: 8),
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Murojaah kata lemah',
+                          l10n.vocabWeakWordsTitle,
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w800,
@@ -1889,10 +1963,10 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${_weakWords.length} kata dengan evaluasi terakhir perlu '
-                    'diulang. Latihan memakai maksimal '
-                    '${VocabularyQuizSession.defaultQuestionCount} kata agar '
-                    'tetap ringan.',
+                    l10n.vocabWeakWordsDesc(
+                      _weakWords.length,
+                      VocabularyQuizSession.defaultQuestionCount,
+                    ),
                     style: TextStyle(
                       fontSize: 11.5,
                       height: 1.4,
@@ -1907,13 +1981,17 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                           _startQuiz(weakReview.targets, seed: weakReview.seed),
                       icon: const Icon(Icons.fitness_center_rounded),
                       label: Text(
-                        'Latih ${weakReview.targets.length < VocabularyQuizSession.defaultQuestionCount ? weakReview.targets.length : VocabularyQuizSession.defaultQuestionCount} '
-                        'kata lemah',
+                        l10n.vocabPractiseWeakWords(
+                          weakReview.targets.length <
+                                  VocabularyQuizSession.defaultQuestionCount
+                              ? weakReview.targets.length
+                              : VocabularyQuizSession.defaultQuestionCount,
+                        ),
                       ),
                     )
                   else
                     Text(
-                      'Belum ada kata lemah berakar untuk mode ini.',
+                      l10n.vocabNoWeakRootWords,
                       key: const ValueKey<String>('quiz-start-weak-empty'),
                       style: TextStyle(
                         fontSize: 11.5,
@@ -1939,8 +2017,9 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                     Expanded(
                       child: Text(
                         rootFocus == null
-                            ? _mode.startHint
-                            : 'Kuis cepat rumpun akar ${rootFocus.root}',
+                            ? l10n.vocabQuizStartHint(_mode.name)
+                            : '${l10n.vocabQuickRootTitle} '
+                                  '${rootFocus.root}',
                         style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w800,
@@ -1952,14 +2031,15 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                 const SizedBox(height: 4),
                 Text(
                   rootFocus == null
-                      ? 'Maksimal '
-                            '${VocabularyQuizSession.defaultQuestionCount} '
-                            'soal dari ${filtered.length} kata pada filter ini. '
-                            'Hasil langsung masuk ke progres Study.'
-                      : '${rootFocus.targets.length} kata rumpun akar '
-                            '${rootFocus.root} · maksimal '
-                            '${VocabularyQuizSession.defaultQuestionCount} '
-                            'soal; hasil langsung masuk ke progres Study.',
+                      ? l10n.vocabQuizScopeDesc(
+                          VocabularyQuizSession.defaultQuestionCount,
+                          filtered.length,
+                        )
+                      : l10n.vocabQuizRootScopeDesc(
+                          rootFocus.root,
+                          rootFocus.targets.length,
+                          VocabularyQuizSession.defaultQuestionCount,
+                        ),
                   style: TextStyle(
                     fontSize: 11.5,
                     height: 1.4,
@@ -1980,8 +2060,8 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                   icon: const Icon(Icons.play_arrow_rounded),
                   label: Text(
                     rootFocus == null
-                        ? 'Mulai latihan'
-                        : 'Mulai kuis rumpun akar',
+                        ? l10n.vocabStartPractice
+                        : l10n.vocabStartRootQuiz,
                   ),
                 ),
               ],
@@ -1993,7 +2073,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Text(
-                'Kosakata tidak ditemukan untuk filter ini.',
+                l10n.vocabNotFound,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: scheme.onSurfaceVariant),
               ),
@@ -2032,7 +2112,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
-                              item.category,
+                              l10n.vocabCategoryLabel(item.category),
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
@@ -2059,7 +2139,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                       if (item.hasRoot) ...<Widget>[
                         const SizedBox(height: 2),
                         Text(
-                          'Akar: ${item.root}',
+                          l10n.vocabRootLabel(item.root),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -2100,13 +2180,13 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                                 Icons.account_tree_outlined,
                                 size: 15,
                               ),
-                              label: const Text(
-                                'Cari kata seakar',
-                                style: TextStyle(fontSize: 11.5),
+                              label: Text(
+                                l10n.vocabSearchSameRoot,
+                                style: const TextStyle(fontSize: 11.5),
                               ),
                             ),
                           Text(
-                            'Latih kata ini →',
+                            l10n.vocabPractiseThisWord,
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
@@ -2128,13 +2208,13 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                 onPressed: page > 1
                     ? () => setState(() => _page = page - 1)
                     : null,
-                child: const Text('Sebelumnya'),
+                child: Text(l10n.vocabPrevious),
               ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Text(
-                'Hal $page / $pageCount · ${filtered.length} kata',
+                l10n.vocabPageLabel(page, pageCount, filtered.length),
                 style: TextStyle(
                   fontSize: 11.5,
                   color: scheme.onSurfaceVariant,
@@ -2146,7 +2226,7 @@ class _VocabularyStudyFlowState extends State<VocabularyStudyFlow> {
                 onPressed: page < pageCount
                     ? () => setState(() => _page = page + 1)
                     : null,
-                child: const Text('Berikutnya'),
+                child: Text(l10n.vocabNext),
               ),
             ),
           ],

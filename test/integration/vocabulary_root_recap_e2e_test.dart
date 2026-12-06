@@ -41,12 +41,15 @@ void main() {
   }
 
   VocabularyItem promptItem(WidgetTester tester) {
-    final Text prompt = tester.widget<Text>(
-      find.byKey(const ValueKey<String>('quiz-prompt')),
+    // Dua pasangan korpus berbagi teks Arab yang sama; baca item aktif dari
+    // opsi yang ditandai benar agar id tidak tertukar dengan duplikat.
+    final Finder correct = find.byWidgetPredicate(
+      (Widget widget) =>
+          widget.runtimeType.toString() == '_QuizOptionButton' &&
+          (widget as dynamic).isTarget == true,
     );
-    return QFlowCorpus.vocabulary.firstWhere(
-      (VocabularyItem item) => item.arabic == prompt.data,
-    );
+    expect(correct, findsWidgets);
+    return (tester.widget(correct.first) as dynamic).item as VocabularyItem;
   }
 
   Finder firstOption() {

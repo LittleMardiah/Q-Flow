@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:q_flow/data/corpus/qflow_corpus.dart';
 import 'package:q_flow/domain/entities/qflow_content.dart';
 import 'package:q_flow/presentation/pages/study/study_screen.dart';
 import 'package:q_flow/presentation/theme/qflow_theme.dart';
@@ -80,12 +79,16 @@ void main() {
     await revealAndTap(tester, action);
     await waitFor(tester, find.textContaining('Soal 1 / 8'));
 
-    final Text prompt = tester.widget<Text>(
-      find.byKey(const ValueKey<String>('quiz-prompt')),
+    // Dua pasangan korpus berbagi teks Arab yang sama; baca item aktif dari
+    // opsi yang ditandai benar agar id tidak tertukar dengan duplikat.
+    final Finder correctOption = find.byWidgetPredicate(
+      (Widget widget) =>
+          widget.runtimeType.toString() == '_QuizOptionButton' &&
+          (widget as dynamic).isTarget == true,
     );
-    final VocabularyItem target = QFlowCorpus.vocabulary.firstWhere(
-      (VocabularyItem item) => item.arabic == prompt.data,
-    );
+    expect(correctOption, findsWidgets);
+    final VocabularyItem target =
+        (tester.widget(correctOption.first) as dynamic).item as VocabularyItem;
     expect(target.category, 'Ibadah');
     await revealAndTap(
       tester,

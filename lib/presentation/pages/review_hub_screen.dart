@@ -185,13 +185,13 @@ class _ReviewHubScreenState extends State<ReviewHubScreen> {
                       color: scheme.primary,
                     ),
                     const SizedBox(height: 10),
-                    const Text(
-                      'Belum ada deck untuk direview.',
+                    Text(
+                      QFlowL10n.of(context).reviewHubEmptyTitle,
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Buat deck dari Home atau impor backup JSON.',
+                      QFlowL10n.of(context).reviewHubEmptyBody,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 11.5,
@@ -231,8 +231,10 @@ class _ReviewHubScreenState extends State<ReviewHubScreen> {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${deck.category.toUpperCase()} · '
-                                    '${deck.totalCards} kartu',
+                                    QFlowL10n.of(context).reviewHubDeckMeta(
+                                      deck.category,
+                                      deck.totalCards,
+                                    ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -256,7 +258,7 @@ class _ReviewHubScreenState extends State<ReviewHubScreen> {
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
-                                '${deck.dueCards} jatuh tempo',
+                                QFlowL10n.of(context).dueBadge(deck.dueCards),
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w700,

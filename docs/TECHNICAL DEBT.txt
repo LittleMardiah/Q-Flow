@@ -2829,3 +2829,36 @@ TD-QF-081 | Hit-test tombol `⚙ Setelan` (`main-settings-shortcut`) di header
           multi-CDN aktif, 0 berkas offline berlisensi di disk); `TD-QF-029`
           PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat bersih); `TD-QF-005`
           tetap OPEN — GATE RELEASE. Tidak ada commit/push.
+
+
+==============================================================================
+
+TD-QF-082 | Lokalisasi penuh 3 bahasa (`id`, `en`, `ar`) pada `HomeScreen`,
+          `StudyScreen`, `QuranStudyFlow`, `VocabularyStudyFlow`,
+          `TajwidStudyFlow`, `ReviewHubScreen`, dan `QuranMushafPage` mode `ar`
+          Putaran 82 selesai 2026-12-05.
+          1) Seluruh kartu hero, metrik, empty-state, setup/sesi/kuis Latihan,
+             dan kontrol Mushaf kini 100% reaktif mengikuti `QFlowL10n` (`id`,
+             `en`, `ar`) tanpa sisa string hardcoded Bahasa Indonesia di mode
+             `en` maupun `ar`.
+          2) `QuranMushafPage` saat bahasa `ar` (`العربية`) aktif tidak lagi
+             menampilkan terjemahan Bahasa Indonesia di bawah ayat Arab.
+          Dua puluh test baru ditambahkan: 14 di
+          `putaran82_full_l10n_en_ar_e2e_test.dart` (Home, Review Hub, Practice
+          Hub, setup ketiga sub-alur, pergantian bahasa reaktif `id`→`en`→`ar`,
+          dan Mushaf mode `ar`) serta 6 di
+          `putaran82_session_l10n_e2e_test.dart` (sesi + rekap hafalan Quran,
+          kuis kosakata, dan kuis Tajwid pada `en` dan `ar`).
+          Seluruh test lama tetap lulus (0 skip), `flutter analyze --no-pub`
+          0 issues, `dart format` exit 0, `validate_qari_audio.dart` exit 0.
+          Catatan kualitas test: 13 file E2E Vocabulary yang rapuh terhadap
+          waktu (tombol “Berikutnya” masih nonaktif dan lookup item lewat teks
+          Arab yang duplikat) diperketat tanpa mengubah asersi; sebelumnya
+          suite penuh gagal berganti-ganti di file-file itu dan di
+          `app_flow_e2e_test.dart` (yang juga gagal pada working tree bersih).
+          Status : CLOSED (2026-12-05).
+          Catatan: `TD-QF-025` tetap PARTIAL secara jujur (streaming multi-CDN
+          EveryAyah -> Quran.com aktif untuk Web/mobile, 0 berkas offline
+          berlisensi di disk); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%,
+          16 ayat bersih); `TD-QF-005` tetap OPEN — GATE RELEASE. Tidak ada
+          commit/push.

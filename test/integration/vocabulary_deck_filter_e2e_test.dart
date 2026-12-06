@@ -98,12 +98,17 @@ void main() {
         find.byKey(const ValueKey<String>('quiz-start')),
       );
       await waitFor(tester, find.byKey(const ValueKey<String>('quiz-prompt')));
-      final Text prompt = tester.widget<Text>(
-        find.byKey(const ValueKey<String>('quiz-prompt')),
+      // Dua pasangan korpus berbagi teks Arab yang sama; baca item aktif dari
+      // opsi yang ditandai benar agar id tidak tertukar dengan duplikat.
+      final Finder correctOption = find.byWidgetPredicate(
+        (Widget widget) =>
+            widget.runtimeType.toString() == '_QuizOptionButton' &&
+            (widget as dynamic).isTarget == true,
       );
-      final VocabularyItem target = QFlowCorpus.vocabulary.firstWhere(
-        (VocabularyItem item) => item.arabic == prompt.data,
-      );
+      expect(correctOption, findsWidgets);
+      final VocabularyItem target =
+          (tester.widget(correctOption.first) as dynamic).item
+              as VocabularyItem;
       expect(target.category, 'Ibadah');
 
       await revealAndTap(tester, find.byTooltip('Kembali'));

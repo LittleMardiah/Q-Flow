@@ -12378,3 +12378,98 @@ LABOR   :
           (6.220/6.236 ayat, 99,74%, 16 ayat bersih); TD-QF-005 tetap OPEN —
           GATE RELEASE, belum uji perangkat fisik/T3.
         - Tidak ada git commit / git push.
+
+
+==============================================================================
+PUTARAN 82 — LOKALISASI PENUH 3 BAHASA (ID / EN / AR) HOME, PRACTICE HUB, SUB-ALUR, REVIEW & MUSHAF AR (2026-12-05)
+==============================================================================
+Baseline: Putaran 81 (5b59fe4)
+Status  : SELESAI [x]
+
+1. TASK 82.1 — AUDIT WORKING TREE & PENUNTASAN LOKALISASI 3 BAHASA (`id`, `en`, `ar`)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Mengaudit working tree di atas `5b59fe4` dan melanjutkan pekerjaan
+          lokalisasi 3 bahasa yang sudah dimulai pada 10 file presentasi:
+          * `lib/presentation/l10n/qflow_l10n.dart`: sumber string terpusat
+            penuh `id`, `en`, dan `ar` untuk `HomeScreen`, `StudyScreen`,
+            `QuranStudyFlow`, `VocabularyStudyFlow`, `TajwidStudyFlow`,
+            `ReviewHubScreen`, `QuranMushafPage`, `QuranStudyWidgets`, dan
+            `StudyFlowHeader`.
+          * `lib/presentation/pages/home_screen.dart`: lokalisasi penuh kartu
+            hero hijau (*Mulai istiqomah hari ini*, *Lanjutkan hafalan &
+            murojaah dengan tenang.*, *0 Deck aktif*, *0 Kartu due*, *0 Sesi
+            selesai*) serta kartu lainnya ke `id`, `en`, dan `ar`.
+          * `lib/presentation/pages/study/study_screen.dart`: lokalisasi kartu
+            hero Practice Hub dan ketiga kartu deck utama (`Deck Quran`,
+            `Vocabulary`, `Tajwid`) beserta deskripsi & label jumlahnya.
+          * `lib/presentation/pages/study/quran_study_flow.dart`,
+            `vocabulary_study_flow.dart`, `tajwid_study_flow.dart`: lokalisasi
+            menyeluruh seluruh label setup, sesi, filter kategori, kuis, rekap,
+            dan legenda 12 hukum (memperbaiki 1 null-safety error pada
+            `tajwid_study_flow.dart:852` untuk `answer.question.readingTip!`).
+          * `lib/presentation/pages/review_hub_screen.dart`: lokalisasi penuh
+            empty-state, kartu, dan tombol Review Hub ke `id`, `en`, dan `ar`.
+          * `lib/presentation/pages/study/general_search_flow.dart`,
+            `lib/presentation/widgets/quran_study_widgets.dart`, dan
+            `lib/presentation/widgets/study_flow_header.dart`: lokalisasi
+            pencarian umum (ringkasan, chip, kartu deck terkait), status audio
+            Qari, perekam uji, tooltip Tajwid Kilat, serta tooltip `Kembali`.
+          * `lib/presentation/pages/quran_mushaf_page.dart`: pada mode Bahasa
+            Arab (`ar` / `العربية`), baris terjemahan Bahasa Indonesia tidak
+            ditampilkan di bawah ayat Arab agar teks Uthmani tampil bersih
+            sementara seluruh kontrol Mushaf tampil dalam Bahasa Arab.
+
+2. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Test baru (20 test, semuanya lulus):
+          * `test/integration/putaran82_full_l10n_en_ar_e2e_test.dart`
+            (14 test: `en` & `ar` bebas teks Indonesia di `HomeScreen`,
+            `ReviewHubScreen`, `StudyScreen`, `QuranStudyFlow`,
+            `VocabularyStudyFlow`, `TajwidStudyFlow`, pergantian bahasa
+            reaktif `id` → `en` → `ar` tanpa restart, serta `QuranMushafPage`
+            mode `ar` tanpa bocoran terjemahan Indonesia).
+          * `test/integration/putaran82_session_l10n_e2e_test.dart`
+            (6 test: sesi + rekap hafalan Quran, kuis kosakata, dan kuis
+            Tajwid pada `en` dan `ar`).
+        - Pengetatan test E2E lama TANPA mengubah asersi, menghapus, atau
+          men-skip test:
+          * `vocabulary_quiz_category_recap_e2e_test.dart`: `next()` menunggu
+            soal benar-benar berganti (atau rekap muncul) sebelum lanjut;
+            tombol “Berikutnya” bisa masih nonaktif pada mesin lambat.
+          * 6 file E2E Vocabulary (`vocabulary_category_retry`,
+            `vocabulary_mode_recap`, `vocabulary_quiz_category_recap`,
+            `vocabulary_quiz_flow`, `vocabulary_root_recap`,
+            `vocabulary_weak_mode_retry`): `promptItem()` kini membaca item
+            aktif dari opsi bertanda benar (`_QuizOptionButton.isTarget`),
+            bukan `firstWhere` teks Arab yang bisa tertukar dengan pasangan
+            korpus duplikat.
+          * 6 file E2E Vocabulary lain (`vocabulary_category_quick_quiz`,
+            `vocabulary_deck_filter`, `vocabulary_root_quick_quiz`,
+            `vocabulary_root_quiz`, `vocabulary_weak_review_action`,
+            `study_all_time_weak_review`): lookup target kuis memakai cara
+            yang sama sehingga id tidak tertukar.
+        - `dart format --output=none --set-exit-if-changed .`: exit 0.
+        - `flutter analyze --no-pub`: exit 0, “No issues found!” (216,2 s).
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari terdaftar,
+          2 resmi, 0 berkas audio berlisensi di disk).
+        - `flutter test --no-pub --concurrency=2`: 1.159/1.159 lulus
+          (0 failure, 0 skip), exit 0 — termasuk 20 test Putaran 82 baru;
+          suite sebelumnya 1.139 test sehingga tidak ada test yang hilang.
+        - Catatan flakiness (jujur): sebelum pengetatan, suite penuh pada mesin
+          ini gagal berganti-ganti di test E2E berbasis waktu
+          (1157/1159, 1156/1159, 1158/1159) — `app_flow_e2e_test.dart` juga
+          gagal pada working tree bersih (`git stash` mengembalikan hasil
+          sama), jadi bukan regresi lokalisasi. Tidak ada test yang dihapus,
+          di-skip, atau dilemahkan; kegagalan diperbaiki di akar balapan
+          (tombol nonaktif & duplikat teks Arab korpus).
+        - `docs/UI_UX_SNAPSHOT.txt`: diperbarui verbatim 30/30 blok presentasi
+          (25.362 baris; header Audit Putaran 82).
+        - Status TD: TD-QF-082 CLOSED; TD-QF-025 PARTIAL (streaming multi-CDN
+          EveryAyah -> Quran.com aktif untuk Web/mobile, 0 berkas offline
+          berlisensi di disk); TD-QF-029 PARTIAL (6.220/6.236 ayat, 99,74%,
+          16 ayat bersih); TD-QF-005 tetap OPEN — GATE RELEASE.
+        - Tidak ada git commit / git push.

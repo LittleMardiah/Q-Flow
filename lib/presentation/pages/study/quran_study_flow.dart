@@ -23,6 +23,7 @@ import '../../../domain/usecases/quran_session_position.dart';
 import '../../../domain/usecases/quran_session_review_summary.dart';
 import '../../../domain/usecases/quran_surah_memory_summary.dart';
 import '../../../domain/usecases/quran_verse_badge.dart';
+import '../../l10n/qflow_l10n.dart';
 import '../../theme/qflow_semantic_colors.dart';
 import '../../widgets/quran_study_widgets.dart';
 import '../../widgets/study_flow_header.dart';
@@ -68,9 +69,10 @@ class QuranStudyFlow extends StatefulWidget {
 }
 
 class _QuranStudyFlowState extends State<QuranStudyFlow> {
-  final TextEditingController _deckName = TextEditingController(
-    text: 'Murojaah Al-Fatihah & Juz 1',
-  );
+  final TextEditingController _deckName = TextEditingController();
+  bool _deckNameInitialized = false;
+
+  QFlowL10n get _l10n => QFlowL10n.of(context);
   late final QuranCorpusRepository _corpus;
   late final QariAudioService _qariAudio;
   late final QuranMemorizationStore _memorization;
@@ -139,6 +141,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_deckNameInitialized) {
+      _deckNameInitialized = true;
+      _deckName.text = QFlowL10n.of(context).quranDeckNameHint;
+    }
     final bool active = TickerMode.valuesOf(context).enabled;
     if (_tickerActive && !active) {
       unawaited(_qariAudio.stop());
@@ -168,7 +174,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     if (juzs.isEmpty) {
       setState(() {
         _initializing = false;
-        _corpusWarning = 'Korpus Quran tidak dapat dimuat.';
+        _corpusWarning = _l10n.quranCorpusLoadFailed;
       });
       await _refreshMemoryOverview();
       return;
@@ -254,7 +260,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       if (surahs.isEmpty) {
         setState(() {
           _loadingSelection = false;
-          _corpusWarning = 'Juz $juz tidak memiliki surah pada korpus aktif.';
+          _corpusWarning = _l10n.quranJuzNoSurah(juz);
         });
         return;
       }
@@ -284,7 +290,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       if (mounted && token == _loadToken) {
         setState(() {
           _loadingSelection = false;
-          _corpusWarning = 'Gagal memuat surah: $e';
+          _corpusWarning = _l10n.quranSurahLoadFailed('$e');
         });
       }
     }
@@ -393,7 +399,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       if (mounted && token == _loadToken) {
         setState(() {
           _loadingSelection = false;
-          _corpusWarning = 'Gagal memuat ayat: $e';
+          _corpusWarning = _l10n.quranVerseLoadFailed('$e');
         });
       }
     }
@@ -445,9 +451,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         return;
       }
       if (verses.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Rentang ayat tidak memiliki isi.')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_l10n.quranRangeEmpty)));
         return;
       }
       final Iterable<String> sessionIds = verses.map(
@@ -484,9 +489,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
           SnackBar(
             content: Text(
               _focusOnly
-                  ? 'Belum ada ayat penting pada rentang ini. Tandai ayat '
-                        'lewat ikon penanda di sesi.'
-                  : 'Belum ada ayat bertanda perlu diulang pada rentang ini.',
+                  ? _l10n.quranNoFocusInRange
+                  : _l10n.quranNoReviewInRange,
             ),
           ),
         );
@@ -517,8 +521,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _resetSessionScroll();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Gagal memuat ayat: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_l10n.quranVerseLoadFailed('$e'))),
+        );
       }
     } finally {
       if (mounted) {
@@ -534,9 +539,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         return;
       }
       if (verse == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Ayat deck tidak ditemukan di korpus.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_l10n.quranDeckVerseNotFound)));
         return;
       }
       _deckName.text = deck.name;
@@ -573,8 +578,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _resetSessionScroll();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Gagal membuka deck: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_l10n.quranOpenDeckFailed('$e'))),
+        );
       }
     }
   }
@@ -603,9 +609,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         if (!mounted) {
           return;
         }
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Gagal menyimpan progres: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_l10n.quranSaveProgressFailed('$e'))),
+        );
       }
       final QuranMemoryStatus memoryStatus = score == 3
           ? QuranMemoryStatus.memorized
@@ -615,7 +621,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Status hafalan tidak tersimpan: $e')),
+            SnackBar(content: Text(_l10n.quranStatusNotSaved('$e'))),
           );
         }
       }
@@ -964,18 +970,15 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       marks: _selectionMarks,
     );
     if (memorized.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Belum ada ayat terhafal pada surah ini.'),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_l10n.quranNoMemorizedInSurah)));
       return;
     }
     await _qariAudio.stop();
     if (!mounted) {
       return;
     }
-    _deckName.text = 'Murojaah ${memorized.length} ayat terhafal · $surah';
+    _deckName.text = _l10n.quranDeckNameMemorized(memorized.length, surah);
     setState(() {
       _verses = memorized;
       _marks = Map<String, QuranMemoryStatus>.of(_selectionMarks);
@@ -1029,11 +1032,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       );
       if (focus == null) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Belum ada ayat bercatatan pada surah ini.'),
-            ),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(_l10n.quranNoNotesInSurah)));
         }
         return;
       }
@@ -1047,7 +1047,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       if (!mounted) {
         return;
       }
-      _deckName.text = 'Murojaah ${focus.verses.length} ayat bercatatan';
+      _deckName.text = _l10n.quranDeckNameNotes(focus.verses.length);
       setState(() {
         _verses = focus.verses;
         _marks = marks;
@@ -1069,7 +1069,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memuat ayat bercatatan: $e')),
+          SnackBar(content: Text(_l10n.quranVerseLoadFailed('$e'))),
         );
       }
     } finally {
@@ -1091,22 +1091,18 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       final List<String> ids = await _memorization.allNoteVerseIds();
       if (ids.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Belum ada catatan ayat pada perangkat ini.'),
-            ),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(_l10n.quranNoNotesOnDevice)));
         }
         return;
       }
       final List<QuranVerse> loaded = await _corpus.versesByIds(ids);
       if (loaded.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Ayat bercatatan tidak ditemukan di korpus.'),
-            ),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(_l10n.quranNoteVerseNotFound)));
         }
         return;
       }
@@ -1123,11 +1119,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       );
       if (focus == null) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Catatan ayat tidak dapat dimuat untuk sesi ini.'),
-            ),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(_l10n.quranNotesLoadFailed)));
         }
         return;
       }
@@ -1141,8 +1135,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       if (!mounted) {
         return;
       }
-      _deckName.text =
-          'Murojaah ${focus.verses.length} ayat bercatatan lintas surah';
+      _deckName.text = _l10n.quranDeckNameNotesCross(focus.verses.length);
       setState(() {
         _verses = focus.verses;
         _marks = marks;
@@ -1163,18 +1156,13 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _resetSessionScroll();
       if (focus.missing > 0 && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '${focus.missing} catatan tidak ditemukan di korpus dan '
-              'dilewati.',
-            ),
-          ),
+          SnackBar(content: Text(_l10n.quranNotesCrossMissing(focus.missing))),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memuat catatan lintas surah: $e')),
+          SnackBar(content: Text(_l10n.quranVerseLoadFailed('$e'))),
         );
       }
     } finally {
@@ -1195,13 +1183,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       final List<String> ids = await _memorization.allFocusVerseIds();
       if (ids.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Belum ada ayat bertanda penting pada perangkat ini.',
-              ),
-            ),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(_l10n.quranNoFocusOnDevice)));
         }
         return;
       }
@@ -1212,11 +1196,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       final List<QuranVerse> verses = loaded.toList(growable: false)
         ..sort(_compareVerses);
       if (verses.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Ayat penting tidak ditemukan di korpus.'),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_l10n.quranFocusVerseNotFound)));
         return;
       }
       final int missing = ids.length - verses.length;
@@ -1236,7 +1218,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       if (!mounted) {
         return;
       }
-      _deckName.text = 'Murojaah ${verses.length} ayat penting lintas surah';
+      _deckName.text = _l10n.quranDeckNameFocusCross(verses.length);
       setState(() {
         _verses = verses;
         _marks = marks;
@@ -1257,17 +1239,13 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       _resetSessionScroll();
       if (missing > 0 && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              '$missing ayat penting tidak ditemukan di korpus dan dilewati.',
-            ),
-          ),
+          SnackBar(content: Text(_l10n.quranFocusCrossSkipped(missing))),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memuat murojaah fokus: $e')),
+          SnackBar(content: Text(_l10n.quranVerseLoadFailed('$e'))),
         );
       }
     } finally {
@@ -1287,11 +1265,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       final List<String> ids = await _memorization.needsReviewVerseIds();
       if (ids.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Belum ada ayat bertanda perlu diulang.'),
-            ),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(_l10n.quranNoReviewMarks)));
         }
         return;
       }
@@ -1302,11 +1277,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       final List<QuranVerse> verses = loaded.toList(growable: false)
         ..sort(_compareVerses);
       if (verses.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Ayat perlu diulang tidak ditemukan di korpus.'),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_l10n.quranReviewVerseNotFound)));
         return;
       }
       final Iterable<String> sessionIds = verses.map(
@@ -1325,7 +1298,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       if (!mounted) {
         return;
       }
-      _deckName.text = 'Murojaah ${verses.length} ayat perlu diulang';
+      _deckName.text = _l10n.quranDeckNameReviewCross(verses.length);
       setState(() {
         _verses = verses;
         _marks = marks;
@@ -1345,7 +1318,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memuat murojaah lintas surah: $e')),
+          SnackBar(content: Text(_l10n.quranVerseLoadFailed('$e'))),
         );
       }
     } finally {
@@ -1370,9 +1343,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       if (ids.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Belum ada ayat terhafal pada perangkat ini.'),
-            ),
+            SnackBar(content: Text(_l10n.quranNoMemorizedOnDevice)),
           );
         }
         return;
@@ -1387,9 +1358,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       );
       if (focus == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Ayat terhafal tidak ditemukan di korpus.'),
-          ),
+          SnackBar(content: Text(_l10n.quranMemorizedVerseNotFound)),
         );
         return;
       }
@@ -1409,8 +1378,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       if (!mounted) {
         return;
       }
-      _deckName.text =
-          'Murojaah ${focus.verses.length} ayat terhafal lintas surah';
+      _deckName.text = _l10n.quranDeckNameMemorizedCross(focus.verses.length);
       setState(() {
         _verses = focus.verses;
         _marks = marks;
@@ -1432,17 +1400,14 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       if (focus.missing > 0 && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              '${focus.missing} ayat terhafal tidak ditemukan di korpus dan '
-              'dilewati.',
-            ),
+            content: Text(_l10n.quranMemorizedCrossMissing(focus.missing)),
           ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memuat murojaah terhafal: $e')),
+          SnackBar(content: Text(_l10n.quranVerseLoadFailed('$e'))),
         );
       }
     } finally {
@@ -1520,17 +1485,15 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            focused
-                ? 'Ayat ditandai penting untuk murojaah cepat.'
-                : 'Penanda ayat penting dihapus.',
+            focused ? _l10n.quranFocusMarked : _l10n.quranFocusUnmarked,
           ),
         ),
       );
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Penanda ayat tidak tersimpan: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_l10n.quranFocusNotSaved('$e'))));
       }
     } finally {
       if (mounted) {
@@ -1563,9 +1526,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            text.isEmpty
-                ? 'Catatan ayat dihapus dari perangkat.'
-                : 'Catatan tersimpan di perangkat.',
+            text.isEmpty ? _l10n.quranNoteDeleted : _l10n.quranNoteStored,
           ),
         ),
       );
@@ -1573,7 +1534,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Catatan tidak tersimpan: $e')));
+        ).showSnackBar(SnackBar(content: Text(_l10n.quranNoteNotSaved('$e'))));
       }
     } finally {
       if (mounted) {
@@ -1589,6 +1550,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
 
   Widget _buildSetup() {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = _l10n;
     final int reviewCount = _selectionMarks.values
         .where(
           (QuranMemoryStatus status) => status == QuranMemoryStatus.needsReview,
@@ -1609,15 +1571,15 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: <Widget>[
           StudyFlowHeader(
-            eyebrow: 'DECK QURAN',
-            title: 'Setup & Sesi Hafalan',
+            eyebrow: l10n.quranEyebrow,
+            title: l10n.quranSetupTitle,
             onBack: widget.onBack,
           ),
           const SizedBox(height: 60),
           const Center(child: CircularProgressIndicator()),
           const SizedBox(height: 14),
           Text(
-            'Menyiapkan korpus 114 surah…',
+            l10n.quranPreparingCorpus,
             textAlign: TextAlign.center,
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
@@ -1628,8 +1590,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         StudyFlowHeader(
-          eyebrow: 'DECK QURAN',
-          title: 'Setup & Sesi Hafalan',
+          eyebrow: l10n.quranEyebrow,
+          title: l10n.quranSetupTitle,
           onBack: widget.onBack,
         ),
         if (_corpusWarning != null) ...<Widget>[
@@ -1643,8 +1605,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
             child: Text(
               _fullCorpus
                   ? _corpusWarning!
-                  : 'Korpus penuh belum termuat; memakai sampel. '
-                        '${_corpusWarning!}',
+                  : l10n.quranSampleCorpusWarning(_corpusWarning!),
               style: TextStyle(
                 fontSize: 11.5,
                 height: 1.4,
@@ -1669,19 +1630,17 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Text(
-                  'Nama Deck Hafalan',
+                  l10n.quranDeckNameLabel,
                   style: Theme.of(context).textTheme.labelMedium,
                 ),
                 const SizedBox(height: 6),
                 TextField(
                   controller: _deckName,
-                  decoration: const InputDecoration(
-                    hintText: 'Murojaah Al-Fatihah & Juz 1',
-                  ),
+                  decoration: InputDecoration(hintText: l10n.quranDeckNameHint),
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Pilih Juz',
+                  l10n.quranSelectJuz,
                   style: Theme.of(context).textTheme.labelMedium,
                 ),
                 const SizedBox(height: 8),
@@ -1690,7 +1649,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                   children: <Widget>[
                     for (final int juz in _juzOptions)
                       ChoiceChip(
-                        label: Text('Juz $juz'),
+                        label: Text(l10n.quranJuzChip(juz)),
                         selected: _juz == juz,
                         onSelected: _loadingSelection || _starting
                             ? null
@@ -1700,7 +1659,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Pilih Surah',
+                  l10n.quranSelectSurah,
                   style: Theme.of(context).textTheme.labelMedium,
                 ),
                 const SizedBox(height: 6),
@@ -1736,13 +1695,13 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 if (!_loadingSelection && _surahVerses.isEmpty) ...<Widget>[
                   const SizedBox(height: 10),
                   Text(
-                    'Tidak ada ayat untuk pilihan ini.',
+                    l10n.quranNoVersesForSelection,
                     style: TextStyle(fontSize: 12, color: scheme.error),
                   ),
                 ],
                 const SizedBox(height: 16),
                 Text(
-                  'Rentang Ayat',
+                  l10n.quranVerseRange,
                   style: Theme.of(context).textTheme.labelMedium,
                 ),
                 const SizedBox(height: 6),
@@ -1750,7 +1709,9 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                   children: <Widget>[
                     Expanded(
                       child: InputDecorator(
-                        decoration: const InputDecoration(labelText: 'Dari'),
+                        decoration: InputDecoration(
+                          labelText: l10n.quranFromLabel,
+                        ),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<int>(
                             isExpanded: true,
@@ -1759,7 +1720,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                               for (final QuranVerse verse in _surahVerses)
                                 DropdownMenuItem<int>(
                                   value: verse.ayah,
-                                  child: Text('Ayat ${verse.ayah}'),
+                                  child: Text(l10n.quranAyahOption(verse.ayah)),
                                 ),
                             ],
                             onChanged: (int? value) {
@@ -1777,13 +1738,15 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                         ),
                       ),
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 8),
-                      child: Text('s.d.'),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Text(l10n.quranRangeSeparator),
                     ),
                     Expanded(
                       child: InputDecorator(
-                        decoration: const InputDecoration(labelText: 'Sampai'),
+                        decoration: InputDecoration(
+                          labelText: l10n.quranToLabel,
+                        ),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<int>(
                             isExpanded: true,
@@ -1792,7 +1755,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                               for (final QuranVerse verse in _surahVerses)
                                 DropdownMenuItem<int>(
                                   value: verse.ayah,
-                                  child: Text('Ayat ${verse.ayah}'),
+                                  child: Text(l10n.quranAyahOption(verse.ayah)),
                                 ),
                             ],
                             onChanged: (int? value) {
@@ -1814,21 +1777,21 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Urutan Tampil',
+                  l10n.quranDisplayOrder,
                   style: Theme.of(context).textTheme.labelMedium,
                 ),
                 const SizedBox(height: 8),
                 SegmentedButton<bool>(
-                  segments: const <ButtonSegment<bool>>[
+                  segments: <ButtonSegment<bool>>[
                     ButtonSegment<bool>(
                       value: false,
-                      label: Text('Urut Ayat'),
-                      icon: Icon(Icons.format_list_numbered, size: 18),
+                      label: Text(l10n.quranOrderSequential),
+                      icon: const Icon(Icons.format_list_numbered, size: 18),
                     ),
                     ButtonSegment<bool>(
                       value: true,
-                      label: Text('Acak'),
-                      icon: Icon(Icons.shuffle, size: 18),
+                      label: Text(l10n.quranOrderRandom),
+                      icon: const Icon(Icons.shuffle, size: 18),
                     ),
                   ],
                   selected: <bool>{_randomOrder},
@@ -1842,11 +1805,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                   value: _hideArabic,
                   onChanged: (bool value) =>
                       setState(() => _hideArabic = value),
-                  title: const Text('Mode Hafalan'),
-                  subtitle: const Text(
-                    'Sembunyikan teks Arab saat sesi dimulai. Ketuk panel ayat '
-                    'untuk mengintip jawabannya.',
-                  ),
+                  title: Text(l10n.quranRecallToggleTitle),
+                  subtitle: Text(l10n.quranRecallToggleDesc),
                   secondary: Icon(
                     Icons.visibility_off_outlined,
                     color: scheme.primary,
@@ -1854,13 +1814,12 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Latihan Hafalan Aktif',
+                  l10n.quranActiveRecallTitle,
                   style: Theme.of(context).textTheme.labelMedium,
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Uji ingatan tanpa membuka seluruh teks. Pilih Sebagian untuk '
-                  'kata bergantian, atau Sambung untuk kelanjutan ayat.',
+                  l10n.quranActiveRecallDesc,
                   style: TextStyle(
                     fontSize: 12,
                     height: 1.4,
@@ -1875,7 +1834,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     for (final QuranRecallMode mode in QuranRecallMode.values)
                       ChoiceChip(
                         key: ValueKey<String>('quran-recall-mode-${mode.name}'),
-                        label: Text(mode.label),
+                        label: Text(l10n.recallModeLabel(mode.name)),
                         selected: _recallMode == mode,
                         onSelected: _starting
                             ? null
@@ -1888,13 +1847,11 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                   value: _reviewOnly,
                   onChanged: (bool value) =>
                       setState(() => _reviewOnly = value),
-                  title: const Text('Hanya ayat perlu diulang'),
+                  title: Text(l10n.quranOnlyReviewTitle),
                   subtitle: Text(
                     reviewCount == 0
-                        ? 'Belum ada ayat bertanda perlu diulang pada surah '
-                              'ini. Tandai lewat evaluasi sesi.'
-                        : '$reviewCount ayat pada surah ini bertanda perlu '
-                              'diulang.',
+                        ? l10n.quranOnlyReviewEmpty
+                        : l10n.quranOnlyReviewCount(reviewCount),
                   ),
                   secondary: Icon(
                     Icons.replay_circle_filled_outlined,
@@ -1906,12 +1863,11 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                   contentPadding: EdgeInsets.zero,
                   value: _focusOnly,
                   onChanged: (bool value) => setState(() => _focusOnly = value),
-                  title: const Text('Hanya ayat penting'),
+                  title: Text(l10n.quranOnlyFocusTitle),
                   subtitle: Text(
                     focusCount == 0
-                        ? 'Belum ada ayat penting pada surah ini. Tandai lewat '
-                              'ikon penanda di sesi.'
-                        : '$focusCount ayat pada surah ini ditandai penting.',
+                        ? l10n.quranOnlyFocusEmpty
+                        : l10n.quranOnlyFocusCount(focusCount),
                   ),
                   secondary: Icon(
                     Icons.bookmark_added_outlined,
@@ -1926,11 +1882,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     _translationVisible = value;
                     _translationPeek = false;
                   }),
-                  title: const Text('Tampilkan terjemahan saat sesi'),
-                  subtitle: const Text(
-                    'Bisa diubah lagi dari sesi; ayat tetap dapat diuji tanpa '
-                    'terjemahan.',
-                  ),
+                  title: Text(l10n.quranShowTranslationTitle),
+                  subtitle: Text(l10n.quranShowTranslationDesc),
                   secondary: Icon(
                     Icons.translate_outlined,
                     color: scheme.primary,
@@ -1951,10 +1904,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                       : const Icon(Icons.play_arrow),
                   label: Text(
                     _starting
-                        ? 'Menyiapkan sesi…'
+                        ? l10n.quranStartingSession
                         : _loadingSelection
-                        ? 'Memuat pilihan…'
-                        : 'Mulai Sesi Hafalan',
+                        ? l10n.quranLoadingOptions
+                        : l10n.quranStartSession,
                   ),
                 ),
               ],
@@ -1964,7 +1917,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         if (widget.studyDecks.isNotEmpty) ...<Widget>[
           const SizedBox(height: 18),
           Text(
-            'DECK MUROJAAH DARI PENCARIAN',
+            l10n.quranSearchDecksHeader,
             style: Theme.of(context).textTheme.labelSmall
                 ?.copyWith(color: scheme.onSurfaceVariant, letterSpacing: 0.7),
           ),
@@ -1978,7 +1931,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                   child: Icon(Icons.bookmark_outline, color: scheme.primary),
                 ),
                 title: Text(deck.name),
-                subtitle: const Text('Ketuk untuk membuka ayat'),
+                subtitle: Text(l10n.quranTapToOpenVerse),
                 trailing: const Icon(Icons.arrow_forward),
                 onTap: () => _startDeck(deck),
               ),
@@ -1992,12 +1945,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
             borderRadius: BorderRadius.circular(16),
           ),
           child: Text(
-            _fullCorpus
-                ? 'Korpus lengkap: 114 surah · 6.236 ayat · 30 juz. '
-                      'Filter Juz, Surah, dan rentang ayat berjalan langsung '
-                      'di database lokal.'
-                : 'Korpus sampel Juz 1 dan Juz 30 sedang dipakai. Aset korpus '
-                      'penuh tidak dapat dimuat pada perangkat ini.',
+            _fullCorpus ? l10n.quranFullCorpusNote : l10n.quranSampleCorpusNote,
             style: TextStyle(
               fontSize: 12,
               height: 1.45,
@@ -2014,6 +1962,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     int reviewCount,
     int focusCount,
   ) {
+    final QFlowL10n l10n = _l10n;
     final QuranMemorySummary summary = _memorySummary;
     final QuranMemoryMark? latest = _latestMark;
     final QuranVerse? lastRead = _lastPositionVerse;
@@ -2032,7 +1981,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Progres hafalan',
+                    l10n.quranMemoryProgress,
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ),
@@ -2041,12 +1990,13 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
             const SizedBox(height: 6),
             Text(
               summary.isEmpty
-                  ? 'Belum ada penanda. Evaluasi sesi akan menyimpan status '
-                        'dan catatan di perangkat ini.'
-                  : '${summary.memorized} hafal · '
-                        '${summary.needsReview} perlu diulang · '
-                        '${summary.notes} catatan'
-                        '${summary.focused > 0 ? ' · ${summary.focused} ayat penting' : ''}.',
+                  ? l10n.quranMemoryEmpty
+                  : l10n.quranMemorySummary(
+                      summary.memorized,
+                      summary.needsReview,
+                      summary.notes,
+                      summary.focused,
+                    ),
               key: const ValueKey<String>('quran-memory-overview-text'),
               style: TextStyle(
                 fontSize: 12,
@@ -2076,7 +2026,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     const SizedBox(width: 7),
                     Expanded(
                       child: Text(
-                        'Fokus global',
+                        l10n.quranGlobalFocus,
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
@@ -2087,7 +2037,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        '${summary.focused} ayat penting',
+                        l10n.quranFocusVersesCount(summary.focused),
                         textAlign: TextAlign.end,
                         style: TextStyle(
                           fontSize: 11.5,
@@ -2114,10 +2064,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                           ? Icons.verified_outlined
                           : Icons.replay_circle_filled_outlined,
                       iconColor: scheme.primary,
-                      label:
-                          'Terakhir: '
-                          '${_latestVerse?.reference ?? latest.verseId} · '
-                          '${latest.status.label}',
+                      label: l10n.quranLastStatus(
+                        _latestVerse?.reference ?? latest.verseId,
+                        _memoryStatusLabel(l10n, latest.status),
+                      ),
                     ),
                   if (lastRead != null &&
                       (latest == null ||
@@ -2126,13 +2076,13 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                       key: const ValueKey<String>('quran-last-active'),
                       icon: Icons.history_rounded,
                       iconColor: scheme.tertiary,
-                      label: 'Terakhir dibaca: ${lastRead.reference}',
+                      label: l10n.quranLastReadChip(lastRead.reference),
                     ),
                   OutlinedButton.icon(
                     key: const ValueKey<String>('quran-continue'),
                     onPressed: hasResume ? _continueLast : null,
                     icon: const Icon(Icons.play_circle_outline, size: 18),
-                    label: const Text('Lanjutkan'),
+                    label: Text(l10n.quranContinue),
                   ),
                 ],
               ),
@@ -2143,9 +2093,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 key: const ValueKey<String>('quran-start-global-review'),
                 onPressed: _starting ? null : _startGlobalReview,
                 icon: const Icon(Icons.public, size: 18),
-                label: Text(
-                  'Murojaah ${summary.needsReview} ayat lintas surah',
-                ),
+                label: Text(l10n.quranReviewAcross(summary.needsReview)),
               ),
             ],
             if (summary.memorized > 0) ...<Widget>[
@@ -2154,9 +2102,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 key: const ValueKey<String>('quran-start-global-memorized'),
                 onPressed: _starting ? null : _startGlobalMemorized,
                 icon: const Icon(Icons.verified_outlined, size: 18),
-                label: Text(
-                  'Murojaah ${summary.memorized} ayat terhafal lintas surah',
-                ),
+                label: Text(l10n.quranMemorizedAcross(summary.memorized)),
               ),
             ],
             if (summary.notes > 0) ...<Widget>[
@@ -2165,9 +2111,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 key: const ValueKey<String>('quran-start-global-notes'),
                 onPressed: _starting ? null : _startGlobalNotes,
                 icon: const Icon(Icons.sticky_note_2_outlined, size: 18),
-                label: Text(
-                  'Murojaah ${summary.notes} ayat bercatatan lintas surah',
-                ),
+                label: Text(l10n.quranNotesAcross(summary.notes)),
               ),
             ],
             if (summary.focused > 0) ...<Widget>[
@@ -2176,9 +2120,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 key: const ValueKey<String>('quran-start-global-focus'),
                 onPressed: _starting ? null : _startGlobalFocus,
                 icon: const Icon(Icons.bookmarks_outlined, size: 18),
-                label: Text(
-                  'Murojaah ${summary.focused} ayat penting lintas surah',
-                ),
+                label: Text(l10n.quranFocusAcross(summary.focused)),
               ),
             ],
             if (reviewCount > 0) ...<Widget>[
@@ -2189,7 +2131,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     ? null
                     : _startReviewQuick,
                 icon: const Icon(Icons.replay, size: 18),
-                label: Text('Ulangi $reviewCount ayat pada surah ini'),
+                label: Text(l10n.quranRepeatOnSurah(reviewCount)),
               ),
             ],
             if (focusCount > 0) ...<Widget>[
@@ -2200,12 +2142,12 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     ? null
                     : _startFocusQuick,
                 icon: const Icon(Icons.bookmark_added_outlined, size: 18),
-                label: Text('Murojaah $focusCount ayat penting pada surah ini'),
+                label: Text(l10n.quranFocusOnSurah(focusCount)),
               ),
             ],
             const SizedBox(height: 6),
             Text(
-              'Penanda & catatan tersimpan lokal dan ikut serta dalam Backup.',
+              l10n.quranMarksLocalNote,
               style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant),
             ),
           ],
@@ -2220,6 +2162,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     ColorScheme scheme,
     QuranSurahMemorySummary summary,
   ) {
+    final QFlowL10n l10n = _l10n;
     return Card(
       key: const ValueKey<String>('quran-surah-summary'),
       color: scheme.surfaceContainerHigh.withValues(alpha: 0.55),
@@ -2234,7 +2177,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    'Ringkasan surah aktif',
+                    l10n.quranSurahSummaryTitle,
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ),
@@ -2258,21 +2201,21 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 _SurahSummaryStat(
                   key: const ValueKey<String>('quran-surah-summary-memorized'),
                   value: summary.memorized,
-                  label: 'Terhafal',
+                  label: l10n.quranStatMemorized,
                   color: scheme.primary,
                 ),
                 const SizedBox(width: 8),
                 _SurahSummaryStat(
                   key: const ValueKey<String>('quran-surah-summary-review'),
                   value: summary.needsReview,
-                  label: 'Perlu diulang',
+                  label: l10n.quranStatNeedsReview,
                   color: scheme.error,
                 ),
                 const SizedBox(width: 8),
                 _SurahSummaryStat(
                   key: const ValueKey<String>('quran-surah-summary-focus'),
                   value: summary.focused,
-                  label: 'Fokus',
+                  label: l10n.quranStatFocus,
                   color: scheme.tertiary,
                 ),
               ],
@@ -2295,7 +2238,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     ? null
                     : _startMemorizedQuick,
                 icon: const Icon(Icons.verified_outlined, size: 18),
-                label: Text('Murojaah ${summary.memorized} ayat terhafal'),
+                label: Text(l10n.quranMemorizedQuick(summary.memorized)),
               ),
             ],
             if (summary.notes > 0) ...<Widget>[
@@ -2306,7 +2249,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     ? null
                     : _startNotesQuick,
                 icon: const Icon(Icons.sticky_note_2_outlined, size: 18),
-                label: Text('Murojaah ${summary.notes} ayat bercatatan'),
+                label: Text(l10n.quranNotesQuick(summary.notes)),
               ),
             ],
             const SizedBox(height: 7),
@@ -2335,6 +2278,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
   }
 
   Widget _buildNoteCard(QuranVerse verse, ColorScheme scheme) {
+    final QFlowL10n l10n = _l10n;
     final bool hasSavedNote = _notes[verse.id] != null;
     return Card(
       key: ValueKey<String>('quran-note-card-${verse.id}'),
@@ -2348,13 +2292,13 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 Icon(Icons.edit_note, size: 20, color: scheme.primary),
                 const SizedBox(width: 6),
                 Text(
-                  'Catatan ayat',
+                  l10n.quranNoteCardTitle,
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
                 const Spacer(),
                 if (hasSavedNote)
                   Text(
-                    'Tersimpan',
+                    l10n.quranNoteSavedBadge,
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w700,
@@ -2370,10 +2314,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
               maxLength: QuranMemorizationStore.maxNoteLength,
               maxLines: 2,
               style: const TextStyle(fontSize: 12.5, height: 1.45),
-              decoration: const InputDecoration(
-                hintText: 'Mis. perlu latihan mad saat wasal…',
+              decoration: InputDecoration(
+                hintText: l10n.quranNoteHint,
                 isDense: true,
-                counterStyle: TextStyle(fontSize: 10),
+                counterStyle: const TextStyle(fontSize: 10),
               ),
             ),
             Row(
@@ -2388,7 +2332,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                             _noteController.clear();
                             _saveNote(verse);
                           },
-                    child: const Text('Hapus'),
+                    child: Text(l10n.deleteAction),
                   ),
                 const SizedBox(width: 4),
                 FilledButton.tonalIcon(
@@ -2401,7 +2345,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.save_outlined, size: 16),
-                  label: const Text('Simpan'),
+                  label: Text(l10n.saveAction),
                 ),
               ],
             ),
@@ -2525,14 +2469,33 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
       status: _marks[verse.id],
       note: _notes[verse.id],
     );
+    final QFlowL10n l10n = _l10n;
+    final String focusDetail = sessionFocus.isEmpty
+        ? l10n.quranSessionFocusedEmpty
+        : l10n.quranSessionFocusedDetail(
+            sessionFocus.focused,
+            sessionFocus.total,
+          );
+    final String memorizedDetail = sessionMemorized.isEmpty
+        ? l10n.quranSessionMemorizedEmpty
+        : l10n.quranSessionMemorizedDetail(
+            sessionMemorized.memorized,
+            sessionMemorized.total,
+          );
+    final String reviewDetail = sessionReview.isEmpty
+        ? l10n.quranSessionReviewEmpty
+        : l10n.quranSessionReviewDetail(
+            sessionReview.needsReview,
+            sessionReview.total,
+          );
     return ListView(
       controller: _sessionScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         StudyFlowHeader(
-          eyebrow: 'DECK QURAN',
+          eyebrow: l10n.quranEyebrow,
           title: _deckName.text.trim().isEmpty
-              ? 'Sesi Hafalan'
+              ? l10n.quranSessionFallbackTitle
               : _deckName.text.trim(),
           onBack: widget.onBack,
         ),
@@ -2555,7 +2518,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Text(
-                      position.label,
+                      l10n.quranSessionPosition(
+                        position.current,
+                        position.total,
+                      ),
                       key: const ValueKey<String>('quran-session-position'),
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
@@ -2584,7 +2550,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                           ),
                           const SizedBox(width: 3),
                           Text(
-                            sessionFocus.label,
+                            l10n.quranSessionFocused(sessionFocus.focused),
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
@@ -2596,7 +2562,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     ),
                     const SizedBox(width: 7),
                     Tooltip(
-                      message: sessionMemorized.detailLabel,
+                      message: memorizedDetail,
                       child: Container(
                         key: const ValueKey<String>(
                           'quran-session-memorized-count',
@@ -2634,7 +2600,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     ),
                     const SizedBox(width: 7),
                     Tooltip(
-                      message: sessionReview.detailLabel,
+                      message: reviewDetail,
                       child: Container(
                         key: const ValueKey<String>(
                           'quran-session-review-count',
@@ -2681,7 +2647,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     IconButton(
                       key: const ValueKey<String>('quran-session-start'),
                       onPressed: _returnToSessionStart,
-                      tooltip: 'Kembali ke ayat pertama sesi',
+                      tooltip: l10n.quranBackToFirstVerse,
                       constraints: const BoxConstraints.tightFor(
                         width: 48,
                         height: 48,
@@ -2696,9 +2662,11 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     IconButton(
                       key: const ValueKey<String>('quran-jump-first-priority'),
                       onPressed: () => _jumpToFirstPriority(firstPriority),
-                      tooltip:
-                          'Lompat ke ayat ${firstPriority.index + 1}: '
-                          '${firstPriority.reason} (prioritas pertama)',
+                      tooltip: l10n.quranJumpToVerse(
+                        firstPriority.index + 1,
+                        '${_priorityReason(l10n, firstPriority)} '
+                        '${l10n.quranFirstPrioritySuffix}',
+                      ),
                       constraints: const BoxConstraints.tightFor(
                         width: 48,
                         height: 48,
@@ -2713,9 +2681,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     IconButton(
                       key: const ValueKey<String>('quran-jump-first-note'),
                       onPressed: () => _jumpToFirstNote(firstNote),
-                      tooltip:
-                          'Lompat ke ayat ${firstNote.index + 1}: '
-                          'catatan pertama',
+                      tooltip: l10n.quranJumpToVerse(
+                        firstNote.index + 1,
+                        l10n.quranFirstNoteReason,
+                      ),
                       constraints: const BoxConstraints.tightFor(
                         width: 48,
                         height: 48,
@@ -2730,9 +2699,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     IconButton(
                       key: const ValueKey<String>('quran-jump-first-memorized'),
                       onPressed: () => _jumpToFirstMemorized(firstMemorized),
-                      tooltip:
-                          'Lompat ke ayat ${firstMemorized.index + 1}: '
-                          'Terhafal pertama',
+                      tooltip: l10n.quranJumpToVerse(
+                        firstMemorized.index + 1,
+                        l10n.quranFirstMemorizedReason,
+                      ),
                       constraints: const BoxConstraints.tightFor(
                         width: 48,
                         height: 48,
@@ -2747,9 +2717,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     IconButton(
                       key: const ValueKey<String>('quran-jump-priority'),
                       onPressed: () => _jumpToNextPriority(nextPriority),
-                      tooltip:
-                          'Lompat ke ayat ${nextPriority.index + 1}: '
-                          '${nextPriority.reason}',
+                      tooltip: l10n.quranJumpToVerse(
+                        nextPriority.index + 1,
+                        _priorityReason(l10n, nextPriority),
+                      ),
                       constraints: const BoxConstraints.tightFor(
                         width: 48,
                         height: 48,
@@ -2764,8 +2735,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     IconButton(
                       key: const ValueKey<String>('quran-jump-next-review'),
                       onPressed: () => _jumpToNextReview(nextReview),
-                      tooltip:
-                          'Lompat ke ayat ${nextReview.index + 1}: perlu diulang',
+                      tooltip: l10n.quranJumpToVerse(
+                        nextReview.index + 1,
+                        l10n.quranJumpNeedsReviewReason,
+                      ),
                       constraints: const BoxConstraints.tightFor(
                         width: 48,
                         height: 48,
@@ -2780,8 +2753,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     IconButton(
                       key: const ValueKey<String>('quran-jump-next-focus'),
                       onPressed: () => _jumpToNextFocus(nextFocus),
-                      tooltip:
-                          'Lompat ke ayat ${nextFocus.index + 1}: ayat fokus',
+                      tooltip: l10n.quranJumpToVerse(
+                        nextFocus.index + 1,
+                        l10n.quranJumpFocusReason,
+                      ),
                       constraints: const BoxConstraints.tightFor(
                         width: 48,
                         height: 48,
@@ -2796,8 +2771,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     IconButton(
                       key: const ValueKey<String>('quran-jump-next-memorized'),
                       onPressed: () => _jumpToNextMemorized(nextMemorized),
-                      tooltip:
-                          'Lompat ke ayat ${nextMemorized.index + 1}: sudah terhafal',
+                      tooltip: l10n.quranJumpToVerse(
+                        nextMemorized.index + 1,
+                        l10n.quranJumpMemorizedReason,
+                      ),
                       constraints: const BoxConstraints.tightFor(
                         width: 48,
                         height: 48,
@@ -2812,8 +2789,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     IconButton(
                       key: const ValueKey<String>('quran-jump-next-note'),
                       onPressed: () => _jumpToNextNote(nextNote),
-                      tooltip:
-                          'Lompat ke ayat ${nextNote.index + 1}: catatan tersimpan',
+                      tooltip: l10n.quranJumpToVerse(
+                        nextNote.index + 1,
+                        l10n.quranJumpNoteReason,
+                      ),
                       constraints: const BoxConstraints.tightFor(
                         width: 48,
                         height: 48,
@@ -2829,7 +2808,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                       _showTajwid ? Icons.palette : Icons.palette_outlined,
                       size: 18,
                     ),
-                    label: Text('Warna Tajwid: ${_showTajwid ? 'ON' : 'OFF'}'),
+                    label: Text(l10n.quranTajwidColorToggle(_showTajwid)),
                   ),
                 ],
               ),
@@ -2838,10 +2817,13 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         ),
         const SizedBox(height: 6),
         Semantics(
-          label:
-              'Progres sesi: ayat ${position.current} dari ${position.total}. '
-              '${sessionFocus.detailLabel} ${sessionMemorized.detailLabel} '
-              '${sessionReview.detailLabel}',
+          label: l10n.quranSessionProgress(
+            position.current,
+            position.total,
+            focusDetail,
+            memorizedDetail,
+            reviewDetail,
+          ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(999),
             child: LinearProgressIndicator(
@@ -2868,7 +2850,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 _hideArabic ? Icons.visibility_off : Icons.visibility,
                 size: 18,
               ),
-              label: Text('Mode Hafalan: ${_hideArabic ? 'ON' : 'OFF'}'),
+              label: Text(l10n.quranRecallModeToggle(_hideArabic)),
             ),
             TextButton.icon(
               key: const ValueKey<String>('quran-translation-toggle'),
@@ -2882,7 +2864,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     : Icons.translate_outlined,
                 size: 18,
               ),
-              label: Text('Terjemahan: ${_translationVisible ? 'ON' : 'OFF'}'),
+              label: Text(l10n.quranTranslationToggle(_translationVisible)),
             ),
             TextButton.icon(
               key: const ValueKey<String>('quran-recall-toggle'),
@@ -2893,7 +2875,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     : Icons.psychology_alt,
                 size: 18,
               ),
-              label: Text(_recallMode.sessionLabel),
+              label: Text(l10n.recallSessionLabel(_recallMode.name)),
             ),
             if (_recallMode != QuranRecallMode.off)
               OutlinedButton.icon(
@@ -2909,8 +2891,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 ),
                 label: Text(
                   _recallRevealedAll || recallHidden == 0
-                      ? 'Sembunyikan lagi'
-                      : 'Intip $recallHidden kata',
+                      ? l10n.quranHideRecallAgain
+                      : l10n.quranPeekWords(recallHidden),
                 ),
               ),
           ],
@@ -2942,8 +2924,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                           ? null
                           : () => _toggleFocus(verse),
                       tooltip: _sessionFocusIds.contains(verse.id)
-                          ? 'Hapus penanda ayat penting'
-                          : 'Tandai ayat penting',
+                          ? l10n.quranRemoveFocusMark
+                          : l10n.quranAddFocusMark,
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints.tightFor(
                         width: 48,
@@ -2994,7 +2976,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                                 ),
                                 const SizedBox(height: 8),
                                 Text(
-                                  'Ayat disembunyikan · ketuk untuk mengintip',
+                                  l10n.quranVerseHidden,
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 12.5,
@@ -3029,10 +3011,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                   const SizedBox(height: 8),
                   Text(
                     _recallRevealedAll || recallHidden == 0
-                        ? 'Intipan aktif untuk ayat ini. Ketuk '
-                              '“Sembunyikan lagi” untuk mengulang latihan.'
-                        : 'Ketuk kata bertitik untuk mengintip satu kata, atau '
-                              'tombol Intip untuk membuka semuanya.',
+                        ? l10n.quranRecallActiveHint
+                        : l10n.quranRecallHowTo,
                     style: TextStyle(
                       fontSize: 11,
                       height: 1.4,
@@ -3069,8 +3049,8 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                       ),
                       label: Text(
                         _translationPeek
-                            ? 'Sembunyikan terjemahan'
-                            : 'Intip terjemahan',
+                            ? l10n.quranHideTranslation
+                            : l10n.quranPeekTranslation,
                       ),
                     ),
                   ),
@@ -3085,7 +3065,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         ],
         const SizedBox(height: 18),
         Text(
-          'Evaluasi Hafalan · 3 Tingkat',
+          l10n.quranEvaluationTitle,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleSmall,
         ),
@@ -3095,7 +3075,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
             Expanded(
               child: _ScoreButton(
                 score: 1,
-                label: 'Masih Tidak Ingat',
+                label: l10n.quranScoreWeak,
                 color: QFlowSemanticColors.of(context).danger,
                 onTap: _scoring ? null : () => _score(1),
               ),
@@ -3104,7 +3084,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
             Expanded(
               child: _ScoreButton(
                 score: 2,
-                label: 'Cukup Ingat',
+                label: l10n.quranScoreFair,
                 color: QFlowSemanticColors.of(context).warning,
                 onTap: _scoring ? null : () => _score(2),
               ),
@@ -3113,7 +3093,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
             Expanded(
               child: _ScoreButton(
                 score: 3,
-                label: 'Sangat Ingat',
+                label: l10n.quranScoreStrong,
                 color: QFlowSemanticColors.of(context).success,
                 onTap: _scoring ? null : () => _score(3),
               ),
@@ -3122,8 +3102,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         ),
         const SizedBox(height: 12),
         Text(
-          'Warna tajwid hanya mengubah warna huruf/harakat. Ketuk huruf '
-          'berwarna untuk penjelasan singkat.',
+          l10n.quranTajwidHint,
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
         ),
@@ -3136,6 +3115,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
     List<String> laws,
     ColorScheme scheme,
   ) {
+    final QFlowL10n l10n = _l10n;
     const int maxChips = 4;
     final List<String> visible = laws.take(maxChips).toList(growable: false);
     final int remaining = laws.length - visible.length;
@@ -3152,7 +3132,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
           Icon(Icons.auto_awesome_outlined, size: 15, color: scheme.primary),
           const SizedBox(width: 5),
           Text(
-            'Tajwid',
+            l10n.quranTajwidChip,
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w800,
@@ -3226,7 +3206,10 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               icon: const Icon(Icons.play_lesson_outlined, size: 15),
-              label: const Text('Latih', style: TextStyle(fontSize: 11.5)),
+              label: Text(
+                l10n.quranPractise,
+                style: const TextStyle(fontSize: 11.5),
+              ),
             ),
         ],
       ),
@@ -3248,6 +3231,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
         )
         .length;
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = _l10n;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -3264,21 +3248,19 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Sesi selesai',
+                  l10n.quranSessionDone,
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${_scores.length} ayat dievaluasi · $strong sangat ingat · '
-                  '$weak perlu diulang.',
+                  l10n.quranSessionDoneSummary(_scores.length, strong, weak),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: scheme.onSurfaceVariant, height: 1.5),
                 ),
                 if (_memorization.isAvailable) ...<Widget>[
                   const SizedBox(height: 6),
                   Text(
-                    'Tersimpan di perangkat: $memorizedMarks bertanda hafal · '
-                    '$reviewMarks perlu diulang.',
+                    l10n.quranSavedSummary(memorizedMarks, reviewMarks),
                     key: const ValueKey<String>('quran-memory-summary'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -3292,7 +3274,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                 FilledButton.icon(
                   onPressed: _start,
                   icon: const Icon(Icons.replay),
-                  label: const Text('Ulangi Sesi'),
+                  label: Text(l10n.quranRepeatSession),
                 ),
                 if (reviewMarks > 0) ...<Widget>[
                   const SizedBox(height: 8),
@@ -3308,7 +3290,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                           .toList(growable: false),
                     ),
                     icon: const Icon(Icons.replay_circle_filled_outlined),
-                    label: Text('Ulangi $reviewMarks ayat perlu diulang'),
+                    label: Text(l10n.quranRepeatReview(reviewMarks)),
                   ),
                 ],
                 if (widget.onOpenTajwid != null) ...<Widget>[
@@ -3317,7 +3299,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                     key: const ValueKey<String>('quran-open-tajwid'),
                     onPressed: () => widget.onOpenTajwid!(_verses[_index].id),
                     icon: const Icon(Icons.palette_outlined),
-                    label: const Text('Latih Tajwid ayat ini'),
+                    label: Text(l10n.quranPractiseTajwidVerse),
                   ),
                 ],
                 const SizedBox(height: 8),
@@ -3328,7 +3310,7 @@ class _QuranStudyFlowState extends State<QuranStudyFlow> {
                       _finished = false;
                     });
                   },
-                  child: const Text('Kembali ke Setup'),
+                  child: Text(l10n.quranBackToSetup),
                 ),
               ],
             ),
@@ -3431,6 +3413,7 @@ class _QuranVerseBadges extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final Color statusBackground;
     final Color statusForeground;
     final IconData statusIcon;
@@ -3470,7 +3453,7 @@ class _QuranVerseBadges extends StatelessWidget {
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
-                  badge.fullStatusLabel,
+                  l10n.quranStatusBadge(_memoryStatusLabel(l10n, badge.status)),
                   key: const ValueKey<String>('quran-memory-badge-text'),
                   style: TextStyle(
                     fontSize: 10.5,
@@ -3484,7 +3467,7 @@ class _QuranVerseBadges extends StatelessWidget {
         ),
         if (badge.hasNote)
           Tooltip(
-            message: 'Catatan tersimpan untuk ayat ini',
+            message: l10n.quranNoteStoredForVerse,
             child: Container(
               key: const ValueKey<String>('quran-note-badge'),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -3503,7 +3486,7 @@ class _QuranVerseBadges extends StatelessWidget {
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
-                      badge.noteLabel,
+                      badge.hasNote ? l10n.quranNoteStoredBadge : '',
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
@@ -3518,6 +3501,27 @@ class _QuranVerseBadges extends StatelessWidget {
       ],
     );
   }
+}
+
+String _memoryStatusLabel(QFlowL10n l10n, QuranMemoryStatus status) {
+  switch (status) {
+    case QuranMemoryStatus.memorized:
+      return l10n.quranStatMemorized;
+    case QuranMemoryStatus.needsReview:
+      return l10n.quranStatNeedsReview;
+    case QuranMemoryStatus.none:
+      return l10n.quranStatusUnrated;
+  }
+}
+
+String _priorityReason(QFlowL10n l10n, QuranPriorityJump jump) {
+  if (jump.needsReview && jump.focused) {
+    return l10n.quranPriorityReviewFocus;
+  }
+  if (jump.needsReview) {
+    return l10n.quranStatNeedsReview;
+  }
+  return l10n.quranStatFocus;
 }
 
 class _ScoreButton extends StatelessWidget {
