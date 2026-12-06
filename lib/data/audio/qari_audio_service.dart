@@ -44,6 +44,22 @@ class QariAudioResult {
   const QariAudioResult(this.status, [this.message]);
 }
 
+/// Sumber yang sudah dimuat lebih awal untuk ayat berikutnya (atau ayat yang
+/// sama saat Loop 1 Ayat aktif). Hanya satu yang disimpan agar hemat memori.
+class _PreparedPlayback {
+  final String verseId;
+  final String qariId;
+  final QariAudioPlayer player;
+  final String path;
+
+  const _PreparedPlayback({
+    required this.verseId,
+    required this.qariId,
+    required this.player,
+    required this.path,
+  });
+}
+
 typedef QariAssetLookup = Future<QariAudioAsset?> Function({
   required String qariId,
   required String verseKey,
@@ -122,7 +138,126 @@ class QariAudioService extends ChangeNotifier {
   String? _activeFilePath;
   int _currentRepeat = 1;
   int _token = 0;
+  int _prefetchToken = 0;
   bool _disposed = false;
+  bool _loopSingleVerse = false;
+  _PreparedPlayback? _prepared;
+  QuranVerse? _activeVerse;
+  String? _activeQariName;
+
+  /// Loop 1 Ayat: setelah ayat selesai, ayat yang sama diputar ulang tanpa
+  /// menunggu perintah, memakai player yang sudah disiapkan lebih awal.
+  bool get loopSingleVerse => _loopSingleVerse;
+
+  void setLoopSingleVerse(bool value) {
+    if (_loopSingleVerse == value) {
+      return;
+    }
+    _loopSingleVerse = value;
+    final QuranVerse? verse = _activeVerse;
+    final String? qariId = _state.qariId;
+    if (value &&
+        verse != null &&
+        qariId != null &&
+        _state.status == QariAudioStatus.playing) {
+      // Siapkan salinan ayat ini agar pengulangan berikutnya nyaris tanpa jeda.
+      unawaited(prefetch(verse: verse, qariId: qariId));
+    } else if (!value) {
+      _prefetchToken++;
+      unawaited(_disposePrepared());
+    }
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
+  /// Memuat sumber ayat berikutnya lebih awal sehingga perpindahan ayat hanya
+  /// perlu `play()` pada player yang sudah siap.
+  ///
+  /// Kegagalan prefetch tidak pernah mengubah state pemutaran; fallback aman
+  /// adalah memuat seperti biasa saat ayat itu benar-benar diminta.
+  Future<void> prefetch({
+    required QuranVerse verse,
+    required String qariId,
+  }) async {
+    if (_disposed) {
+      return;
+    }
+    final _PreparedPlayback? existing = _prepared;
+    if (existing != null &&
+        existing.verseId == verse.id &&
+        existing.qariId == qariId) {
+      return;
+    }
+    final int token = ++_prefetchToken;
+    await _disposePrepared();
+    if (_disposed || token != _prefetchToken) {
+      return;
+    }
+    List<String> candidates;
+    try {
+      candidates = await _resolveCandidates(verse: verse, qariId: qariId);
+    } catch (_) {
+      return;
+    }
+    if (_disposed || token != _prefetchToken || candidates.isEmpty) {
+      return;
+    }
+    final QariAudioPlayer player = _playerFactory();
+    try {
+      await player.setFilePath(candidates.first);
+    } catch (_) {
+      await _disposePlayer(player);
+      return;
+    }
+    if (_disposed || token != _prefetchToken) {
+      await _disposePlayer(player);
+      return;
+    }
+    _prepared = _PreparedPlayback(
+      verseId: verse.id,
+      qariId: qariId,
+      player: player,
+      path: candidates.first,
+    );
+  }
+
+  _PreparedPlayback? _takePrepared({
+    required String verseId,
+    required String qariId,
+  }) {
+    final _PreparedPlayback? prepared = _prepared;
+    if (prepared == null ||
+        prepared.verseId != verseId ||
+        prepared.qariId != qariId) {
+      return null;
+    }
+    _prepared = null;
+    _prefetchToken++;
+    return prepared;
+  }
+
+  Future<void> _disposePrepared() async {
+    final _PreparedPlayback? prepared = _prepared;
+    _prepared = null;
+    if (prepared == null) {
+      return;
+    }
+    await _disposePlayer(prepared.player);
+  }
+
+  Future<void> _disposePlayer(QariAudioPlayer player) async {
+    try {
+      await player.stop();
+    } catch (_) {
+      // Player mungkin belum pernah mulai; dispose tetap dijalankan.
+    }
+    try {
+      await player.dispose();
+    } catch (_) {
+      // Kegagalan cleanup prefetch tidak boleh menjatuhkan pemutaran utama.
+    }
+  }
 
   Future<QariAudioResult> toggle({
     required QuranVerse verse,
@@ -179,144 +314,81 @@ class QariAudioService extends ChangeNotifier {
 
     QariAudioPlayer? player;
     bool usingStream = false;
-    final bool hasStreamResolver =
-        resolveStreamUrls != null || resolveStreamUrl != null;
+    // Sumber yang sudah dimuat lebih awal (prefetch) dipakai tanpa memuat ulang.
+    final _PreparedPlayback? prepared = _takePrepared(
+      verseId: verse.id,
+      qariId: qariId,
+    );
+    if (prepared == null) {
+      await _disposePrepared();
+    }
     try {
-      String? path;
-      // Di Flutter Web, path_provider (getApplicationDocumentsDirectory) tidak
-      // tersedia dan melempar MissingPluginException/UnsupportedError. Lewati
-      // penyimpanan berkas lokal pada Web (atau bila gagal saat fallback stream
-      // tersedia) agar alur langsung memakai stream HTTPS.
-      if (!kIsWeb) {
-        try {
-          path = await _localStore.findExisting(
-            qariId: qariId,
-            surahNumber: verse.surahNumber,
-            surahName: verse.surah,
-            ayah: verse.ayah,
-          );
-        } catch (_) {
-          if (!hasStreamResolver) {
-            rethrow;
-          }
-          path = null;
-        }
-      }
-      if (!_isCurrent(token)) {
-        return _cancelledResult();
-      }
-
-      if (path == null && !kIsWeb) {
-        final QariAudioAsset? asset = await _resolveAsset(
+      String? loadedPath;
+      QariAudioPlayer? activePlayer;
+      if (prepared != null) {
+        player = prepared.player;
+        activePlayer = prepared.player;
+        loadedPath = prepared.path;
+        _player = prepared.player;
+        usingStream = _isStreamPath(prepared.path);
+      } else {
+        final List<String> candidates = await _resolveCandidates(
+          verse: verse,
           qariId: qariId,
-          verseKey: verse.audioKey,
         );
         if (!_isCurrent(token)) {
           return _cancelledResult();
         }
-        if (asset != null) {
-          try {
-            path = await _localStore.cacheAsset(
-              asset,
+        if (candidates.isEmpty) {
+          final String message =
+              'Murottal $qariName untuk ${verse.reference} belum tersedia '
+              'di perangkat.';
+          _setState(
+            QariAudioState(
+              verseId: verse.id,
               qariId: qariId,
-              surahNumber: verse.surahNumber,
-              surahName: verse.surah,
-              ayah: verse.ayah,
-            );
-          } catch (_) {
-            if (!hasStreamResolver) {
-              rethrow;
+              status: QariAudioStatus.missing,
+              message: message,
+            ),
+          );
+          return QariAudioResult(QariAudioStatus.missing, message);
+        }
+        usingStream = _isStreamPath(candidates.first);
+
+        Object? lastError;
+        for (final String candidate in candidates) {
+          final QariAudioPlayer attemptPlayer = _playerFactory();
+          player = attemptPlayer;
+          _player = attemptPlayer;
+          try {
+            await attemptPlayer.setFilePath(candidate);
+            if (!_isCurrent(token)) {
+              if (identical(_player, attemptPlayer)) {
+                await _releasePlayer();
+              }
+              return _cancelledResult();
             }
-            path = null;
-          }
-          if (!_isCurrent(token)) {
-            return _cancelledResult();
-          }
-        }
-      }
-
-      final List<String> candidates = <String>[];
-      if (path != null && path.isNotEmpty) {
-        candidates.add(path);
-      } else {
-        final List<String>? multi = resolveStreamUrls?.call(
-          qariId: qariId,
-          verse: verse,
-        );
-        if (multi != null) {
-          for (final String url in multi) {
-            if (url.isNotEmpty && !candidates.contains(url)) {
-              candidates.add(url);
-            }
-          }
-        }
-        final String? single = resolveStreamUrl?.call(
-          qariId: qariId,
-          verse: verse,
-        );
-        if (single != null &&
-            single.isNotEmpty &&
-            !candidates.contains(single)) {
-          candidates.add(single);
-        }
-        usingStream = candidates.isNotEmpty;
-      }
-
-      if (candidates.isEmpty) {
-        final String message =
-            'Murottal $qariName untuk ${verse.reference} belum tersedia '
-            'di perangkat.';
-        _setState(
-          QariAudioState(
-            verseId: verse.id,
-            qariId: qariId,
-            status: QariAudioStatus.missing,
-            message: message,
-          ),
-        );
-        return QariAudioResult(QariAudioStatus.missing, message);
-      }
-
-      Object? lastError;
-      String? loadedPath;
-      QariAudioPlayer? activePlayer;
-      for (final String candidate in candidates) {
-        final QariAudioPlayer attemptPlayer = _playerFactory();
-        player = attemptPlayer;
-        _player = attemptPlayer;
-        try {
-          await attemptPlayer.setFilePath(candidate);
-          if (!_isCurrent(token)) {
+            activePlayer = attemptPlayer;
+            loadedPath = candidate;
+            lastError = null;
+            break;
+          } catch (error) {
+            lastError = error;
             if (identical(_player, attemptPlayer)) {
               await _releasePlayer();
             }
-            return _cancelledResult();
+            if (!_isCurrent(token)) {
+              return _cancelledResult();
+            }
           }
-          activePlayer = attemptPlayer;
-          loadedPath = candidate;
-          lastError = null;
-          break;
-        } catch (error) {
-          lastError = error;
-          if (identical(_player, attemptPlayer)) {
-            await _releasePlayer();
-          }
-          if (!_isCurrent(token)) {
-            return _cancelledResult();
-          }
+        }
+
+        if (activePlayer == null || loadedPath == null) {
+          throw lastError ?? StateError('Audio source unavailable');
         }
       }
 
-      if (activePlayer == null || loadedPath == null) {
-        throw lastError ?? StateError('Audio source unavailable');
-      }
-
-      _completionSubscription = activePlayer.completed.listen((_) {
-        _handleCompleted(token, activePlayer!);
-      });
-      _errorSubscription = activePlayer.errors.listen((Object error) {
-        _handlePlaybackError(token, activePlayer!, error);
-      });
+      _attachPlayer(token, activePlayer);
 
       await activePlayer.play();
       // Player dapat menyelesaikan/mengalami error secara sinkron saat
@@ -331,6 +403,8 @@ class QariAudioService extends ChangeNotifier {
       }
 
       _activeFilePath = loadedPath;
+      _activeVerse = verse;
+      _activeQariName = qariName;
       _setState(
         QariAudioState(
           verseId: verse.id,
@@ -340,6 +414,10 @@ class QariAudioService extends ChangeNotifier {
           targetRepeats: _repeatCount,
         ),
       );
+      if (_loopSingleVerse) {
+        // Siapkan salinan ayat ini agar pengulangan berikutnya tanpa jeda.
+        unawaited(prefetch(verse: verse, qariId: qariId));
+      }
       return const QariAudioResult(QariAudioStatus.playing);
     } catch (_) {
       if (identical(_player, player)) {
@@ -363,6 +441,96 @@ class QariAudioService extends ChangeNotifier {
       );
       return QariAudioResult(QariAudioStatus.error, message);
     }
+  }
+
+  static bool _isStreamPath(String path) =>
+      path.startsWith('http://') || path.startsWith('https://');
+
+  /// Kandidat sumber audio berurutan: berkas lokal, aset bundel yang di-cache,
+  /// lalu aliran HTTPS multi-CDN. Dilewati pada Web karena path_provider tidak
+  /// tersedia di sana.
+  Future<List<String>> _resolveCandidates({
+    required QuranVerse verse,
+    required String qariId,
+  }) async {
+    final bool hasStreamResolver =
+        resolveStreamUrls != null || resolveStreamUrl != null;
+    String? path;
+    try {
+      if (!kIsWeb) {
+        try {
+          path = await _localStore.findExisting(
+            qariId: qariId,
+            surahNumber: verse.surahNumber,
+            surahName: verse.surah,
+            ayah: verse.ayah,
+          );
+        } catch (_) {
+          if (!hasStreamResolver) {
+            rethrow;
+          }
+          path = null;
+        }
+        if (path == null) {
+          final QariAudioAsset? asset = await _resolveAsset(
+            qariId: qariId,
+            verseKey: verse.audioKey,
+          );
+          if (asset != null) {
+            try {
+              path = await _localStore.cacheAsset(
+                asset,
+                qariId: qariId,
+                surahNumber: verse.surahNumber,
+                surahName: verse.surah,
+                ayah: verse.ayah,
+              );
+            } catch (_) {
+              if (!hasStreamResolver) {
+                rethrow;
+              }
+              path = null;
+            }
+          }
+        }
+      }
+    } catch (_) {
+      if (!hasStreamResolver) {
+        rethrow;
+      }
+      path = null;
+    }
+
+    final List<String> candidates = <String>[];
+    if (path != null && path.isNotEmpty) {
+      candidates.add(path);
+      return candidates;
+    }
+    final List<String>? multi = resolveStreamUrls?.call(
+      qariId: qariId,
+      verse: verse,
+    );
+    if (multi != null) {
+      for (final String url in multi) {
+        if (url.isNotEmpty && !candidates.contains(url)) {
+          candidates.add(url);
+        }
+      }
+    }
+    final String? single = resolveStreamUrl?.call(qariId: qariId, verse: verse);
+    if (single != null && single.isNotEmpty && !candidates.contains(single)) {
+      candidates.add(single);
+    }
+    return candidates;
+  }
+
+  void _attachPlayer(int token, QariAudioPlayer player) {
+    _completionSubscription = player.completed.listen((_) {
+      _handleCompleted(token, player);
+    });
+    _errorSubscription = player.errors.listen((Object error) {
+      _handlePlaybackError(token, player, error);
+    });
   }
 
   Future<QariAudioResult> _pause() async {
@@ -427,13 +595,17 @@ class QariAudioService extends ChangeNotifier {
 
   Future<void> stop() async {
     _token++;
+    _prefetchToken++;
     _cancelRepeatTimer();
     _activeFilePath = null;
     _currentRepeat = 1;
+    _activeVerse = null;
+    _activeQariName = null;
     // UI langsung kembali idle; cleanup player tetap ditunggu oleh pemanggil
     // dan oleh start berikutnya sebelum playback baru dimulai.
     _setState(const QariAudioState());
     await _releasePlayer();
+    await _disposePrepared();
   }
 
   void _cancelRepeatTimer() {
@@ -460,6 +632,27 @@ class QariAudioService extends ChangeNotifier {
     final String? filePath = _activeFilePath;
     final String? verseId = _state.verseId;
     final String? qariId = _state.qariId;
+    final QuranVerse? verse = _activeVerse;
+    final String? qariName = _activeQariName;
+    // Loop 1 Ayat: putar ulang ayat yang sama memakai salinan yang sudah
+    // disiapkan, tanpa menunggu jeda antar pengulangan.
+    if (_loopSingleVerse &&
+        verse != null &&
+        qariId != null &&
+        qariName != null) {
+      _currentRepeat = 1;
+      _setState(
+        QariAudioState(
+          verseId: verseId,
+          qariId: qariId,
+          status: QariAudioStatus.loading,
+          currentRepeat: 1,
+          targetRepeats: _repeatCount,
+        ),
+      );
+      unawaited(_start(verse: verse, qariId: qariId, qariName: qariName));
+      return;
+    }
     if (_currentRepeat < _repeatCount &&
         filePath != null &&
         verseId != null &&
@@ -649,8 +842,11 @@ class QariAudioService extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _token++;
+    _prefetchToken++;
     _cancelRepeatTimer();
     _activeFilePath = null;
+    _activeVerse = null;
+    _activeQariName = null;
     // Pemanggil yang masih menunggu permintaan tertunda membaca state ini.
     // Setelah service dibuang, status tidak boleh tetap "loading" seolah
     // pemutaran masih berjalan.
@@ -666,6 +862,7 @@ class QariAudioService extends ChangeNotifier {
       unawaited(error.cancel());
     }
     unawaited(_releasePlayer());
+    unawaited(_disposePrepared());
     super.dispose();
   }
 }

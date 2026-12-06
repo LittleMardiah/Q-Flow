@@ -3,19 +3,32 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Audit    : 2026-12-05 (Putaran 82 — Lokalisasi Penuh 3 Bahasa `id`/`en`/`ar`)
-           — 30/30 blok verbatim; blok `qflow_l10n.dart`, `home_screen.dart`,
-           `study_screen.dart`, `quran_study_flow.dart`,
-           `vocabulary_study_flow.dart`, `tajwid_study_flow.dart`,
-           `general_search_flow.dart`, `review_hub_screen.dart`,
-           `quran_mushaf_page.dart`, `quran_study_widgets.dart`, dan
-           `study_flow_header.dart` diperbarui: seluruh kartu Home & Practice
-           Hub, label setup/sesi/kuis/rekap ketiga sub-alur, empty-state
-           Review Hub, pemutar audio Qari + perekam, dan kontrol Mushaf
-           memakai `QFlowL10n.of(context)` untuk `id`, `en`, dan `ar`.
-           Mushaf pada bahasa `ar` menyembunyikan baris terjemahan agar teks
-           Uthmani tampil bersih.
-           Total 24.538 baris kode.
+Audit    : 2026-12-06 (Putaran 83 — Pemutar Mini Ala Spotify, Transisi Audio
+           Tanpa Jeda, Lokalisasi Tajwid `ar`, Scroll Web & Penanda Ayat)
+           — 30/30 blok verbatim; blok `qflow_l10n.dart`,
+           `quran_mushaf_page.dart`, `settings_screen.dart`, dan
+           `main_scaffold.dart` diperbarui:
+           * `QariAudioService` + `quran_mushaf_page.dart`: prefetch satu ayat
+             berikutnya (atau ayat yang sama saat Loop 1 Ayat) ke player
+             cadangan; player itu langsung dipakai saat transisi sehingga jeda
+             antar-ayat diminimalkan, dengan fallback muat-normal bila prefetch
+             gagal atau dibuang saat stop.
+           * Pemutar mini Mushaf: Play/Pause, ayat sebelumnya/berikutnya,
+             surah sebelumnya (`<<`) / berikutnya (`>>`), Loop 1 Ayat, jeda
+             murojaah 1–3x, label surah, dan tutup pemutar.
+           * `settings_screen.dart`: nama 10 hukum, nama warna, dan tips
+             Tajwid memakai `QFlowL10n` (`id`/`en`/`ar`) — tidak ada lagi teks
+             Indonesia saat bahasa Arab aktif; legenda & sorotan Mushaf ikut
+             terlokalisasi.
+           * `main_scaffold.dart`: setiap tab mendapat
+             `PrimaryScrollController` sendiri (6 controller, dibuang saat
+             dispose) karena tab Offstage tetap hidup di tree; ini menghapus
+             assertion Web “more than one ScrollPosition is attached” saat
+             ScrollAction keyboard tanpa memutus pewarisan `primary`.
+           * Aksi cepat “Lanjut posisi terakhir” di pemutar dan penanda ayat
+             ringan (`quran_verse_bookmarks`, tabel aditif di SQLite yang sama)
+             dengan daftar penanda + lompat ke ayat.
+           Total 25.148 baris kode.
 Snapshot : 2026-12-02, presisi sorotan Tajwid per huruf + palet warna
            Al-Quran Indonesia, dengan detail Tajwid ketuk, posisi ayat
            terakhir persisten, dan konteks ayat pada kosakata, setelah
@@ -732,6 +745,14 @@ CATATAN PEMBACAAN
 ------------------------------------------------------------------------------
 
 ==============================================================================
+
+------------------------------------------------------------------------------
+
+==============================================================================
+
+------------------------------------------------------------------------------
+
+==============================================================================
 ===== FILE: lib/main.dart (107 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -842,7 +863,8 @@ class _QFlowAppState extends State<QFlowApp> {
 }
 ===== END FILE: lib/main.dart =====
 
-===== FILE: lib/presentation/l10n/qflow_l10n.dart (2655 baris) =====
+==============================================================================
+===== FILE: lib/presentation/l10n/qflow_l10n.dart (2853 baris) =====
 import 'package:flutter/material.dart';
 
 /// Sumber string terpusat Q-Flow untuk Bahasa Indonesia (`id`), Bahasa Inggris
@@ -3461,6 +3483,204 @@ class QFlowL10n {
     'الكلمة $index مخفية',
   );
 
+  // ─── Hukum Tajwid: nama, warna & penjelasan (id/en/ar) ───────────────
+  /// Nama 10 hukum Tajwid Model 6. Kunci sama dengan `TajwidLawConfig.key`.
+  String tajwidLawName(String key) {
+    switch (key) {
+      case 'ikhfa':
+        return t('Ikhfa Haqiqi', 'Ikhfa Haqiqi', 'إخفاء حقيقي');
+      case 'qalqalah':
+        return t('Qalqalah', 'Qalqalah', 'قلقلة');
+      case 'idgham_bi':
+        return t('Idgham Bighunnah', 'Idgham Bighunnah', 'إدغام بغنة');
+      case 'idgham_bila':
+        return t('Idgham Bilaghunnah', 'Idgham Bilaghunnah', 'إدغام بلا غنة');
+      case 'iqlab':
+        return t('Iqlab', 'Iqlab', 'إقلاب');
+      case 'mad_thabii':
+        return t('Mad Thabi’i / Asli', 'Mad Thabi’i / Asli', 'مد طبيعي');
+      case 'mad_farqi':
+        return t('Mad Far’i', 'Mad Far’i', 'مد فرعي');
+      case 'izhar':
+        return t('Izhar Halqi', 'Izhar Halqi', 'إظهار حلقي');
+      case 'ghunnah':
+        return t('Ghunnah Musyaddadah', 'Ghunnah Musyaddadah', 'غنة مشددة');
+      case 'idgham_mimi':
+        return t(
+          'Idgham Mimi / Syafawi',
+          'Idgham Mimi / Shafawi',
+          'إدغام ميمي',
+        );
+      default:
+        return key;
+    }
+  }
+
+  /// Nama warna hukum pada legenda, Setelan, dan kuis.
+  String tajwidColorName(String key) {
+    switch (key) {
+      case 'ikhfa':
+        return t('Merah', 'Red', 'أحمر');
+      case 'qalqalah':
+        return t('Hijau', 'Green', 'أخضر');
+      case 'idgham_bi':
+        return t('Ungu', 'Purple', 'بنفسجي');
+      case 'idgham_bila':
+        return t('Abu Biru', 'Blue Grey', 'رمادي أزرق');
+      case 'iqlab':
+        return t('Biru Muda', 'Light Blue', 'أزرق فاتح');
+      case 'mad_thabii':
+        return t('Emas Hangat', 'Warm Gold', 'ذهبي دافئ');
+      case 'mad_farqi':
+        return t('Zaitun Emas', 'Golden Olive', 'زيتوني ذهبي');
+      case 'izhar':
+        return t('Tosca', 'Teal', 'فيروزي');
+      case 'ghunnah':
+        return t('Magenta', 'Magenta', 'أرجواني');
+      case 'idgham_mimi':
+        return t('Indigo', 'Indigo', 'نيلي');
+      default:
+        return key;
+    }
+  }
+
+  /// Penjelasan cara baca untuk 10 hukum (sumber: `TajwidLawConfig`).
+  String tajwidLawTip(String key) {
+    switch (key) {
+      case 'ikhfa':
+        return t(
+          'Nun sukun/tanwin dibaca samar mendekati huruf berikutnya disertai '
+              'dengung 2 harakat.',
+          'A silent nun/tanwin is read faintly toward the next letter with a '
+              'two-count nasalisation.',
+          'النون الساكنة أو التنوين تُقرأ مخفاة مع غنة بمقدار حركتين.',
+        );
+      case 'qalqalah':
+        return t(
+          'Huruf ق ط ب ج د yang bersukun atau diwaqafkan dipantulkan dengan '
+              'jelas.',
+          'The letters ق ط ب ج د, when silent or stopped upon, are bounced '
+              'clearly.',
+          'حروف ق ط ب ج د الساكنة أو الموقوف عليها تُقلقل بوضوح.',
+        );
+      case 'idgham_bi':
+        return t(
+          'Nun sukun/tanwin dilebur ke huruf ي ن م و disertai dengung 2 '
+              'harakat.',
+          'A silent nun/tanwin merges into ي ن م و with a two-count '
+              'nasalisation.',
+          'النون الساكنة أو التنوين تُدغم في ي ن م و مع غنة حركتين.',
+        );
+      case 'idgham_bila':
+        return t(
+          'Nun sukun/tanwin dilebur sempurna ke huruf ل atau ر tanpa dengung.',
+          'A silent nun/tanwin merges fully into ل or ر without nasalisation.',
+          'النون الساكنة أو التنوين تُدغم إدغامًا كاملًا في اللام أو الراء دون غنة.',
+        );
+      case 'iqlab':
+        return t(
+          'Nun sukun/tanwin bertemu huruf ب berubah menjadi bunyi mim ringan '
+              'berdengung.',
+          'A silent nun/tanwin meeting ب turns into a light nasalised mim '
+              'sound.',
+          'النون الساكنة أو التنوين عند الباء تُقلب ميمًا مخفاة بغنة.',
+        );
+      case 'mad_thabii':
+        return t(
+          'Huruf mad dipanjangkan 2 harakat secara alami.',
+          'A mad letter is lengthened naturally by two counts.',
+          'حرف المد يُمد حركتين بشكل طبيعي.',
+        );
+      case 'mad_farqi':
+        return t(
+          'Bacaan panjang turunan (4–6 harakat) karena bertemu hamzah, sukun, '
+              'atau waqaf.',
+          'A derived long recitation (4–6 counts) caused by hamzah, sukun, or '
+              'a stop.',
+          'مد فرعي (٤–٦ حركات) بسبب همزة أو سكون أو وقف.',
+        );
+      case 'izhar':
+        return t(
+          'Nun sukun/tanwin dibaca jelas tanpa dengung saat bertemu huruf '
+              'tenggorokan.',
+          'A silent nun/tanwin is read clearly without nasalisation before a '
+              'throat letter.',
+          'النون الساكنة أو التنوين تُقرأ واضحة دون غنة عند حروف الحلق.',
+        );
+      case 'ghunnah':
+        return t(
+          'Huruf مّ atau نّ bertasydid ditahan dengan dengung lembut selama 2 '
+              'harakat.',
+          'A doubled مّ or نّ is held with a soft two-count nasalisation.',
+          'الميم أو النون المشددة تُغَنّ غنة لطيفة بمقدار حركتين.',
+        );
+      case 'idgham_mimi':
+        return t(
+          'Mim sukun bertemu huruf م atau ب dibaca melebur/samar dengan dengung '
+              '2 harakat.',
+          'A silent mim meeting م or ب merges/fades with a two-count '
+              'nasalisation.',
+          'الميم الساكنة عند الميم أو الباء تُدغم أو تُخفى مع غنة حركتين.',
+        );
+      default:
+        return '';
+    }
+  }
+
+  String tajwidLawTitle(String key) =>
+      '${tajwidLawName(key)} (${tajwidColorName(key)})';
+
+  // ─── Pemutar mini (ala Spotify) & lompat surah/ayat ──────────────────
+  String get playerPlay => t('Putar', 'Play', 'تشغيل');
+  String get playerPause => t('Jeda', 'Pause', 'إيقاف مؤقت');
+  String get playerPrevAyah =>
+      t('Ayat sebelumnya', 'Previous ayah', 'الآية السابقة');
+  String get playerNextAyah =>
+      t('Ayat berikutnya', 'Next ayah', 'الآية التالية');
+  String get playerPrevSurah =>
+      t('Surah sebelumnya', 'Previous surah', 'السورة السابقة');
+  String get playerNextSurah =>
+      t('Surah berikutnya', 'Next surah', 'السورة التالية');
+  String get playerLoopAyah =>
+      t('Ulang 1 ayat', 'Loop 1 ayah', 'تكرار آية واحدة');
+  String get playerLoopAyahOn =>
+      t('Loop 1 ayat aktif', 'Loop 1 ayah active', 'تكرار آية واحدة مفعّل');
+  String get playerClose => t('Tutup pemutar', 'Close player', 'إغلاق المشغّل');
+  String playerSurahLabel(int surah, String name) =>
+      t('Surah $surah · $name', 'Surah $surah · $name', 'سورة $surah · $name');
+
+  // ─── Lanjut posisi terakhir & penanda ayat ───────────────────────────
+  String get resumeLastPosition =>
+      t('Lanjut posisi terakhir', 'Resume last position', 'متابعة آخر موضع');
+  String get resumeLastPositionEmpty => t(
+    'Belum ada posisi baca tersimpan.',
+    'No saved reading position yet.',
+    'لا يوجد موضع قراءة محفوظ بعد.',
+  );
+  String resumeLastPositionLabel(String reference) =>
+      t('Kembali ke $reference', 'Back to $reference', 'العودة إلى $reference');
+  String get bookmarkAction => t('Tandai ayat', 'Bookmark ayah', 'إضافة علامة');
+  String get bookmarkRemove =>
+      t('Hapus penanda', 'Remove bookmark', 'إزالة العلامة');
+  String bookmarkAdded(String reference) => t(
+    'Penanda $reference disimpan.',
+    'Bookmark $reference saved.',
+    'تم حفظ علامة $reference.',
+  );
+  String bookmarkRemoved(String reference) => t(
+    'Penanda $reference dihapus.',
+    'Bookmark $reference removed.',
+    'تمت إزالة علامة $reference.',
+  );
+  String get bookmarkJump => t('Penanda', 'Bookmarks', 'العلامات');
+  String get bookmarkEmpty => t(
+    'Belum ada ayat ditandai.',
+    'No bookmarked verses yet.',
+    'لا توجد آيات معلّمة بعد.',
+  );
+  String get bookmarkTitle =>
+      t('Penanda Ayat', 'Ayah Bookmarks', 'علامات الآيات');
+
   String get mushafCorpusLoadFailed => t(
     'Korpus Quran tidak dapat dimuat.',
     'The Quran corpus could not be loaded.',
@@ -3500,6 +3720,7 @@ class QFlowL10nScope extends InheritedWidget {
 }
 ===== END FILE: lib/presentation/l10n/qflow_l10n.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/navigation/qflow_route.dart (44 baris) =====
 import 'package:flutter/material.dart';
 
@@ -3547,6 +3768,7 @@ class QFlowPageRoute<T> extends PageRouteBuilder<T> {
 }
 ===== END FILE: lib/presentation/navigation/qflow_route.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/pages/backup_restore_screen.dart (342 baris) =====
 import 'dart:convert';
 import 'dart:io';
@@ -3892,6 +4114,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
 }
 ===== END FILE: lib/presentation/pages/backup_restore_screen.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/pages/home_screen.dart (1750 baris) =====
 import 'dart:async';
 
@@ -5645,6 +5868,7 @@ class _ChapterRow extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/home_screen.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/pages/import_export_screen.dart (502 baris) =====
 import 'dart:io';
 
@@ -6150,6 +6374,7 @@ class _DeckOption {
 }
 ===== END FILE: lib/presentation/pages/import_export_screen.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/pages/language_selection_screen.dart (114 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -6267,7 +6492,8 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
 }
 ===== END FILE: lib/presentation/pages/language_selection_screen.dart =====
 
-===== FILE: lib/presentation/pages/quran_mushaf_page.dart (1816 baris) =====
+==============================================================================
+===== FILE: lib/presentation/pages/quran_mushaf_page.dart (2214 baris) =====
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -6382,6 +6608,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   List<QuranSurahOption> _surahs = const <QuranSurahOption>[];
   List<QuranVerse> _verses = const <QuranVerse>[];
   List<int> _needsReviewAyahs = const <int>[];
+  Set<String> _bookmarkedIds = <String>{};
   int _surahNumber = 1;
   int _ayah = 1;
   QuranMushafMode _mode = QuranMushafMode.flow;
@@ -6506,12 +6733,14 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       try {
         final List<QuranVerse> verses = await _corpus.versesForSurah(target);
         final List<int> reviewAyahs = await _loadNeedsReviewAyahs(verses);
+        final Set<String> bookmarks = await _loadBookmarkedIds(verses);
         if (!mounted || token != _loadToken) {
           return;
         }
         setState(() {
           _verses = verses;
           _needsReviewAyahs = reviewAyahs;
+          _bookmarkedIds = bookmarks;
           _loading = false;
         });
       } catch (e) {
@@ -6621,6 +6850,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         _surahNumber,
       );
       final List<int> reviewAyahs = await _loadNeedsReviewAyahs(verses);
+      final Set<String> bookmarks = await _loadBookmarkedIds(verses);
       if (!mounted || token != _loadToken) {
         return;
       }
@@ -6629,6 +6859,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         _surahs = options;
         _verses = verses;
         _needsReviewAyahs = reviewAyahs;
+        _bookmarkedIds = bookmarks;
         _ayah = _ayah.clamp(1, maxAyah);
         _loading = false;
       });
@@ -6656,12 +6887,14 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     try {
       final List<QuranVerse> verses = await _corpus.versesForSurah(surahNumber);
       final List<int> reviewAyahs = await _loadNeedsReviewAyahs(verses);
+      final Set<String> bookmarks = await _loadBookmarkedIds(verses);
       if (!mounted || token != _loadToken) {
         return;
       }
       setState(() {
         _verses = verses;
         _needsReviewAyahs = reviewAyahs;
+        _bookmarkedIds = bookmarks;
         _ayah = verses.isEmpty ? 1 : verses.first.ayah;
         _loading = false;
       });
@@ -6674,6 +6907,19 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         _loading = false;
         _error = 'Gagal memuat surah: $e';
       });
+    }
+  }
+
+  Future<Set<String>> _loadBookmarkedIds(List<QuranVerse> verses) async {
+    if (verses.isEmpty) {
+      return <String>{};
+    }
+    try {
+      return await _memorization.bookmarkedIds(
+        verses.map((QuranVerse verse) => verse.id),
+      );
+    } catch (_) {
+      return <String>{};
     }
   }
 
@@ -6798,7 +7044,235 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
           ),
         );
     }
+    if (result.status == QariAudioStatus.playing) {
+      _prefetchUpcoming();
+    }
     setState(() {});
+  }
+
+  String get _qariId =>
+      QariProfiles.find(_settings.qariId)?.id ?? QariProfiles.alafasy.id;
+
+  /// Indeks ayat yang sedang diputar; jatuh ke ayat aktif bila pemutar idle.
+  int get _audioVerseIndex {
+    final String? verseId = _audio.state.verseId;
+    if (verseId != null) {
+      final int index = _verses.indexWhere(
+        (QuranVerse verse) => verse.id == verseId,
+      );
+      if (index >= 0) {
+        return index;
+      }
+    }
+    return _verses.indexWhere((QuranVerse verse) => verse.ayah == _ayah);
+  }
+
+  /// Siapkan ayat berikutnya (atau ayat ini saat Loop 1 Ayat) lebih awal agar
+  /// transisi antar-ayat nyaris tanpa jeda; kegagalan diabaikan service.
+  void _prefetchUpcoming() {
+    final int index = _audioVerseIndex;
+    if (index < 0) {
+      return;
+    }
+    if (_audio.loopSingleVerse) {
+      unawaited(_audio.prefetch(verse: _verses[index], qariId: _qariId));
+      return;
+    }
+    if (index + 1 < _verses.length) {
+      unawaited(_audio.prefetch(verse: _verses[index + 1], qariId: _qariId));
+    }
+  }
+
+  Future<void> _handlePlayPause() async {
+    final QuranVerse? verse = _verseAt(_ayah) ?? _activeVerse;
+    if (verse == null) {
+      return;
+    }
+    await _toggleAudio(verse);
+  }
+
+  Future<void> _playAdjacentAyah(int delta) async {
+    final int index = _audioVerseIndex;
+    if (index < 0) {
+      return;
+    }
+    final int next = index + delta;
+    if (next < 0 || next >= _verses.length) {
+      return;
+    }
+    await _toggleAudio(_verses[next]);
+  }
+
+  Future<void> _goToAdjacentSurah(int delta) async {
+    final int target = (_surahNumber + delta).clamp(1, 114);
+    if (target == _surahNumber) {
+      return;
+    }
+    await _loadSurah(target);
+  }
+
+  void _toggleLoopSingle() {
+    final bool next = !_audio.loopSingleVerse;
+    _audio.setLoopSingleVerse(next);
+    final int index = _audioVerseIndex;
+    if (next && index >= 0) {
+      unawaited(_audio.prefetch(verse: _verses[index], qariId: _qariId));
+    }
+    setState(() {});
+  }
+
+  /// Kembali ke ayat terakhir yang dibaca/diputar (`quran_last_positions`).
+  Future<void> _resumeLastPosition() async {
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    QuranLastPosition? last;
+    try {
+      last = await _memorization.lastPosition();
+    } catch (_) {
+      last = null;
+    }
+    if (!mounted) {
+      return;
+    }
+    if (last == null) {
+      _showSnack(l10n.resumeLastPositionEmpty);
+      return;
+    }
+    final List<String> parts = last.verseId.split(':');
+    final int? surah = parts.isEmpty ? null : int.tryParse(parts.first);
+    final int? ayah = parts.length < 2 ? null : int.tryParse(parts[1]);
+    if (surah == null) {
+      _showSnack(l10n.resumeLastPositionEmpty);
+      return;
+    }
+    await _jumpTo(surah, ayah ?? 1);
+    if (mounted) {
+      _showSnack(
+        l10n.resumeLastPositionLabel(
+          last.label.isEmpty ? last.verseId : last.label,
+        ),
+      );
+    }
+  }
+
+  void _showSnack(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _toggleBookmark(QuranVerse verse) async {
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    final bool next = !_bookmarkedIds.contains(verse.id);
+    setState(() {
+      if (next) {
+        _bookmarkedIds = <String>{..._bookmarkedIds, verse.id};
+      } else {
+        _bookmarkedIds = <String>{..._bookmarkedIds}..remove(verse.id);
+      }
+    });
+    try {
+      await _memorization.setBookmarked(verse.id, next);
+    } catch (_) {
+      // Penanda bersifat kenyamanan; kegagalan simpan tidak menjatuhkan UI.
+    }
+    if (!mounted) {
+      return;
+    }
+    _showSnack(
+      next
+          ? l10n.bookmarkAdded(verse.reference)
+          : l10n.bookmarkRemoved(verse.reference),
+    );
+  }
+
+  Future<void> _openBookmarksSheet() async {
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    List<String> ids;
+    try {
+      ids = await _memorization.allBookmarkVerseIds();
+    } catch (_) {
+      ids = const <String>[];
+    }
+    final List<QuranVerse> verses = <QuranVerse>[];
+    for (final String id in ids) {
+      try {
+        final QuranVerse? verse = await _corpus.verseById(id);
+        if (verse != null) {
+          verses.add(verse);
+        }
+      } catch (_) {
+        // Id lama yang tidak ada di korpus dilewati.
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    final MushafTarget? target = await showModalBottomSheet<MushafTarget>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (BuildContext sheetContext) => ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 420),
+        child: Column(
+          key: const ValueKey<String>('mushaf-bookmarks-sheet'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                l10n.bookmarkTitle,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            if (verses.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text(l10n.bookmarkEmpty, textAlign: TextAlign.center),
+              )
+            else
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: verses.length,
+                  itemBuilder: (BuildContext context, int index) {
+                    final QuranVerse verse = verses[index];
+                    return ListTile(
+                      key: ValueKey<String>('mushaf-bookmark-item-${verse.id}'),
+                      dense: true,
+                      leading: Icon(
+                        Icons.bookmark,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      title: Text(verse.reference),
+                      subtitle: Text(
+                        verse.plainArabic,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textDirection: TextDirection.rtl,
+                      ),
+                      onTap: () => Navigator.of(sheetContext).pop(
+                        MushafTarget(
+                          surah: verse.surahNumber ?? 1,
+                          ayah: verse.ayah,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (target != null && mounted) {
+      await _jumpTo(target.surah, target.ayah);
+    }
   }
 
   void _toggleSpotlight(String key) {
@@ -6866,72 +7340,189 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   }
 
   Widget _buildAudioIsland(ColorScheme scheme) {
+    final QFlowL10n l10n = QFlowL10n.of(context);
     final QariAudioState state = _audio.state;
     final bool playing = state.status == QariAudioStatus.playing;
     final bool loading = state.status == QariAudioStatus.loading;
+    QuranVerse? audioVerse;
+    for (final QuranVerse verse in _verses) {
+      if (verse.id == state.verseId) {
+        audioVerse = verse;
+        break;
+      }
+    }
+    final int surahNumber = audioVerse?.surahNumber ?? _surahNumber;
+    String surahName = audioVerse?.surah ?? '';
+    if (surahName.isEmpty) {
+      for (final QuranSurahOption option in _surahs) {
+        if (option.number == surahNumber) {
+          surahName = option.name;
+          break;
+        }
+      }
+    }
+    final bool loop = _audio.loopSingleVerse;
     return Container(
       key: const ValueKey<String>('mushaf-audio-island'),
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
       decoration: BoxDecoration(
         color: scheme.primary,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(26),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          if (loading)
-            SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: scheme.onPrimary,
+          Row(
+            children: <Widget>[
+              if (loading)
+                SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: scheme.onPrimary,
+                  ),
+                )
+              else
+                Icon(
+                  playing ? Icons.graphic_eq : Icons.pause_circle_outline,
+                  size: 16,
+                  color: scheme.onPrimary,
+                ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      '${audioVerse?.reference ?? _verseAt(_ayah)?.reference ?? ''}'
+                      ' · ${QariProfiles.displayName(_settings.qariId)}',
+                      key: const ValueKey<String>('mushaf-audio-island-label'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: scheme.onPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      l10n.playerSurahLabel(surahNumber, surahName),
+                      key: const ValueKey<String>('mushaf-audio-island-surah'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: scheme.onPrimary.withValues(alpha: 0.75),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            )
-          else
-            Icon(
-              playing ? Icons.graphic_eq : Icons.pause_circle_outline,
-              size: 16,
-              color: scheme.onPrimary,
-            ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              '${_verseAt(_ayah)?.reference ?? ''} · '
-              '${QariProfiles.displayName(_settings.qariId)}',
-              key: const ValueKey<String>('mushaf-audio-island-label'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: scheme.onPrimary,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
+              TextButton(
+                key: const ValueKey<String>('mushaf-audio-repeat'),
+                onPressed: _cycleRepeat,
+                style: TextButton.styleFrom(
+                  foregroundColor: scheme.onPrimary,
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                ),
+                child: Text(
+                  state.targetRepeats > 1
+                      ? '${state.currentRepeat}/${state.targetRepeats}x'
+                      : '${_audio.repeatCount}x',
+                  style: const TextStyle(fontSize: 11),
+                ),
               ),
-            ),
+              IconButton(
+                key: const ValueKey<String>('mushaf-audio-stop'),
+                tooltip: l10n.playerClose,
+                onPressed: () => unawaited(_audio.stop()),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 32,
+                  height: 32,
+                ),
+                icon: Icon(Icons.close, size: 16, color: scheme.onPrimary),
+              ),
+            ],
           ),
-          TextButton(
-            key: const ValueKey<String>('mushaf-audio-repeat'),
-            onPressed: _cycleRepeat,
-            style: TextButton.styleFrom(
-              foregroundColor: scheme.onPrimary,
-              minimumSize: const Size(0, 32),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-            ),
-            child: Text(
-              state.targetRepeats > 1
-                  ? '${state.currentRepeat}/${state.targetRepeats}x'
-                  : '${_audio.repeatCount}x',
-            ),
-          ),
-          TextButton(
-            key: const ValueKey<String>('mushaf-audio-stop'),
-            onPressed: () => unawaited(_audio.stop()),
-            style: TextButton.styleFrom(
-              foregroundColor: scheme.onPrimary,
-              minimumSize: const Size(0, 32),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-            ),
-            child: Text(QFlowL10n.of(context).stopAudio),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: <Widget>[
+              IconButton(
+                key: const ValueKey<String>('mushaf-audio-prev-surah'),
+                tooltip: l10n.playerPrevSurah,
+                onPressed: _surahNumber <= 1
+                    ? null
+                    : () => unawaited(_goToAdjacentSurah(-1)),
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.first_page, size: 20, color: scheme.onPrimary),
+              ),
+              IconButton(
+                key: const ValueKey<String>('mushaf-audio-prev-ayah'),
+                tooltip: l10n.playerPrevAyah,
+                onPressed: _audioVerseIndex <= 0
+                    ? null
+                    : () => unawaited(_playAdjacentAyah(-1)),
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  Icons.skip_previous,
+                  size: 22,
+                  color: scheme.onPrimary,
+                ),
+              ),
+              IconButton.filled(
+                key: const ValueKey<String>('mushaf-audio-playpause'),
+                tooltip: playing ? l10n.playerPause : l10n.playerPlay,
+                onPressed: () => unawaited(_handlePlayPause()),
+                style: IconButton.styleFrom(
+                  backgroundColor: scheme.onPrimary,
+                  foregroundColor: scheme.primary,
+                  minimumSize: const Size(40, 40),
+                  maximumSize: const Size(40, 40),
+                  padding: EdgeInsets.zero,
+                ),
+                icon: Icon(playing ? Icons.pause : Icons.play_arrow, size: 22),
+              ),
+              IconButton(
+                key: const ValueKey<String>('mushaf-audio-next-ayah'),
+                tooltip: l10n.playerNextAyah,
+                onPressed:
+                    _audioVerseIndex < 0 ||
+                        _audioVerseIndex >= _verses.length - 1
+                    ? null
+                    : () => unawaited(_playAdjacentAyah(1)),
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.skip_next, size: 22, color: scheme.onPrimary),
+              ),
+              IconButton(
+                key: const ValueKey<String>('mushaf-audio-next-surah'),
+                tooltip: l10n.playerNextSurah,
+                onPressed: _surahNumber >= 114
+                    ? null
+                    : () => unawaited(_goToAdjacentSurah(1)),
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.last_page, size: 20, color: scheme.onPrimary),
+              ),
+              IconButton(
+                key: const ValueKey<String>('mushaf-audio-loop'),
+                tooltip: loop ? l10n.playerLoopAyahOn : l10n.playerLoopAyah,
+                onPressed: _toggleLoopSingle,
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  Icons.repeat_one,
+                  size: 20,
+                  color: loop
+                      ? scheme.onPrimary
+                      : scheme.onPrimary.withValues(alpha: 0.55),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -7055,6 +7646,21 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                 label: QFlowL10n.of(context).quickJump,
                 active: false,
                 onTap: () => unawaited(_openQuickJumpSheet()),
+              ),
+              _togglePill(
+                key: const ValueKey<String>('mushaf-resume-last'),
+                label: QFlowL10n.of(context).resumeLastPosition,
+                active: false,
+                onTap: () => unawaited(_resumeLastPosition()),
+              ),
+              _togglePill(
+                key: const ValueKey<String>('mushaf-bookmark-jump'),
+                label: _bookmarkedIds.isEmpty
+                    ? QFlowL10n.of(context).bookmarkJump
+                    : '${QFlowL10n.of(context).bookmarkJump} '
+                          '(${_bookmarkedIds.length})',
+                active: _bookmarkedIds.contains(_activeVerse?.id),
+                onTap: () => unawaited(_openBookmarksSheet()),
               ),
             ],
           ),
@@ -7254,7 +7860,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      law.label,
+                      QFlowL10n.of(context).tajwidLawName(law.key),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: selected
@@ -7289,7 +7895,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         : law.colorLight;
     final QFlowL10n l10n = QFlowL10n.of(context);
     final String statusText = l10n.spotlightStatus(
-      law.label,
+      l10n.tajwidLawName(law.key),
       matchCount,
       _verses.length,
     );
@@ -7567,6 +8173,24 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                   onTap: () {
                     Navigator.of(sheetContext).pop();
                     unawaited(_toggleAudio(verse));
+                  },
+                ),
+                ListTile(
+                  key: const ValueKey<String>('mushaf-action-bookmark'),
+                  leading: Icon(
+                    _bookmarkedIds.contains(verse.id)
+                        ? Icons.bookmark
+                        : Icons.bookmark_border,
+                    color: scheme.primary,
+                  ),
+                  title: Text(
+                    _bookmarkedIds.contains(verse.id)
+                        ? l10n.bookmarkRemove
+                        : l10n.bookmarkAction,
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(_toggleBookmark(verse));
                   },
                 ),
                 ListTile(
@@ -8086,6 +8710,7 @@ class _MushafQuickJumpSheetState extends State<_MushafQuickJumpSheet> {
 }
 ===== END FILE: lib/presentation/pages/quran_mushaf_page.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/pages/review_hub_screen.dart (288 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -8377,6 +9002,7 @@ class _ReviewHubScreenState extends State<ReviewHubScreen> {
 }
 ===== END FILE: lib/presentation/pages/review_hub_screen.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/pages/review_screen.dart (933 baris) =====
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
@@ -9313,6 +9939,7 @@ class _FrozenReviewBanner extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/review_screen.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/pages/settings_screen.dart (1520 baris) =====
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -9923,14 +10550,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               title: Text(
-                '${law.label} (${law.colorName})',
+                l10n.tajwidLawTitle(law.key),
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               subtitle: Text(
-                law.readingTip,
+                l10n.tajwidLawTip(law.key),
                 style: const TextStyle(fontSize: 11, height: 1.35),
               ),
               value: settings.tajwidLawToggles[law.key] ?? true,
@@ -10836,6 +11463,7 @@ class _SectionHeader extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/settings_screen.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/pages/splash_screen.dart (168 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -11007,6 +11635,7 @@ class _SplashScreenState extends State<SplashScreen> {
 }
 ===== END FILE: lib/presentation/pages/splash_screen.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/pages/stats_screen.dart (1387 baris) =====
 import 'dart:async';
 import 'dart:math' as math;
@@ -12397,6 +13026,7 @@ class _StreakMetricCard extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/stats_screen.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/pages/study/general_search_flow.dart (760 baris) =====
 import 'dart:async';
 
@@ -13160,6 +13790,7 @@ class _GeneralSearchFlowState extends State<GeneralSearchFlow> {
 }
 ===== END FILE: lib/presentation/pages/study/general_search_flow.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/pages/study/quran_study_flow.dart (3570 baris) =====
 import 'dart:async';
 
@@ -16733,6 +17364,7 @@ class _ScoreButton extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/quran_study_flow.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/pages/study/study_screen.dart (869 baris) =====
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -17605,6 +18237,7 @@ class _StudyCategoryCard extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/study_screen.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/pages/study/tajwid_study_flow.dart (1761 baris) =====
 import 'dart:async';
 
@@ -19369,6 +20002,7 @@ class _TajwidLegend extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/tajwid_study_flow.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/pages/study/vocabulary_study_flow.dart (2323 baris) =====
 import 'dart:async';
 
@@ -21695,6 +22329,7 @@ class _QuizOptionButton extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/study/vocabulary_study_flow.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/pages/tutorial_screen.dart (255 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -21953,6 +22588,7 @@ class _SlideView extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/pages/tutorial_screen.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/pages/welcome_screen.dart (166 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -22122,6 +22758,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 }
 ===== END FILE: lib/presentation/pages/welcome_screen.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/theme/qflow_semantic_colors.dart (72 baris) =====
 import 'package:flutter/material.dart';
 
@@ -22197,6 +22834,7 @@ class QFlowSemanticColors extends ThemeExtension<QFlowSemanticColors> {
 }
 ===== END FILE: lib/presentation/theme/qflow_semantic_colors.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/theme/qflow_theme.dart (457 baris) =====
 import 'package:flutter/material.dart';
 
@@ -22657,7 +23295,8 @@ class Model6PageTransitions {
 }
 ===== END FILE: lib/presentation/theme/qflow_theme.dart =====
 
-===== FILE: lib/presentation/widgets/main_scaffold.dart (761 baris) =====
+==============================================================================
+===== FILE: lib/presentation/widgets/main_scaffold.dart (775 baris) =====
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
@@ -22729,6 +23368,14 @@ class _MainScaffoldState extends State<MainScaffold>
   late final AnimationController _tabController;
   final Set<int> _visitedTabs = <int>{homeIndex};
   final Map<int, Widget> _tabCache = <int, Widget>{};
+
+  /// Satu PrimaryScrollController per tab. Semua tab tetap hidup di tree
+  /// (Offstage), jadi berbagi controller milik route membuat banyak
+  /// ScrollPosition menempel ke satu controller dan ScrollAction keyboard di
+  /// Web melempar assertion. Controller per tab menjaga pewarisan `primary`
+  /// untuk ListView vertikal tetapi tidak pernah mencampur posisi antar-tab.
+  final List<ScrollController> _tabScrollControllers =
+      List<ScrollController>.generate(6, (_) => ScrollController());
   final ValueNotifier<SettingsModel> _settingsListenable =
       ValueNotifier<SettingsModel>(const SettingsModel());
   final ValueNotifier<int> _studyRevision = ValueNotifier<int>(0);
@@ -22782,6 +23429,9 @@ class _MainScaffoldState extends State<MainScaffold>
     _studyFlowRequest.dispose();
     _mushafTarget.dispose();
     _tabController.dispose();
+    for (final ScrollController controller in _tabScrollControllers) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -22977,14 +23627,16 @@ class _MainScaffoldState extends State<MainScaffold>
   List<Widget> _buildLayers() {
     return <Widget>[
       for (int index = 0; index < 6; index++)
-        if (_eagerTabs.contains(index) || _visitedTabs.contains(index))
-          // Home dibangun ulang agar metrik Tajwid mengikuti Setelan; tab lain
-          // di-cache supaya state (posisi baca, sesi, deck) tidak hilang.
-          index == homeIndex
-              ? _buildHome()
-              : _tabCache.putIfAbsent(index, () => _buildTab(index))
-        else
-          const SizedBox.shrink(),
+        PrimaryScrollController(
+          controller: _tabScrollControllers[index],
+          child: _eagerTabs.contains(index) || _visitedTabs.contains(index)
+              // Home dibangun ulang agar metrik Tajwid mengikuti Setelan; tab
+              // lain di-cache supaya state sesi/deck/posisi baca tidak hilang.
+              ? (index == homeIndex
+                    ? _buildHome()
+                    : _tabCache.putIfAbsent(index, () => _buildTab(index)))
+              : const SizedBox.shrink(),
+        ),
     ];
   }
 
@@ -23410,6 +24062,7 @@ class _TabTransitionStack extends StatelessWidget {
               opacity: opacity.clamp(0.0, 1.0),
               child: Transform.translate(
                 offset: Offset(offset, 0),
+                // Controller primary sudah terpisah per tab di `_buildLayers`.
                 child: children[index],
               ),
             ),
@@ -23421,6 +24074,7 @@ class _TabTransitionStack extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/widgets/main_scaffold.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/widgets/qari_playback_widget.dart (247 baris) =====
 import 'dart:async';
 
@@ -23671,6 +24325,7 @@ class _QariPlaybackWidgetState extends State<QariPlaybackWidget> {
 }
 ===== END FILE: lib/presentation/widgets/qari_playback_widget.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/widgets/qari_selector_widget.dart (121 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -23795,6 +24450,7 @@ class _QariEntry {
 }
 ===== END FILE: lib/presentation/widgets/qari_selector_widget.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/widgets/quran_study_widgets.dart (1079 baris) =====
 import 'dart:async';
 import 'dart:io';
@@ -24877,6 +25533,7 @@ class _StudyRecorderState extends State<StudyRecorder> {
 }
 ===== END FILE: lib/presentation/widgets/quran_study_widgets.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/widgets/recording_widget.dart (265 baris) =====
 import 'dart:async';
 import 'dart:io';
@@ -25145,6 +25802,7 @@ class _RecordingWidgetState extends State<RecordingWidget> {
 }
 ===== END FILE: lib/presentation/widgets/recording_widget.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/widgets/settings_tile.dart (41 baris) =====
 import 'package:flutter/material.dart';
 
@@ -25189,6 +25847,7 @@ class SettingsTile extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/widgets/settings_tile.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/widgets/study_flow_header.dart (56 baris) =====
 import 'package:flutter/material.dart';
 
@@ -25248,6 +25907,7 @@ class StudyFlowHeader extends StatelessWidget {
 }
 ===== END FILE: lib/presentation/widgets/study_flow_header.dart =====
 
+==============================================================================
 ===== FILE: lib/presentation/widgets/waveform_visualizer_widget.dart (109 baris) =====
 import 'dart:math' as math;
 

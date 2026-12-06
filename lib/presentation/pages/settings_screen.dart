@@ -607,14 +607,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               title: Text(
-                '${law.label} (${law.colorName})',
+                l10n.tajwidLawTitle(law.key),
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               subtitle: Text(
-                law.readingTip,
+                l10n.tajwidLawTip(law.key),
                 style: const TextStyle(fontSize: 11, height: 1.35),
               ),
               value: settings.tajwidLawToggles[law.key] ?? true,

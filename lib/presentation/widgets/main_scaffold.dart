@@ -69,6 +69,14 @@ class _MainScaffoldState extends State<MainScaffold>
   late final AnimationController _tabController;
   final Set<int> _visitedTabs = <int>{homeIndex};
   final Map<int, Widget> _tabCache = <int, Widget>{};
+
+  /// Satu PrimaryScrollController per tab. Semua tab tetap hidup di tree
+  /// (Offstage), jadi berbagi controller milik route membuat banyak
+  /// ScrollPosition menempel ke satu controller dan ScrollAction keyboard di
+  /// Web melempar assertion. Controller per tab menjaga pewarisan `primary`
+  /// untuk ListView vertikal tetapi tidak pernah mencampur posisi antar-tab.
+  final List<ScrollController> _tabScrollControllers =
+      List<ScrollController>.generate(6, (_) => ScrollController());
   final ValueNotifier<SettingsModel> _settingsListenable =
       ValueNotifier<SettingsModel>(const SettingsModel());
   final ValueNotifier<int> _studyRevision = ValueNotifier<int>(0);
@@ -122,6 +130,9 @@ class _MainScaffoldState extends State<MainScaffold>
     _studyFlowRequest.dispose();
     _mushafTarget.dispose();
     _tabController.dispose();
+    for (final ScrollController controller in _tabScrollControllers) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -317,14 +328,16 @@ class _MainScaffoldState extends State<MainScaffold>
   List<Widget> _buildLayers() {
     return <Widget>[
       for (int index = 0; index < 6; index++)
-        if (_eagerTabs.contains(index) || _visitedTabs.contains(index))
-          // Home dibangun ulang agar metrik Tajwid mengikuti Setelan; tab lain
-          // di-cache supaya state (posisi baca, sesi, deck) tidak hilang.
-          index == homeIndex
-              ? _buildHome()
-              : _tabCache.putIfAbsent(index, () => _buildTab(index))
-        else
-          const SizedBox.shrink(),
+        PrimaryScrollController(
+          controller: _tabScrollControllers[index],
+          child: _eagerTabs.contains(index) || _visitedTabs.contains(index)
+              // Home dibangun ulang agar metrik Tajwid mengikuti Setelan; tab
+              // lain di-cache supaya state sesi/deck/posisi baca tidak hilang.
+              ? (index == homeIndex
+                    ? _buildHome()
+                    : _tabCache.putIfAbsent(index, () => _buildTab(index)))
+              : const SizedBox.shrink(),
+        ),
     ];
   }
 
@@ -750,6 +763,7 @@ class _TabTransitionStack extends StatelessWidget {
               opacity: opacity.clamp(0.0, 1.0),
               child: Transform.translate(
                 offset: Offset(offset, 0),
+                // Controller primary sudah terpisah per tab di `_buildLayers`.
                 child: children[index],
               ),
             ),

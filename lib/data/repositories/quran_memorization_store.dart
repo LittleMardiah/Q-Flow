@@ -108,6 +108,7 @@ class QuranMemorizationStore {
   static const String notesTableName = 'quran_verse_notes';
   static const String focusTableName = 'quran_focus_verses';
   static const String positionsTableName = 'quran_last_positions';
+  static const String bookmarksTableName = 'quran_verse_bookmarks';
 
   /// Label deck/rentang dipakai sebagai konteks tampilan, bukan kunci.
   static const int maxPositionLabelLength = 120;
@@ -152,6 +153,13 @@ class QuranMemorizationStore {
         scope TEXT PRIMARY KEY,
         verse_id TEXT NOT NULL,
         label TEXT NOT NULL,
+        updated_at_unix INTEGER NOT NULL
+      )
+    ''');
+    // Penanda ayat ringan: satu baris per ayat, tanpa tabel/database baru.
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $bookmarksTableName (
+        verse_id TEXT PRIMARY KEY,
         updated_at_unix INTEGER NOT NULL
       )
     ''');
@@ -479,6 +487,96 @@ class QuranMemorizationStore {
       'verse_id': verseId,
       'updated_at_unix': _nowUnix(),
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// Apakah satu ayat ditandai pengguna pada perangkat ini.
+  Future<bool> isBookmarked(String verseId) async {
+    final Database? db = _db;
+    final String id = verseId.trim();
+    if (db == null || id.isEmpty) {
+      return false;
+    }
+    await ensureSchema();
+    final List<Map<String, Object?>> rows = await db.query(
+      bookmarksTableName,
+      columns: const <String>['verse_id'],
+      where: 'verse_id = ?',
+      whereArgs: <Object?>[id],
+      limit: 1,
+    );
+    return rows.isNotEmpty;
+  }
+
+  /// Menambah/menghapus penanda ayat. Id kosong diabaikan.
+  Future<void> setBookmarked(String verseId, bool bookmarked) async {
+    final Database? db = _db;
+    if (db == null || verseId.trim().isEmpty) {
+      return;
+    }
+    await ensureSchema();
+    if (!bookmarked) {
+      await db.delete(
+        bookmarksTableName,
+        where: 'verse_id = ?',
+        whereArgs: <Object?>[verseId],
+      );
+      return;
+    }
+    await db.insert(bookmarksTableName, <String, Object?>{
+      'verse_id': verseId,
+      'updated_at_unix': _nowUnix(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// Id ayat bertanda pada kumpulan id tertentu.
+  Future<Set<String>> bookmarkedIds(Iterable<String> verseIds) async {
+    final Database? db = _db;
+    if (db == null) {
+      return <String>{};
+    }
+    final List<String> ids = verseIds.toSet().toList(growable: false);
+    if (ids.isEmpty) {
+      return <String>{};
+    }
+    await ensureSchema();
+    final Set<String> result = <String>{};
+    for (final List<String> chunk in _chunks(ids)) {
+      final String placeholders = List<String>.filled(
+        chunk.length,
+        '?',
+      ).join(',');
+      final List<Map<String, Object?>> rows = await db.query(
+        bookmarksTableName,
+        columns: const <String>['verse_id'],
+        where: 'verse_id IN ($placeholders)',
+        whereArgs: chunk,
+      );
+      for (final Map<String, Object?> row in rows) {
+        final String id = row['verse_id'] as String? ?? '';
+        if (id.isNotEmpty) {
+          result.add(id);
+        }
+      }
+    }
+    return result;
+  }
+
+  /// Seluruh id ayat bertanda, terbaru lebih dulu.
+  Future<List<String>> allBookmarkVerseIds() async {
+    final Database? db = _db;
+    if (db == null) {
+      return const <String>[];
+    }
+    await ensureSchema();
+    final List<Map<String, Object?>> rows = await db.query(
+      bookmarksTableName,
+      columns: const <String>['verse_id'],
+      orderBy: 'updated_at_unix DESC, verse_id ASC',
+    );
+    return rows
+        .map((Map<String, Object?> row) => row['verse_id'] as String? ?? '')
+        .where((String id) => id.isNotEmpty)
+        .toList(growable: false);
   }
 
   /// Penanda terbaru untuk melanjutkan sesi. Null bila belum ada penanda.

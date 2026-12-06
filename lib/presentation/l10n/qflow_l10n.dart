@@ -2616,6 +2616,204 @@ class QFlowL10n {
     'الكلمة $index مخفية',
   );
 
+  // ─── Hukum Tajwid: nama, warna & penjelasan (id/en/ar) ───────────────
+  /// Nama 10 hukum Tajwid Model 6. Kunci sama dengan `TajwidLawConfig.key`.
+  String tajwidLawName(String key) {
+    switch (key) {
+      case 'ikhfa':
+        return t('Ikhfa Haqiqi', 'Ikhfa Haqiqi', 'إخفاء حقيقي');
+      case 'qalqalah':
+        return t('Qalqalah', 'Qalqalah', 'قلقلة');
+      case 'idgham_bi':
+        return t('Idgham Bighunnah', 'Idgham Bighunnah', 'إدغام بغنة');
+      case 'idgham_bila':
+        return t('Idgham Bilaghunnah', 'Idgham Bilaghunnah', 'إدغام بلا غنة');
+      case 'iqlab':
+        return t('Iqlab', 'Iqlab', 'إقلاب');
+      case 'mad_thabii':
+        return t('Mad Thabi’i / Asli', 'Mad Thabi’i / Asli', 'مد طبيعي');
+      case 'mad_farqi':
+        return t('Mad Far’i', 'Mad Far’i', 'مد فرعي');
+      case 'izhar':
+        return t('Izhar Halqi', 'Izhar Halqi', 'إظهار حلقي');
+      case 'ghunnah':
+        return t('Ghunnah Musyaddadah', 'Ghunnah Musyaddadah', 'غنة مشددة');
+      case 'idgham_mimi':
+        return t(
+          'Idgham Mimi / Syafawi',
+          'Idgham Mimi / Shafawi',
+          'إدغام ميمي',
+        );
+      default:
+        return key;
+    }
+  }
+
+  /// Nama warna hukum pada legenda, Setelan, dan kuis.
+  String tajwidColorName(String key) {
+    switch (key) {
+      case 'ikhfa':
+        return t('Merah', 'Red', 'أحمر');
+      case 'qalqalah':
+        return t('Hijau', 'Green', 'أخضر');
+      case 'idgham_bi':
+        return t('Ungu', 'Purple', 'بنفسجي');
+      case 'idgham_bila':
+        return t('Abu Biru', 'Blue Grey', 'رمادي أزرق');
+      case 'iqlab':
+        return t('Biru Muda', 'Light Blue', 'أزرق فاتح');
+      case 'mad_thabii':
+        return t('Emas Hangat', 'Warm Gold', 'ذهبي دافئ');
+      case 'mad_farqi':
+        return t('Zaitun Emas', 'Golden Olive', 'زيتوني ذهبي');
+      case 'izhar':
+        return t('Tosca', 'Teal', 'فيروزي');
+      case 'ghunnah':
+        return t('Magenta', 'Magenta', 'أرجواني');
+      case 'idgham_mimi':
+        return t('Indigo', 'Indigo', 'نيلي');
+      default:
+        return key;
+    }
+  }
+
+  /// Penjelasan cara baca untuk 10 hukum (sumber: `TajwidLawConfig`).
+  String tajwidLawTip(String key) {
+    switch (key) {
+      case 'ikhfa':
+        return t(
+          'Nun sukun/tanwin dibaca samar mendekati huruf berikutnya disertai '
+              'dengung 2 harakat.',
+          'A silent nun/tanwin is read faintly toward the next letter with a '
+              'two-count nasalisation.',
+          'النون الساكنة أو التنوين تُقرأ مخفاة مع غنة بمقدار حركتين.',
+        );
+      case 'qalqalah':
+        return t(
+          'Huruf ق ط ب ج د yang bersukun atau diwaqafkan dipantulkan dengan '
+              'jelas.',
+          'The letters ق ط ب ج د, when silent or stopped upon, are bounced '
+              'clearly.',
+          'حروف ق ط ب ج د الساكنة أو الموقوف عليها تُقلقل بوضوح.',
+        );
+      case 'idgham_bi':
+        return t(
+          'Nun sukun/tanwin dilebur ke huruf ي ن م و disertai dengung 2 '
+              'harakat.',
+          'A silent nun/tanwin merges into ي ن م و with a two-count '
+              'nasalisation.',
+          'النون الساكنة أو التنوين تُدغم في ي ن م و مع غنة حركتين.',
+        );
+      case 'idgham_bila':
+        return t(
+          'Nun sukun/tanwin dilebur sempurna ke huruf ل atau ر tanpa dengung.',
+          'A silent nun/tanwin merges fully into ل or ر without nasalisation.',
+          'النون الساكنة أو التنوين تُدغم إدغامًا كاملًا في اللام أو الراء دون غنة.',
+        );
+      case 'iqlab':
+        return t(
+          'Nun sukun/tanwin bertemu huruf ب berubah menjadi bunyi mim ringan '
+              'berdengung.',
+          'A silent nun/tanwin meeting ب turns into a light nasalised mim '
+              'sound.',
+          'النون الساكنة أو التنوين عند الباء تُقلب ميمًا مخفاة بغنة.',
+        );
+      case 'mad_thabii':
+        return t(
+          'Huruf mad dipanjangkan 2 harakat secara alami.',
+          'A mad letter is lengthened naturally by two counts.',
+          'حرف المد يُمد حركتين بشكل طبيعي.',
+        );
+      case 'mad_farqi':
+        return t(
+          'Bacaan panjang turunan (4–6 harakat) karena bertemu hamzah, sukun, '
+              'atau waqaf.',
+          'A derived long recitation (4–6 counts) caused by hamzah, sukun, or '
+              'a stop.',
+          'مد فرعي (٤–٦ حركات) بسبب همزة أو سكون أو وقف.',
+        );
+      case 'izhar':
+        return t(
+          'Nun sukun/tanwin dibaca jelas tanpa dengung saat bertemu huruf '
+              'tenggorokan.',
+          'A silent nun/tanwin is read clearly without nasalisation before a '
+              'throat letter.',
+          'النون الساكنة أو التنوين تُقرأ واضحة دون غنة عند حروف الحلق.',
+        );
+      case 'ghunnah':
+        return t(
+          'Huruf مّ atau نّ bertasydid ditahan dengan dengung lembut selama 2 '
+              'harakat.',
+          'A doubled مّ or نّ is held with a soft two-count nasalisation.',
+          'الميم أو النون المشددة تُغَنّ غنة لطيفة بمقدار حركتين.',
+        );
+      case 'idgham_mimi':
+        return t(
+          'Mim sukun bertemu huruf م atau ب dibaca melebur/samar dengan dengung '
+              '2 harakat.',
+          'A silent mim meeting م or ب merges/fades with a two-count '
+              'nasalisation.',
+          'الميم الساكنة عند الميم أو الباء تُدغم أو تُخفى مع غنة حركتين.',
+        );
+      default:
+        return '';
+    }
+  }
+
+  String tajwidLawTitle(String key) =>
+      '${tajwidLawName(key)} (${tajwidColorName(key)})';
+
+  // ─── Pemutar mini (ala Spotify) & lompat surah/ayat ──────────────────
+  String get playerPlay => t('Putar', 'Play', 'تشغيل');
+  String get playerPause => t('Jeda', 'Pause', 'إيقاف مؤقت');
+  String get playerPrevAyah =>
+      t('Ayat sebelumnya', 'Previous ayah', 'الآية السابقة');
+  String get playerNextAyah =>
+      t('Ayat berikutnya', 'Next ayah', 'الآية التالية');
+  String get playerPrevSurah =>
+      t('Surah sebelumnya', 'Previous surah', 'السورة السابقة');
+  String get playerNextSurah =>
+      t('Surah berikutnya', 'Next surah', 'السورة التالية');
+  String get playerLoopAyah =>
+      t('Ulang 1 ayat', 'Loop 1 ayah', 'تكرار آية واحدة');
+  String get playerLoopAyahOn =>
+      t('Loop 1 ayat aktif', 'Loop 1 ayah active', 'تكرار آية واحدة مفعّل');
+  String get playerClose => t('Tutup pemutar', 'Close player', 'إغلاق المشغّل');
+  String playerSurahLabel(int surah, String name) =>
+      t('Surah $surah · $name', 'Surah $surah · $name', 'سورة $surah · $name');
+
+  // ─── Lanjut posisi terakhir & penanda ayat ───────────────────────────
+  String get resumeLastPosition =>
+      t('Lanjut posisi terakhir', 'Resume last position', 'متابعة آخر موضع');
+  String get resumeLastPositionEmpty => t(
+    'Belum ada posisi baca tersimpan.',
+    'No saved reading position yet.',
+    'لا يوجد موضع قراءة محفوظ بعد.',
+  );
+  String resumeLastPositionLabel(String reference) =>
+      t('Kembali ke $reference', 'Back to $reference', 'العودة إلى $reference');
+  String get bookmarkAction => t('Tandai ayat', 'Bookmark ayah', 'إضافة علامة');
+  String get bookmarkRemove =>
+      t('Hapus penanda', 'Remove bookmark', 'إزالة العلامة');
+  String bookmarkAdded(String reference) => t(
+    'Penanda $reference disimpan.',
+    'Bookmark $reference saved.',
+    'تم حفظ علامة $reference.',
+  );
+  String bookmarkRemoved(String reference) => t(
+    'Penanda $reference dihapus.',
+    'Bookmark $reference removed.',
+    'تمت إزالة علامة $reference.',
+  );
+  String get bookmarkJump => t('Penanda', 'Bookmarks', 'العلامات');
+  String get bookmarkEmpty => t(
+    'Belum ada ayat ditandai.',
+    'No bookmarked verses yet.',
+    'لا توجد آيات معلّمة بعد.',
+  );
+  String get bookmarkTitle =>
+      t('Penanda Ayat', 'Ayah Bookmarks', 'علامات الآيات');
+
   String get mushafCorpusLoadFailed => t(
     'Korpus Quran tidak dapat dimuat.',
     'The Quran corpus could not be loaded.',

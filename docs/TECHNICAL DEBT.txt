@@ -2862,3 +2862,63 @@ TD-QF-082 | Lokalisasi penuh 3 bahasa (`id`, `en`, `ar`) pada `HomeScreen`,
           berlisensi di disk); `TD-QF-029` PARTIAL (6.220/6.236 ayat, 99,74%,
           16 ayat bersih); `TD-QF-005` tetap OPEN — GATE RELEASE. Tidak ada
           commit/push.
+
+
+==============================================================================
+
+TD-QF-083 | Pemutar mini ala Spotify, prefetch transisi antar-ayat, Loop 1 Ayat,
+          lokalisasi Tajwid `ar`, perbaikan PrimaryScrollController Web, serta
+          lompat posisi terakhir & penanda ayat ringan (Putaran 83, 2026-12-06).
+          1) `QariAudioService`:
+             * `prefetch(verse, qariId)` memuat satu sumber berikutnya lebih
+               awal ke player cadangan. Saat ayat itu diminta, `_start()`
+               mengadopsi player tersebut (`_takePrepared`) sehingga tidak ada
+               pembuatan player/pemuatan ulang; kegagalan prefetch diabaikan dan
+               playback tetap memakai jalur muat-normal.
+             * `setLoopSingleVerse(bool)` + `loopSingleVerse`: saat ayat selesai,
+               ayat yang sama diputar ulang dari player yang sudah disiapkan
+               (tanpa menunggu `repeatGap`), dan tidak pernah pindah ayat.
+             * `stop()`/`dispose()` membuang player cadangan agar tidak ada
+               playback/berkas menggantung.
+          2) `QuranMushafPage`: island pemutar mini dengan Play/Pause, ayat
+             sebelumnya/berikutnya, surah sebelumnya (`<<`) / berikutnya (`>>`),
+             Loop 1 Ayat, jeda murojaah 1–3x, label surah, dan tombol tutup.
+             `_prefetchUpcoming()` dipanggil setiap pemutaran berhasil.
+          3) `SettingsScreen`: 10 nama hukum, 10 nama warna, dan 10 tips Tajwid
+             membaca `QFlowL10n.tajwidLawName/tajwidColorName/tajwidLawTip`
+             (`id`/`en`/`ar`); legenda + sorotan Mushaf juga memakai nama
+             terlokalisasi, sehingga mode `ar` bebas teks Indonesia.
+          4) `MainScaffold`: satu `PrimaryScrollController` per tab
+             (`_tabScrollControllers[6]`, dibuang di `dispose`). Seluruh tab
+             yang pernah dibuka tetap hidup (Offstage) di satu route; sebelumnya
+             semua ListView vertikal menempel ke satu controller milik route dan
+             ScrollAction keyboard di Web melempar assertion “more than one
+             ScrollPosition is attached”. Pendekatan `.none` sempat dicoba dan
+             memperbaiki assertion, tetapi membuat sesi Quran yang baru dibuka
+             dari General Search gagal ter-render (sliver tidak visible);
+             controller per tab mempertahankan pewarisan `primary` sekaligus
+             memisahkan posisi.
+          5) `QuranMemorizationStore`: tabel aditif `quran_verse_bookmarks`
+             (PK `verse_id`, `updated_at_unix`) + `isBookmarked`,
+             `setBookmarked`, `bookmarkedIds`, `allBookmarkVerseIds`. Aksi
+             “Lanjut posisi terakhir” membaca `quran_last_positions` yang sudah
+             ada; tidak ada database baru.
+          Test baru (13): 5 unit di `qari_audio_gapless_loop_test.dart`, 3
+          widget di `quran_player_controls_test.dart`, 3 widget di
+          `settings_tajwid_l10n_test.dart`, dan 2 E2E di
+          `putaran83_player_scroll_settings_ar_e2e_test.dart`. Tidak ada test
+          lama yang dihapus, di-skip, atau dilemahkan.
+          Batasan jujur: “tanpa jeda” berarti sumber ayat berikutnya sudah
+          dimuat dan player siap sebelum ayat aktif selesai; latensi jaringan
+          CDN pertama kali dan perilaku buffer browser tetap bergantung
+          perangkat/koneksi. Prefetch memakai satu player tambahan (satu sumber)
+          — sudah dibatasi satu agar hemat memori, tetapi belum diukur pada HP
+          low-range fisik. Verifikasi browser/Chrome manual tetap tidak dapat
+          dijalankan di lingkungan ini (Chrome tidak terpasang), sehingga bukti
+          berasal dari widget/integration test.
+          Status : CLOSED (2026-12-06) untuk cakupan kode + test otomatis.
+          Catatan TD: `TD-QF-005` tetap OPEN (GATE RELEASE, uji perangkat fisik
+          belum dijalankan); `TD-QF-025` tetap PARTIAL (streaming multi-CDN
+          aktif, 0 berkas audio offline berlisensi di disk); `TD-QF-029` tetap
+          PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat bersih). Tidak ada
+          commit/push.

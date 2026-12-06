@@ -12473,3 +12473,132 @@ LABOR   :
           berlisensi di disk); TD-QF-029 PARTIAL (6.220/6.236 ayat, 99,74%,
           16 ayat bersih); TD-QF-005 tetap OPEN — GATE RELEASE.
         - Tidak ada git commit / git push.
+
+PUTARAN 83 — PEMUTAR MINI ALA SPOTIFY, TRANSISI AUDIO TANPA JEDA, LOKALISASI TAJWID `ar`, SCROLL WEB & PENANDA AYAT (2026-12-06)
+==============================================================================
+Baseline: Putaran 82 (8d44616)
+Status  : SELESAI [x]
+
+1. TASK 83.1 — TRANSISI AUDIO & KONTROL PEMUTAR MUSHAF
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/data/audio/qari_audio_service.dart`:
+          * `prefetch(verse, qariId)` memuat satu sumber ayat berikutnya lebih
+            awal ke player cadangan (`_PreparedPlayback`, hanya satu agar hemat
+            memori). `_start()` memakai `_takePrepared()` sehingga transisi
+            tidak membuat player/memuat ulang sumber; prefetch gagal diabaikan
+            dan playback jatuh ke jalur muat-normal.
+          * `setLoopSingleVerse(bool)` + `loopSingleVerse`: saat ayat selesai,
+            `_handleCompleted()` memutar ulang ayat yang sama dari player yang
+            sudah siap (tanpa `repeatGap`) dan tidak pindah ayat.
+          * `_resolveCandidates()` diekstrak dari `_start()` agar prefetch dan
+            playback memakai urutan sumber yang sama (lokal → aset cache →
+            stream HTTPS multi-CDN). `stop()`/`dispose()` membuang player
+            cadangan.
+        - `lib/presentation/pages/quran_mushaf_page.dart`:
+          * `_buildAudioIsland()` menjadi pemutar mini dua baris: Play/Pause
+            (`mushaf-audio-playpause`), ayat sebelumnya/berikutnya
+            (`mushaf-audio-prev-ayah` / `next-ayah`), surah sebelumnya (`<<`,
+            `mushaf-audio-prev-surah`) / berikutnya (`>>`,
+            `mushaf-audio-next-surah`), Loop 1 Ayat (`mushaf-audio-loop`), jeda
+            murojaah 1–3x, label surah, dan tutup pemutar.
+          * `_prefetchUpcoming()` dipanggil setiap pemutaran berhasil;
+            `_handlePlayPause()`, `_playAdjacentAyah()`,
+            `_goToAdjacentSurah()`, dan `_toggleLoopSingle()` menjadi handler
+            kontrol tersebut.
+
+2. TASK 83.2 — LOKALISASI TAJWID `ar`/`en` DI SETELAN & MUSHAF
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/l10n/qflow_l10n.dart`: `tajwidLawName(key)`,
+          `tajwidColorName(key)`, `tajwidLawTip(key)`, `tajwidLawTitle(key)`
+          untuk 10 hukum × 3 bahasa, plus string pemutar mini, lompat posisi
+          terakhir, dan penanda ayat.
+        - `lib/presentation/pages/settings_screen.dart`: 10 sakelar hukum kini
+          memakai `l10n.tajwidLawTitle(law.key)` (nama + warna) dan
+          `l10n.tajwidLawTip(law.key)`; mode `ar` tidak lagi menampilkan
+          Merah/Hijau/Biru Muda/Emas Hangat/Tosca/Magenta/Indigo atau tips
+          Indonesia.
+        - `quran_mushaf_page.dart`: legenda hukum dan banner sorotan memakai
+          `tajwidLawName`, sehingga konsisten dengan Setelan.
+
+3. TASK 83.3 — ASSERTION `PrimaryScrollController` DI WEB
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Akar masalah: seluruh tab yang pernah dibuka tetap hidup (Offstage)
+          dalam satu route, sehingga semua ListView vertikal menempel ke satu
+          `PrimaryScrollController` milik route; `ScrollAction` keyboard lalu
+          melempar “more than one ScrollPosition is attached”.
+        - `lib/presentation/widgets/main_scaffold.dart`: `_MainScaffoldState`
+          memiliki `_tabScrollControllers[6]` (dibuang di `dispose`), dan
+          `_buildLayers()` membungkus setiap lapisan tab dengan
+          `PrimaryScrollController(controller: ...)`. Setiap tab tetap mewarisi
+          `primary` untuk ListView-nya sendiri, tetapi posisi antar-tab tidak
+          pernah bercampur.
+        - Catatan QA jujur: percobaan pertama memakai
+          `PrimaryScrollController.none`; assertion hilang, tetapi membuat sesi
+          Quran yang baru dibuka dari General Search gagal ter-render (sliver
+          tidak visible) dan `app_flow_e2e_test.dart` gagal. Percobaan itu
+          dibatalkan dan diganti controller per tab; setelah itu test E2E lama
+          + baru lulus.
+
+4. TASK 83.4 — LOMPAT POSISI TERAKHIR & PENANDA AYAT RINGAN
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/data/repositories/quran_memorization_store.dart`: tabel aditif
+          `quran_verse_bookmarks` di SQLite yang sudah ada (tanpa database
+          baru) + `isBookmarked`, `setBookmarked`, `bookmarkedIds`,
+          `allBookmarkVerseIds`.
+        - `quran_mushaf_page.dart`: aksi `mushaf-resume-last` membaca
+          `quran_last_positions` dan melompat ke ayat terakhir; aksi
+          `mushaf-bookmark-jump` membuka daftar penanda
+          (`mushaf-bookmarks-sheet`, item `mushaf-bookmark-item-<id>`), dan
+          lembar aksi ayat punya `mushaf-action-bookmark` (tambah/hapus).
+
+5. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Test baru (13, semuanya lulus):
+          * `test/domain/usecases/qari_audio_gapless_loop_test.dart` (5):
+            prefetch diadopsi tanpa muat ulang, prefetch baru membuang yang
+            lama, kegagalan prefetch fallback aman, Loop 1 Ayat memutar ulang
+            ayat sama, stop membuang player cadangan.
+          * `test/widget/quran_player_controls_test.dart` (3): Play/Pause,
+            prev/next ayat (memakai player prefetch), pindah surah `>>`,
+            Loop 1 Ayat, resume posisi terakhir, dan bookmark tersimpan di DB.
+          * `test/widget/settings_tajwid_l10n_test.dart` (3): mode `ar` bebas
+            teks Indonesia pada 10 hukum/warna/tips, mode `en` memakai nama
+            warna Inggris, mode `id` tetap seperti semula.
+          * `test/integration/putaran83_player_scroll_settings_ar_e2e_test.dart`
+            (2): tidak ada controller bersama dengan >1 posisi saat banyak tab
+            hidup + ScrollIntent tidak melempar assertion; Setelan `ar` dari
+            database lewat `MainScaffold` menampilkan Tajwid berbahasa Arab.
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan; seluruh
+          1.172 test lulus (0 failure, 0 skip), termasuk `app_flow_e2e_test.dart`
+          yang sempat gagal pada percobaan `.none` dan lulus kembali setelah
+          controller per tab.
+        - Satu kegagalan `vocabulary_quiz_test.dart` (“sentence mode…”) muncul
+          sekali di suite penuh dan lulus saat dijalankan ulang file-nya;
+          tidak ada perubahan kode Vocabulary pada putaran ini.
+        - `dart format --output=none --set-exit-if-changed .`: exit 0
+          (404 file, 0 berubah).
+        - `flutter analyze --no-pub`: exit 0, “No issues found!” (228,1 s).
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari, 2 resmi,
+          0 berkas audio offline di disk).
+        - `flutter test --no-pub --concurrency=2`: 1.172/1.172 lulus, exit 0.
+        - `docs/UI_UX_SNAPSHOT.txt`: 30/30 blok verbatim, 26.022 baris
+          (25.148 baris kode), diverifikasi ulang per file; header Audit
+          Putaran 83 diperbarui.
+        - Status TD jujur: TD-QF-083 CLOSED (cakupan kode + test otomatis);
+          TD-QF-025 PARTIAL (0 berkas audio berlisensi, streaming multi-CDN);
+          TD-QF-029 PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat bersih);
+          TD-QF-005 tetap OPEN — GATE RELEASE (uji perangkat fisik/browser
+          manual belum dijalankan; Chrome tidak terpasang di lingkungan ini).
+          Catatan prefetch: jeda minimal bergantung pada buffer/CDN dan belum
+          diukur di HP low-range fisik; prefetch dibatasi satu player cadangan.
+        - Tidak ada git commit / git push.
