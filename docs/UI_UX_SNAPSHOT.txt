@@ -3,32 +3,24 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Audit    : 2026-12-06 (Putaran 83 — Pemutar Mini Ala Spotify, Transisi Audio
-           Tanpa Jeda, Lokalisasi Tajwid `ar`, Scroll Web & Penanda Ayat)
-           — 30/30 blok verbatim; blok `qflow_l10n.dart`,
-           `quran_mushaf_page.dart`, `settings_screen.dart`, dan
-           `main_scaffold.dart` diperbarui:
-           * `QariAudioService` + `quran_mushaf_page.dart`: prefetch satu ayat
-             berikutnya (atau ayat yang sama saat Loop 1 Ayat) ke player
-             cadangan; player itu langsung dipakai saat transisi sehingga jeda
-             antar-ayat diminimalkan, dengan fallback muat-normal bila prefetch
-             gagal atau dibuang saat stop.
-           * Pemutar mini Mushaf: Play/Pause, ayat sebelumnya/berikutnya,
-             surah sebelumnya (`<<`) / berikutnya (`>>`), Loop 1 Ayat, jeda
-             murojaah 1–3x, label surah, dan tutup pemutar.
-           * `settings_screen.dart`: nama 10 hukum, nama warna, dan tips
-             Tajwid memakai `QFlowL10n` (`id`/`en`/`ar`) — tidak ada lagi teks
-             Indonesia saat bahasa Arab aktif; legenda & sorotan Mushaf ikut
-             terlokalisasi.
-           * `main_scaffold.dart`: setiap tab mendapat
-             `PrimaryScrollController` sendiri (6 controller, dibuang saat
-             dispose) karena tab Offstage tetap hidup di tree; ini menghapus
-             assertion Web “more than one ScrollPosition is attached” saat
-             ScrollAction keyboard tanpa memutus pewarisan `primary`.
-           * Aksi cepat “Lanjut posisi terakhir” di pemutar dan penanda ayat
-             ringan (`quran_verse_bookmarks`, tabel aditif di SQLite yang sama)
-             dengan daftar penanda + lompat ke ayat.
-           Total 25.148 baris kode.
+Audit    : 2026-12-07 (Putaran 84 — Center Focus, Lanjut Otomatis Antar-Surah,
+           Sorotan Ayat Aktif & Ruang Aman Mini Player)
+           — 30/30 blok verbatim; blok `qflow_l10n.dart` dan
+           `quran_mushaf_page.dart` diperbarui:
+           * `quran_mushaf_page.dart`: Center Focus — ayat aktif digulir halus
+             ke tengah viewport saat murottal berpindah ayat. Gulir manual
+             pengguna menahan auto-follow selama drag + 700 ms; lompatan jauh
+             memakai estimasi dari item yang sudah ter-layout lalu merapikan
+             posisi tepat (tanpa controller `primary` bersama).
+           * Transisi murottal di akhir surah kini otomatis memutar ayat 1
+             surah berikutnya (`nextMushafTarget`); akhir surah 114 berhenti
+             dengan status `completed` dan pesan selesai tanpa memuat surah
+             115 atau loop tak terbatas.
+           * Sorotan ayat aktif dipertegas (tint + garis tepi + ikon
+             now-playing) dengan alpha rendah agar teks Uthmani Amiri tetap
+             terbaca di mode terang maupun gelap; padding bawah daftar naik
+             saat mini player aktif agar ayat terbawah tidak tertutup.
+           Total 25.581 baris kode.
 Snapshot : 2026-12-02, presisi sorotan Tajwid per huruf + palet warna
            Al-Quran Indonesia, dengan detail Tajwid ketuk, posisi ayat
            terakhir persisten, dan konteks ayat pada kosakata, setelah
@@ -753,6 +745,18 @@ CATATAN PEMBACAAN
 ------------------------------------------------------------------------------
 
 ==============================================================================
+
+------------------------------------------------------------------------------
+
+==============================================================================
+
+------------------------------------------------------------------------------
+
+==============================================================================
+
+------------------------------------------------------------------------------
+
+==============================================================================
 ===== FILE: lib/main.dart (107 baris) =====
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -864,7 +868,7 @@ class _QFlowAppState extends State<QFlowApp> {
 ===== END FILE: lib/main.dart =====
 
 ==============================================================================
-===== FILE: lib/presentation/l10n/qflow_l10n.dart (2853 baris) =====
+===== FILE: lib/presentation/l10n/qflow_l10n.dart (2860 baris) =====
 import 'package:flutter/material.dart';
 
 /// Sumber string terpusat Q-Flow untuk Bahasa Indonesia (`id`), Bahasa Inggris
@@ -3646,6 +3650,13 @@ class QFlowL10n {
   String get playerLoopAyahOn =>
       t('Loop 1 ayat aktif', 'Loop 1 ayah active', 'تكرار آية واحدة مفعّل');
   String get playerClose => t('Tutup pemutar', 'Close player', 'إغلاق المشغّل');
+  String get playerNowPlaying =>
+      t('Sedang diputar', 'Now playing', 'قيد التشغيل');
+  String get mushafLastSurahCompleted => t(
+    'Selesai — surah terakhir (114) sudah diputar sampai akhir.',
+    'Finished — the last surah (114) has played to the end.',
+    'انتهى — تم تشغيل السورة الأخيرة (114) حتى نهايتها.',
+  );
   String playerSurahLabel(int surah, String name) =>
       t('Surah $surah · $name', 'Surah $surah · $name', 'سورة $surah · $name');
 
@@ -6493,11 +6504,12 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
 ===== END FILE: lib/presentation/pages/language_selection_screen.dart =====
 
 ==============================================================================
-===== FILE: lib/presentation/pages/quran_mushaf_page.dart (2214 baris) =====
+===== FILE: lib/presentation/pages/quran_mushaf_page.dart (2640 baris) =====
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
 
@@ -6518,6 +6530,60 @@ class MushafTarget {
   final int ayah;
 
   const MushafTarget({required this.surah, required this.ayah});
+}
+
+/// Tujuan lanjutan murottal setelah satu ayat selesai diputar.
+@immutable
+class MushafAdvanceTarget {
+  final int surah;
+  final int ayah;
+
+  const MushafAdvanceTarget(this.surah, this.ayah);
+
+  @override
+  String toString() => 'MushafAdvanceTarget($surah:$ayah)';
+
+  @override
+  bool operator ==(Object other) =>
+      other is MushafAdvanceTarget &&
+      other.surah == surah &&
+      other.ayah == ayah;
+
+  @override
+  int get hashCode => Object.hash(surah, ayah);
+}
+
+/// Ayat yang dilanjutkan setelah [ayah] pada [surah] selesai diputar:
+/// ayat berikutnya di surah yang sama, atau ayat 1 surah berikutnya pada akhir
+/// surah. Mengembalikan `null` di akhir surah 114 agar pemutaran berhenti rapi
+/// (tidak pernah memuat surah 115 dan tidak memutar lingkaran tanpa batas).
+MushafAdvanceTarget? nextMushafTarget({
+  required int surah,
+  required int ayah,
+  required int lastAyah,
+}) {
+  if (ayah < lastAyah) {
+    return MushafAdvanceTarget(surah, ayah + 1);
+  }
+  if (surah >= 114) {
+    return null;
+  }
+  return MushafAdvanceTarget(surah + 1, 1);
+}
+
+/// Perkiraan offset gulir untuk ayat ke-[index] saat item belum dibangun
+/// `ListView.builder` (mis. lompat jauh ke ayat 60). Perkiraan ini hanya titik
+/// awal; posisi tepat dirapikan setelah item ter-layout.
+double estimatedVerseScrollOffset({
+  required int index,
+  required int itemCount,
+  required double maxScrollExtent,
+}) {
+  if (itemCount <= 1 || maxScrollExtent <= 0) {
+    return 0;
+  }
+  final double ratio = (index / (itemCount - 1)).clamp(0.0, 1.0);
+  return maxScrollExtent * ratio;
 }
 
 /// Dua tata letak baca Model 6.
@@ -6626,6 +6692,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   int _loadToken = 0;
   String? _handledCompletedVerseId;
   bool _autoAdvancing = false;
+
+  /// Auto-scroll ayat aktif ke tengah viewport (Center Focus).
+  final ScrollController _flowScroll = ScrollController();
+  final Map<String, GlobalKey> _verseKeys = <String, GlobalKey>{};
+  bool _userScrollHeld = false;
+  Timer? _userScrollTimer;
 
   @override
   void initState() {
@@ -6743,6 +6815,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
           _bookmarkedIds = bookmarks;
           _loading = false;
         });
+        _syncVerseKeys();
       } catch (e) {
         if (!mounted || token != _loadToken) {
           return;
@@ -6760,6 +6833,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     final int maxAyah = _verses.isEmpty ? 1 : _verses.last.ayah;
     final int clamped = ayah.clamp(1, maxAyah);
     setState(() => _ayah = clamped);
+    _followActiveVerse(animate: false, onlyWhenHidden: true);
     unawaited(_rememberPosition(_verseAt(clamped)));
   }
 
@@ -6768,6 +6842,8 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     widget.settingsListenable?.removeListener(_onSettingsChanged);
     widget.targetListenable?.removeListener(_onTargetRequested);
     _audio.removeListener(_onAudioChanged);
+    _userScrollTimer?.cancel();
+    _flowScroll.dispose();
     // Semantik TickerMode: audio wajib berhenti saat halaman/tab ditinggalkan.
     unawaited(_audio.stop());
     if (_ownsAudio) {
@@ -6792,14 +6868,263 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       _handledCompletedVerseId = state.verseId;
       unawaited(_autoAdvanceAfterCompletion(state.verseId!));
     }
+    // Center Focus: setiap perpindahan ayat saat memutar/menjeda mengikuti
+    // ayat aktif ke tengah layar (bukan saat `completed`, karena ayat itu
+    // sudah selesai dan akan dilanjutkan ke ayat berikutnya).
+    final String? audioVerseId = state.verseId;
+    if (audioVerseId != null &&
+        audioVerseId != _followedVerseId &&
+        (state.status == QariAudioStatus.playing ||
+            state.status == QariAudioStatus.paused)) {
+      _followedVerseId = audioVerseId;
+      _followActiveVerse();
+    }
     setState(() {});
   }
 
-  /// Melanjutkan murottal ke ayat berikutnya pada surah aktif setelah ayat
-  /// saat ini selesai diputar (termasuk setelah pengulangan murojaah).
+  /// Id ayat yang terakhir diikuti auto-scroll; mencegah `notifyListeners`
+  /// berulang menggulir daftar berkali-kali untuk ayat yang sama.
+  String? _followedVerseId;
+
+  bool _onFlowScrollNotification(ScrollNotification notification) {
+    if (notification.depth != 0) {
+      return false;
+    }
+    if (notification is ScrollStartNotification &&
+        notification.dragDetails != null) {
+      // Pengguna sedang menggulir manual: jangan rebutan posisi.
+      _userScrollTimer?.cancel();
+      _userScrollHeld = true;
+    } else if (notification is ScrollEndNotification && _userScrollHeld) {
+      _userScrollTimer?.cancel();
+      _userScrollTimer = Timer(const Duration(milliseconds: 700), () {
+        _userScrollHeld = false;
+      });
+    }
+    return false;
+  }
+
+  void _syncVerseKeys() {
+    for (final QuranVerse verse in _verses) {
+      _verseKeys.putIfAbsent(
+        verse.id,
+        () => GlobalKey(debugLabel: 'mushaf-center-${verse.id}'),
+      );
+    }
+  }
+
+  /// Menggulir ayat aktif (`_ayah`) secara halus ke sekitar tengah viewport.
   ///
-  /// Ayat terakhir surah sengaja berhenti di status `completed` agar tidak
-  /// berpindah surah tanpa perintah pengguna.
+  /// - Tidak berjalan saat pengguna sedang menggulir manual.
+  /// - Aman saat daftar belum ter-layout (`hasClients` diperiksa di frame
+  ///   setelah build; tidak ada controller `primary` yang dipakai bersama).
+  /// - Jika ayat belum dibangun `ListView.builder`, lompat ke perkiraan posisi
+  ///   lalu rapikan sekali setelah item benar-benar ter-layout.
+  /// [onlyWhenHidden] dipakai lompat eksplisit: bila ayat target sudah terlihat
+  /// di viewport, jangan menggulir sama sekali; bila tersembunyi, pusatkan.
+  void _followActiveVerse({bool animate = true, bool onlyWhenHidden = false}) {
+    if (!mounted || _mode != QuranMushafMode.flow) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _userScrollHeld || !_flowScroll.hasClients) {
+        return;
+      }
+      final QuranVerse? verse = _verseAt(_ayah);
+      if (verse == null) {
+        return;
+      }
+      if (onlyWhenHidden && _isVerseVisible(verse.id)) {
+        return;
+      }
+      _centerVerse(verse.id, animate: animate, attempt: 0);
+    });
+  }
+
+  bool _isVerseVisible(String verseId) {
+    final BuildContext? target = _verseKeys[verseId]?.currentContext;
+    final Object? viewportObject = _flowScroll.position.context.storageContext
+        .findRenderObject();
+    final RenderObject? object = target?.findRenderObject();
+    if (object is! RenderBox ||
+        !object.attached ||
+        viewportObject is! RenderBox ||
+        !viewportObject.attached) {
+      return false;
+    }
+    final Rect verseRect = object.localToGlobal(Offset.zero) & object.size;
+    final Rect viewportRect =
+        viewportObject.localToGlobal(Offset.zero) & viewportObject.size;
+    return viewportRect.contains(verseRect.center);
+  }
+
+  /// Ayat jauh belum dibangun `ListView.builder`, sehingga `maxScrollExtent`
+  /// masih perkiraan. Lompat proporsional lalu ulangi beberapa frame: setiap
+  /// lompatan membangun item di sekitar posisi baru dan memperbaiki perkiraan
+  /// extent, sampai ayat target punya konteks dan bisa dipusatkan tepat.
+  void _centerVerse(
+    String verseId, {
+    required bool animate,
+    required int attempt,
+  }) {
+    if (!mounted || _userScrollHeld || !_flowScroll.hasClients) {
+      return;
+    }
+    final ScrollPosition position = _flowScroll.position;
+    final BuildContext? target = _verseKeys[verseId]?.currentContext;
+    if (target != null) {
+      final double? centered = _centerOffsetOf(target);
+      if (centered == null) {
+        return;
+      }
+      final bool offCenter = (centered - position.pixels).abs() >= 1;
+      if (animate) {
+        if (!offCenter) {
+          return;
+        }
+        unawaited(
+          _flowScroll
+              .animateTo(
+                centered,
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+              )
+              .then<void>((_) {
+                if (mounted) {
+                  _centerVerse(verseId, animate: false, attempt: 0);
+                }
+              }, onError: (Object _) {}),
+        );
+        return;
+      }
+      if (offCenter) {
+        _flowScroll.jumpTo(centered);
+      }
+      // Sliver memperkirakan ulang offset item selama beberapa frame pertama
+      // setelah lompatan jauh, jadi validasi diteruskan sampai stabil agar
+      // ayat benar-benar berhenti di tengah (bukan 170 px meleset).
+      if (attempt < 16) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _centerVerse(verseId, animate: false, attempt: attempt + 1);
+        });
+      }
+      return;
+    }
+    if (attempt >= 12) {
+      return;
+    }
+    final int index = _verses.indexWhere(
+      (QuranVerse verse) => verse.id == verseId,
+    );
+    if (index < 0) {
+      return;
+    }
+    final double? fromBuilt = _estimatedOffsetFromBuilt(index);
+    final double estimated =
+        fromBuilt ??
+        estimatedVerseScrollOffset(
+          index: index,
+          itemCount: _verses.length,
+          maxScrollExtent: position.maxScrollExtent,
+        );
+    final double next = estimated.clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if ((next - position.pixels).abs() < 1) {
+      return;
+    }
+    _flowScroll.jumpTo(next);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _centerVerse(verseId, animate: animate, attempt: attempt + 1);
+    });
+  }
+
+  /// Perkiraan offset konten ayat ke-[targetIndex] dari posisi item yang
+  /// sudah ter-layout.
+  ///
+  /// `maxScrollExtent` pada `ListView.builder` masih estimasi dan bisa plateau
+  /// (berosilasi) sebelum ayat target terbangun; interpolasi/ekstrapolasi dari
+  /// item nyata jauh lebih akurat, lalu `_centerVerse` tetap merapikan tepat.
+  double? _estimatedOffsetFromBuilt(int targetIndex) {
+    final List<(int, double)> built = <(int, double)>[];
+    for (final MapEntry<String, GlobalKey> entry in _verseKeys.entries) {
+      final BuildContext? ctx = entry.value.currentContext;
+      if (ctx == null) {
+        continue;
+      }
+      final RenderObject? object = ctx.findRenderObject();
+      if (object is! RenderBox || !object.attached) {
+        continue;
+      }
+      final int index = _verses.indexWhere(
+        (QuranVerse verse) => verse.id == entry.key,
+      );
+      if (index < 0) {
+        continue;
+      }
+      built.add((
+        index,
+        RenderAbstractViewport.of(object).getOffsetToReveal(object, 0).offset,
+      ));
+    }
+    if (built.isEmpty) {
+      return null;
+    }
+    built.sort(((int, double) a, (int, double) b) => a.$1.compareTo(b.$1));
+    (int, double)? lower;
+    (int, double)? upper;
+    for (final (int, double) item in built) {
+      if (item.$1 <= targetIndex) {
+        lower = item;
+      }
+      if (item.$1 >= targetIndex && upper == null) {
+        upper = item;
+      }
+    }
+    if (lower != null && upper != null && upper.$1 > lower.$1) {
+      final double ratio = (targetIndex - lower.$1) / (upper.$1 - lower.$1);
+      return lower.$2 + (upper.$2 - lower.$2) * ratio;
+    }
+    final (int, double) anchor = targetIndex < built.first.$1
+        ? built.first
+        : built.last;
+    double averageExtent = 0;
+    if (built.length >= 2) {
+      final (int, double) first = built.first;
+      final (int, double) last = built.last;
+      if (last.$1 > first.$1) {
+        averageExtent = (last.$2 - first.$2) / (last.$1 - first.$1);
+      }
+    }
+    if (averageExtent <= 0) {
+      averageExtent = _flowScroll.position.viewportDimension * 0.6;
+    }
+    return anchor.$2 + (targetIndex - anchor.$1) * averageExtent;
+  }
+
+  /// Offset gulir yang menempatkan [target] tepat di tengah viewport.
+  double? _centerOffsetOf(BuildContext target) {
+    final RenderObject? object = target.findRenderObject();
+    if (object is! RenderBox || !object.attached) {
+      return null;
+    }
+    final ScrollPosition position = _flowScroll.position;
+    final RenderAbstractViewport viewport = RenderAbstractViewport.of(object);
+    final double offset = viewport.getOffsetToReveal(object, 0.5).offset;
+    return offset.clamp(position.minScrollExtent, position.maxScrollExtent);
+  }
+
+  /// Padding bawah daftar ayat; dinaikkan saat mini player aktif agar ayat
+  /// terakhir tetap nyaman dibaca dan tidak menempel ke kontrol pemutar.
+  double get _flowBottomPadding =>
+      _audio.state.status == QariAudioStatus.idle ? 28 : 104;
+
+  /// Melanjutkan murottal setelah ayat saat ini selesai diputar (termasuk
+  /// setelah pengulangan murojaah): ayat berikutnya di surah yang sama, atau
+  /// ayat 1 surah berikutnya saat akhir surah. Di akhir surah 114 pemutaran
+  /// berhenti dengan status `completed` dan pesan selesai — tidak ada muat
+  /// surah 115 maupun loop tak terbatas.
   Future<void> _autoAdvanceAfterCompletion(String verseId) async {
     if (_autoAdvancing || !mounted) {
       return;
@@ -6807,18 +7132,79 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     final int index = _verses.indexWhere(
       (QuranVerse verse) => verse.id == verseId,
     );
-    if (index < 0 || index + 1 >= _verses.length) {
+    if (index < 0) {
       return;
     }
     // Jangan menimpa navigasi manual yang terjadi saat audio selesai.
     if (_verseAt(_ayah)?.id != verseId) {
       return;
     }
+    final int surah = _verses[index].surahNumber ?? _surahNumber;
+    final MushafAdvanceTarget? target = nextMushafTarget(
+      surah: surah,
+      ayah: _verses[index].ayah,
+      lastAyah: _verses.last.ayah,
+    );
     _autoAdvancing = true;
     try {
-      await _toggleAudio(_verses[index + 1]);
+      if (target == null) {
+        _showSnack(QFlowL10n.of(context).mushafLastSurahCompleted);
+        return;
+      }
+      if (target.surah == surah) {
+        final QuranVerse? next = _verseAt(target.ayah);
+        if (next != null) {
+          await _toggleAudio(next);
+        }
+        return;
+      }
+      await _playFirstVerseOfSurah(target.surah);
     } finally {
       _autoAdvancing = false;
+    }
+  }
+
+  /// Memuat surah berikutnya lalu langsung memutar ayat pertamanya, dipakai
+  /// transisi otomatis di akhir surah (bukan loop 1 ayat).
+  Future<void> _playFirstVerseOfSurah(int surah) async {
+    final int target = surah.clamp(1, 114);
+    final int token = ++_loadToken;
+    setState(() {
+      _surahNumber = target;
+      _ayah = 1;
+      _spotlightLaw = null;
+      _loading = true;
+      _error = null;
+    });
+    unawaited(_audio.stop());
+    try {
+      final List<QuranVerse> verses = await _corpus.versesForSurah(target);
+      final List<int> reviewAyahs = await _loadNeedsReviewAyahs(verses);
+      final Set<String> bookmarks = await _loadBookmarkedIds(verses);
+      if (!mounted || token != _loadToken) {
+        return;
+      }
+      setState(() {
+        _verses = verses;
+        _needsReviewAyahs = reviewAyahs;
+        _bookmarkedIds = bookmarks;
+        _ayah = verses.isEmpty ? 1 : verses.first.ayah;
+        _loading = false;
+      });
+      _syncVerseKeys();
+      _followActiveVerse(animate: false);
+      if (verses.isEmpty) {
+        return;
+      }
+      await _toggleAudio(verses.first);
+    } catch (e) {
+      if (!mounted || token != _loadToken) {
+        return;
+      }
+      setState(() {
+        _loading = false;
+        _error = QFlowL10n.of(context).quranSurahLoadFailed('$e');
+      });
     }
   }
 
@@ -6863,6 +7249,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         _ayah = _ayah.clamp(1, maxAyah);
         _loading = false;
       });
+      _syncVerseKeys();
     } catch (e) {
       if (!mounted || token != _loadToken) {
         return;
@@ -6898,6 +7285,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         _ayah = verses.isEmpty ? 1 : verses.first.ayah;
         _loading = false;
       });
+      _syncVerseKeys();
       await _rememberPosition(verses.isEmpty ? null : verses.first);
     } catch (e) {
       if (!mounted || token != _loadToken) {
@@ -7021,6 +7409,11 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     if (_ayah != verse.ayah) {
       setState(() => _ayah = verse.ayah);
     }
+    // Ketukan eksplisit pada ayat/segel pemutar adalah niat pengguna untuk
+    // menyimak ayat itu: buang jendela tahan-gulir manual lalu pusatkan.
+    _userScrollTimer?.cancel();
+    _userScrollHeld = false;
+    _followActiveVerse();
     unawaited(_rememberPosition(verse));
     final String qariId =
         QariProfiles.find(_settings.qariId)?.id ?? QariProfiles.alafasy.id;
@@ -8017,41 +8410,55 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         ],
       );
     }
-    return ListView.builder(
-      key: const ValueKey<String>('mushaf-flow'),
-      padding: const EdgeInsets.only(bottom: 28),
-      itemCount: _verses.length + headerOffset,
-      itemBuilder: (BuildContext context, int index) {
-        if (!_zen && index == 0) {
-          return _buildControls(scheme);
-        }
-        final QuranVerse verse = _verses[index - headerOffset];
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              _buildFlowingVerse(verse, scheme),
-              if (_showTranslationLine)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14, left: 2, right: 2),
-                  child: Text(
-                    _corpus.localizedTranslation(
-                      verse,
-                      languageCode: _settings.languageCode,
+    return NotificationListener<ScrollNotification>(
+      onNotification: _onFlowScrollNotification,
+      child: ListView.builder(
+        key: const ValueKey<String>('mushaf-flow'),
+        controller: _flowScroll,
+        padding: EdgeInsets.only(bottom: _flowBottomPadding),
+        itemCount: _verses.length + headerOffset,
+        itemBuilder: (BuildContext context, int index) {
+          if (!_zen && index == 0) {
+            return _buildControls(scheme);
+          }
+          final QuranVerse verse = _verses[index - headerOffset];
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                // Kunci hanya membungkus blok ayat Arab (tanpa baris
+                // terjemahan) agar Center Focus memusatkan ayat yang sedang
+                // diputar, bukan seluruh item beserta terjemahannya.
+                KeyedSubtree(
+                  key: _verseKeys[verse.id],
+                  child: _buildFlowingVerse(verse, scheme),
+                ),
+                if (_showTranslationLine)
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      bottom: 14,
+                      left: 2,
+                      right: 2,
                     ),
-                    key: ValueKey<String>('mushaf-translation-${verse.id}'),
-                    style: TextStyle(
-                      fontSize: _settings.translationFontSize,
-                      height: 1.55,
-                      color: scheme.onSurfaceVariant,
+                    child: Text(
+                      _corpus.localizedTranslation(
+                        verse,
+                        languageCode: _settings.languageCode,
+                      ),
+                      key: ValueKey<String>('mushaf-translation-${verse.id}'),
+                      style: TextStyle(
+                        fontSize: _settings.translationFontSize,
+                        height: 1.55,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -8243,6 +8650,10 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     final bool dimmed =
         _spotlightLaw != null && !_verseHasLaw(verse, _spotlightLaw!);
     final bool active = verse.ayah == _ayah;
+    final bool dark = scheme.brightness == Brightness.dark;
+    final bool nowPlaying =
+        _audio.state.verseId == verse.id &&
+        _audio.state.status != QariAudioStatus.idle;
     return Opacity(
       opacity: dimmed ? 0.52 : 1,
       child: GestureDetector(
@@ -8253,12 +8664,27 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
           unawaited(_openVerseActionsSheet(verse));
         },
         child: Container(
+          key: ValueKey<String>('mushaf-verse-surface-${verse.id}'),
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          // Sorotan ayat aktif: tint lembut + garis tepi jelas. Alpha tetap
+          // rendah agar teks Uthmani Amiri tetap terbaca di mode terang
+          // maupun gelap (Basalt Night).
           decoration: active
               ? BoxDecoration(
-                  color: scheme.primary.withValues(alpha: 0.06),
+                  color: scheme.primary.withValues(alpha: dark ? 0.18 : 0.09),
                   borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: scheme.primary.withValues(alpha: dark ? 0.7 : 0.45),
+                    width: 1.2,
+                  ),
+                  boxShadow: <BoxShadow>[
+                    BoxShadow(
+                      color: scheme.primary.withValues(alpha: 0.08),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
                 )
               : null,
           child: QuranArabicText(
@@ -8277,6 +8703,17 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
               child: Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
+                  if (nowPlaying)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4, left: 2),
+                      child: Icon(
+                        Icons.graphic_eq,
+                        key: ValueKey<String>('mushaf-now-playing-${verse.id}'),
+                        size: 14,
+                        color: scheme.primary,
+                        semanticLabel: QFlowL10n.of(context).playerNowPlaying,
+                      ),
+                    ),
                   GestureDetector(
                     key: ValueKey<String>('mushaf-seal-${verse.ayah}'),
                     onTap: () => unawaited(_toggleAudio(verse)),

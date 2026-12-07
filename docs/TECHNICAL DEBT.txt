@@ -2922,3 +2922,53 @@ TD-QF-083 | Pemutar mini ala Spotify, prefetch transisi antar-ayat, Loop 1 Ayat,
           aktif, 0 berkas audio offline berlisensi di disk); `TD-QF-029` tetap
           PARTIAL (6.220/6.236 ayat, 99,74%, 16 ayat bersih). Tidak ada
           commit/push.
+
+
+==============================================================================
+
+TD-QF-084 | Center Focus (auto-scroll ayat aktif ke tengah), lanjut otomatis ke
+          ayat 1 surah berikutnya, sorotan ayat aktif yang lebih tegas, dan
+          ruang aman mini player (Putaran 84, 2026-12-07).
+          1) `quran_mushaf_page.dart`:
+             * `_flowScroll` + `_verseKeys` (GlobalKey per blok ayat Arab,
+               dibungkus `KeyedSubtree` agar baris terjemahan tidak ikut
+               dihitung saat memusatkan). `_followActiveVerse()` dipicu saat
+               status audio berpindah ayat (`playing`/`paused`), saat pengguna
+               menekan segel untuk memutar, dan pada lompat eksplisit
+               (quick jump / resume). Navigasi manual rail dan pemuatan awal
+               tidak menggulir paksa agar kontrol atas tetap terlihat.
+             * `_centerVerse()` memakai
+               `RenderAbstractViewport.getOffsetToReveal(obj, 0.5)` lalu
+               memvalidasi ulang beberapa frame sampai posisi stabil;
+               `_estimatedOffsetFromBuilt` menginterpolasi/ekstrapolasi dari
+               item yang sudah ter-layout untuk ayat yang belum dibangun
+               `ListView.builder`, dengan `estimatedVerseScrollOffset` sebagai
+               fallback. Tidak ada `PrimaryScrollController` bersama.
+             * Gulir manual menahan auto-follow selama drag + 700 ms; ketukan
+               eksplisit untuk memutar membersihkan penahan tersebut.
+             * `nextMushafTarget` + `_autoAdvanceAfterCompletion` +
+               `_playFirstVerseOfSurah`: akhir surah otomatis memutar ayat 1
+               surah berikutnya; akhir surah 114 berhenti `completed` dengan
+               SnackBar `mushafLastSurahCompleted` (id/en/ar), tanpa surah 115
+               dan tanpa loop.
+             * Sorotan ayat aktif: tint/garis tepi/bayangan dengan alpha rendah
+               (terang & gelap) + ikon `graphic_eq`; padding bawah daftar
+               28 px saat idle dan 104 px saat mini player aktif.
+          2) `qflow_l10n.dart`: `mushafLastSurahCompleted` dan
+             `playerNowPlaying` (id/en/ar).
+          Test baru (10): 6 unit di `mushaf_reading_flow_test.dart`, 2 widget
+          di `quran_center_focus_auto_advance_test.dart`, dan 2 E2E di
+          `putaran84_center_focus_e2e_test.dart` +
+          `putaran84_surah_autoadvance_e2e_test.dart`. Tidak ada test lama yang
+          dihapus, di-skip, atau dilemahkan; dua E2E lama yang sempat gagal
+          (putaran71/putaran72) lulus kembali setelah perilaku follow dibatasi
+          ke perpindahan audio/lompat eksplisit.
+          Batasan jujur: posisi “tengah” bergantung tinggi item yang bervariasi
+          (ayat panjang vs pendek) dan dapat bergeser sedikit bila pengguna
+          menggulir manual; animasi/validasi belum diukur pada HP low-range
+          fisik, dan uji browser manual (Chrome) belum dapat dijalankan di
+          lingkungan ini. TD-QF-005 tetap OPEN — GATE RELEASE; TD-QF-025 tetap
+          PARTIAL (streaming multi-CDN aktif, 0 berkas audio offline
+          berlisensi); TD-QF-029 tetap PARTIAL (6.220/6.236 ayat, 99,74%,
+          16 ayat bersih). Tidak ada commit/push.
+          Status : CLOSED (2026-12-07) untuk cakupan kode + test otomatis.

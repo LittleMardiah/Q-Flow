@@ -12602,3 +12602,120 @@ LABOR   :
           Catatan prefetch: jeda minimal bergantung pada buffer/CDN dan belum
           diukur di HP low-range fisik; prefetch dibatasi satu player cadangan.
         - Tidak ada git commit / git push.
+
+==============================================================================
+PUTARAN 84 — CENTER FOCUS, LANJUT OTOMATIS ANTAR-SURAH, SOROTAN AYAT AKTIF & RUANG AMAN MINI PLAYER (2026-12-07)
+==============================================================================
+Baseline: Putaran 83 (675ea1b)
+Status  : SELESAI [x]
+
+1. TASK 84.1 — AUTO-SCROLL AYAT AKTIF KE TENGAH VIEWPORT (CENTER FOCUS)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `quran_mushaf_page.dart`:
+          * `_flowScroll` (ScrollController milik halaman, bukan
+            `PrimaryScrollController` bersama) + `_verseKeys` (GlobalKey per
+            blok ayat Arab). Kunci sengaja membungkus `KeyedSubtree` blok ayat
+            saja, bukan item beserta baris terjemahan, agar yang dipusatkan
+            benar-benar ayat yang diputar.
+          * `_followActiveVerse()` dipicu saat status audio `playing`/`paused`
+            berpindah ayat (`_onAudioChanged`), saat pengguna menekan segel/
+            ayat untuk memutar (`_toggleAudio`), dan pada lompat eksplisit
+            (`_jumpTo` untuk quick jump/resume). Navigasi manual rail/aksi
+            cepat dan pemuatan awal tidak menggulir paksa — kontrol atas tetap
+            terlihat.
+          * `_centerVerse()` menghitung offset tengah lewat
+            `RenderAbstractViewport.getOffsetToReveal(obj, 0.5)` dan
+            memvalidasi ulang pada frame berikutnya sampai stabil. Untuk ayat
+            yang belum dibangun `ListView.builder`, `_estimatedOffsetFromBuilt`
+            menginterpolasi/ekstrapolasi dari item yang sudah ter-layout
+            (fallback `estimatedVerseScrollOffset`), lalu posisi dirapikan.
+          * Konflik gulir manual dihindari: `_onFlowScrollNotification`
+            menahan auto-follow selama drag + 700 ms
+            (`_userScrollHeld`/`_userScrollTimer`), dan ketukan eksplisit untuk
+            memutar membersihkan penahan itu. Daftar belum siap di-layout
+            dijaga dengan `mounted`/`hasClients` di post-frame; tidak ada
+            controller `primary` yang dipakai bersama sehingga tidak memicu
+            assertion `PrimaryScrollController`.
+        - Animasi 280 ms `Curves.easeOutCubic`; hemat untuk HP low-range
+          (satu controller, maksimal 16 frame validasi, tanpa timer periodik).
+
+2. TASK 84.2 — LANJUT OTOMATIS KE AYAT 1 SURAH BERIKUTNYA
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `MushafAdvanceTarget` + `nextMushafTarget(surah, ayah, lastAyah)`:
+          ayat tengah -> ayat berikutnya; ayat terakhir surah -> `surah + 1`,
+          ayat 1; akhir surah 114 -> `null` (batas aman, tanpa surah 115).
+        - `_autoAdvanceAfterCompletion` memakai target itu; `_playFirstVerseOfSurah`
+          memuat surah berikutnya, memperbarui daftar/penanda, lalu memutar
+          ayat 1. Loop 1 Ayat tetap ditangani service dan tidak terpengaruh.
+        - Akhir surah 114: status tetap `completed` + SnackBar
+          `mushafLastSurahCompleted` (id/en/ar) — berhenti rapi tanpa crash,
+          tanpa pemutaran berulang.
+        - `QFlowL10n`: `mushafLastSurahCompleted` dan `playerNowPlaying`
+          (id/en/ar).
+
+3. TASK 84.3 — SOROTAN AYAT AKTIF & RUANG AMAN MINI PLAYER
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Sorotan ayat aktif dipertegas: tint `primary` alpha 0.09 (terang) /
+          0.18 (gelap), garis tepi 1.2 px alpha 0.45/0.7, bayangan halus, dan
+          ikon `graphic_eq` now-playing di samping segel. Alpha rendah menjaga
+          keterbacaan teks Uthmani Amiri di mode terang maupun `Basalt Night`.
+        - `_flowBottomPadding`: 28 px saat idle, 104 px saat mini player aktif,
+          sehingga ayat terbawah punya ruang dan tidak menempel ke kontrol
+          pemutar. Kunci `mushaf-verse-surface-<id>` dipakai test.
+
+4. TASK 84.4 — TEST BARU (UNIT, WIDGET, E2E)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `test/domain/usecases/mushaf_reading_flow_test.dart` (6):
+          `nextMushafTarget` (tengah surah, akhir surah -> surah+1:1, akhir 114
+          -> null, 114 belum akhir) dan `estimatedVerseScrollOffset`
+          (proporsional + daftar kosong/tidak dapat digulir).
+        - `test/widget/quran_center_focus_auto_advance_test.dart` (2):
+          Center Focus lewat quick jump 2:60 (ayat di sekitar tengah viewport),
+          sorotan aktif, padding 28 -> 104 saat memutar, auto-advance 2:60 ->
+          2:61 dengan Center Focus mengikuti, drag manual tanpa exception;
+          serta akhir Al-Fatihah -> 2:1 dan batas 114:6 berhenti `completed`.
+        - `test/integration/putaran84_center_focus_e2e_test.dart` (1): dari
+          `MainScaffold` nyata, buka tab Quran, lompat 2:60, verifikasi pusat +
+          sorotan + padding, ScrollIntent/drag tanpa assertion.
+        - `test/integration/putaran84_surah_autoadvance_e2e_test.dart` (1):
+          transisi 1:7 -> 2:1 dan batas aman 114:6.
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan. Dua E2E
+          lama (`putaran71_e2e_test.dart`, `putaran72_e2e_test.dart`) sempat
+          gagal karena discoveri: auto-follow saat halaman dibuka/menavigasi
+          manual menutupi kontrol atas; perilaku dikoreksi (follow hanya saat
+          audio berpindah/lompat eksplisit) dan kedua file lulus kembali tanpa
+          perubahan asersi.
+
+5. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `dart format --output=none --set-exit-if-changed .`: exit 0
+          (408 file, 0 berubah).
+        - `flutter analyze --no-pub`: exit 0, “No issues found!” (373,5 s).
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari, 2 resmi,
+          0 berkas audio offline di disk).
+        - `flutter test --no-pub --concurrency=2`: 1.182/1.182 lulus
+          (0 failure, 0 skip), exit 0 — termasuk 10 test baru Putaran 84 dan
+          seluruh test lama (baseline Putaran 83: 1.172).
+        - `docs/UI_UX_SNAPSHOT.txt`: 30/30 blok verbatim, 25.581 baris kode
+          (26.459 baris total), diregenerasi dari sumber dan diverifikasi ulang
+          per file; header Audit Putaran 84.
+        - Status TD jujur: TD-QF-084 CLOSED (cakupan kode + test otomatis);
+          TD-QF-025 tetap PARTIAL (streaming multi-CDN aktif, 0 berkas audio
+          offline berlisensi di disk); TD-QF-029 tetap PARTIAL (6.220/6.236
+          ayat, 99,74%, 16 ayat bersih); TD-QF-005 tetap OPEN — GATE RELEASE
+          (uji perangkat fisik/T3 dan browser manual belum dijalankan; Chrome
+          tidak terpasang di lingkungan ini). Catatan jujur: auto-follow dan
+          transisi antar-surah dibuktikan lewat widget/E2E test, bukan pada
+          perangkat low-range fisik; posisi tengah bergantung tinggi item yang
+          bervariasi dan bisa sedikit bergeser bila pengguna menggulir manual.
+        - Tidak ada git commit / git push.

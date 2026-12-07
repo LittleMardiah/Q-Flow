@@ -2779,6 +2779,13 @@ class QFlowL10n {
   String get playerLoopAyahOn =>
       t('Loop 1 ayat aktif', 'Loop 1 ayah active', 'تكرار آية واحدة مفعّل');
   String get playerClose => t('Tutup pemutar', 'Close player', 'إغلاق المشغّل');
+  String get playerNowPlaying =>
+      t('Sedang diputar', 'Now playing', 'قيد التشغيل');
+  String get mushafLastSurahCompleted => t(
+    'Selesai — surah terakhir (114) sudah diputar sampai akhir.',
+    'Finished — the last surah (114) has played to the end.',
+    'انتهى — تم تشغيل السورة الأخيرة (114) حتى نهايتها.',
+  );
   String playerSurahLabel(int surah, String name) =>
       t('Surah $surah · $name', 'Surah $surah · $name', 'سورة $surah · $name');
 
