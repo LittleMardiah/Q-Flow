@@ -144,6 +144,21 @@ class QariAudioService extends ChangeNotifier {
   _PreparedPlayback? _prepared;
   QuranVerse? _activeVerse;
   String? _activeQariName;
+  bool _prefetching = false;
+  bool _prefetchFailed = false;
+  int _activeSourceIndex = 0;
+
+  /// Status ringan untuk umpan balik pemutar (tanpa mengubah state playback):
+  /// apakah ayat berikutnya sedang disiapkan, gagal disiapkan, dan apakah
+  /// sumber yang dipakai bukan kandidat pertama (CDN cadangan).
+  bool get prefetching => _prefetching;
+  bool get prefetchFailed => _prefetchFailed;
+  int get activeSourceIndex => _activeSourceIndex;
+  bool get usingFallbackSource => _activeSourceIndex > 0;
+
+  /// True bila sumber aktif adalah aliran HTTPS (streaming), bukan berkas lokal.
+  bool get streaming =>
+      _activeFilePath != null && _isStreamPath(_activeFilePath!);
 
   /// Loop 1 Ayat: setelah ayat selesai, ayat yang sama diputar ulang tanpa
   /// menunggu perintah, memakai player yang sudah disiapkan lebih awal.
@@ -190,36 +205,51 @@ class QariAudioService extends ChangeNotifier {
       return;
     }
     final int token = ++_prefetchToken;
+    _prefetching = true;
+    _prefetchFailed = false;
+    _notifyStatus();
     await _disposePrepared();
     if (_disposed || token != _prefetchToken) {
       return;
     }
-    List<String> candidates;
+    List<String> candidates = const <String>[];
     try {
       candidates = await _resolveCandidates(verse: verse, qariId: qariId);
     } catch (_) {
-      return;
+      candidates = const <String>[];
     }
-    if (_disposed || token != _prefetchToken || candidates.isEmpty) {
-      return;
+    if (candidates.isNotEmpty && !_disposed && token == _prefetchToken) {
+      final QariAudioPlayer player = _playerFactory();
+      try {
+        await player.setFilePath(candidates.first);
+        if (!_disposed && token == _prefetchToken) {
+          _prepared = _PreparedPlayback(
+            verseId: verse.id,
+            qariId: qariId,
+            player: player,
+            path: candidates.first,
+          );
+        } else {
+          await _disposePlayer(player);
+        }
+      } catch (_) {
+        await _disposePlayer(player);
+      }
     }
-    final QariAudioPlayer player = _playerFactory();
-    try {
-      await player.setFilePath(candidates.first);
-    } catch (_) {
-      await _disposePlayer(player);
-      return;
+    if (token == _prefetchToken) {
+      _prefetching = false;
+      _prefetchFailed =
+          _prepared == null ||
+          _prepared!.verseId != verse.id ||
+          _prepared!.qariId != qariId;
+      _notifyStatus();
     }
-    if (_disposed || token != _prefetchToken) {
-      await _disposePlayer(player);
-      return;
+  }
+
+  void _notifyStatus() {
+    if (!_disposed) {
+      notifyListeners();
     }
-    _prepared = _PreparedPlayback(
-      verseId: verse.id,
-      qariId: qariId,
-      player: player,
-      path: candidates.first,
-    );
   }
 
   _PreparedPlayback? _takePrepared({
@@ -314,6 +344,7 @@ class QariAudioService extends ChangeNotifier {
 
     QariAudioPlayer? player;
     bool usingStream = false;
+    _activeSourceIndex = 0;
     // Sumber yang sudah dimuat lebih awal (prefetch) dipakai tanpa memuat ulang.
     final _PreparedPlayback? prepared = _takePrepared(
       verseId: verse.id,
@@ -356,7 +387,12 @@ class QariAudioService extends ChangeNotifier {
         usingStream = _isStreamPath(candidates.first);
 
         Object? lastError;
-        for (final String candidate in candidates) {
+        for (
+          int candidateIndex = 0;
+          candidateIndex < candidates.length;
+          candidateIndex++
+        ) {
+          final String candidate = candidates[candidateIndex];
           final QariAudioPlayer attemptPlayer = _playerFactory();
           player = attemptPlayer;
           _player = attemptPlayer;
@@ -370,6 +406,7 @@ class QariAudioService extends ChangeNotifier {
             }
             activePlayer = attemptPlayer;
             loadedPath = candidate;
+            _activeSourceIndex = candidateIndex;
             lastError = null;
             break;
           } catch (error) {
@@ -597,6 +634,9 @@ class QariAudioService extends ChangeNotifier {
     _token++;
     _prefetchToken++;
     _cancelRepeatTimer();
+    _activeSourceIndex = 0;
+    _prefetching = false;
+    _prefetchFailed = false;
     _activeFilePath = null;
     _currentRepeat = 1;
     _activeVerse = null;

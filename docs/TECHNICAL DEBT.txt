@@ -2972,3 +2972,51 @@ TD-QF-084 | Center Focus (auto-scroll ayat aktif ke tengah), lanjut otomatis ke
           berlisensi); TD-QF-029 tetap PARTIAL (6.220/6.236 ayat, 99,74%,
           16 ayat bersih). Tidak ada commit/push.
           Status : CLOSED (2026-12-07) untuk cakupan kode + test otomatis.
+
+
+==============================================================================
+
+TD-QF-085 | Jeda otomatis antar-ayat, lompat Juz, pintasan keyboard Web,
+          ringkasan sesi baca, dan indikator status/fallback audio
+          (Putaran 85, 2026-12-07).
+          1) `quran_mushaf_page.dart`:
+             * Jeda `Off/2s/4s` (`_gapSeconds`, `_gapTimer`, `_pendingAdvance`)
+               hanya menunda auto-advance, tidak berlaku saat Loop 1 Ayat;
+               dibatalkan oleh Pause/Stop/manual dan tombol Putar langsung
+               menjalankan target berikutnya.
+             * `_MushafQuickJumpSheet` + `resolveJuz` + dropdown
+               `mushaf-jump-juz` (30 Juz) memakai `firstVerseOfJuz`; korpus
+               tidak menyimpan nomor halaman, jadi tidak ada lompat lembaran.
+             * `HardwareKeyboard` handler: Space/panah/Ctrl+panah, nonaktif
+               saat fokus `EditableText` atau tab tidak aktif; tanpa
+               `PrimaryScrollController` tambahan.
+             * Ringkasan sesi (`Set` ayat/surah di memori) + sheet
+               `mushaf-session-summary-sheet`, aksi lanjut/ulang surah.
+             * Indikator `mushaf-audio-status` untuk jeda, memuat, prefetch,
+               jaringan lambat, sumber cadangan, dan streaming.
+          2) `qari_audio_service.dart`: getter `prefetching`,
+             `prefetchFailed`, `activeSourceIndex`, `usingFallbackSource`,
+             `streaming`; reset saat Stop.
+          3) `quran_corpus_repository.dart` + `qflow_corpus.dart`:
+             `firstVerseOfJuz` (memori/DB/fallback sampel).
+          4) `qflow_l10n.dart`: string jeda, status audio, ringkasan sesi,
+             `quickJumpJuz`, `juzLabel` (id/en/ar).
+          Test baru (16): 3 unit `qari_audio_status_flags_test.dart`, 7 unit
+          `quran_juz_lookup_test.dart`, 5 widget
+          `quran_putaran85_mushaf_features_test.dart`, 1 E2E
+          `putaran85_mushaf_features_e2e_test.dart`. Tidak ada test lama yang
+          dihapus, di-skip, atau dilemahkan.
+          Batasan jujur: jumlah Juz yang benar bergantung pada kelengkapan
+          korpus di perangkat; timing jeda berbasis timer 1 detik dapat
+          bergeser beberapa milidetik pada perangkat lambat; pintasan keyboard
+          dan fallback CDN dibuktikan lewat widget/E2E, bukan uji browser atau
+          perangkat fisik. Gate suite penuh: 1.192/1.198 lulus; 6 kegagalan
+          lama di `app_flow_e2e_test.dart` (4) dan E2E retry Vocabulary (2).
+          Pada clean HEAD file yang sama juga gagal 2–3 test, dan kedua file
+          Vocabulary lulus saat dijalankan sendiri — jadi bukan regresi fitur
+          ini, melainkan timing/konkurensi lingkungan. TD-QF-005
+          tetap OPEN — GATE RELEASE; TD-QF-025 tetap
+          PARTIAL (streaming multi-CDN aktif, 0 berkas audio offline
+          berlisensi); TD-QF-029 tetap PARTIAL (6.220/6.236 ayat, 99,74%,
+          16 ayat bersih). Tidak ada commit/push.
+          Status : CLOSED (2026-12-07) untuk cakupan kode + test otomatis.

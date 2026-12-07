@@ -192,6 +192,16 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   bool _userScrollHeld = false;
   Timer? _userScrollTimer;
 
+  /// Jeda otomatis antar-ayat (Off/2 dtk/4 dtk) untuk latihan hafalan.
+  int _gapSeconds = 0;
+  int _gapRemaining = 0;
+  Timer? _gapTimer;
+  VoidCallback? _pendingAdvance;
+
+  /// Ringkasan sesi baca/murojaah ringan (tanpa tabel baru).
+  final Set<String> _sessionVerseIds = <String>{};
+  final Set<int> _sessionSurahNumbers = <int>{};
+
   @override
   void initState() {
     super.initState();
@@ -227,6 +237,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     _audio.addListener(_onAudioChanged);
     widget.settingsListenable?.addListener(_onSettingsChanged);
     widget.targetListenable?.addListener(_onTargetRequested);
+    HardwareKeyboard.instance.addHandler(_onHardwareKey);
     unawaited(_bootstrap());
   }
 
@@ -284,6 +295,8 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   }
 
   Future<void> _jumpTo(int surah, int ayah) async {
+    // Lompat manual selalu membatalkan jeda otomatis yang tertunda.
+    _cancelGap();
     final int target = surah.clamp(1, 114);
     if (target != _surahNumber) {
       final int token = ++_loadToken;
@@ -326,6 +339,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     final int maxAyah = _verses.isEmpty ? 1 : _verses.last.ayah;
     final int clamped = ayah.clamp(1, maxAyah);
     setState(() => _ayah = clamped);
+    _noteSessionVerse(_verseAt(clamped));
     _followActiveVerse(animate: false, onlyWhenHidden: true);
     unawaited(_rememberPosition(_verseAt(clamped)));
   }
@@ -335,7 +349,9 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     widget.settingsListenable?.removeListener(_onSettingsChanged);
     widget.targetListenable?.removeListener(_onTargetRequested);
     _audio.removeListener(_onAudioChanged);
+    HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     _userScrollTimer?.cancel();
+    _gapTimer?.cancel();
     _flowScroll.dispose();
     // Semantik TickerMode: audio wajib berhenti saat halaman/tab ditinggalkan.
     unawaited(_audio.stop());
@@ -345,11 +361,79 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     super.dispose();
   }
 
+  /// Pintasan keyboard aman (Web/desktop): Space = Play/Pause, panah kiri/kanan
+  /// = ayat sebelumnya/berikutnya, Ctrl/Cmd + panah = surah sebelumnya/
+  /// berikutnya. Dinonaktifkan saat fokus berada di `EditableText`/`TextField`
+  /// dan saat tab halaman tidak aktif, sehingga tidak menyerobot pengetikan
+  /// atau tab lain.
+  bool _onHardwareKey(KeyEvent event) {
+    if (event is! KeyDownEvent || !mounted || !_tickerActive) {
+      return false;
+    }
+    if (_isEditingText()) {
+      return false;
+    }
+    final HardwareKeyboard keyboard = HardwareKeyboard.instance;
+    final bool jumpSurah = keyboard.isControlPressed || keyboard.isMetaPressed;
+    if (event.logicalKey == LogicalKeyboardKey.space) {
+      unawaited(_handlePlayPause());
+      return true;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+      unawaited(jumpSurah ? _goToAdjacentSurah(-1) : _playAdjacentAyah(-1));
+      return true;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+      unawaited(jumpSurah ? _goToAdjacentSurah(1) : _playAdjacentAyah(1));
+      return true;
+    }
+    return false;
+  }
+
+  bool _isEditingText() {
+    final BuildContext? focusContext =
+        FocusManager.instance.primaryFocus?.context;
+    if (focusContext == null) {
+      return false;
+    }
+    if (focusContext.widget is EditableText) {
+      return true;
+    }
+    bool editing = false;
+    focusContext.visitAncestorElements((Element element) {
+      if (element.widget is EditableText) {
+        editing = true;
+        return false;
+      }
+      return true;
+    });
+    return editing;
+  }
+
+  void _noteSessionVerse(QuranVerse? verse) {
+    if (verse == null) {
+      return;
+    }
+    _sessionVerseIds.add(verse.id);
+    final int? surah = verse.surahNumber;
+    if (surah != null) {
+      _sessionSurahNumbers.add(surah);
+    }
+  }
+
+  void _resetSession() {
+    _sessionVerseIds.clear();
+    _sessionSurahNumbers.clear();
+  }
+
   void _onAudioChanged() {
     if (!mounted) {
       return;
     }
     final QariAudioState state = _audio.state;
+    if (state.status == QariAudioStatus.idle) {
+      _cancelGap();
+    }
     if (state.status != QariAudioStatus.completed) {
       // Setiap pemutaran baru (loading/playing/paused/idle) membuka kembali
       // kesempatan auto-advance untuk ayat yang sama.
@@ -644,17 +728,179 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         _showSnack(QFlowL10n.of(context).mushafLastSurahCompleted);
         return;
       }
-      if (target.surah == surah) {
-        final QuranVerse? next = _verseAt(target.ayah);
-        if (next != null) {
-          await _toggleAudio(next);
+      Future<void> advance() async {
+        if (!mounted) {
+          return;
         }
+        if (target.surah == surah) {
+          final QuranVerse? next = _verseAt(target.ayah);
+          if (next != null) {
+            await _toggleAudio(next);
+          }
+          return;
+        }
+        await _playFirstVerseOfSurah(target.surah);
+      }
+
+      // Jeda opsional untuk latihan hafalan; tidak berlaku saat Loop 1 Ayat
+      // atau saat pengguna sudah berpindah manual (dibatalkan).
+      if (_gapSeconds > 0 && !_audio.loopSingleVerse) {
+        _startGap(advance);
         return;
       }
-      await _playFirstVerseOfSurah(target.surah);
+      await advance();
     } finally {
       _autoAdvancing = false;
     }
+  }
+
+  void _cycleGap() {
+    final int next = _gapSeconds == 0 ? 2 : (_gapSeconds == 2 ? 4 : 0);
+    if (next == 0) {
+      _cancelGap();
+    }
+    setState(() => _gapSeconds = next);
+  }
+
+  /// Menghitung mundur jeda lalu menjalankan [action]. Pembatalan (Pause/Stop/
+  /// navigasi manual) membuang timer tanpa memajukan ayat.
+  void _startGap(Future<void> Function() action) {
+    _cancelGap();
+    setState(() {
+      _gapRemaining = _gapSeconds;
+      _pendingAdvance = () => unawaited(action());
+    });
+    _gapTimer = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_gapRemaining <= 1) {
+        timer.cancel();
+        _gapTimer = null;
+        final VoidCallback? pending = _pendingAdvance;
+        setState(() {
+          _gapRemaining = 0;
+          _pendingAdvance = null;
+        });
+        pending?.call();
+      } else {
+        setState(() => _gapRemaining -= 1);
+      }
+    });
+  }
+
+  void _cancelGap() {
+    _gapTimer?.cancel();
+    _gapTimer = null;
+    _pendingAdvance = null;
+    if (_gapRemaining != 0 && mounted) {
+      setState(() => _gapRemaining = 0);
+    }
+  }
+
+  /// Teks status ringan untuk pemutar: jeda, memuat, prefetch, fallback CDN.
+  String? _audioStatusLabel(QFlowL10n l10n) {
+    if (_gapRemaining > 0) {
+      return l10n.playerGapWaiting(_gapRemaining);
+    }
+    if (_audio.state.status == QariAudioStatus.loading) {
+      return l10n.playerStatusLoading;
+    }
+    if (_audio.prefetching) {
+      return l10n.playerStatusPrefetching;
+    }
+    if (_audio.prefetchFailed) {
+      return l10n.playerStatusSlowNetwork;
+    }
+    if (_audio.usingFallbackSource) {
+      return l10n.playerStatusFallback;
+    }
+    if (_audio.streaming) {
+      return l10n.playerStatusStreaming;
+    }
+    return null;
+  }
+
+  Future<void> _openSessionSummary() async {
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final QuranVerse? current = _verseAt(_ayah);
+    final int surah = current?.surahNumber ?? _surahNumber;
+    final int lastAyah = _verses.isEmpty ? 1 : _verses.last.ayah;
+    final MushafAdvanceTarget? target = nextMushafTarget(
+      surah: surah,
+      ayah: _ayah,
+      lastAyah: lastAyah,
+    );
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (BuildContext sheetContext) => Padding(
+        key: const ValueKey<String>('mushaf-session-summary-sheet'),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              l10n.sessionSummaryTitle,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              l10n.sessionSummaryVerses(_sessionVerseIds.length),
+              key: const ValueKey<String>('mushaf-session-verses'),
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.sessionSummarySurahs(_sessionSurahNumbers.length),
+              key: const ValueKey<String>('mushaf-session-surahs'),
+              style: const TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.sessionSummaryCurrent(current?.reference ?? ''),
+              key: const ValueKey<String>('mushaf-session-current'),
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              key: const ValueKey<String>('mushaf-session-next'),
+              onPressed: () {
+                Navigator.of(sheetContext).pop();
+                if (target == null) {
+                  _showSnack(l10n.sessionLastTarget);
+                } else if (target.surah == surah) {
+                  final QuranVerse? next = _verseAt(target.ayah);
+                  if (next != null) {
+                    unawaited(_toggleAudio(next));
+                  }
+                } else {
+                  unawaited(_playFirstVerseOfSurah(target.surah));
+                }
+              },
+              icon: const Icon(Icons.skip_next, size: 18),
+              label: Text(l10n.sessionNext),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const ValueKey<String>('mushaf-session-repeat'),
+              onPressed: () {
+                Navigator.of(sheetContext).pop();
+                _resetSession();
+                unawaited(_loadSurah(_surahNumber));
+              },
+              icon: const Icon(Icons.replay, size: 18),
+              label: Text(l10n.sessionRepeatSurah),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// Memuat surah berikutnya lalu langsung memutar ayat pertamanya, dipakai
@@ -743,6 +989,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         _loading = false;
       });
       _syncVerseKeys();
+      _noteSessionVerse(_verseAt(_ayah));
     } catch (e) {
       if (!mounted || token != _loadToken) {
         return;
@@ -755,6 +1002,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   }
 
   Future<void> _loadSurah(int surahNumber) async {
+    _cancelGap();
     final int token = ++_loadToken;
     setState(() {
       _surahNumber = surahNumber;
@@ -779,6 +1027,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         _loading = false;
       });
       _syncVerseKeys();
+      _noteSessionVerse(verses.isEmpty ? null : verses.first);
       await _rememberPosition(verses.isEmpty ? null : verses.first);
     } catch (e) {
       if (!mounted || token != _loadToken) {
@@ -846,6 +1095,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       showDragHandle: true,
       builder: (BuildContext context) => _MushafQuickJumpSheet(
         surahs: _surahs.isEmpty ? QFlowDefaultSurahs.options : _surahs,
+        resolveJuz: _corpus.firstVerseOfJuz,
       ),
     );
     if (target != null && mounted) {
@@ -870,7 +1120,9 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       return;
     }
     final QuranVerse? verse = _verseAt(ayah);
+    _cancelGap();
     setState(() => _ayah = ayah);
+    _noteSessionVerse(verse);
     unawaited(_audio.stop());
     unawaited(_rememberPosition(verse));
   }
@@ -899,9 +1151,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   }
 
   Future<void> _toggleAudio(QuranVerse verse) async {
+    // Aksi manual/perpindahan baru membatalkan jeda otomatis yang tertunda.
+    _cancelGap();
     if (_ayah != verse.ayah) {
       setState(() => _ayah = verse.ayah);
     }
+    _noteSessionVerse(verse);
     // Ketukan eksplisit pada ayat/segel pemutar adalah niat pengguna untuk
     // menyimak ayat itu: buang jendela tahan-gulir manual lalu pusatkan.
     _userScrollTimer?.cancel();
@@ -970,6 +1225,14 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   }
 
   Future<void> _handlePlayPause() async {
+    // Saat jeda antar-ayat berjalan, tombol Putar mempercepat target berikutnya
+    // (bukan memulai ulang ayat yang sudah selesai).
+    final VoidCallback? pending = _pendingAdvance;
+    if (pending != null) {
+      _cancelGap();
+      pending();
+      return;
+    }
     final QuranVerse? verse = _verseAt(_ayah) ?? _activeVerse;
     if (verse == null) {
       return;
@@ -998,6 +1261,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   }
 
   void _toggleLoopSingle() {
+    _cancelGap();
     final bool next = !_audio.loopSingleVerse;
     _audio.setLoopSingleVerse(next);
     final int index = _audioVerseIndex;
@@ -1337,8 +1601,9 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
               ),
             ],
           ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          Wrap(
+            alignment: WrapAlignment.spaceEvenly,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
               IconButton(
                 key: const ValueKey<String>('mushaf-audio-prev-surah'),
@@ -1408,8 +1673,39 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                       : scheme.onPrimary.withValues(alpha: 0.55),
                 ),
               ),
+              TextButton(
+                key: const ValueKey<String>('mushaf-audio-gap'),
+                onPressed: _cycleGap,
+                style: TextButton.styleFrom(
+                  foregroundColor: scheme.onPrimary,
+                  minimumSize: const Size(0, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                ),
+                child: Text(
+                  l10n.playerGapLabel(_gapSeconds),
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ),
             ],
           ),
+          if (_audioStatusLabel(l10n) case final String status)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(2, 0, 8, 4),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  status,
+                  key: const ValueKey<String>('mushaf-audio-status'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: scheme.onPrimary.withValues(alpha: 0.85),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -1538,6 +1834,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                 label: QFlowL10n.of(context).resumeLastPosition,
                 active: false,
                 onTap: () => unawaited(_resumeLastPosition()),
+              ),
+              _togglePill(
+                key: const ValueKey<String>('mushaf-session-summary'),
+                label: QFlowL10n.of(context).sessionSummary,
+                active: false,
+                onTap: () => unawaited(_openSessionSummary()),
               ),
               _togglePill(
                 key: const ValueKey<String>('mushaf-bookmark-jump'),
@@ -2500,8 +2802,9 @@ abstract final class QFlowDefaultSurahs {
 /// Lembar lompat cepat surah/ayat (`67:3`, nomor surah, atau nama surah).
 class _MushafQuickJumpSheet extends StatefulWidget {
   final List<QuranSurahOption> surahs;
+  final Future<QuranVerse?> Function(int juz) resolveJuz;
 
-  const _MushafQuickJumpSheet({required this.surahs});
+  const _MushafQuickJumpSheet({required this.surahs, required this.resolveJuz});
 
   @override
   State<_MushafQuickJumpSheet> createState() => _MushafQuickJumpSheetState();
@@ -2546,6 +2849,21 @@ class _MushafQuickJumpSheetState extends State<_MushafQuickJumpSheet> {
         .toList(growable: false);
   }
 
+  /// Melompat ke ayat pertama Juz terpilih memakai data korpus (bukan peta
+  /// halaman hard-coded), jadi tetap akurat untuk semua 30 Juz.
+  Future<void> _jumpToJuz(int juz) async {
+    final QuranVerse? verse = await widget.resolveJuz(juz);
+    if (!mounted) {
+      return;
+    }
+    if (verse == null) {
+      Navigator.of(context).pop();
+      return;
+    }
+    Navigator.of(context)
+        .pop(MushafTarget(surah: verse.surahNumber ?? 1, ayah: verse.ayah));
+  }
+
   void _submit() {
     final MushafTarget? direct = _parseDirectRef(_query);
     if (direct != null) {
@@ -2587,6 +2905,29 @@ class _MushafQuickJumpSheetState extends State<_MushafQuickJumpSheet> {
               ),
               onChanged: (String value) => setState(() => _query = value),
               onSubmitted: (_) => _submit(),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<int>(
+              key: const ValueKey<String>('mushaf-jump-juz'),
+              initialValue: null,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: QFlowL10n.of(context).quickJumpJuz,
+                prefixIcon: const Icon(Icons.menu_book_outlined, size: 18),
+                isDense: true,
+              ),
+              items: <DropdownMenuItem<int>>[
+                for (int juz = 1; juz <= 30; juz += 1)
+                  DropdownMenuItem<int>(
+                    value: juz,
+                    child: Text(QFlowL10n.of(context).juzLabel(juz)),
+                  ),
+              ],
+              onChanged: (int? juz) {
+                if (juz != null) {
+                  unawaited(_jumpToJuz(juz));
+                }
+              },
             ),
             const SizedBox(height: 8),
             if (direct != null)

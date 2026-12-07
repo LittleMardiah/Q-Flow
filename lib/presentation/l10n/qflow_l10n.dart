@@ -218,6 +218,9 @@ class QFlowL10n {
   String get exitZen =>
       t('Keluar Mode Zen', 'Exit Zen Mode', 'إنهاء وضع التركيز');
   String get quickJump => t('Lompat', 'Jump', 'انتقال');
+  String get quickJumpJuz =>
+      t('Lompat Juz', 'Jump to Juz', 'الانتقال إلى الجزء');
+  String juzLabel(int juz) => t('Juz $juz', 'Juz $juz', 'الجزء $juz');
   String reviewJumpLabel(int count) =>
       t('Ulang ($count)', 'Review ($count)', 'مراجعة ($count)');
   String get prevAyah => t('‹ Sebelumnya', '‹ Previous', '‹ السابقة');
@@ -2779,6 +2782,42 @@ class QFlowL10n {
   String get playerLoopAyahOn =>
       t('Loop 1 ayat aktif', 'Loop 1 ayah active', 'تكرار آية واحدة مفعّل');
   String get playerClose => t('Tutup pemutar', 'Close player', 'إغلاق المشغّل');
+  String playerGapLabel(int seconds) {
+    if (seconds <= 0) {
+      return t('Jeda off', 'Gap off', 'بدون فاصل');
+    }
+    return t(
+      'Jeda ${seconds.toString()}s',
+      'Gap ${seconds.toString()}s',
+      'فاصل ${seconds.toString()} ث',
+    );
+  }
+
+  String playerGapWaiting(int seconds) {
+    final String value = '$seconds';
+    return t(
+      'Jeda $value dtk — menyimak ulang…',
+      'Gap ${value.toString()}s — review aloud…',
+      'فاصل $value ث — راجع بصوتك…',
+    );
+  }
+
+  String get playerStatusLoading =>
+      t('Memuat audio…', 'Loading audio…', 'جارٍ تحميل التلاوة…');
+  String get playerStatusPrefetching => t(
+    'Menyiapkan ayat berikutnya…',
+    'Preparing next ayah…',
+    'جارٍ تجهيز الآية التالية…',
+  );
+  String get playerStatusFallback =>
+      t('Sumber cadangan aktif', 'Fallback source active', 'مصدر بديل مفعّل');
+  String get playerStatusSlowNetwork => t(
+    'Jaringan lambat — audio mungkin terlambat',
+    'Slow network — audio may lag',
+    'شبكة بطيئة — قد يتأخر الصوت',
+  );
+  String get playerStatusStreaming =>
+      t('Streaming online', 'Streaming online', 'بث مباشر عبر الإنترنت');
   String get playerNowPlaying =>
       t('Sedang diputar', 'Now playing', 'قيد التشغيل');
   String get mushafLastSurahCompleted => t(
@@ -2820,6 +2859,44 @@ class QFlowL10n {
   );
   String get bookmarkTitle =>
       t('Penanda Ayat', 'Ayah Bookmarks', 'علامات الآيات');
+
+  // ─── Ringkasan sesi baca / murojaah ─────────────────────────────────
+  String get sessionSummary =>
+      t('Ringkasan Sesi', 'Session Summary', 'ملخص الجلسة');
+  String get sessionSummaryTitle =>
+      t('Ringkasan Sesi Baca', 'Reading Session Summary', 'ملخص جلسة القراءة');
+  String sessionSummaryVerses(int count) => t(
+    '$count ayat unik dibaca/dimurojaah',
+    '$count unique ayahs read/reviewed',
+    '$count آية فريدة قُرئت أو روجعت',
+  );
+  String sessionSummarySurahs(int count) => t(
+    '$count surah dikunjungi',
+    '$count surahs visited',
+    '$count سورة تمت زيارتها',
+  );
+  String sessionSummaryCurrent(String reference) => t(
+    'Posisi sekarang: $reference',
+    'Current position: $reference',
+    'الموضع الحالي: $reference',
+  );
+  String get sessionNext => t(
+    'Lanjut ke target berikutnya',
+    'Continue to next target',
+    'الانتقال إلى الهدف التالي',
+  );
+  String get sessionRepeatSurah =>
+      t('Ulangi surah ini', 'Repeat this surah', 'إعادة هذه السورة');
+  String get sessionLastTarget => t(
+    'Sudah di akhir surah 114.',
+    'Already at the end of surah 114.',
+    'وصلت إلى نهاية السورة 114.',
+  );
+  String get sessionStartFresh => t(
+    'Kembali ke ayat 1 surah ini dan mulai sesi baru.',
+    'Back to ayah 1 of this surah and start a fresh session.',
+    'العودة إلى الآية 1 من هذه السورة وبدء جلسة جديدة.',
+  );
 
   String get mushafCorpusLoadFailed => t(
     'Korpus Quran tidak dapat dimuat.',

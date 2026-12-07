@@ -2151,6 +2151,26 @@ class QFlowCorpus {
     return int.tryParse(match.group(1) ?? '') ?? 0;
   }
 
+  /// Ayat pertama (surah/ayah terkecil) pada [juz], dipakai lompat Juz.
+  static QuranVerse? firstVerseOfJuz(int juz) {
+    if (juz < 1 || juz > 30) {
+      return null;
+    }
+    QuranVerse? first;
+    for (final QuranVerse verse in verses) {
+      if (verse.juz != juz) {
+        continue;
+      }
+      if (first == null ||
+          (verse.surahNumber ?? 0) < (first.surahNumber ?? 0) ||
+          ((verse.surahNumber ?? 0) == (first.surahNumber ?? 0) &&
+              verse.ayah < first.ayah)) {
+        first = verse;
+      }
+    }
+    return first;
+  }
+
   static List<String> surahsForJuz(int juz) {
     final List<String> result = <String>[];
     for (final QuranVerse verse in verses) {

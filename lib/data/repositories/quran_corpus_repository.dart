@@ -665,6 +665,55 @@ class QuranCorpusRepository {
     return values.isEmpty ? QFlowCorpus.juzOptions : values;
   }
 
+  /// Ayat pertama pada [juz] (surah/ayah terkecil). Dipakai lompat cepat
+  /// Juz di Mushaf; `null` bila juz di luar 1..30 atau tidak ada data.
+  Future<QuranVerse?> firstVerseOfJuz(int juz) async {
+    if (juz < 1 || juz > expectedJuz) {
+      return null;
+    }
+    final Database? database = db;
+    if (!_full || database == null) {
+      final _QuranCorpusData? mem = _full ? _activeMemoryCorpus : null;
+      if (mem != null) {
+        _AyahSeed? bestAyah;
+        _SurahSeed? bestSurah;
+        for (final _SurahSeed surah in mem.surahs) {
+          for (final _AyahSeed ayah in surah.ayahs) {
+            if (ayah.juz != juz) {
+              continue;
+            }
+            if (bestSurah == null ||
+                surah.number < bestSurah.number ||
+                (surah.number == bestSurah.number &&
+                    ayah.number < (bestAyah?.number ?? 1 << 30))) {
+              bestSurah = surah;
+              bestAyah = ayah;
+            }
+          }
+        }
+        if (bestSurah != null && bestAyah != null) {
+          return _memoryVerse(bestSurah, bestAyah);
+        }
+      }
+      return QFlowCorpus.firstVerseOfJuz(juz);
+    }
+    final List<Map<String, Object?>> rows = await database.rawQuery(
+      '''
+      SELECT a.*, s.name AS surah_name
+      FROM quran_ayahs a
+      JOIN quran_surahs s ON s.number = a.surah_number
+      WHERE a.juz = ?
+      ORDER BY a.surah_number, a.ayah
+      LIMIT 1
+      ''',
+      <Object?>[juz],
+    );
+    if (rows.isEmpty) {
+      return QFlowCorpus.firstVerseOfJuz(juz);
+    }
+    return _verseFromRow(rows.first);
+  }
+
   Future<List<String>> surahsForJuz(int juz) async {
     if (juz < 1 || juz > expectedJuz) {
       return const <String>[];

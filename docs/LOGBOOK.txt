@@ -12719,3 +12719,151 @@ LABOR   :
           perangkat low-range fisik; posisi tengah bergantung tinggi item yang
           bervariasi dan bisa sedikit bergeser bila pengguna menggulir manual.
         - Tidak ada git commit / git push.
+
+PUTARAN 85 — JEDA ANTAR-AYAT, LOMPAT JUZ, PINTASAN KEYBOARD WEB, RINGKASAN SESI & INDIKATOR STATUS AUDIO (2026-12-07)
+====================================================================================================================
+
+1. TASK 85.1 — JEDA OTOMATIS ANTAR-AYAT (OFF / 2 DETIK / 4 DETIK)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - State sesi (`_gapSeconds`, `_gapRemaining`, `_gapTimer`, `_pendingAdvance`)
+          disimpan di halaman (setara repeat/loop), tanpa migrasi DB.
+        - `_autoAdvanceAfterCompletion` membungkus `advance()` dengan
+          `_startGap` hanya bila `_gapSeconds > 0` dan Loop 1 Ayat tidak aktif.
+          Jeda tidak pernah menunda pengulangan loop ayat yang sama.
+        - `_startGap` memakai `Timer.periodic` 1 detik dan menghitung mundur;
+          saat habis, target auto-advance dijalankan. `_cancelGap` membuang
+          timer + target tanpa memajukan ayat.
+        - Pembatalan bersih: Pause/Stop (status idle), `_toggleAudio` manual,
+          `_goToAyah`, `_jumpTo`, `_loadSurah`, dan mengganti Loop 1 Ayat.
+          Tombol Putar saat jeda berjalan langsung menjalankan target
+          (`_pendingAdvance`) alih-alih memutar ulang ayat yang selesai.
+        - Tombol `mushaf-audio-gap` di mini player menampilkan siklus
+          Off -> 2s -> 4s -> Off; status hitung mundur tampil di
+          `mushaf-audio-status`.
+
+2. TASK 85.2 — LOMPAT CEPAT KE JUZ (DATA-DRIVEN)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `QFlowCorpus.firstVerseOfJuz(juz)` (fallback sampel) dan
+          `QuranCorpusRepository.firstVerseOfJuz(juz)` (memori korpus penuh +
+          `SELECT ... WHERE a.juz = ? ORDER BY a.surah_number, a.ayah LIMIT 1`,
+          fallback sampel) mengembalikan ayat pertama tiap Juz; Juz di luar
+          1..30 mengembalikan `null`.
+        - `_MushafQuickJumpSheet` menerima `resolveJuz`, menampilkan dropdown
+          30 Juz (`mushaf-jump-juz`), lalu menutup sheet dengan
+          `MushafTarget` surah/ayah hasil resolusi. Tidak ada peta halaman
+          hard-coded dan tidak ada tabel baru.
+        - Catatan jujur: korpus tidak menyimpan nomor halaman/lembaran, jadi
+          "lembaran" diwujudkan sebagai Juz yang memang data-backed.
+
+3. TASK 85.3 — PINTASAN KEYBOARD AMAN DI WEB/DESKTOP
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `HardwareKeyboard.instance.addHandler(_onHardwareKey)` di
+          `initState`, dilepas di `dispose`; handler hanya aktif saat
+          `_tickerActive` (TickerMode tab terlihat).
+        - Space = Play/Pause (`_handlePlayPause`), panah kiri/kanan = ayat
+          sebelumnya/berikutnya, Ctrl/Cmd + panah = surah sebelumnya/berikutnya.
+        - `_isEditingText` memeriksa fokus `EditableText` (termasuk ancestor)
+          sehingga Space/panah tidak menyerobot pengetikan di TextField.
+        - Tidak memakai Shortcuts/Intents yang membuat
+          `PrimaryScrollController` kedua; tidak ada assertion scroll baru.
+
+4. TASK 85.4 — RINGKASAN SESI BACA / MUROJAAH
+STATUS: SELESAI [x]
+
+LABOR   :
+        - Sesi ringan di memori: `Set<String> _sessionVerseIds` dan
+          `Set<int> _sessionSurahNumbers`; dicatat saat bootstrap, muat surah,
+          lompat, pindah ayat, dan memutar ayat. Tidak menambah tabel/IO.
+        - Pil `mushaf-session-summary` membuka bottom sheet
+          `mushaf-session-summary-sheet` berisi jumlah ayat unik, jumlah surah
+          dikunjungi, posisi sekarang, serta dua aksi:
+          `mushaf-session-next` (lanjut ke target berikutnya, termasuk lintas
+          surah) dan `mushaf-session-repeat` (reset sesi lalu muat ulang ayat 1
+          surah aktif).
+        - Semua teks tersedia `id`/`en`/`ar`; aksi di akhir surah 114
+          menampilkan pesan `sessionLastTarget`, bukan crash/loop.
+
+5. TASK 85.5 — INDIKATOR STATUS KONEKSI / FALLBACK AUDIO
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `QariAudioService` menambah getter status ringan tanpa mengubah
+          `QariAudioState`: `prefetching`, `prefetchFailed`,
+          `activeSourceIndex`, `usingFallbackSource`, dan `streaming`
+          (HTTPS). `notifyListeners` dipanggil saat prefetch mulai/selesai.
+        - `_activeSourceIndex` diisi indeks kandidat yang berhasil dimuat
+          (0 = utama, >0 = CDN cadangan) dan direset oleh `stop()`.
+        - Mini player menampilkan `mushaf-audio-status` berprioritas: hitung
+          mundur jeda, memuat audio, prefetch ayat berikutnya, jaringan
+          lambat (prefetch gagal), sumber cadangan aktif, lalu streaming
+          online. Indikator hanya teks kecil di island (tanpa overlay/animasi
+          berat) dan hilang saat idle.
+
+6. TASK 85.6 — TEST BARU (UNIT, WIDGET, E2E)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `test/domain/services/qari_audio_status_flags_test.dart` (3):
+          fallback CDN + streaming + reset Stop; prefetch gagal tidak
+          mengubah pemutaran; prefetch berhasil memakai ulang player.
+        - `test/domain/quran_juz_lookup_test.dart` (7): `firstVerseOfJuz`
+          korpus sampel (Juz 1/30, di luar rentang), repository tanpa DB dan
+          dengan DB sungguhan (konsisten dengan `surahsForJuz`), serta string
+          jeda/status/ringkasan sesi `id`/`en`/`ar`.
+        - `test/widget/quran_putaran85_mushaf_features_test.dart` (5): jeda
+          Off/2s/4s + auto-advance tertunda + Stop membatalkan; Space/panah/
+          Ctrl+panah + fokus TextField aman; lompat Juz 1 dari surah 112;
+          ringkasan sesi 3 ayat/2 surah + aksi lanjut/ulang; indikator
+          fallback CDN dan jaringan lambat.
+        - `test/integration/putaran85_mushaf_features_e2e_test.dart` (1):
+          database + korpus nyata, Space memutar, jeda 2 dtk menunda 1:2,
+          Ctrl+panah ke 2:1, lompat Juz 1, dan sheet ringkasan sesi — tanpa
+          assertion `PrimaryScrollController`.
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+
+7. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `dart format --output=none --set-exit-if-changed .`: exit 0
+          (412 file, 0 berubah).
+        - `flutter analyze --no-pub`: exit 0, “No issues found!”.
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari, 2 resmi,
+          0 berkas audio offline di disk).
+        - `flutter test --no-pub --concurrency=2`: 1.192/1.198 lulus
+          (6 failure, 0 skip). Seluruh 16 test baru Putaran 85 lulus.
+          Enam kegagalan berada di test lama yang tidak menyentuh fitur ini:
+          4 di `app_flow_e2e_test.dart` (General search, general summary,
+          Home recent Quran, Home history sheet — gagal pada
+          `scrollUntilVisible`/“Timer still pending”) dan 2 di E2E retry
+          Vocabulary (`vocabulary_category_retry_e2e_test.dart`,
+          `vocabulary_retry_worst_case_e2e_test.dart`). Bukti bukan regresi:
+          kedua file Vocabulary lulus saat dijalankan sendiri (`All tests
+          passed!`). Pada clean HEAD `0f94207` (seluruh perubahan Putaran 85
+          di-stash), file `app_flow_e2e_test.dart` tetap gagal 2–3 test —
+          termasuk General search dan Home recent Quran yang juga gagal pada
+          run Putaran 85; jumlahnya bervariasi antar-run dan bergantung
+          timing/konkurensi lingkungan ini, bukan kode baru. Tidak ada test lama yang diubah, dihapus, di-skip,
+          atau dilemahkan.
+        - `docs/UI_UX_SNAPSHOT.txt`: 30/30 blok verbatim, 25.999 baris kode
+          (26.890 baris total), diregenerasi dari sumber dan diverifikasi
+          ulang per file; header Audit Putaran 85.
+        - Status TD jujur: TD-QF-085 CLOSED (cakupan kode + test otomatis);
+          TD-QF-025 tetap PARTIAL (streaming multi-CDN aktif, 0 berkas audio
+          offline berlisensi di disk); TD-QF-029 tetap PARTIAL (6.220/6.236
+          ayat, 99,74%, 16 ayat bersih); TD-QF-005 tetap OPEN — GATE RELEASE
+          (uji perangkat fisik/T3 dan browser manual belum dijalankan; Chrome
+          tidak terpasang di lingkungan ini). Gate `flutter test` belum hijau
+          penuh karena 6 kegagalan lama di atas, yang juga muncul di clean
+          HEAD; TD-QF-005 tetap OPEN dan suite penuh belum dapat dinyatakan
+          lulus. Catatan jujur: pintasan keyboard
+          dan indikator audio dibuktikan lewat widget/E2E test, bukan browser
+          atau perangkat low-range fisik; timing jeda memakai timer 1 detik
+          sehingga bisa bergeser beberapa milidetik di perangkat lambat.
+        - Tidak ada git commit / git push.
