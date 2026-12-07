@@ -429,6 +429,7 @@ CREATE TABLE settings (
   font_size_scale REAL DEFAULT 1.0,             -- 0.8-1.5
   show_phonetic_hints INTEGER DEFAULT 1,
   show_translation INTEGER DEFAULT 1,           -- tampilkan terjemahan ayat
+  smooth_center_scroll INTEGER DEFAULT 1,       -- 1 = animasi halus ke ayat aktif
   arabic_font_size REAL DEFAULT 28,             -- px, 22..38
   translation_font_size REAL DEFAULT 14,        -- px, 12..20
 

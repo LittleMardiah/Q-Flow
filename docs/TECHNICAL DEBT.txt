@@ -3020,3 +3020,38 @@ TD-QF-085 | Jeda otomatis antar-ayat, lompat Juz, pintasan keyboard Web,
           berlisensi); TD-QF-029 tetap PARTIAL (6.220/6.236 ayat, 99,74%,
           16 ayat bersih). Tidak ada commit/push.
           Status : CLOSED (2026-12-07) untuk cakupan kode + test otomatis.
+
+
+
+==============================================================================
+
+TD-QF-086 | Opsi pengguna Smooth Center Scroll dan kenyamanan alur murojaah
+          mandiri di halaman Quran (Putaran 86, 2026-12-07).
+          1) `migrations/V001_initial_schema.sql`, `database_init.dart`,
+             `settings_model.dart`, `settings_repository_impl.dart`:
+             * Kolom `settings.smooth_center_scroll` (default 1 / `true`),
+               migrasi aditif untuk DB lama, validasi bool, dan reset default.
+          2) `qflow_l10n.dart` + `settings_screen.dart`:
+             * Toggle `settings-smooth-center-scroll` terlokalisasi penuh
+               `id`/`en`/`ar`, tersimpan persisten ke DB lokal dan reaktif ke
+               `settingsListenable`.
+          3) `quran_mushaf_page.dart`:
+             * Mode aktif: gulir halus (`Curves.easeInOutCubic`, 380 ms) ke
+               tengah layar dengan pembatalan bersih saat pengguna drag
+               manual, Pause/Stop, atau navigasi baru tanpa
+               `PrimaryScrollController` ganda.
+             * Mode nonaktif: lompat instan (`jumpTo`) untuk HP low-range.
+             * Sorotan ayat aktif kontras di tema terang maupun gelap.
+          Test baru (16): 6 unit `smooth_center_scroll_settings_test.dart`,
+          4 widget `settings_smooth_center_scroll_test.dart`, 5 widget
+          `quran_putaran86_smooth_scroll_test.dart`, 1 E2E
+          `putaran86_smooth_center_scroll_e2e_test.dart` — 16/16 lulus.
+          Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+          Gate suite penuh (`--concurrency=2`): 1.214/1.214 lulus (0 failure,
+          0 skip — `All tests passed!`).
+          Batasan jujur: kelancaran animasi 60fps pada HP low-range fisik dan
+          uji browser manual belum dijalankan. TD-QF-005 tetap OPEN — GATE
+          RELEASE; TD-QF-025 tetap PARTIAL (streaming multi-CDN aktif, 0
+          berkas audio offline berlisensi di disk); TD-QF-029 tetap PARTIAL
+          (6.220/6.236 ayat, 99,74%, 16 ayat bersih). Tidak ada commit/push.
+          Status : CLOSED (2026-12-07) untuk cakupan kode + test otomatis.

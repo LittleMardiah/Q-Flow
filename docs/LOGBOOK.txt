@@ -12867,3 +12867,110 @@ LABOR   :
           atau perangkat low-range fisik; timing jeda memakai timer 1 detik
           sehingga bisa bergeser beberapa milidetik di perangkat lambat.
         - Tidak ada git commit / git push.
+
+
+==============================================================================
+PUTARAN 86 — OPSI SMOOTH CENTER SCROLL & KENYAMANAN ALUR MUROJAAH MANDIRI
+(2026-12-07, di atas commit 08fc98b pada origin/main)
+==============================================================================
+
+RINGKASAN
+------------------------------------------------------------------------------
+        Putaran 86 menambahkan kontrol pengguna untuk Smooth Center Scroll di
+        `QuranMushafPage` (aktif by default, bisa dimatikan untuk HP low-range
+        agar lompat instan) yang tersimpan persisten di database lokal serta
+        terlokalisasi 3 bahasa (`id`, `en`, `ar`), disertai pembatalan animasi
+        bersih saat pengguna menggulir manual, Pause/Stop, atau berpindah ayat.
+        Tidak ada fitur/test lama yang dihapus, di-skip, atau dilemahkan.
+
+1. TASK 86.1 — PERSISTENSI PREFERENSI `smooth_center_scroll`
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `migrations/V001_initial_schema.sql` dan
+          `lib/data/datasources/local/database_init.dart`: menambah kolom
+          `smooth_center_scroll INTEGER DEFAULT 1` pada tabel `settings`.
+        - `lib/domain/entities/settings_model.dart`: menambah field
+          `smoothCenterScroll` (default `true`), pembacaan nilai legacy
+          (0/1, bool, string), `copyWith`, dan round-trip `toMap`/`fromMap`.
+        - `lib/data/repositories/settings_repository_impl.dart`: migrasi
+          kolom aditif `ALTER TABLE` untuk DB lama, pembacaan/penyimpanan
+          `smoothCenterScroll`, validasi tipe boolean, serta reset default ke
+          `true`.
+
+2. TASK 86.2 — KONTROL SETELAN & LOKALISASI 3 BAHASA (`id`/`en`/`ar`)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/l10n/qflow_l10n.dart`: menambah string
+          `smoothCenterScrollTitle` dan `smoothCenterScrollDesc` dalam `id`,
+          `en`, dan `ar`.
+        - `lib/presentation/pages/settings_screen.dart`: menambah
+          `SwitchListTile` (`settings-smooth-center-scroll`) yang langsung
+          menyimpan perubahan ke repository dan menyebarkan ke listener live.
+
+3. TASK 86.3 — GULIR HALUS VS LOMPAT INSTAN & YIELD MANUAL DI MUSHAF
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/pages/quran_mushaf_page.dart`:
+          * Membaca preferensi `smoothCenterScroll` dari `settingsListenable`
+            secara reaktif.
+          * Saat aktif, perpindahan ayat aktif memakai `animateTo` dengan
+            `Curves.easeInOutCubic` (380 ms) menuju tengah layar; saat
+            nonaktif, memakai `jumpTo` instan tanpa frame perantara agar
+            ringan di HP low-range.
+          * Mendeteksi drag/scroll manual (`ScrollStartNotification` dengan
+            `dragDetails != null`, menaikkan `_centerRequestId`) serta aksi
+            Pause/Stop/navigasi baru untuk membatalkan animasi gulir yang
+            sedang berjalan secara bersih tanpa berebut kendali dengan
+            pengguna atau memicu assertion `PrimaryScrollController` ganda.
+          * Sorotan ayat aktif tetap kontras di tema terang maupun gelap.
+
+4. TASK 86.4 — TEST BARU (16 TEST: UNIT, WIDGET, E2E) & PERBAIKAN ASYNC TEST
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `test/domain/usecases/smooth_center_scroll_settings_test.dart` (6):
+          default aktif, parsing nilai legacy, round-trip `toMap`/`fromMap`,
+          migrasi kolom pada DB lama + simpan off, `resetSettings`, dan
+          penolakan nilai non-bool.
+        - `test/widget/settings_smooth_center_scroll_test.dart` (4):
+          lokalisasi `id`/`en`/`ar`, default aktif + tap menyimpan off ke DB,
+          nilai tersimpan muncul saat layar dibuka kembali, dan model default.
+          (Diperbaiki penggunaan `openTestDbAsync` & `realAsync` agar tidak
+          deadlock di `fakeAsync`.)
+        - `test/widget/quran_putaran86_smooth_scroll_test.dart` (5): gulir
+          halus bertahap lalu berhenti di tengah, gulir instan saat off, drag
+          manual mengalahkan animasi, Pause membatalkan animasi, dan kontras
+          sorotan ayat aktif di tema terang & gelap.
+        - `test/integration/putaran86_smooth_center_scroll_e2e_test.dart` (1):
+          database + korpus nyata, toggle Setelan tersimpan ke DB lalu
+          mengubah perilaku gulir halaman Quran menjadi instan dan kembali
+          halus via `settingsListenable`. (Diperbaiki `realAsync` pada query
+          DB dan cek visibilitas switch setelah rebuild.)
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+
+5. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `dart format --output=none --set-exit-if-changed .`: exit 0
+          (416 file, 0 berubah).
+        - `flutter analyze --no-pub`: exit 0, “No issues found!”.
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari terdaftar,
+          2 resmi: Mishary Rashid Alafasy & Maher Al Muaiqly, 0 berkas audio
+          offline di disk).
+        - Targeted Putaran 86 tests (4 file): 16/16 lulus (`All tests passed!`).
+        - `flutter test --no-pub --concurrency=2`: 1.214/1.214 lulus
+          (0 failure, 0 skip — `All tests passed!`). Seluruh 16 test baru
+          Putaran 86 dan seluruh test eksisting lulus penuh.
+        - `docs/UI_UX_SNAPSHOT.txt`: 30/30 blok verbatim diregenerasi dari
+          sumber (26.119 baris kode, 27.003 baris total), header Audit
+          Putaran 86.
+        - Status TD jujur: TD-QF-086 CLOSED (cakupan kode + test otomatis);
+          TD-QF-025 tetap PARTIAL (streaming multi-CDN aktif, 0 berkas audio
+          offline berlisensi di disk); TD-QF-029 tetap PARTIAL (6.220/6.236
+          ayat, 99,74%, 16 ayat bersih); TD-QF-005 tetap OPEN — GATE RELEASE
+          (uji perangkat fisik/T3 dan browser manual belum dijalankan).
+        - Tidak ada git commit / git push.

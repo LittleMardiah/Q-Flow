@@ -3,29 +3,22 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Audit    : 2026-12-07 (Putaran 85 — Jeda Antar-Ayat, Lompat Juz, Pintasan
-           Keyboard Web, Ringkasan Sesi & Indikator Status Audio)
-           — 30/30 blok verbatim; blok `qflow_l10n.dart` dan
-           `quran_mushaf_page.dart` diperbarui:
-           * Mini player kini punya tombol Jeda Off/2s/4s untuk latihan
-             hafalan. Jeda hanya menunda auto-advance (bukan Loop 1 Ayat),
-             dihitung mundur di island, dan dibatalkan bersih oleh
-             Pause/Stop/navigasi manual; tombol Putar saat jeda langsung
-             menjalankan ayat berikutnya.
-           * Sheet lompat cepat menambah dropdown 30 Juz yang diresolusi dari
-             kolom `juz` korpus (`firstVerseOfJuz`), bukan peta halaman
-             hard-coded.
-           * Pintasan keyboard Web/desktop: Space = Play/Pause, panah =
-             ayat sebelumnya/berikutnya, Ctrl/Cmd + panah = surah; dimatikan
-             saat fokus di `EditableText`/`TextField` atau tab tidak aktif,
-             tanpa `PrimaryScrollController` ganda.
-           * Pil `Ringkasan Sesi` membuka sheet jumlah ayat unik, surah
-             dikunjungi, posisi sekarang, serta aksi lanjut ke target
-             berikutnya atau ulangi surah (id/en/ar).
-           * Indikator status ringan di island: jeda, memuat audio, prefetch
-             ayat berikutnya, jaringan lambat, sumber cadangan (multi-CDN),
-             dan streaming online.
-           Total 25.999 baris kode.
+Audit    : 2026-12-07 (Putaran 86 — Opsi Smooth Center Scroll & Alur Murojaah
+           Ringan pada Halaman Quran)
+           — 30/30 blok verbatim; blok `qflow_l10n.dart`, `settings_screen.dart`,
+           dan `quran_mushaf_page.dart` diperbarui:
+           * Pengaturan baru `Smooth Center Scroll` (`settings-smooth-center-scroll`)
+             tersimpan di SQLite (`settings.smooth_center_scroll`, default aktif)
+             dengan lokalisasi penuh `id`/`en`/`ar`.
+           * Saat aktif: perpindahan ayat aktif/auto-advance menggeser ayat ke
+             tengah layar secara halus (`Curves.easeInOutCubic`, 380 ms) tanpa
+             `PrimaryScrollController` ganda, dan langsung dibatalkan bersih
+             jika pengguna menggulir/drag manual, menekan Pause/Stop, atau
+             memicu navigasi baru.
+           * Saat nonaktif: lompat instan (`jumpTo`) agar tetap ringan pada
+             perangkat kelas bawah (low-range).
+           * Sorotan ayat aktif tetap kontras di tema terang maupun gelap.
+           Total 26.119 baris kode.
 Snapshot : 2026-12-02, presisi sorotan Tajwid per huruf + palet warna
            Al-Quran Indonesia, dengan detail Tajwid ketuk, posisi ayat
            terakhir persisten, dan konteks ayat pada kosakata, setelah
@@ -220,19 +213,19 @@ Aturan   : isi setiap file disalin 100% dari baris pertama sampai terakhir,
 DAFTAR ISI (path + jumlah baris)
 ------------------------------------------------------------------------------
 1. lib/main.dart                                                   107 baris
-2. lib/presentation/l10n/qflow_l10n.dart                          2528 baris
+2. lib/presentation/l10n/qflow_l10n.dart                          2956 baris
 3. lib/presentation/navigation/qflow_route.dart                     44 baris
 4. lib/presentation/pages/backup_restore_screen.dart               342 baris
 5. lib/presentation/pages/home_screen.dart                        1750 baris
 6. lib/presentation/pages/import_export_screen.dart                502 baris
 7. lib/presentation/pages/language_selection_screen.dart           114 baris
-8. lib/presentation/pages/quran_mushaf_page.dart                  1816 baris
+8. lib/presentation/pages/quran_mushaf_page.dart                  3057 baris
 9. lib/presentation/pages/review_hub_screen.dart                   288 baris
 10. lib/presentation/pages/review_screen.dart                       933 baris
-11. lib/presentation/pages/settings_screen.dart                    1520 baris
+11. lib/presentation/pages/settings_screen.dart                    1545 baris
 12. lib/presentation/pages/splash_screen.dart                       168 baris
 13. lib/presentation/pages/stats_screen.dart                       1387 baris
-14. lib/presentation/pages/study/general_search_flow.dart           744 baris
+14. lib/presentation/pages/study/general_search_flow.dart           760 baris
 15. lib/presentation/pages/study/quran_study_flow.dart             3570 baris
 16. lib/presentation/pages/study/study_screen.dart                  869 baris
 17. lib/presentation/pages/study/tajwid_study_flow.dart            1761 baris
@@ -241,15 +234,15 @@ DAFTAR ISI (path + jumlah baris)
 20. lib/presentation/pages/welcome_screen.dart                      166 baris
 21. lib/presentation/theme/qflow_semantic_colors.dart                72 baris
 22. lib/presentation/theme/qflow_theme.dart                         457 baris
-23. lib/presentation/widgets/main_scaffold.dart                     761 baris
+23. lib/presentation/widgets/main_scaffold.dart                     775 baris
 24. lib/presentation/widgets/qari_playback_widget.dart              247 baris
 25. lib/presentation/widgets/qari_selector_widget.dart              121 baris
-26. lib/presentation/widgets/quran_study_widgets.dart              1075 baris
+26. lib/presentation/widgets/quran_study_widgets.dart              1079 baris
 27. lib/presentation/widgets/recording_widget.dart                  265 baris
 28. lib/presentation/widgets/settings_tile.dart                      41 baris
 29. lib/presentation/widgets/study_flow_header.dart                  56 baris
 30. lib/presentation/widgets/waveform_visualizer_widget.dart        109 baris
-TOTAL: 30 file, 24391 baris kode; 25213 baris snapshot.
+TOTAL: 30 file, 26119 baris kode; 27003 baris snapshot.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -881,7 +874,7 @@ class _QFlowAppState extends State<QFlowApp> {
 ===== END FILE: lib/main.dart =====
 
 ==============================================================================
-===== FILE: lib/presentation/l10n/qflow_l10n.dart (2937 baris) =====
+===== FILE: lib/presentation/l10n/qflow_l10n.dart (2956 baris) =====
 import 'package:flutter/material.dart';
 
 /// Sumber string terpusat Q-Flow untuk Bahasa Indonesia (`id`), Bahasa Inggris
@@ -1612,6 +1605,25 @@ class QFlowL10n {
     'Display verse translation below the Arabic text.',
     'عرض ترجمة المعاني أسفل النص العربي للآية.',
   );
+
+  // ─── Smooth Center Scroll (Putaran 86) ───────────────────────────────
+  String get smoothCenterScrollTitle => t(
+    'Gulir Halus ke Ayat Aktif',
+    'Smooth Center Scroll',
+    'تمرير سلس إلى الآية النشطة',
+  );
+  String get smoothCenterScrollDesc => t(
+    'Ayat aktif bergeser halus ke tengah layar. Matikan untuk lompat '
+        'langsung yang lebih hemat di HP low-range.',
+    'The active verse glides smoothly to the center. Turn off for an '
+        'instant jump that is lighter on low-range phones.',
+    'تنتقل الآية النشطة بسلاسة إلى وسط الشاشة. أوقفه للانتقال الفوري '
+        'الذي يوفّر موارد الهواتف المحدودة.',
+  );
+  String get smoothCenterScrollOn =>
+      t('Halus aktif', 'Smooth on', 'التمرير السلس مفعّل');
+  String get smoothCenterScrollOff =>
+      t('Lompat langsung', 'Instant jump', 'انتقال فوري');
   String get tajwidLawsTitle => t(
     'Pengaturan 10 Hukum Tajwid',
     '10 Tajwid Laws Settings',
@@ -6594,7 +6606,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
 ===== END FILE: lib/presentation/pages/language_selection_screen.dart =====
 
 ==============================================================================
-===== FILE: lib/presentation/pages/quran_mushaf_page.dart (2981 baris) =====
+===== FILE: lib/presentation/pages/quran_mushaf_page.dart (3057 baris) =====
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -6675,6 +6687,12 @@ double estimatedVerseScrollOffset({
   final double ratio = (index / (itemCount - 1)).clamp(0.0, 1.0);
   return maxScrollExtent * ratio;
 }
+
+/// Durasi perpindahan halus ke ayat aktif saat `smoothCenterScroll` aktif.
+const Duration mushafSmoothCenterScrollDuration = Duration(milliseconds: 380);
+
+/// Kurva perpindahan halus ke ayat aktif (tidak patah/plek).
+const Curve mushafSmoothCenterScrollCurve = Curves.easeInOutCubic;
 
 /// Dua tata letak baca Model 6.
 enum QuranMushafMode {
@@ -6857,6 +6875,8 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       return;
     }
     final bool qariChanged = next.qariId != _settings.qariId;
+    final bool smoothChanged =
+        next.smoothCenterScroll != _settings.smoothCenterScroll;
     final bool translationChanged =
         next.showTranslation != _settings.showTranslation;
     final int previousEnabledCount = _enabledLawCount;
@@ -6876,6 +6896,11 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     });
     if (qariChanged) {
       unawaited(_audio.stop());
+    }
+    if (smoothChanged && !next.smoothCenterScroll) {
+      // Matikan animasi yang sedang berjalan lalu lompat langsung ke ayat
+      // aktif, agar toggle tidak menyisakan gulir setengah jalan.
+      _followActiveVerse(animate: false);
     }
     if (next.languageCode == 'en') {
       unawaited(_ensureEnglishTranslations());
@@ -7028,6 +7053,15 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       return;
     }
     final QariAudioState state = _audio.state;
+    final QariAudioStatus previousStatus = _lastAudioStatus;
+    _lastAudioStatus = state.status;
+    if ((state.status == QariAudioStatus.paused ||
+            state.status == QariAudioStatus.idle) &&
+        previousStatus != state.status) {
+      // Pause/Stop membatalkan gulir halus yang sedang berjalan agar daftar
+      // tidak terus bergerak di belakang pengguna.
+      _cancelCenterScroll();
+    }
     if (state.status == QariAudioStatus.idle) {
       _cancelGap();
     }
@@ -7060,6 +7094,29 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   /// berulang menggulir daftar berkali-kali untuk ayat yang sama.
   String? _followedVerseId;
 
+  /// Nomor permintaan pemusatan ayat. Setiap navigasi baru menaikkannya agar
+  /// animasi/post-frame lama tidak kembali merebut posisi gulir (mis. saat
+  /// pengguna menekan panah lagi sebelum animasi sebelumnya selesai).
+  int _centerRequestId = 0;
+
+  /// Status audio sebelumnya, untuk mendeteksi transisi Pause/Stop.
+  QariAudioStatus _lastAudioStatus = QariAudioStatus.idle;
+
+  bool get _smoothCenterScroll => _settings.smoothCenterScroll;
+
+  /// Batalkan permintaan pemusatan yang tertunda dan hentikan animasi gulir
+  /// yang sedang berjalan tanpa menggeser posisi saat ini.
+  void _cancelCenterScroll() {
+    _centerRequestId++;
+    if (!_flowScroll.hasClients) {
+      return;
+    }
+    final ScrollPosition position = _flowScroll.position;
+    if (position.isScrollingNotifier.value) {
+      position.jumpTo(position.pixels);
+    }
+  }
+
   bool _onFlowScrollNotification(ScrollNotification notification) {
     if (notification.depth != 0) {
       return false;
@@ -7067,6 +7124,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     if (notification is ScrollStartNotification &&
         notification.dragDetails != null) {
       // Pengguna sedang menggulir manual: jangan rebutan posisi.
+      _centerRequestId++;
       _userScrollTimer?.cancel();
       _userScrollHeld = true;
     } else if (notification is ScrollEndNotification && _userScrollHeld) {
@@ -7100,8 +7158,14 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     if (!mounted || _mode != QuranMushafMode.flow) {
       return;
     }
+    final int requestId = ++_centerRequestId;
+    // Nonaktif = lompat langsung tanpa animasi (hemat resource low-range).
+    final bool effectiveAnimate = animate && _smoothCenterScroll;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _userScrollHeld || !_flowScroll.hasClients) {
+      if (!mounted ||
+          requestId != _centerRequestId ||
+          _userScrollHeld ||
+          !_flowScroll.hasClients) {
         return;
       }
       final QuranVerse? verse = _verseAt(_ayah);
@@ -7111,7 +7175,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       if (onlyWhenHidden && _isVerseVisible(verse.id)) {
         return;
       }
-      _centerVerse(verse.id, animate: animate, attempt: 0);
+      _centerVerse(
+        verse.id,
+        animate: effectiveAnimate,
+        attempt: 0,
+        requestId: requestId,
+      );
     });
   }
 
@@ -7140,8 +7209,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     String verseId, {
     required bool animate,
     required int attempt,
+    required int requestId,
   }) {
-    if (!mounted || _userScrollHeld || !_flowScroll.hasClients) {
+    if (!mounted ||
+        requestId != _centerRequestId ||
+        _userScrollHeld ||
+        !_flowScroll.hasClients) {
       return;
     }
     final ScrollPosition position = _flowScroll.position;
@@ -7160,12 +7233,17 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
           _flowScroll
               .animateTo(
                 centered,
-                duration: const Duration(milliseconds: 280),
-                curve: Curves.easeOutCubic,
+                duration: mushafSmoothCenterScrollDuration,
+                curve: mushafSmoothCenterScrollCurve,
               )
               .then<void>((_) {
                 if (mounted) {
-                  _centerVerse(verseId, animate: false, attempt: 0);
+                  _centerVerse(
+                    verseId,
+                    animate: false,
+                    attempt: 0,
+                    requestId: requestId,
+                  );
                 }
               }, onError: (Object _) {}),
         );
@@ -7179,7 +7257,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       // ayat benar-benar berhenti di tengah (bukan 170 px meleset).
       if (attempt < 16) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          _centerVerse(verseId, animate: false, attempt: attempt + 1);
+          _centerVerse(
+            verseId,
+            animate: false,
+            attempt: attempt + 1,
+            requestId: requestId,
+          );
         });
       }
       return;
@@ -7210,7 +7293,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     }
     _flowScroll.jumpTo(next);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _centerVerse(verseId, animate: animate, attempt: attempt + 1);
+      _centerVerse(
+        verseId,
+        animate: animate,
+        attempt: attempt + 1,
+        requestId: requestId,
+      );
     });
   }
 
@@ -10808,7 +10896,7 @@ class _FrozenReviewBanner extends StatelessWidget {
 ===== END FILE: lib/presentation/pages/review_screen.dart =====
 
 ==============================================================================
-===== FILE: lib/presentation/pages/settings_screen.dart (1520 baris) =====
+===== FILE: lib/presentation/pages/settings_screen.dart (1545 baris) =====
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -10990,6 +11078,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         break;
       case 'showTranslation':
         next = before.copyWith(showTranslation: value as bool);
+        break;
+      case 'smoothCenterScroll':
+        next = before.copyWith(smoothCenterScroll: value as bool);
         break;
       case 'arabicFontSize':
         next = before.copyWith(arabicFontSize: (value as num).toDouble());
@@ -11305,6 +11396,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: settings.showTranslation,
             onChanged: (bool value) => _applySetting(
               key: 'showTranslation',
+              value: value,
+              before: settings,
+            ),
+          ),
+          SwitchListTile(
+            key: const ValueKey<String>('settings-smooth-center-scroll'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(
+              QFlowL10n.of(context).smoothCenterScrollTitle,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: Text(
+              QFlowL10n.of(context).smoothCenterScrollDesc,
+              style: const TextStyle(fontSize: 11.5),
+            ),
+            value: settings.smoothCenterScroll,
+            onChanged: (bool value) => _applySetting(
+              key: 'smoothCenterScroll',
               value: value,
               before: settings,
             ),

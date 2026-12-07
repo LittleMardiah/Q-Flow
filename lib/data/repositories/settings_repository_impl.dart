@@ -152,6 +152,10 @@ class SettingsRepositoryImpl {
         table = 'settings';
         column = 'show_translation';
         break;
+      case 'smoothCenterScroll':
+        table = 'settings';
+        column = 'smooth_center_scroll';
+        break;
       case 'arabicFontSize':
         table = 'settings';
         column = 'arabic_font_size';
@@ -210,6 +214,7 @@ class SettingsRepositoryImpl {
         'fsrs_target_retention': SettingsModel.defaultFsrsTargetRetention,
         'autoplay_qari_audio': SettingsModel.defaultAudioAutoplay ? 1 : 0,
         'show_translation': SettingsModel.defaultShowTranslation ? 1 : 0,
+        'smooth_center_scroll': SettingsModel.defaultSmoothCenterScroll ? 1 : 0,
         'arabic_font_size': SettingsModel.defaultArabicFontSize,
         'translation_font_size': SettingsModel.defaultTranslationFontSize,
         'qari_id': SettingsModel.defaultQariId,
@@ -293,6 +298,7 @@ class SettingsRepositoryImpl {
   Future<void> _ensureDisplayColumns() async {
     const Map<String, String> columns = <String, String>{
       'show_translation': 'INTEGER NOT NULL DEFAULT 1',
+      'smooth_center_scroll': 'INTEGER NOT NULL DEFAULT 1',
       'arabic_font_size': 'REAL NOT NULL DEFAULT 28',
       'translation_font_size': 'REAL NOT NULL DEFAULT 14',
       // Model 6: Qari utama, tema kanvas, dan 10 sakelar hukum Tajwid.
@@ -405,6 +411,8 @@ class SettingsRepositoryImpl {
       case 'audioWaveformDisplay':
         return (value as bool) ? 1 : 0;
       case 'showTranslation':
+        return (value as bool) ? 1 : 0;
+      case 'smoothCenterScroll':
         return (value as bool) ? 1 : 0;
       case 'arabicFontSize':
         final double size = (value as num).toDouble();

@@ -271,6 +271,7 @@ class DatabaseInit {
   static Future<void> _ensureStudyDisplayColumns(Database db) async {
     const Map<String, String> columns = <String, String>{
       'show_translation': 'INTEGER NOT NULL DEFAULT 1',
+      'smooth_center_scroll': 'INTEGER NOT NULL DEFAULT 1',
       'arabic_font_size': 'REAL NOT NULL DEFAULT 28',
       'translation_font_size': 'REAL NOT NULL DEFAULT 14',
     };

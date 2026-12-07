@@ -728,6 +728,25 @@ class QFlowL10n {
     'Display verse translation below the Arabic text.',
     'عرض ترجمة المعاني أسفل النص العربي للآية.',
   );
+
+  // ─── Smooth Center Scroll (Putaran 86) ───────────────────────────────
+  String get smoothCenterScrollTitle => t(
+    'Gulir Halus ke Ayat Aktif',
+    'Smooth Center Scroll',
+    'تمرير سلس إلى الآية النشطة',
+  );
+  String get smoothCenterScrollDesc => t(
+    'Ayat aktif bergeser halus ke tengah layar. Matikan untuk lompat '
+        'langsung yang lebih hemat di HP low-range.',
+    'The active verse glides smoothly to the center. Turn off for an '
+        'instant jump that is lighter on low-range phones.',
+    'تنتقل الآية النشطة بسلاسة إلى وسط الشاشة. أوقفه للانتقال الفوري '
+        'الذي يوفّر موارد الهواتف المحدودة.',
+  );
+  String get smoothCenterScrollOn =>
+      t('Halus aktif', 'Smooth on', 'التمرير السلس مفعّل');
+  String get smoothCenterScrollOff =>
+      t('Lompat langsung', 'Instant jump', 'انتقال فوري');
   String get tajwidLawsTitle => t(
     'Pengaturan 10 Hukum Tajwid',
     '10 Tajwid Laws Settings',

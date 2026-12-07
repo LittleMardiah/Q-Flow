@@ -180,6 +180,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       case 'showTranslation':
         next = before.copyWith(showTranslation: value as bool);
         break;
+      case 'smoothCenterScroll':
+        next = before.copyWith(smoothCenterScroll: value as bool);
+        break;
       case 'arabicFontSize':
         next = before.copyWith(arabicFontSize: (value as num).toDouble());
         break;
@@ -494,6 +497,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: settings.showTranslation,
             onChanged: (bool value) => _applySetting(
               key: 'showTranslation',
+              value: value,
+              before: settings,
+            ),
+          ),
+          SwitchListTile(
+            key: const ValueKey<String>('settings-smooth-center-scroll'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(
+              QFlowL10n.of(context).smoothCenterScrollTitle,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: Text(
+              QFlowL10n.of(context).smoothCenterScrollDesc,
+              style: const TextStyle(fontSize: 11.5),
+            ),
+            value: settings.smoothCenterScroll,
+            onChanged: (bool value) => _applySetting(
+              key: 'smoothCenterScroll',
               value: value,
               before: settings,
             ),

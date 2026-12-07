@@ -9,6 +9,7 @@ import 'tajwid_law_config.dart';
 ///   - audioAutoplay         -> settings.autoplay_qari_audio  (ada)
 ///   - audioRecordingBitrate -> users.recording_bitrate_kbps  (ada, di tabel users)
 ///   - audioWaveformDisplay  -> users.waveform_display_enabled (ada, di tabel users)
+///   - smoothCenterScroll    -> settings.smooth_center_scroll   (ada)
 ///   - fsrsMaxStability      -> TIDAK ada kolom di V001; nilai default dijaga
 ///                              di model (belum dipersist), ditandai TD-QF-014.
 class SettingsModel {
@@ -20,6 +21,7 @@ class SettingsModel {
   static const int defaultAudioRecordingBitrate = 64;
   static const bool defaultAudioWaveformDisplay = true;
   static const bool defaultShowTranslation = true;
+  static const bool defaultSmoothCenterScroll = true;
   static const double defaultArabicFontSize = 28.0;
   static const double defaultTranslationFontSize = 14.0;
   static const double defaultArabicFontSizeMin = 24.0;
@@ -35,6 +37,10 @@ class SettingsModel {
   final int audioRecordingBitrate;
   final bool audioWaveformDisplay;
   final bool showTranslation;
+
+  /// Perpindahan halus ke ayat aktif (Center Focus). Saat dimatikan, daftar
+  /// langsung melompat ke posisi tengah dan lebih hemat untuk HP low-range.
+  final bool smoothCenterScroll;
   final double arabicFontSize;
   final double translationFontSize;
   final double arabicFontSizeRangeMin;
@@ -52,6 +58,7 @@ class SettingsModel {
     this.audioRecordingBitrate = defaultAudioRecordingBitrate,
     this.audioWaveformDisplay = defaultAudioWaveformDisplay,
     this.showTranslation = defaultShowTranslation,
+    this.smoothCenterScroll = defaultSmoothCenterScroll,
     this.arabicFontSize = defaultArabicFontSize,
     this.translationFontSize = defaultTranslationFontSize,
     this.arabicFontSizeRangeMin = defaultArabicFontSizeMin,
@@ -81,6 +88,7 @@ class SettingsModel {
     int? audioRecordingBitrate,
     bool? audioWaveformDisplay,
     bool? showTranslation,
+    bool? smoothCenterScroll,
     double? arabicFontSize,
     double? translationFontSize,
     double? arabicFontSizeRangeMin,
@@ -99,6 +107,7 @@ class SettingsModel {
           audioRecordingBitrate ?? this.audioRecordingBitrate,
       audioWaveformDisplay: audioWaveformDisplay ?? this.audioWaveformDisplay,
       showTranslation: showTranslation ?? this.showTranslation,
+      smoothCenterScroll: smoothCenterScroll ?? this.smoothCenterScroll,
       arabicFontSize: arabicFontSize ?? this.arabicFontSize,
       translationFontSize: translationFontSize ?? this.translationFontSize,
       arabicFontSizeRangeMin:
@@ -167,6 +176,10 @@ class SettingsModel {
         'show_translation',
         'showTranslation',
       ], defaultShowTranslation),
+      smoothCenterScroll: _readBool(map, const <String>[
+        'smooth_center_scroll',
+        'smoothCenterScroll',
+      ], defaultSmoothCenterScroll),
       arabicFontSize: _readDouble(
         map,
         const <String>['arabic_font_size', 'arabicFontSize'],
@@ -302,6 +315,7 @@ class SettingsModel {
       'audioRecordingBitrate': audioRecordingBitrate,
       'audioWaveformDisplay': audioWaveformDisplay,
       'showTranslation': showTranslation,
+      'smoothCenterScroll': smoothCenterScroll,
       'arabicFontSize': arabicFontSize,
       'translationFontSize': translationFontSize,
       'arabicFontSizeMin': arabicFontSizeRangeMin,

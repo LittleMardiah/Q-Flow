@@ -79,6 +79,12 @@ double estimatedVerseScrollOffset({
   return maxScrollExtent * ratio;
 }
 
+/// Durasi perpindahan halus ke ayat aktif saat `smoothCenterScroll` aktif.
+const Duration mushafSmoothCenterScrollDuration = Duration(milliseconds: 380);
+
+/// Kurva perpindahan halus ke ayat aktif (tidak patah/plek).
+const Curve mushafSmoothCenterScrollCurve = Curves.easeInOutCubic;
+
 /// Dua tata letak baca Model 6.
 enum QuranMushafMode {
   /// Lembaran: seluruh ayat satu surah mengalir menyatu seperti halaman mushaf.
@@ -260,6 +266,8 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       return;
     }
     final bool qariChanged = next.qariId != _settings.qariId;
+    final bool smoothChanged =
+        next.smoothCenterScroll != _settings.smoothCenterScroll;
     final bool translationChanged =
         next.showTranslation != _settings.showTranslation;
     final int previousEnabledCount = _enabledLawCount;
@@ -279,6 +287,11 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     });
     if (qariChanged) {
       unawaited(_audio.stop());
+    }
+    if (smoothChanged && !next.smoothCenterScroll) {
+      // Matikan animasi yang sedang berjalan lalu lompat langsung ke ayat
+      // aktif, agar toggle tidak menyisakan gulir setengah jalan.
+      _followActiveVerse(animate: false);
     }
     if (next.languageCode == 'en') {
       unawaited(_ensureEnglishTranslations());
@@ -431,6 +444,15 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       return;
     }
     final QariAudioState state = _audio.state;
+    final QariAudioStatus previousStatus = _lastAudioStatus;
+    _lastAudioStatus = state.status;
+    if ((state.status == QariAudioStatus.paused ||
+            state.status == QariAudioStatus.idle) &&
+        previousStatus != state.status) {
+      // Pause/Stop membatalkan gulir halus yang sedang berjalan agar daftar
+      // tidak terus bergerak di belakang pengguna.
+      _cancelCenterScroll();
+    }
     if (state.status == QariAudioStatus.idle) {
       _cancelGap();
     }
@@ -463,6 +485,29 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   /// berulang menggulir daftar berkali-kali untuk ayat yang sama.
   String? _followedVerseId;
 
+  /// Nomor permintaan pemusatan ayat. Setiap navigasi baru menaikkannya agar
+  /// animasi/post-frame lama tidak kembali merebut posisi gulir (mis. saat
+  /// pengguna menekan panah lagi sebelum animasi sebelumnya selesai).
+  int _centerRequestId = 0;
+
+  /// Status audio sebelumnya, untuk mendeteksi transisi Pause/Stop.
+  QariAudioStatus _lastAudioStatus = QariAudioStatus.idle;
+
+  bool get _smoothCenterScroll => _settings.smoothCenterScroll;
+
+  /// Batalkan permintaan pemusatan yang tertunda dan hentikan animasi gulir
+  /// yang sedang berjalan tanpa menggeser posisi saat ini.
+  void _cancelCenterScroll() {
+    _centerRequestId++;
+    if (!_flowScroll.hasClients) {
+      return;
+    }
+    final ScrollPosition position = _flowScroll.position;
+    if (position.isScrollingNotifier.value) {
+      position.jumpTo(position.pixels);
+    }
+  }
+
   bool _onFlowScrollNotification(ScrollNotification notification) {
     if (notification.depth != 0) {
       return false;
@@ -470,6 +515,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     if (notification is ScrollStartNotification &&
         notification.dragDetails != null) {
       // Pengguna sedang menggulir manual: jangan rebutan posisi.
+      _centerRequestId++;
       _userScrollTimer?.cancel();
       _userScrollHeld = true;
     } else if (notification is ScrollEndNotification && _userScrollHeld) {
@@ -503,8 +549,14 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     if (!mounted || _mode != QuranMushafMode.flow) {
       return;
     }
+    final int requestId = ++_centerRequestId;
+    // Nonaktif = lompat langsung tanpa animasi (hemat resource low-range).
+    final bool effectiveAnimate = animate && _smoothCenterScroll;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _userScrollHeld || !_flowScroll.hasClients) {
+      if (!mounted ||
+          requestId != _centerRequestId ||
+          _userScrollHeld ||
+          !_flowScroll.hasClients) {
         return;
       }
       final QuranVerse? verse = _verseAt(_ayah);
@@ -514,7 +566,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       if (onlyWhenHidden && _isVerseVisible(verse.id)) {
         return;
       }
-      _centerVerse(verse.id, animate: animate, attempt: 0);
+      _centerVerse(
+        verse.id,
+        animate: effectiveAnimate,
+        attempt: 0,
+        requestId: requestId,
+      );
     });
   }
 
@@ -543,8 +600,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     String verseId, {
     required bool animate,
     required int attempt,
+    required int requestId,
   }) {
-    if (!mounted || _userScrollHeld || !_flowScroll.hasClients) {
+    if (!mounted ||
+        requestId != _centerRequestId ||
+        _userScrollHeld ||
+        !_flowScroll.hasClients) {
       return;
     }
     final ScrollPosition position = _flowScroll.position;
@@ -563,12 +624,17 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
           _flowScroll
               .animateTo(
                 centered,
-                duration: const Duration(milliseconds: 280),
-                curve: Curves.easeOutCubic,
+                duration: mushafSmoothCenterScrollDuration,
+                curve: mushafSmoothCenterScrollCurve,
               )
               .then<void>((_) {
                 if (mounted) {
-                  _centerVerse(verseId, animate: false, attempt: 0);
+                  _centerVerse(
+                    verseId,
+                    animate: false,
+                    attempt: 0,
+                    requestId: requestId,
+                  );
                 }
               }, onError: (Object _) {}),
         );
@@ -582,7 +648,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       // ayat benar-benar berhenti di tengah (bukan 170 px meleset).
       if (attempt < 16) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          _centerVerse(verseId, animate: false, attempt: attempt + 1);
+          _centerVerse(
+            verseId,
+            animate: false,
+            attempt: attempt + 1,
+            requestId: requestId,
+          );
         });
       }
       return;
@@ -613,7 +684,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     }
     _flowScroll.jumpTo(next);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _centerVerse(verseId, animate: animate, attempt: attempt + 1);
+      _centerVerse(
+        verseId,
+        animate: animate,
+        attempt: attempt + 1,
+        requestId: requestId,
+      );
     });
   }
 
