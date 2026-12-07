@@ -11,6 +11,27 @@ abstract final class QFlowTheme {
   // SystemUiOverlayStyle tersedia langsung dari package:flutter/material.dart
   // (bukan dart:ui); komentar ini adalah pengingat, bukan import.
 
+  // ---------- Craft Tokens (Radius Konsentris, Gerak & Angka) ----------
+  static const double cardRadius = 22.0;
+  static const double panelRadius = 18.0;
+  static const double controlRadius = 12.0;
+  static const Duration microMotionDuration = Duration(milliseconds: 160);
+  static const Curve microMotionCurve = Curves.easeOutCubic;
+  static const List<FontFeature> tabularFigures = <FontFeature>[
+    FontFeature.tabularFigures(),
+  ];
+
+  /// Menghitung radius sudut dalam yang konsentris secara optik terhadap
+  /// [outerRadius] dan jarak/padding [inset], dengan batas bawah [minRadius].
+  static double concentricRadius(
+    double outerRadius,
+    double inset, {
+    double minRadius = 6.0,
+  }) {
+    final double raw = outerRadius - inset;
+    return raw < minRadius ? minRadius : raw;
+  }
+
   // ---------- Sunlit Sand (Light) ----------
   static const Color sCanvas = Color(0xFFF6F3EC); // --paper
   static const Color sRaised = Color(0xFFFCFBF7); // --paper-raised
@@ -211,7 +232,7 @@ abstract final class QFlowTheme {
         elevation: 0,
         margin: const EdgeInsets.only(bottom: 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(cardRadius),
           side: BorderSide(color: ruleLine),
         ),
       ),

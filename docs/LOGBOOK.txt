@@ -12974,3 +12974,126 @@ LABOR   :
           ayat, 99,74%, 16 ayat bersih); TD-QF-005 tetap OPEN — GATE RELEASE
           (uji perangkat fisik/T3 dan browser manual belum dijalankan).
         - Tidak ada git commit / git push.
+
+
+
+==============================================================================
+PUTARAN 87 — UI/UX CRAFT, RADIUS KONSENTRIS, TABULAR DIGITS & ARAH RTL
+(2026-12-08, di atas commit b928746 pada origin/main)
+==============================================================================
+
+RINGKASAN
+------------------------------------------------------------------------------
+        Putaran 87 melakukan UI/UX craft & anti-slop polish pass di
+        `QFlowTheme`, `HomeScreen`, `QuranMushafPage`, `StudyScreen`, dan
+        `SettingsScreen`: menyelaraskan radius sudut konsentris, menenangkan
+        chrome (menghapus bayangan/glow berat demi keterbacaan teks Arab
+        Uthmani & efisiensi perangkat low-range), menerapkan `tabularFigures`
+        pada angka dinamis, mempercepat transisi mikro (`160 ms`), serta
+        memperbaiki arah ikon dan modal sheet saat bahasa Arab (`ar` / RTL)
+        aktif. Tidak ada test eksisting yang dihapus, di-skip, atau dilemahkan.
+
+1. TASK 87.1 — TOKEN CRAFT `QFlowTheme` (RADIUS KONSENTRIS, GERAK, ANGKA)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/theme/qflow_theme.dart`:
+          * Menambah token `cardRadius` (22.0), `panelRadius` (18.0),
+            `controlRadius` (12.0), `microMotionDuration` (160 ms),
+            `microMotionCurve` (`Curves.easeOutCubic`), `tabularFigures`
+            (`FontFeature.tabularFigures()`), dan fungsi murni
+            `concentricRadius(outerRadius, inset, {minRadius})`.
+          * `CardThemeData` memakai `cardRadius` dengan `elevation: 0`.
+
+2. TASK 87.2 — RADIUS KONSENTRIS, KETENANGAN CHROME & TABULAR DIGITS
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/pages/home_screen.dart`:
+          * `_Model6HeroCard`: mengganti `BorderRadius.only` menjadi
+            `BorderRadiusDirectional.only` agar lengkungan ikut cermin di RTL,
+            serta menghapus `boxShadow` blur 18px yang berat (cukup border +
+            tint tipis tenang).
+          * `_DeckCard`: menyelaraskan kotak ikon dalam memakai
+            `QFlowTheme.concentricRadius(QFlowTheme.cardRadius, 13, minRadius: 9)`
+            serta menerapkan `tabularFigures` pada jumlah kartu, jumlah jatuh
+            tempo, dan skor riwayat.
+        - `lib/presentation/pages/study/study_screen.dart`:
+          * `_ModuleTile`: menyamakan `InkWell.borderRadius` dengan outer
+            `Card` (`cardRadius = 22`), menyelaraskan kotak ikon dalam dengan
+            `concentricRadius(cardRadius, 16, minRadius: 8)`, menerapkan
+            `tabularFigures` pada badge jumlah, dan meringkas durasi
+            `AnimatedSwitcher` ke `QFlowTheme.microMotionDuration` (160 ms).
+        - `lib/presentation/pages/settings_screen.dart`:
+          * `_ThemePreviewCard`: menyelaraskan radius konsentris bar pratinjau
+            dalam memakai `QFlowTheme.concentricRadius(14, 12, minRadius: 6)`.
+        - `lib/presentation/pages/quran_mushaf_page.dart`:
+          * Menghapus `boxShadow` glow pada sorotan ayat aktif
+            (`mushaf-verse-surface-*`), mempertahankan tint lembut + border
+            tegas agar teks Arab Uthmani (`Amiri`) tetap fokus dan hemat layer.
+          * Menerapkan `tabularFigures` pada counter repeat (`1x`/`2/3x`),
+            tombol jeda (`2s`/`4s`), status hitung mundur audio, dan angka
+            Ringkasan Sesi.
+
+3. TASK 87.3 — KONSISTENSI ARAH RTL (`ar`) LINTAS IKON & MODAL SHEET
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/pages/quran_mushaf_page.dart`:
+          * Mengganti ikon `mushaf-back` dari `Icons.arrow_back_ios_new`
+            (`matchTextDirection: false`) menjadi `Icons.arrow_back_rounded`
+            (`matchTextDirection: true`) agar otomatis menghadap kanan di RTL.
+          * Menambah helper `_directionalMediaIcon` (`Transform.flip(flipX: isRtl)`)
+            untuk ikon media yang tidak memiliki `matchTextDirection`
+            (`Icons.first_page`, `Icons.skip_previous`, `Icons.skip_next`,
+            `Icons.last_page`) pada `mushaf-audio-island` dan tombol lanjut
+            Ringkasan Sesi.
+          * Mengubah padding/alignment directional (`EdgeInsetsDirectional`,
+            `AlignmentDirectional.bottomEnd`) pada audio island & tombol keluar
+            mode Zen, serta mewariskan `Directionality.of(context)` ke dalam
+            `showModalBottomSheet` Ringkasan Sesi agar seluruh isi & ikon sheet
+            tetap RTL saat `ar` aktif.
+
+4. TASK 87.4 — TEST BARU (8 TEST: UNIT, WIDGET, E2E)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `test/presentation/qflow_theme_craft_test.dart` (4 unit test):
+          `concentricRadius`, `tabularFigures`, `microMotionDuration`, dan
+          ketenangan kartu tema terang/gelap.
+        - `test/widget/putaran87_craft_rtl_widget_test.dart` (3 widget test):
+          sorotan ayat aktif bebas shadow glow + `Icons.arrow_back_rounded` +
+          flip ikon media RTL + `tabularFigures` di `QuranMushafPage`;
+          `BorderRadiusDirectional` bebas shadow berat di `HomeScreen`
+          (`id`/`en`/`ar`); `microMotionDuration` dan bebas overflow di
+          `StudyScreen` (`id`/`en`/`ar`).
+        - `test/integration/putaran87_rtl_craft_e2e_test.dart` (1 E2E test):
+          database + korpus nyata dalam mode Arab (`ar` / RTL), pemutaran
+          audio, flip ikon arah di island & sheet Ringkasan Sesi, angka tabular
+          di Ringkasan Sesi, dan pindah ayat bersih tanpa regresi scroll atau
+          assertion `PrimaryScrollController`.
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+
+5. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `dart format --output=none --set-exit-if-changed .`: exit 0
+          (419 file, 0 berubah).
+        - `flutter analyze --no-pub`: exit 0, “No issues found!” (termasuk
+          verifikasi ulang file final `quran_mushaf_page.dart`).
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari terdaftar,
+          2 resmi: Mishary Rashid Alafasy & Maher Al Muaiqly, 0 berkas audio
+          offline di disk).
+        - Targeted Putaran 87 tests (3 file): 8/8 lulus (`All tests passed!`).
+        - `flutter test --no-pub --concurrency=2`: 1.222/1.222 lulus
+          (0 failure, 0 skip — `All tests passed!`).
+        - `docs/UI_UX_SNAPSHOT.txt`: 30/30 blok verbatim diregenerasi dari
+          sumber (26.211 baris kode, 27.099 baris total), header Audit
+          Putaran 87.
+        - Status TD jujur: TD-QF-087 CLOSED (cakupan kode + test otomatis);
+          TD-QF-025 tetap PARTIAL (streaming multi-CDN aktif, 0 berkas audio
+          offline berlisensi di disk); TD-QF-029 tetap PARTIAL (6.220/6.236
+          ayat, 99,74%, 16 ayat bersih); TD-QF-005 tetap OPEN — GATE RELEASE
+          (uji perangkat fisik/T3 dan browser manual belum dijalankan).
+        - Tidak ada git commit / git push.

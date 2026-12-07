@@ -3055,3 +3055,39 @@ TD-QF-086 | Opsi pengguna Smooth Center Scroll dan kenyamanan alur murojaah
           berkas audio offline berlisensi di disk); TD-QF-029 tetap PARTIAL
           (6.220/6.236 ayat, 99,74%, 16 ayat bersih). Tidak ada commit/push.
           Status : CLOSED (2026-12-07) untuk cakupan kode + test otomatis.
+
+
+
+
+==============================================================================
+
+TD-QF-087 | UI/UX craft & anti-slop polish pass: radius konsentris, ketenangan
+          chrome, angka tabular, gerak mikro ringan, dan konsistensi arah RTL
+          (`id`/`en`/`ar`) lintas `HomeScreen`, `QuranMushafPage`,
+          `StudyScreen`, `SettingsScreen`, dan `QFlowTheme` (Putaran 87,
+          2026-12-08).
+          1) `qflow_theme.dart`: token `cardRadius`, `panelRadius`,
+             `controlRadius`, `microMotionDuration` (160 ms, `easeOutCubic`),
+             `tabularFigures`, dan helper `concentricRadius`.
+          2) `home_screen.dart`, `study_screen.dart`, `settings_screen.dart`:
+             radius konsentris pada kotak ikon/pratinjau bersarang,
+             `BorderRadiusDirectional` tanpa `boxShadow` berat pada hero Home,
+             `tabularFigures` pada angka dinamis, dan transisi `160 ms`.
+          3) `quran_mushaf_page.dart`: sorotan ayat aktif tenang tanpa glow
+             `boxShadow`, `Icons.arrow_back_rounded` (`matchTextDirection`),
+             `_directionalMediaIcon` untuk flip ikon arah media di RTL,
+             `EdgeInsetsDirectional` / `AlignmentDirectional`, `tabularFigures`
+             pada repeat/jeda/status/ringkasan sesi, serta pewarisan
+             `Directionality` pada `showModalBottomSheet` Ringkasan Sesi.
+          Test baru (8): 4 unit `qflow_theme_craft_test.dart`, 3 widget
+          `putaran87_craft_rtl_widget_test.dart`, 1 E2E
+          `putaran87_rtl_craft_e2e_test.dart` — 8/8 lulus.
+          Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+          Gate suite penuh (`--concurrency=2`): 1.222/1.222 lulus (0 failure,
+          0 skip — `All tests passed!`).
+          Batasan jujur: inspeksi visual langsung pada perangkat low-range
+          fisik dan browser manual belum dijalankan. TD-QF-005 tetap OPEN —
+          GATE RELEASE; TD-QF-025 tetap PARTIAL (streaming multi-CDN aktif, 0
+          berkas audio offline berlisensi di disk); TD-QF-029 tetap PARTIAL
+          (6.220/6.236 ayat, 99,74%, 16 ayat bersih). Tidak ada commit/push.
+          Status : CLOSED (2026-12-08) untuk cakupan kode + test otomatis.

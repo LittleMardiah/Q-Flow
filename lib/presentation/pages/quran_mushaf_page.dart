@@ -15,6 +15,7 @@ import '../../domain/entities/qflow_content.dart';
 import '../../domain/entities/settings_model.dart';
 import '../../domain/entities/tajwid_law_config.dart';
 import '../l10n/qflow_l10n.dart';
+import '../theme/qflow_theme.dart';
 import '../widgets/quran_study_widgets.dart';
 
 /// Permintaan lompat ke surah/ayat tertentu (mis. `Lanjutkan Baca Mushaf`).
@@ -901,6 +902,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   Future<void> _openSessionSummary() async {
     final QFlowL10n l10n = QFlowL10n.of(context);
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextDirection textDirection = Directionality.of(context);
     final QuranVerse? current = _verseAt(_ayah);
     final int surah = current?.surahNumber ?? _surahNumber;
     final int lastAyah = _verses.isEmpty ? 1 : _verses.last.ayah;
@@ -914,66 +916,87 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       showDragHandle: true,
       useSafeArea: true,
       isScrollControlled: true,
-      builder: (BuildContext sheetContext) => Padding(
-        key: const ValueKey<String>('mushaf-session-summary-sheet'),
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(
-              l10n.sessionSummaryTitle,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              l10n.sessionSummaryVerses(_sessionVerseIds.length),
-              key: const ValueKey<String>('mushaf-session-verses'),
-              style: const TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              l10n.sessionSummarySurahs(_sessionSurahNumbers.length),
-              key: const ValueKey<String>('mushaf-session-surahs'),
-              style: const TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              l10n.sessionSummaryCurrent(current?.reference ?? ''),
-              key: const ValueKey<String>('mushaf-session-current'),
-              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              key: const ValueKey<String>('mushaf-session-next'),
-              onPressed: () {
-                Navigator.of(sheetContext).pop();
-                if (target == null) {
-                  _showSnack(l10n.sessionLastTarget);
-                } else if (target.surah == surah) {
-                  final QuranVerse? next = _verseAt(target.ayah);
-                  if (next != null) {
-                    unawaited(_toggleAudio(next));
+      builder: (BuildContext sheetContext) => Directionality(
+        textDirection: textDirection,
+        child: Padding(
+          key: const ValueKey<String>('mushaf-session-summary-sheet'),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                l10n.sessionSummaryTitle,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                l10n.sessionSummaryVerses(_sessionVerseIds.length),
+                key: const ValueKey<String>('mushaf-session-verses'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontFeatures: QFlowTheme.tabularFigures,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.sessionSummarySurahs(_sessionSurahNumbers.length),
+                key: const ValueKey<String>('mushaf-session-surahs'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontFeatures: QFlowTheme.tabularFigures,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.sessionSummaryCurrent(current?.reference ?? ''),
+                key: const ValueKey<String>('mushaf-session-current'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: scheme.onSurfaceVariant,
+                  fontFeatures: QFlowTheme.tabularFigures,
+                ),
+              ),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                key: const ValueKey<String>('mushaf-session-next'),
+                onPressed: () {
+                  Navigator.of(sheetContext).pop();
+                  if (target == null) {
+                    _showSnack(l10n.sessionLastTarget);
+                  } else if (target.surah == surah) {
+                    final QuranVerse? next = _verseAt(target.ayah);
+                    if (next != null) {
+                      unawaited(_toggleAudio(next));
+                    }
+                  } else {
+                    unawaited(_playFirstVerseOfSurah(target.surah));
                   }
-                } else {
-                  unawaited(_playFirstVerseOfSurah(target.surah));
-                }
-              },
-              icon: const Icon(Icons.skip_next, size: 18),
-              label: Text(l10n.sessionNext),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              key: const ValueKey<String>('mushaf-session-repeat'),
-              onPressed: () {
-                Navigator.of(sheetContext).pop();
-                _resetSession();
-                unawaited(_loadSurah(_surahNumber));
-              },
-              icon: const Icon(Icons.replay, size: 18),
-              label: Text(l10n.sessionRepeatSurah),
-            ),
-          ],
+                },
+                icon: _directionalMediaIcon(
+                  sheetContext,
+                  Icons.skip_next,
+                  size: 18,
+                  textDirection: textDirection,
+                ),
+                label: Text(l10n.sessionNext),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const ValueKey<String>('mushaf-session-repeat'),
+                onPressed: () {
+                  Navigator.of(sheetContext).pop();
+                  _resetSession();
+                  unawaited(_loadSurah(_surahNumber));
+                },
+                icon: const Icon(Icons.replay, size: 18),
+                label: Text(l10n.sessionRepeatSurah),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1558,10 +1581,28 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
             key: const ValueKey<String>('mushaf-back'),
             tooltip: QFlowL10n.of(context).backTooltip,
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+            icon: const Icon(Icons.arrow_back_rounded, size: 20),
           ),
         ],
       ),
+    );
+  }
+
+  /// Membalik ikon arah media (`first_page`, `skip_previous`, `skip_next`,
+  /// `last_page`) saat RTL aktif karena ikon-ikon tersebut tidak memiliki
+  /// `matchTextDirection: true` di Material Icons.
+  Widget _directionalMediaIcon(
+    BuildContext context,
+    IconData icon, {
+    required double size,
+    Color? color,
+    TextDirection? textDirection,
+  }) {
+    final bool isRtl =
+        (textDirection ?? Directionality.of(context)) == TextDirection.rtl;
+    return Transform.flip(
+      flipX: isRtl,
+      child: Icon(icon, size: size, color: color),
     );
   }
 
@@ -1591,7 +1632,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     return Container(
       key: const ValueKey<String>('mushaf-audio-island'),
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-      padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 4, 4),
       decoration: BoxDecoration(
         color: scheme.primary,
         borderRadius: BorderRadius.circular(26),
@@ -1660,7 +1701,10 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                   state.targetRepeats > 1
                       ? '${state.currentRepeat}/${state.targetRepeats}x'
                       : '${_audio.repeatCount}x',
-                  style: const TextStyle(fontSize: 11),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontFeatures: QFlowTheme.tabularFigures,
+                  ),
                 ),
               ),
               IconButton(
@@ -1688,7 +1732,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                     ? null
                     : () => unawaited(_goToAdjacentSurah(-1)),
                 visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.first_page, size: 20, color: scheme.onPrimary),
+                icon: _directionalMediaIcon(
+                  context,
+                  Icons.first_page,
+                  size: 20,
+                  color: scheme.onPrimary,
+                ),
               ),
               IconButton(
                 key: const ValueKey<String>('mushaf-audio-prev-ayah'),
@@ -1697,7 +1746,8 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                     ? null
                     : () => unawaited(_playAdjacentAyah(-1)),
                 visualDensity: VisualDensity.compact,
-                icon: Icon(
+                icon: _directionalMediaIcon(
+                  context,
                   Icons.skip_previous,
                   size: 22,
                   color: scheme.onPrimary,
@@ -1725,7 +1775,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                     ? null
                     : () => unawaited(_playAdjacentAyah(1)),
                 visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.skip_next, size: 22, color: scheme.onPrimary),
+                icon: _directionalMediaIcon(
+                  context,
+                  Icons.skip_next,
+                  size: 22,
+                  color: scheme.onPrimary,
+                ),
               ),
               IconButton(
                 key: const ValueKey<String>('mushaf-audio-next-surah'),
@@ -1734,7 +1789,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                     ? null
                     : () => unawaited(_goToAdjacentSurah(1)),
                 visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.last_page, size: 20, color: scheme.onPrimary),
+                icon: _directionalMediaIcon(
+                  context,
+                  Icons.last_page,
+                  size: 20,
+                  color: scheme.onPrimary,
+                ),
               ),
               IconButton(
                 key: const ValueKey<String>('mushaf-audio-loop'),
@@ -1759,14 +1819,17 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                 ),
                 child: Text(
                   l10n.playerGapLabel(_gapSeconds),
-                  style: const TextStyle(fontSize: 11),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontFeatures: QFlowTheme.tabularFigures,
+                  ),
                 ),
               ),
             ],
           ),
           if (_audioStatusLabel(l10n) case final String status)
             Padding(
-              padding: const EdgeInsets.fromLTRB(2, 0, 8, 4),
+              padding: const EdgeInsetsDirectional.fromSTEB(2, 0, 8, 4),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(
@@ -1778,6 +1841,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                     color: scheme.onPrimary.withValues(alpha: 0.85),
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
+                    fontFeatures: QFlowTheme.tabularFigures,
                   ),
                 ),
               ),
@@ -1789,7 +1853,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
 
   Widget _buildZenExit(ColorScheme scheme) {
     return Align(
-      alignment: Alignment.bottomRight,
+      alignment: AlignmentDirectional.bottomEnd,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: FilledButton.icon(
@@ -2544,18 +2608,11 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
           decoration: active
               ? BoxDecoration(
                   color: scheme.primary.withValues(alpha: dark ? 0.18 : 0.09),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(QFlowTheme.controlRadius),
                   border: Border.all(
                     color: scheme.primary.withValues(alpha: dark ? 0.7 : 0.45),
                     width: 1.2,
                   ),
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: scheme.primary.withValues(alpha: 0.08),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
                 )
               : null,
           child: QuranArabicText(

@@ -12,6 +12,7 @@ import '../../data/repositories/quran_memorization_store.dart';
 import '../../domain/entities/settings_model.dart';
 import '../l10n/qflow_l10n.dart';
 import '../navigation/qflow_route.dart';
+import '../theme/qflow_theme.dart';
 import 'review_screen.dart';
 
 class _HomeData {
@@ -771,6 +772,7 @@ class _SessionHistorySheetState extends State<_SessionHistorySheet> {
               style: TextStyle(
                 fontWeight: FontWeight.w800,
                 color: scheme.primary,
+                fontFeatures: QFlowTheme.tabularFigures,
               ),
             ),
           ),
@@ -1104,7 +1106,13 @@ class _DeckCard extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(
+                    QFlowTheme.concentricRadius(
+                      QFlowTheme.cardRadius,
+                      13,
+                      minRadius: 9,
+                    ),
+                  ),
                 ),
                 child: Text(
                   deck.iconEmoji,
@@ -1136,6 +1144,7 @@ class _DeckCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12.5,
                             color: scheme.onSurfaceVariant,
+                            fontFeatures: QFlowTheme.tabularFigures,
                           ),
                         ),
                         _CategoryTag(category: deck.category),
@@ -1164,6 +1173,7 @@ class _DeckCard extends StatelessWidget {
                     color: deck.dueCards > 0 ? scheme.error : scheme.primary,
                     fontWeight: FontWeight.w700,
                     fontSize: 11.5,
+                    fontFeatures: QFlowTheme.tabularFigures,
                   ),
                 ),
               ),
@@ -1399,20 +1409,13 @@ class _Model6Hero extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(32),
-          topRight: Radius.circular(32),
-          bottomLeft: Radius.circular(32),
-          bottomRight: Radius.circular(12),
+        borderRadius: const BorderRadiusDirectional.only(
+          topStart: Radius.circular(32),
+          topEnd: Radius.circular(32),
+          bottomStart: Radius.circular(32),
+          bottomEnd: Radius.circular(12),
         ),
         border: Border.all(color: scheme.outlineVariant),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.05),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

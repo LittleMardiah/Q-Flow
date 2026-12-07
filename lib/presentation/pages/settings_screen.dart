@@ -9,6 +9,7 @@ import '../../domain/entities/settings_model.dart';
 import '../../domain/entities/tajwid_law_config.dart';
 import '../l10n/qflow_l10n.dart';
 import '../navigation/qflow_route.dart';
+import '../theme/qflow_theme.dart';
 import '../widgets/quran_study_widgets.dart' show QFlowArabicTypography;
 import '../widgets/settings_tile.dart';
 import 'backup_restore_screen.dart';
@@ -1259,7 +1260,7 @@ class _ThemeMockup extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: outline),
       ),
       child: Column(
@@ -1270,7 +1271,9 @@ class _ThemeMockup extends StatelessWidget {
             width: double.infinity,
             decoration: BoxDecoration(
               color: primary,
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(
+                QFlowTheme.concentricRadius(14, 12, minRadius: 6),
+              ),
             ),
             child: Row(
               children: <Widget>[

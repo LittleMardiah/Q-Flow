@@ -10,6 +10,7 @@ import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/weak_focus_summary.dart';
 import '../../l10n/qflow_l10n.dart';
+import '../../theme/qflow_theme.dart';
 import 'general_search_flow.dart';
 import 'quran_study_flow.dart';
 import 'tajwid_study_flow.dart';
@@ -422,8 +423,8 @@ class _StudyScreenState extends State<StudyScreen> {
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
-      switchInCurve: Curves.easeOutCubic,
+      duration: QFlowTheme.microMotionDuration,
+      switchInCurve: QFlowTheme.microMotionCurve,
       switchOutCurve: Curves.easeInCubic,
       transitionBuilder: (Widget child, Animation<double> animation) {
         return FadeTransition(
@@ -789,7 +790,7 @@ class _StudyCategoryCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       color: featured ? scheme.primaryContainer.withValues(alpha: 0.55) : null,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(QFlowTheme.cardRadius),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -802,7 +803,13 @@ class _StudyCategoryCard extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: scheme.surface.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(
+                    QFlowTheme.concentricRadius(
+                      QFlowTheme.cardRadius,
+                      16,
+                      minRadius: 8,
+                    ),
+                  ),
                 ),
                 child: Text(icon, style: const TextStyle(fontSize: 21)),
               ),
@@ -854,6 +861,7 @@ class _StudyCategoryCard extends StatelessWidget {
                           fontSize: 9.5,
                           fontWeight: FontWeight.w700,
                           color: scheme.onSurfaceVariant,
+                          fontFeatures: QFlowTheme.tabularFigures,
                         ),
                       ),
                     ),

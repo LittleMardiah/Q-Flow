@@ -3,22 +3,26 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Audit    : 2026-12-07 (Putaran 86 — Opsi Smooth Center Scroll & Alur Murojaah
-           Ringan pada Halaman Quran)
-           — 30/30 blok verbatim; blok `qflow_l10n.dart`, `settings_screen.dart`,
-           dan `quran_mushaf_page.dart` diperbarui:
-           * Pengaturan baru `Smooth Center Scroll` (`settings-smooth-center-scroll`)
-             tersimpan di SQLite (`settings.smooth_center_scroll`, default aktif)
-             dengan lokalisasi penuh `id`/`en`/`ar`.
-           * Saat aktif: perpindahan ayat aktif/auto-advance menggeser ayat ke
-             tengah layar secara halus (`Curves.easeInOutCubic`, 380 ms) tanpa
-             `PrimaryScrollController` ganda, dan langsung dibatalkan bersih
-             jika pengguna menggulir/drag manual, menekan Pause/Stop, atau
-             memicu navigasi baru.
-           * Saat nonaktif: lompat instan (`jumpTo`) agar tetap ringan pada
-             perangkat kelas bawah (low-range).
-           * Sorotan ayat aktif tetap kontras di tema terang maupun gelap.
-           Total 26.119 baris kode.
+Audit    : 2026-12-08 (Putaran 87 — UI/UX Craft, Radius Konsentris,
+           Tabular Digits & Arah RTL Lintas Layar)
+           — 30/30 blok verbatim; blok `qflow_theme.dart`, `home_screen.dart`,
+           `quran_mushaf_page.dart`, `study_screen.dart`, dan
+           `settings_screen.dart` diperbarui:
+           * Token craft `QFlowTheme`: `cardRadius` (22), `controlRadius` (12),
+             `concentricRadius(outer, inset)`, `microMotionDuration` (160 ms,
+             `Curves.easeOutCubic`), dan `tabularFigures`.
+           * Radius konsentris & ketenangan chrome (anti-slop): menghapus
+             `boxShadow` berat pada hero card Home dan glow ayat aktif Mushaf;
+             menyelaraskan radius kotak ikon dalam pada Home, Study, dan
+             pratinjau tema Settings.
+           * Konsistensi RTL (`ar`): `BorderRadiusDirectional` pada hero Home,
+             `Icons.arrow_back_rounded` (`matchTextDirection`), pembalikan
+             horizontal ikon arah media (`first_page`/`skip_previous`/
+             `skip_next`/`last_page`) di audio island & sheet Ringkasan Sesi,
+             serta pewarisan `Directionality` pada modal sheet.
+           * `FontFeature.tabularFigures()` pada angka dinamis (repeat, jeda,
+             status audio, ringkasan sesi, skor/jumlah kartu Home & Study).
+           Total 26.211 baris kode.
 Snapshot : 2026-12-02, presisi sorotan Tajwid per huruf + palet warna
            Al-Quran Indonesia, dengan detail Tajwid ketuk, posisi ayat
            terakhir persisten, dan konteks ayat pada kosakata, setelah
@@ -216,24 +220,24 @@ DAFTAR ISI (path + jumlah baris)
 2. lib/presentation/l10n/qflow_l10n.dart                          2956 baris
 3. lib/presentation/navigation/qflow_route.dart                     44 baris
 4. lib/presentation/pages/backup_restore_screen.dart               342 baris
-5. lib/presentation/pages/home_screen.dart                        1750 baris
+5. lib/presentation/pages/home_screen.dart                        1753 baris
 6. lib/presentation/pages/import_export_screen.dart                502 baris
 7. lib/presentation/pages/language_selection_screen.dart           114 baris
-8. lib/presentation/pages/quran_mushaf_page.dart                  3057 baris
+8. lib/presentation/pages/quran_mushaf_page.dart                  3114 baris
 9. lib/presentation/pages/review_hub_screen.dart                   288 baris
 10. lib/presentation/pages/review_screen.dart                       933 baris
-11. lib/presentation/pages/settings_screen.dart                    1545 baris
+11. lib/presentation/pages/settings_screen.dart                    1548 baris
 12. lib/presentation/pages/splash_screen.dart                       168 baris
 13. lib/presentation/pages/stats_screen.dart                       1387 baris
 14. lib/presentation/pages/study/general_search_flow.dart           760 baris
 15. lib/presentation/pages/study/quran_study_flow.dart             3570 baris
-16. lib/presentation/pages/study/study_screen.dart                  869 baris
+16. lib/presentation/pages/study/study_screen.dart                  877 baris
 17. lib/presentation/pages/study/tajwid_study_flow.dart            1761 baris
 18. lib/presentation/pages/study/vocabulary_study_flow.dart        2323 baris
 19. lib/presentation/pages/tutorial_screen.dart                     255 baris
 20. lib/presentation/pages/welcome_screen.dart                      166 baris
 21. lib/presentation/theme/qflow_semantic_colors.dart                72 baris
-22. lib/presentation/theme/qflow_theme.dart                         457 baris
+22. lib/presentation/theme/qflow_theme.dart                         478 baris
 23. lib/presentation/widgets/main_scaffold.dart                     775 baris
 24. lib/presentation/widgets/qari_playback_widget.dart              247 baris
 25. lib/presentation/widgets/qari_selector_widget.dart              121 baris
@@ -242,7 +246,7 @@ DAFTAR ISI (path + jumlah baris)
 28. lib/presentation/widgets/settings_tile.dart                      41 baris
 29. lib/presentation/widgets/study_flow_header.dart                  56 baris
 30. lib/presentation/widgets/waveform_visualizer_widget.dart        109 baris
-TOTAL: 30 file, 26119 baris kode; 27003 baris snapshot.
+TOTAL: 30 file, 26211 baris kode; 27099 baris snapshot.
 
 PETA NAVIGASI LAYAR
 ------------------------------------------------------------------------------
@@ -4228,7 +4232,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
 ===== END FILE: lib/presentation/pages/backup_restore_screen.dart =====
 
 ==============================================================================
-===== FILE: lib/presentation/pages/home_screen.dart (1750 baris) =====
+===== FILE: lib/presentation/pages/home_screen.dart (1753 baris) =====
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -4243,6 +4247,7 @@ import '../../data/repositories/quran_memorization_store.dart';
 import '../../domain/entities/settings_model.dart';
 import '../l10n/qflow_l10n.dart';
 import '../navigation/qflow_route.dart';
+import '../theme/qflow_theme.dart';
 import 'review_screen.dart';
 
 class _HomeData {
@@ -5002,6 +5007,7 @@ class _SessionHistorySheetState extends State<_SessionHistorySheet> {
               style: TextStyle(
                 fontWeight: FontWeight.w800,
                 color: scheme.primary,
+                fontFeatures: QFlowTheme.tabularFigures,
               ),
             ),
           ),
@@ -5335,7 +5341,13 @@ class _DeckCard extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: accent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(
+                    QFlowTheme.concentricRadius(
+                      QFlowTheme.cardRadius,
+                      13,
+                      minRadius: 9,
+                    ),
+                  ),
                 ),
                 child: Text(
                   deck.iconEmoji,
@@ -5367,6 +5379,7 @@ class _DeckCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12.5,
                             color: scheme.onSurfaceVariant,
+                            fontFeatures: QFlowTheme.tabularFigures,
                           ),
                         ),
                         _CategoryTag(category: deck.category),
@@ -5395,6 +5408,7 @@ class _DeckCard extends StatelessWidget {
                     color: deck.dueCards > 0 ? scheme.error : scheme.primary,
                     fontWeight: FontWeight.w700,
                     fontSize: 11.5,
+                    fontFeatures: QFlowTheme.tabularFigures,
                   ),
                 ),
               ),
@@ -5630,20 +5644,13 @@ class _Model6Hero extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(32),
-          topRight: Radius.circular(32),
-          bottomLeft: Radius.circular(32),
-          bottomRight: Radius.circular(12),
+        borderRadius: const BorderRadiusDirectional.only(
+          topStart: Radius.circular(32),
+          topEnd: Radius.circular(32),
+          bottomStart: Radius.circular(32),
+          bottomEnd: Radius.circular(12),
         ),
         border: Border.all(color: scheme.outlineVariant),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.05),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -6606,7 +6613,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
 ===== END FILE: lib/presentation/pages/language_selection_screen.dart =====
 
 ==============================================================================
-===== FILE: lib/presentation/pages/quran_mushaf_page.dart (3057 baris) =====
+===== FILE: lib/presentation/pages/quran_mushaf_page.dart (3114 baris) =====
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -6624,6 +6631,7 @@ import '../../domain/entities/qflow_content.dart';
 import '../../domain/entities/settings_model.dart';
 import '../../domain/entities/tajwid_law_config.dart';
 import '../l10n/qflow_l10n.dart';
+import '../theme/qflow_theme.dart';
 import '../widgets/quran_study_widgets.dart';
 
 /// Permintaan lompat ke surah/ayat tertentu (mis. `Lanjutkan Baca Mushaf`).
@@ -7510,6 +7518,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   Future<void> _openSessionSummary() async {
     final QFlowL10n l10n = QFlowL10n.of(context);
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextDirection textDirection = Directionality.of(context);
     final QuranVerse? current = _verseAt(_ayah);
     final int surah = current?.surahNumber ?? _surahNumber;
     final int lastAyah = _verses.isEmpty ? 1 : _verses.last.ayah;
@@ -7523,66 +7532,87 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       showDragHandle: true,
       useSafeArea: true,
       isScrollControlled: true,
-      builder: (BuildContext sheetContext) => Padding(
-        key: const ValueKey<String>('mushaf-session-summary-sheet'),
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Text(
-              l10n.sessionSummaryTitle,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              l10n.sessionSummaryVerses(_sessionVerseIds.length),
-              key: const ValueKey<String>('mushaf-session-verses'),
-              style: const TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              l10n.sessionSummarySurahs(_sessionSurahNumbers.length),
-              key: const ValueKey<String>('mushaf-session-surahs'),
-              style: const TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              l10n.sessionSummaryCurrent(current?.reference ?? ''),
-              key: const ValueKey<String>('mushaf-session-current'),
-              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              key: const ValueKey<String>('mushaf-session-next'),
-              onPressed: () {
-                Navigator.of(sheetContext).pop();
-                if (target == null) {
-                  _showSnack(l10n.sessionLastTarget);
-                } else if (target.surah == surah) {
-                  final QuranVerse? next = _verseAt(target.ayah);
-                  if (next != null) {
-                    unawaited(_toggleAudio(next));
+      builder: (BuildContext sheetContext) => Directionality(
+        textDirection: textDirection,
+        child: Padding(
+          key: const ValueKey<String>('mushaf-session-summary-sheet'),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                l10n.sessionSummaryTitle,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                l10n.sessionSummaryVerses(_sessionVerseIds.length),
+                key: const ValueKey<String>('mushaf-session-verses'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontFeatures: QFlowTheme.tabularFigures,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.sessionSummarySurahs(_sessionSurahNumbers.length),
+                key: const ValueKey<String>('mushaf-session-surahs'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontFeatures: QFlowTheme.tabularFigures,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.sessionSummaryCurrent(current?.reference ?? ''),
+                key: const ValueKey<String>('mushaf-session-current'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: scheme.onSurfaceVariant,
+                  fontFeatures: QFlowTheme.tabularFigures,
+                ),
+              ),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                key: const ValueKey<String>('mushaf-session-next'),
+                onPressed: () {
+                  Navigator.of(sheetContext).pop();
+                  if (target == null) {
+                    _showSnack(l10n.sessionLastTarget);
+                  } else if (target.surah == surah) {
+                    final QuranVerse? next = _verseAt(target.ayah);
+                    if (next != null) {
+                      unawaited(_toggleAudio(next));
+                    }
+                  } else {
+                    unawaited(_playFirstVerseOfSurah(target.surah));
                   }
-                } else {
-                  unawaited(_playFirstVerseOfSurah(target.surah));
-                }
-              },
-              icon: const Icon(Icons.skip_next, size: 18),
-              label: Text(l10n.sessionNext),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              key: const ValueKey<String>('mushaf-session-repeat'),
-              onPressed: () {
-                Navigator.of(sheetContext).pop();
-                _resetSession();
-                unawaited(_loadSurah(_surahNumber));
-              },
-              icon: const Icon(Icons.replay, size: 18),
-              label: Text(l10n.sessionRepeatSurah),
-            ),
-          ],
+                },
+                icon: _directionalMediaIcon(
+                  sheetContext,
+                  Icons.skip_next,
+                  size: 18,
+                  textDirection: textDirection,
+                ),
+                label: Text(l10n.sessionNext),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const ValueKey<String>('mushaf-session-repeat'),
+                onPressed: () {
+                  Navigator.of(sheetContext).pop();
+                  _resetSession();
+                  unawaited(_loadSurah(_surahNumber));
+                },
+                icon: const Icon(Icons.replay, size: 18),
+                label: Text(l10n.sessionRepeatSurah),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -8167,10 +8197,28 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
             key: const ValueKey<String>('mushaf-back'),
             tooltip: QFlowL10n.of(context).backTooltip,
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back_ios_new, size: 18),
+            icon: const Icon(Icons.arrow_back_rounded, size: 20),
           ),
         ],
       ),
+    );
+  }
+
+  /// Membalik ikon arah media (`first_page`, `skip_previous`, `skip_next`,
+  /// `last_page`) saat RTL aktif karena ikon-ikon tersebut tidak memiliki
+  /// `matchTextDirection: true` di Material Icons.
+  Widget _directionalMediaIcon(
+    BuildContext context,
+    IconData icon, {
+    required double size,
+    Color? color,
+    TextDirection? textDirection,
+  }) {
+    final bool isRtl =
+        (textDirection ?? Directionality.of(context)) == TextDirection.rtl;
+    return Transform.flip(
+      flipX: isRtl,
+      child: Icon(icon, size: size, color: color),
     );
   }
 
@@ -8200,7 +8248,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     return Container(
       key: const ValueKey<String>('mushaf-audio-island'),
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-      padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 4, 4),
       decoration: BoxDecoration(
         color: scheme.primary,
         borderRadius: BorderRadius.circular(26),
@@ -8269,7 +8317,10 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                   state.targetRepeats > 1
                       ? '${state.currentRepeat}/${state.targetRepeats}x'
                       : '${_audio.repeatCount}x',
-                  style: const TextStyle(fontSize: 11),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontFeatures: QFlowTheme.tabularFigures,
+                  ),
                 ),
               ),
               IconButton(
@@ -8297,7 +8348,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                     ? null
                     : () => unawaited(_goToAdjacentSurah(-1)),
                 visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.first_page, size: 20, color: scheme.onPrimary),
+                icon: _directionalMediaIcon(
+                  context,
+                  Icons.first_page,
+                  size: 20,
+                  color: scheme.onPrimary,
+                ),
               ),
               IconButton(
                 key: const ValueKey<String>('mushaf-audio-prev-ayah'),
@@ -8306,7 +8362,8 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                     ? null
                     : () => unawaited(_playAdjacentAyah(-1)),
                 visualDensity: VisualDensity.compact,
-                icon: Icon(
+                icon: _directionalMediaIcon(
+                  context,
                   Icons.skip_previous,
                   size: 22,
                   color: scheme.onPrimary,
@@ -8334,7 +8391,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                     ? null
                     : () => unawaited(_playAdjacentAyah(1)),
                 visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.skip_next, size: 22, color: scheme.onPrimary),
+                icon: _directionalMediaIcon(
+                  context,
+                  Icons.skip_next,
+                  size: 22,
+                  color: scheme.onPrimary,
+                ),
               ),
               IconButton(
                 key: const ValueKey<String>('mushaf-audio-next-surah'),
@@ -8343,7 +8405,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                     ? null
                     : () => unawaited(_goToAdjacentSurah(1)),
                 visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.last_page, size: 20, color: scheme.onPrimary),
+                icon: _directionalMediaIcon(
+                  context,
+                  Icons.last_page,
+                  size: 20,
+                  color: scheme.onPrimary,
+                ),
               ),
               IconButton(
                 key: const ValueKey<String>('mushaf-audio-loop'),
@@ -8368,14 +8435,17 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                 ),
                 child: Text(
                   l10n.playerGapLabel(_gapSeconds),
-                  style: const TextStyle(fontSize: 11),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontFeatures: QFlowTheme.tabularFigures,
+                  ),
                 ),
               ),
             ],
           ),
           if (_audioStatusLabel(l10n) case final String status)
             Padding(
-              padding: const EdgeInsets.fromLTRB(2, 0, 8, 4),
+              padding: const EdgeInsetsDirectional.fromSTEB(2, 0, 8, 4),
               child: Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: Text(
@@ -8387,6 +8457,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
                     color: scheme.onPrimary.withValues(alpha: 0.85),
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
+                    fontFeatures: QFlowTheme.tabularFigures,
                   ),
                 ),
               ),
@@ -8398,7 +8469,7 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
 
   Widget _buildZenExit(ColorScheme scheme) {
     return Align(
-      alignment: Alignment.bottomRight,
+      alignment: AlignmentDirectional.bottomEnd,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: FilledButton.icon(
@@ -9153,18 +9224,11 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
           decoration: active
               ? BoxDecoration(
                   color: scheme.primary.withValues(alpha: dark ? 0.18 : 0.09),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(QFlowTheme.controlRadius),
                   border: Border.all(
                     color: scheme.primary.withValues(alpha: dark ? 0.7 : 0.45),
                     width: 1.2,
                   ),
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: scheme.primary.withValues(alpha: 0.08),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
                 )
               : null,
           child: QuranArabicText(
@@ -10896,7 +10960,7 @@ class _FrozenReviewBanner extends StatelessWidget {
 ===== END FILE: lib/presentation/pages/review_screen.dart =====
 
 ==============================================================================
-===== FILE: lib/presentation/pages/settings_screen.dart (1545 baris) =====
+===== FILE: lib/presentation/pages/settings_screen.dart (1548 baris) =====
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -10908,6 +10972,7 @@ import '../../domain/entities/settings_model.dart';
 import '../../domain/entities/tajwid_law_config.dart';
 import '../l10n/qflow_l10n.dart';
 import '../navigation/qflow_route.dart';
+import '../theme/qflow_theme.dart';
 import '../widgets/quran_study_widgets.dart' show QFlowArabicTypography;
 import '../widgets/settings_tile.dart';
 import 'backup_restore_screen.dart';
@@ -12158,7 +12223,7 @@ class _ThemeMockup extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: outline),
       ),
       child: Column(
@@ -12169,7 +12234,9 @@ class _ThemeMockup extends StatelessWidget {
             width: double.infinity,
             decoration: BoxDecoration(
               color: primary,
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(
+                QFlowTheme.concentricRadius(14, 12, minRadius: 6),
+              ),
             ),
             child: Row(
               children: <Widget>[
@@ -18346,7 +18413,7 @@ class _ScoreButton extends StatelessWidget {
 ===== END FILE: lib/presentation/pages/study/quran_study_flow.dart =====
 
 ==============================================================================
-===== FILE: lib/presentation/pages/study/study_screen.dart (869 baris) =====
+===== FILE: lib/presentation/pages/study/study_screen.dart (877 baris) =====
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
@@ -18359,6 +18426,7 @@ import '../../../data/repositories/study_repository_impl.dart';
 import '../../../domain/entities/settings_model.dart';
 import '../../../domain/usecases/weak_focus_summary.dart';
 import '../../l10n/qflow_l10n.dart';
+import '../../theme/qflow_theme.dart';
 import 'general_search_flow.dart';
 import 'quran_study_flow.dart';
 import 'tajwid_study_flow.dart';
@@ -18771,8 +18839,8 @@ class _StudyScreenState extends State<StudyScreen> {
   @override
   Widget build(BuildContext context) {
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
-      switchInCurve: Curves.easeOutCubic,
+      duration: QFlowTheme.microMotionDuration,
+      switchInCurve: QFlowTheme.microMotionCurve,
       switchOutCurve: Curves.easeInCubic,
       transitionBuilder: (Widget child, Animation<double> animation) {
         return FadeTransition(
@@ -19138,7 +19206,7 @@ class _StudyCategoryCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       color: featured ? scheme.primaryContainer.withValues(alpha: 0.55) : null,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(QFlowTheme.cardRadius),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -19151,7 +19219,13 @@ class _StudyCategoryCard extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: scheme.surface.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(
+                    QFlowTheme.concentricRadius(
+                      QFlowTheme.cardRadius,
+                      16,
+                      minRadius: 8,
+                    ),
+                  ),
                 ),
                 child: Text(icon, style: const TextStyle(fontSize: 21)),
               ),
@@ -19203,6 +19277,7 @@ class _StudyCategoryCard extends StatelessWidget {
                           fontSize: 9.5,
                           fontWeight: FontWeight.w700,
                           color: scheme.onSurfaceVariant,
+                          fontFeatures: QFlowTheme.tabularFigures,
                         ),
                       ),
                     ),
@@ -23816,7 +23891,7 @@ class QFlowSemanticColors extends ThemeExtension<QFlowSemanticColors> {
 ===== END FILE: lib/presentation/theme/qflow_semantic_colors.dart =====
 
 ==============================================================================
-===== FILE: lib/presentation/theme/qflow_theme.dart (457 baris) =====
+===== FILE: lib/presentation/theme/qflow_theme.dart (478 baris) =====
 import 'package:flutter/material.dart';
 
 import 'qflow_semantic_colors.dart';
@@ -23829,6 +23904,27 @@ import 'qflow_semantic_colors.dart';
 abstract final class QFlowTheme {
   // SystemUiOverlayStyle tersedia langsung dari package:flutter/material.dart
   // (bukan dart:ui); komentar ini adalah pengingat, bukan import.
+
+  // ---------- Craft Tokens (Radius Konsentris, Gerak & Angka) ----------
+  static const double cardRadius = 22.0;
+  static const double panelRadius = 18.0;
+  static const double controlRadius = 12.0;
+  static const Duration microMotionDuration = Duration(milliseconds: 160);
+  static const Curve microMotionCurve = Curves.easeOutCubic;
+  static const List<FontFeature> tabularFigures = <FontFeature>[
+    FontFeature.tabularFigures(),
+  ];
+
+  /// Menghitung radius sudut dalam yang konsentris secara optik terhadap
+  /// [outerRadius] dan jarak/padding [inset], dengan batas bawah [minRadius].
+  static double concentricRadius(
+    double outerRadius,
+    double inset, {
+    double minRadius = 6.0,
+  }) {
+    final double raw = outerRadius - inset;
+    return raw < minRadius ? minRadius : raw;
+  }
 
   // ---------- Sunlit Sand (Light) ----------
   static const Color sCanvas = Color(0xFFF6F3EC); // --paper
@@ -24030,7 +24126,7 @@ abstract final class QFlowTheme {
         elevation: 0,
         margin: const EdgeInsets.only(bottom: 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(cardRadius),
           side: BorderSide(color: ruleLine),
         ),
       ),
@@ -27000,4 +27096,5 @@ class _WaveformPainter extends CustomPainter {
   }
 }
 ===== END FILE: lib/presentation/widgets/waveform_visualizer_widget.dart =====
+
 
