@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/audio/qari_profiles.dart';
+import '../../data/audio/surah_download_manager.dart';
 import '../../data/repositories/settings_repository_impl.dart';
 import '../../domain/entities/settings_model.dart';
 import '../../domain/entities/tajwid_law_config.dart';
@@ -23,6 +26,10 @@ class SettingsScreen extends StatefulWidget {
   final VoidCallback? onDataRestored;
   final VoidCallback? onOpenStats;
 
+  /// Manajer unduhan audio yang dibagi dengan halaman Quran; bila null layar
+  /// membuat instance sendiri (mis. rute Setelan mandiri).
+  final SurahDownloadManager? downloadManager;
+
   const SettingsScreen({
     super.key,
     this.db,
@@ -30,6 +37,7 @@ class SettingsScreen extends StatefulWidget {
     this.onSettingsChanged,
     this.onDataRestored,
     this.onOpenStats,
+    this.downloadManager,
   });
 
   @override
@@ -52,17 +60,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// ketukan terakhir.
   Future<void> _saveQueue = Future<void>.value();
 
+  late final SurahDownloadManager _downloads;
+  late final bool _ownsDownloads;
+
   @override
   void initState() {
     super.initState();
     widget.settingsListenable?.addListener(_onExternalSettingsChanged);
+    _ownsDownloads = widget.downloadManager == null;
+    _downloads = widget.downloadManager ?? SurahDownloadManager();
+    _downloads.addListener(_onDownloadsChanged);
+    unawaited(_downloads.loadIndex());
     _future = _loadSettings();
     _deviceTierFuture = _loadDeviceTier();
+  }
+
+  void _onDownloadsChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
   void dispose() {
     widget.settingsListenable?.removeListener(_onExternalSettingsChanged);
+    _downloads.removeListener(_onDownloadsChanged);
+    if (_ownsDownloads) {
+      _downloads.dispose();
+    }
     super.dispose();
   }
 
@@ -183,6 +208,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         break;
       case 'smoothCenterScroll':
         next = before.copyWith(smoothCenterScroll: value as bool);
+        break;
+      case 'hideArabicFontControls':
+        next = before.copyWith(hideArabicFontControls: value as bool);
+        break;
+      case 'hideSecondaryShortcuts':
+        next = before.copyWith(hideSecondaryShortcuts: value as bool);
+        break;
+      case 'calmMushafMode':
+        next = before.copyWith(calmMushafMode: value as bool);
         break;
       case 'arabicFontSize':
         next = before.copyWith(arabicFontSize: (value as num).toDouble());
@@ -527,6 +561,248 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildReadingVisibilitySection(SettingsModel settings) {
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          SwitchListTile(
+            key: const ValueKey<String>('settings-hide-font-controls'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(
+              l10n.hideArabicFontControlsTitle,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: Text(
+              l10n.hideArabicFontControlsDesc,
+              style: const TextStyle(fontSize: 11.5),
+            ),
+            value: settings.hideArabicFontControls,
+            onChanged: (bool value) => _applySetting(
+              key: 'hideArabicFontControls',
+              value: value,
+              before: settings,
+            ),
+          ),
+          SwitchListTile(
+            key: const ValueKey<String>('settings-hide-secondary-shortcuts'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(
+              l10n.hideSecondaryShortcutsTitle,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: Text(
+              l10n.hideSecondaryShortcutsDesc,
+              style: const TextStyle(fontSize: 11.5),
+            ),
+            value: settings.hideSecondaryShortcuts,
+            onChanged: (bool value) => _applySetting(
+              key: 'hideSecondaryShortcuts',
+              value: value,
+              before: settings,
+            ),
+          ),
+          SwitchListTile(
+            key: const ValueKey<String>('settings-calm-mushaf'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(
+              l10n.calmMushafTitle,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: Text(
+              l10n.calmMushafDesc,
+              style: const TextStyle(fontSize: 11.5),
+            ),
+            value: settings.calmMushafMode,
+            onChanged: (bool value) => _applySetting(
+              key: 'calmMushafMode',
+              value: value,
+              before: settings,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDownloadsSection() {
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final List<SurahDownloadSummary> summaries = _downloads.summaries();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(
+                Icons.download_for_offline_outlined,
+                size: 18,
+                color: scheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.audioOfflineTitle,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            l10n.audioOfflineDesc,
+            style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 6),
+          if (!_downloads.isSupported)
+            Text(
+              l10n.audioOfflineUnsupported,
+              key: const ValueKey<String>('settings-downloads-unsupported'),
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            )
+          else if (summaries.isEmpty)
+            Text(
+              l10n.audioOfflineEmpty,
+              key: const ValueKey<String>('settings-downloads-empty'),
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            )
+          else
+            for (final QariProfile profile in QariProfiles.official)
+              ..._buildQariDownloads(profile, summaries, l10n, scheme),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildQariDownloads(
+    QariProfile profile,
+    List<SurahDownloadSummary> summaries,
+    QFlowL10n l10n,
+    ColorScheme scheme,
+  ) {
+    final List<SurahDownloadSummary> mine = summaries
+        .where((SurahDownloadSummary s) => s.qariId == profile.id)
+        .toList(growable: false);
+    if (mine.isEmpty) {
+      return const <Widget>[];
+    }
+    int bytes = 0;
+    for (final SurahDownloadSummary summary in mine) {
+      bytes += summary.bytes;
+    }
+    return <Widget>[
+      const SizedBox(height: 4),
+      Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              profile.name,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Text(
+            _formatBytes(bytes),
+            style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+          ),
+          IconButton(
+            key: ValueKey<String>('settings-download-delete-all-${profile.id}'),
+            tooltip: l10n.audioOfflineDeleteAll,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+            onPressed: () => _deleteQariDownloads(profile, l10n),
+          ),
+        ],
+      ),
+      for (final SurahDownloadSummary summary in mine)
+        ListTile(
+          key: ValueKey<String>(
+            'settings-download-surah-${summary.qariId}-${summary.surahNumber}',
+          ),
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.audiotrack_outlined, size: 18),
+          title: Text(
+            'QS. ${summary.surahNumber}',
+            style: const TextStyle(fontSize: 12.5),
+          ),
+          subtitle: Text(
+            l10n.audioOfflineSummary(
+              summary.ayahCount,
+              _formatBytes(summary.bytes),
+            ),
+            style: const TextStyle(fontSize: 11),
+          ),
+          trailing: IconButton(
+            key: ValueKey<String>(
+              'settings-download-delete-${summary.qariId}-${summary.surahNumber}',
+            ),
+            tooltip: l10n.audioOfflineDelete,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.delete_outline, size: 18),
+            onPressed: () => unawaited(
+              _downloads.deleteSurah(summary.qariId, summary.surahNumber),
+            ),
+          ),
+        ),
+    ];
+  }
+
+  Future<void> _deleteQariDownloads(QariProfile profile, QFlowL10n l10n) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        content: Text(l10n.audioOfflineDeleteAllConfirm),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.downloadCancel),
+          ),
+          FilledButton(
+            key: const ValueKey<String>('settings-download-delete-all-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.audioOfflineDeleteAll),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await _downloads.deleteQari(profile.id);
+    }
+  }
+
+  static String _formatBytes(int bytes) {
+    if (bytes < 1024) {
+      return '$bytes B';
+    }
+    final double kb = bytes / 1024;
+    if (kb < 1024) {
+      return '${kb.toStringAsFixed(0)} KB';
+    }
+    return '${(kb / 1024).toStringAsFixed(1)} MB';
   }
 
   Widget _buildTajwidLawsSection(SettingsModel settings) {
@@ -976,6 +1252,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const Divider(),
               _SectionHeader(l10n.settingsModel6Header),
               _buildQariSection(settings),
+              _buildReadingVisibilitySection(settings),
+              _buildDownloadsSection(),
               _buildTajwidLawsSection(settings),
               _buildCanvasThemeSection(settings),
               const Divider(),

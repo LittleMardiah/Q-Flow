@@ -3,26 +3,24 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Audit    : 2026-12-08 (Putaran 87 — UI/UX Craft, Radius Konsentris,
-           Tabular Digits & Arah RTL Lintas Layar)
-           — 30/30 blok verbatim; blok `qflow_theme.dart`, `home_screen.dart`,
-           `quran_mushaf_page.dart`, `study_screen.dart`, dan
-           `settings_screen.dart` diperbarui:
-           * Token craft `QFlowTheme`: `cardRadius` (22), `controlRadius` (12),
-             `concentricRadius(outer, inset)`, `microMotionDuration` (160 ms,
-             `Curves.easeOutCubic`), dan `tabularFigures`.
-           * Radius konsentris & ketenangan chrome (anti-slop): menghapus
-             `boxShadow` berat pada hero card Home dan glow ayat aktif Mushaf;
-             menyelaraskan radius kotak ikon dalam pada Home, Study, dan
-             pratinjau tema Settings.
-           * Konsistensi RTL (`ar`): `BorderRadiusDirectional` pada hero Home,
-             `Icons.arrow_back_rounded` (`matchTextDirection`), pembalikan
-             horizontal ikon arah media (`first_page`/`skip_previous`/
-             `skip_next`/`last_page`) di audio island & sheet Ringkasan Sesi,
-             serta pewarisan `Directionality` pada modal sheet.
-           * `FontFeature.tabularFigures()` pada angka dinamis (repeat, jeda,
-             status audio, ringkasan sesi, skor/jumlah kartu Home & Study).
-           Total 26.211 baris kode.
+Audit    : 2026-12-09 (Putaran 88 — Unduhan Audio Surah per Qari, Kontrol
+           Mushaf Progresif & UX Adaptif HP/Tablet/Laptop)
+           — 30/30 blok verbatim; blok `quran_mushaf_page.dart`,
+           `settings_screen.dart`, `main_scaffold.dart`, dan `qflow_l10n.dart`
+           diperbarui:
+           * `lib/data/audio/surah_download_manager.dart` (di luar cakupan
+             folder presentasi) menyimpan unduhan
+             `<qari>/<surah>_<ayah>.<ext>`, memindai indeks sekali saat
+             startup, progres + batal, serta hapus per surah/Qari.
+           * Mushaf: sheet “Unduh Surah / Putar Online” saat audio surah belum
+             lokal, dialog progres + batal, lalu pemutaran dari berkas unduhan;
+             preferensi menyembunyikan A-/A+, pintasan sekunder, dan Mode
+             Tenang; kolom baca maksimum 680 dp di layar lebar.
+           * Setelan: daftar surah terunduh per Qari + estimasi ukuran dan
+             tombol hapus; tiga sakelar progressive disclosure.
+           * `main_scaffold.dart`: BottomNavigationBar (<600 dp) berganti
+             NavigationRail (>=600 dp), `Directionality` RTL untuk `ar`.
+           Total 26.847 baris kode.
 Snapshot : 2026-12-02, presisi sorotan Tajwid per huruf + palet warna
            Al-Quran Indonesia, dengan detail Tajwid ketuk, posisi ayat
            terakhir persisten, dan konteks ayat pada kosakata, setelah
@@ -878,7 +876,7 @@ class _QFlowAppState extends State<QFlowApp> {
 ===== END FILE: lib/main.dart =====
 
 ==============================================================================
-===== FILE: lib/presentation/l10n/qflow_l10n.dart (2956 baris) =====
+===== FILE: lib/presentation/l10n/qflow_l10n.dart (3073 baris) =====
 import 'package:flutter/material.dart';
 
 /// Sumber string terpusat Q-Flow untuk Bahasa Indonesia (`id`), Bahasa Inggris
@@ -1628,6 +1626,123 @@ class QFlowL10n {
       t('Halus aktif', 'Smooth on', 'التمرير السلس مفعّل');
   String get smoothCenterScrollOff =>
       t('Lompat langsung', 'Instant jump', 'انتقال فوري');
+
+  // ─── Progressive Disclosure Mushaf (Putaran 88) ──────────────────────
+  String get hideArabicFontControlsTitle => t(
+    'Sembunyikan Kontrol Ukuran Teks Arab',
+    'Hide Arabic Text Size Controls',
+    'إخفاء أدوات حجم النص العربي',
+  );
+  String get hideArabicFontControlsDesc => t(
+    'Tombol A− / A+ disembunyikan dari bar baca. Ukuran tetap dapat diatur '
+        'dari Setelan ini.',
+    'The A− / A+ buttons are hidden from the reading bar. Size can still be '
+        'adjusted here in Settings.',
+    'تُخفى أزرار A− / A+ من شريط القراءة. يمكن ضبط الحجم من الإعدادات هنا.',
+  );
+  String get hideSecondaryShortcutsTitle => t(
+    'Sembunyikan Pintasan Sekunder',
+    'Hide Secondary Shortcuts',
+    'إخفاء الاختصارات الثانوية',
+  );
+  String get hideSecondaryShortcutsDesc => t(
+    'Menyembunyikan tombol Bookmark cepat dan pil Ringkasan Sesi di halaman '
+        'Quran agar bar baca lebih lapang.',
+    'Hides the quick Bookmark button and Session Summary pill on the Quran '
+        'page for a cleaner reading bar.',
+    'يخفي زر العلامة السريع وشريحة ملخص الجلسة في صفحة القرآن لشريط قراءة '
+        'أكثر اتساعًا.',
+  );
+  String get calmMushafTitle =>
+      t('Mode Tenang Mushaf', 'Calm Mushaf Mode', 'وضع المصحف الهادئ');
+  String get calmMushafDesc => t(
+    'Preset: sembunyikan kontrol ukuran teks, pintasan sekunder, dan pil '
+        'tambahan. Fokus pada ayat dan pemutar.',
+    'Preset: hide text-size controls, secondary shortcuts, and extra pills. '
+        'Focus on the verse and the player.',
+    'إعداد مسبق: أخفِ أدوات حجم النص والاختصارات الثانوية والشرائح الإضافية. '
+        'ركّز على الآية والمشغّل.',
+  );
+
+  // ─── Unduhan Audio Surah ─────────────────────────────────────────────
+  String get audioOfflineHeader =>
+      t('AUDIO OFFLINE', 'OFFLINE AUDIO', 'الصوت دون اتصال');
+  String get audioOfflineTitle => t(
+    'Unduhan Audio per Surah',
+    'Surah Audio Downloads',
+    'تنزيلات صوت السور',
+  );
+  String get audioOfflineDesc => t(
+    'Surah yang diunduh diputar dari berkas lokal tanpa internet.',
+    'Downloaded surahs play from local files without internet.',
+    'السور المنزّلة تُشغَّل من ملفات محلية دون إنترنت.',
+  );
+  String get audioOfflineEmpty => t(
+    'Belum ada surah yang diunduh.',
+    'No surahs downloaded yet.',
+    'لم تُنزَّل أي سورة بعد.',
+  );
+  String get audioOfflineUnsupported => t(
+    'Unduhan berkas tidak tersedia di browser. Pemutaran tetap lewat '
+        'streaming.',
+    'File downloads are unavailable in the browser. Playback still uses '
+        'streaming.',
+    'تنزيل الملفات غير متاح في المتصفح. يبقى التشغيل عبر البث.',
+  );
+  String audioOfflineSummary(int ayahs, String size) =>
+      t('$ayahs ayat · $size', '$ayahs verses · $size', '$ayahs آية · $size');
+  String get audioOfflineDelete => t('Hapus', 'Delete', 'حذف');
+  String get audioOfflineDeleteAll =>
+      t('Hapus semua', 'Delete all', 'حذف الكل');
+  String get audioOfflineDeleteAllConfirm => t(
+    'Hapus seluruh unduhan audio Qari ini?',
+    'Delete all audio downloads for this Qari?',
+    'هل تريد حذف كل تنزيلات هذا القارئ؟',
+  );
+
+  String get downloadSheetTitle => t(
+    'Audio surah belum terunduh',
+    'Surah audio not downloaded',
+    'صوت السورة غير منزّل',
+  );
+  String downloadSheetBody(String surah, String qari) => t(
+    'Unduh $surah dari $qari untuk memutar offline, atau putar online sekali '
+        'ini tanpa mengunduh seluruh surah.',
+    'Download $surah by $qari for offline playback, or stream it this once '
+        'without downloading the whole surah.',
+    'نزّل $surah بصوت $qari للتشغيل دون اتصال، أو شغّلها عبر البث هذه المرة '
+        'دون تنزيل السورة كاملة.',
+  );
+  String get downloadSurah =>
+      t('Unduh Surah', 'Download Surah', 'تنزيل السورة');
+  String get playOnline =>
+      t('Putar Online', 'Play Online', 'تشغيل عبر الإنترنت');
+  String get downloadCancel => t('Batal', 'Cancel', 'إلغاء');
+  String downloadProgressLabel(int done, int total) => t(
+    'Mengunduh $done/$total ayat…',
+    'Downloading $done/$total verses…',
+    'جارٍ تنزيل $done/$total آية…',
+  );
+  String get downloadCanceled => t(
+    'Unduhan dibatalkan. Ayat yang sudah selesai tetap tersimpan.',
+    'Download cancelled. Completed verses are kept.',
+    'أُلغي التنزيل. الآيات المكتملة محفوظة.',
+  );
+  String get downloadFailed => t(
+    'Unduhan gagal. Periksa koneksi lalu coba lagi.',
+    'Download failed. Check your connection and try again.',
+    'فشل التنزيل. تحقّق من الاتصال وحاول مجددًا.',
+  );
+  String get downloadComplete => t(
+    'Unduhan selesai. Memutar ayat…',
+    'Download complete. Playing the verse…',
+    'اكتمل التنزيل. جارٍ تشغيل الآية…',
+  );
+  String get downloadUnsupported => t(
+    'Unduhan tidak tersedia di browser. Gunakan Putar Online.',
+    'Downloads are unavailable in the browser. Use Play Online.',
+    'التنزيل غير متاح في المتصفح. استخدم التشغيل عبر الإنترنت.',
+  );
   String get tajwidLawsTitle => t(
     'Pengaturan 10 Hukum Tajwid',
     '10 Tajwid Laws Settings',
@@ -6613,7 +6728,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
 ===== END FILE: lib/presentation/pages/language_selection_screen.dart =====
 
 ==============================================================================
-===== FILE: lib/presentation/pages/quran_mushaf_page.dart (3114 baris) =====
+===== FILE: lib/presentation/pages/quran_mushaf_page.dart (3359 baris) =====
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -6624,6 +6739,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../data/audio/qari_audio_service.dart';
 import '../../data/audio/qari_profiles.dart';
+import '../../data/audio/surah_download_manager.dart';
 import '../../data/corpus/tajwid_catalog.dart';
 import '../../data/repositories/quran_corpus_repository.dart';
 import '../../data/repositories/quran_memorization_store.dart';
@@ -6759,6 +6875,9 @@ class QuranMushafPage extends StatefulWidget {
   /// header & dock navigasi.
   final ValueChanged<bool>? onZenChanged;
 
+  /// Manajer unduhan audio surah Qari (dibagi dengan layar Setelan).
+  final SurahDownloadManager? downloadManager;
+
   const QuranMushafPage({
     super.key,
     required this.db,
@@ -6773,6 +6892,7 @@ class QuranMushafPage extends StatefulWidget {
     this.settingsListenable,
     this.targetListenable,
     this.onZenChanged,
+    this.downloadManager,
   });
 
   @override
@@ -6784,6 +6904,8 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   late final QariAudioService _audio;
   late final QuranMemorizationStore _memorization;
   late final bool _ownsAudio;
+  late final SurahDownloadManager _downloads;
+  late final bool _ownsDownloads;
   late SettingsModel _settings;
   bool _tickerActive = true;
 
@@ -6833,6 +6955,10 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
         QuranCorpusRepository(db: widget.db, loadFullCorpusFromAsset: true);
     _memorization = widget.memorization ?? QuranMemorizationStore(widget.db);
     _ownsAudio = widget.audioService == null;
+    _ownsDownloads = widget.downloadManager == null;
+    _downloads = widget.downloadManager ?? SurahDownloadManager();
+    _downloads.addListener(_onDownloadsChanged);
+    unawaited(_downloads.loadIndex());
     _audio =
         widget.audioService ??
         QariAudioService(
@@ -6875,6 +7001,12 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
       unawaited(_audio.stop());
     }
     _tickerActive = active;
+  }
+
+  void _onDownloadsChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   void _onSettingsChanged() {
@@ -6979,6 +7111,10 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     widget.settingsListenable?.removeListener(_onSettingsChanged);
     widget.targetListenable?.removeListener(_onTargetRequested);
     _audio.removeListener(_onAudioChanged);
+    _downloads.removeListener(_onDownloadsChanged);
+    if (_ownsDownloads) {
+      _downloads.dispose();
+    }
     HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     _userScrollTimer?.cancel();
     _gapTimer?.cancel();
@@ -7865,9 +8001,18 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     widget.onZenChanged?.call(value);
   }
 
-  Future<void> _toggleAudio(QuranVerse verse) async {
+  Future<void> _toggleAudio(
+    QuranVerse verse, {
+    bool promptDownload = true,
+  }) async {
     // Aksi manual/perpindahan baru membatalkan jeda otomatis yang tertunda.
     _cancelGap();
+    if (promptDownload && _audio.state.status == QariAudioStatus.idle) {
+      final bool handled = await _maybePromptOfflinePlayback(verse);
+      if (handled || !mounted) {
+        return;
+      }
+    }
     if (_ayah != verse.ayah) {
       setState(() => _ayah = verse.ayah);
     }
@@ -7908,6 +8053,125 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
 
   String get _qariId =>
       QariProfiles.find(_settings.qariId)?.id ?? QariProfiles.alafasy.id;
+
+  /// Saat pengguna menekan Play pada ayat yang belum tersedia lokal: tawarkan
+  /// Unduh Surah atau Putar Online. Mengembalikan `true` bila permintaan sudah
+  /// ditangani (dialog/unduhan), `false` bila boleh langsung diputar.
+  Future<bool> _maybePromptOfflinePlayback(QuranVerse verse) async {
+    if (!_downloads.isSupported || _downloads.indexFailed) {
+      return false;
+    }
+    await _downloads.loadIndex();
+    if (!mounted || _downloads.indexFailed) {
+      return false;
+    }
+    final String qariId = _qariId;
+    final int surah = verse.surahNumber ?? _surahNumber;
+    final int totalAyahs = _verses.isEmpty ? verse.ayah : _verses.last.ayah;
+    if (_downloads.isSurahDownloaded(qariId, surah, totalAyahs: totalAyahs)) {
+      return false;
+    }
+    if (await _audio.hasLocalAudioFor(qariId: qariId, verse: verse)) {
+      return false;
+    }
+    if (!mounted) {
+      return true;
+    }
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    final _PlaybackChoice? choice = await showModalBottomSheet<_PlaybackChoice>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (BuildContext sheetContext) => Padding(
+        key: const ValueKey<String>('mushaf-offline-choice'),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              l10n.downloadSheetTitle,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              l10n.downloadSheetBody(
+                'QS. $surah',
+                QariProfiles.displayName(qariId),
+              ),
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.45,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (!_downloads.isSupported)
+              Text(
+                l10n.downloadUnsupported,
+                key: const ValueKey<String>('mushaf-download-unsupported'),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              )
+            else
+              FilledButton.icon(
+                key: const ValueKey<String>('mushaf-download-surah'),
+                onPressed: () =>
+                    Navigator.of(sheetContext).pop(_PlaybackChoice.download),
+                icon: const Icon(Icons.download_for_offline_outlined, size: 18),
+                label: Text(l10n.downloadSurah),
+              ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const ValueKey<String>('mushaf-play-online'),
+              onPressed: () =>
+                  Navigator.of(sheetContext).pop(_PlaybackChoice.online),
+              icon: const Icon(Icons.wifi, size: 18),
+              label: Text(l10n.playOnline),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) {
+      return true;
+    }
+    if (choice == _PlaybackChoice.online) {
+      return false;
+    }
+    final SurahDownloadTask task = _downloads.downloadSurah(
+      qariId: qariId,
+      surahNumber: surah,
+      ayahs: _verses.map((QuranVerse v) => v.ayah).toList(growable: false),
+      urlFor: (int ayah) =>
+          QariProfiles.streamUrlFor(
+            qariId: qariId,
+            surahNumber: surah,
+            ayah: ayah,
+          ) ??
+          '',
+      totalAyahs: totalAyahs,
+    );
+    final bool? downloaded = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext dialogContext) =>
+          _SurahDownloadDialog(task: task, l10n: l10n),
+    );
+    if (!mounted) {
+      return true;
+    }
+    if (downloaded == true) {
+      await _toggleAudio(verse, promptDownload: false);
+    } else if (task.isCancelled) {
+      _showSnack(l10n.downloadCanceled);
+    } else {
+      _showSnack(l10n.downloadFailed);
+    }
+    return true;
+  }
 
   /// Indeks ayat yang sedang diputar; jatuh ke ayat aktif bila pemutar idle.
   int get _audioVerseIndex {
@@ -8511,6 +8775,8 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
   }
 
   Widget _buildControls(ColorScheme scheme) {
+    final bool calm = _settings.calmMushafMode;
+    final bool hideSecondary = calm || _settings.hideSecondaryShortcuts;
     final double textScale = MediaQuery.textScalerOf(context)
         .scale(1.0)
         .clamp(1.0, 2.0);
@@ -8550,62 +8816,66 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              _togglePill(
-                key: const ValueKey<String>('mushaf-tajwid-toggle'),
-                label: QFlowL10n.of(context)
-                    .mushafTajwidToggle(_enabledLawCount),
-                active: _showTajwid && _enabledLawCount > 0,
-                onTap: () => setState(() => _showTajwid = !_showTajwid),
-              ),
-              if (!_isArabicUi)
+              if (!calm) ...<Widget>[
                 _togglePill(
-                  key: const ValueKey<String>('mushaf-translation-toggle'),
-                  label: QFlowL10n.of(context).toggleTranslation,
-                  active: _showTranslationLine,
-                  onTap: () =>
-                      setState(() => _showTranslation = !_showTranslation),
-                ),
-              _togglePill(
-                key: const ValueKey<String>('mushaf-zen-toggle'),
-                label: QFlowL10n.of(context).toggleZen,
-                active: _zen,
-                onTap: () => _setZen(!_zen),
-              ),
-              if (_needsReviewAyahs.isNotEmpty)
-                _togglePill(
-                  key: const ValueKey<String>('mushaf-review-jump'),
+                  key: const ValueKey<String>('mushaf-tajwid-toggle'),
                   label: QFlowL10n.of(context)
-                      .reviewJumpLabel(_needsReviewAyahs.length),
-                  active: _needsReviewAyahs.contains(_ayah),
-                  onTap: _jumpNextNeedsReview,
+                      .mushafTajwidToggle(_enabledLawCount),
+                  active: _showTajwid && _enabledLawCount > 0,
+                  onTap: () => setState(() => _showTajwid = !_showTajwid),
                 ),
-              _togglePill(
-                key: const ValueKey<String>('mushaf-quick-jump'),
-                label: QFlowL10n.of(context).quickJump,
-                active: false,
-                onTap: () => unawaited(_openQuickJumpSheet()),
-              ),
-              _togglePill(
-                key: const ValueKey<String>('mushaf-resume-last'),
-                label: QFlowL10n.of(context).resumeLastPosition,
-                active: false,
-                onTap: () => unawaited(_resumeLastPosition()),
-              ),
-              _togglePill(
-                key: const ValueKey<String>('mushaf-session-summary'),
-                label: QFlowL10n.of(context).sessionSummary,
-                active: false,
-                onTap: () => unawaited(_openSessionSummary()),
-              ),
-              _togglePill(
-                key: const ValueKey<String>('mushaf-bookmark-jump'),
-                label: _bookmarkedIds.isEmpty
-                    ? QFlowL10n.of(context).bookmarkJump
-                    : '${QFlowL10n.of(context).bookmarkJump} '
-                          '(${_bookmarkedIds.length})',
-                active: _bookmarkedIds.contains(_activeVerse?.id),
-                onTap: () => unawaited(_openBookmarksSheet()),
-              ),
+                if (!_isArabicUi)
+                  _togglePill(
+                    key: const ValueKey<String>('mushaf-translation-toggle'),
+                    label: QFlowL10n.of(context).toggleTranslation,
+                    active: _showTranslationLine,
+                    onTap: () =>
+                        setState(() => _showTranslation = !_showTranslation),
+                  ),
+                _togglePill(
+                  key: const ValueKey<String>('mushaf-zen-toggle'),
+                  label: QFlowL10n.of(context).toggleZen,
+                  active: _zen,
+                  onTap: () => _setZen(!_zen),
+                ),
+                if (_needsReviewAyahs.isNotEmpty)
+                  _togglePill(
+                    key: const ValueKey<String>('mushaf-review-jump'),
+                    label: QFlowL10n.of(context)
+                        .reviewJumpLabel(_needsReviewAyahs.length),
+                    active: _needsReviewAyahs.contains(_ayah),
+                    onTap: _jumpNextNeedsReview,
+                  ),
+                _togglePill(
+                  key: const ValueKey<String>('mushaf-quick-jump'),
+                  label: QFlowL10n.of(context).quickJump,
+                  active: false,
+                  onTap: () => unawaited(_openQuickJumpSheet()),
+                ),
+                _togglePill(
+                  key: const ValueKey<String>('mushaf-resume-last'),
+                  label: QFlowL10n.of(context).resumeLastPosition,
+                  active: false,
+                  onTap: () => unawaited(_resumeLastPosition()),
+                ),
+              ],
+              if (!hideSecondary) ...<Widget>[
+                _togglePill(
+                  key: const ValueKey<String>('mushaf-session-summary'),
+                  label: QFlowL10n.of(context).sessionSummary,
+                  active: false,
+                  onTap: () => unawaited(_openSessionSummary()),
+                ),
+                _togglePill(
+                  key: const ValueKey<String>('mushaf-bookmark-jump'),
+                  label: _bookmarkedIds.isEmpty
+                      ? QFlowL10n.of(context).bookmarkJump
+                      : '${QFlowL10n.of(context).bookmarkJump} '
+                            '(${_bookmarkedIds.length})',
+                  active: _bookmarkedIds.contains(_activeVerse?.id),
+                  onTap: () => unawaited(_openBookmarksSheet()),
+                ),
+              ],
             ],
           ),
           if (_showTajwid) ...<Widget>[
@@ -8963,52 +9233,62 @@ class _QuranMushafPageState extends State<QuranMushafPage> {
     }
     return NotificationListener<ScrollNotification>(
       onNotification: _onFlowScrollNotification,
-      child: ListView.builder(
-        key: const ValueKey<String>('mushaf-flow'),
-        controller: _flowScroll,
-        padding: EdgeInsets.only(bottom: _flowBottomPadding),
-        itemCount: _verses.length + headerOffset,
-        itemBuilder: (BuildContext context, int index) {
-          if (!_zen && index == 0) {
-            return _buildControls(scheme);
-          }
-          final QuranVerse verse = _verses[index - headerOffset];
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                // Kunci hanya membungkus blok ayat Arab (tanpa baris
-                // terjemahan) agar Center Focus memusatkan ayat yang sedang
-                // diputar, bukan seluruh item beserta terjemahannya.
-                KeyedSubtree(
-                  key: _verseKeys[verse.id],
-                  child: _buildFlowingVerse(verse, scheme),
+      child: Center(
+        child: ConstrainedBox(
+          key: const ValueKey<String>('mushaf-reading-column'),
+          // Kolom baca ideal di tablet/laptop: baris Arab & terjemahan tidak
+          // memanjang dari ujung ke ujung layar.
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: ListView.builder(
+            key: const ValueKey<String>('mushaf-flow'),
+            controller: _flowScroll,
+            padding: EdgeInsets.only(bottom: _flowBottomPadding),
+            itemCount: _verses.length + headerOffset,
+            itemBuilder: (BuildContext context, int index) {
+              if (!_zen && index == 0) {
+                return _buildControls(scheme);
+              }
+              final QuranVerse verse = _verses[index - headerOffset];
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    // Kunci hanya membungkus blok ayat Arab (tanpa baris
+                    // terjemahan) agar Center Focus memusatkan ayat yang sedang
+                    // diputar, bukan seluruh item beserta terjemahannya.
+                    KeyedSubtree(
+                      key: _verseKeys[verse.id],
+                      child: _buildFlowingVerse(verse, scheme),
+                    ),
+                    if (_showTranslationLine)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          bottom: 14,
+                          left: 2,
+                          right: 2,
+                        ),
+                        child: Text(
+                          _corpus.localizedTranslation(
+                            verse,
+                            languageCode: _settings.languageCode,
+                          ),
+                          key: ValueKey<String>(
+                            'mushaf-translation-${verse.id}',
+                          ),
+                          style: TextStyle(
+                            fontSize: _settings.translationFontSize,
+                            height: 1.55,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-                if (_showTranslationLine)
-                  Padding(
-                    padding: const EdgeInsets.only(
-                      bottom: 14,
-                      left: 2,
-                      right: 2,
-                    ),
-                    child: Text(
-                      _corpus.localizedTranslation(
-                        verse,
-                        languageCode: _settings.languageCode,
-                      ),
-                      key: ValueKey<String>('mushaf-translation-${verse.id}'),
-                      style: TextStyle(
-                        fontSize: _settings.translationFontSize,
-                        height: 1.55,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          );
-        },
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -9725,6 +10005,86 @@ class _MushafQuickJumpSheetState extends State<_MushafQuickJumpSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Pilihan saat audio surah belum tersedia lokal.
+enum _PlaybackChoice { download, online }
+
+/// Dialog progres unduhan surah dengan tombol batal.
+class _SurahDownloadDialog extends StatefulWidget {
+  const _SurahDownloadDialog({required this.task, required this.l10n});
+
+  final SurahDownloadTask task;
+  final QFlowL10n l10n;
+
+  @override
+  State<_SurahDownloadDialog> createState() => _SurahDownloadDialogState();
+}
+
+class _SurahDownloadDialogState extends State<_SurahDownloadDialog> {
+  /// Cegah pop ganda: tombol Batal menutup dialog lebih dulu, lalu callback
+  /// `done` tidak boleh mem-pop route halaman di belakangnya.
+  bool _closed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.task.progress.addListener(_onProgress);
+    widget.task.done.then((bool success) {
+      if (mounted) {
+        _close(success);
+      }
+    });
+  }
+
+  void _close(bool result) {
+    if (_closed) {
+      return;
+    }
+    _closed = true;
+    Navigator.of(context).pop(result);
+  }
+
+  void _onProgress() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.task.progress.removeListener(_onProgress);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double progress = widget.task.progress.value;
+    final int total = widget.task.totalAyahs;
+    final int done = (progress * total).round().clamp(0, total);
+    return AlertDialog(
+      key: const ValueKey<String>('mushaf-download-progress'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          LinearProgressIndicator(value: progress <= 0 ? null : progress),
+          const SizedBox(height: 12),
+          Text(widget.l10n.downloadProgressLabel(done, total)),
+        ],
+      ),
+      actions: <Widget>[
+        TextButton(
+          key: const ValueKey<String>('mushaf-download-cancel'),
+          onPressed: () {
+            widget.task.cancel();
+            _close(false);
+          },
+          child: Text(widget.l10n.downloadCancel),
+        ),
+      ],
     );
   }
 }
@@ -10960,13 +11320,16 @@ class _FrozenReviewBanner extends StatelessWidget {
 ===== END FILE: lib/presentation/pages/review_screen.dart =====
 
 ==============================================================================
-===== FILE: lib/presentation/pages/settings_screen.dart (1548 baris) =====
+===== FILE: lib/presentation/pages/settings_screen.dart (1826 baris) =====
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/audio/qari_profiles.dart';
+import '../../data/audio/surah_download_manager.dart';
 import '../../data/repositories/settings_repository_impl.dart';
 import '../../domain/entities/settings_model.dart';
 import '../../domain/entities/tajwid_law_config.dart';
@@ -10986,6 +11349,10 @@ class SettingsScreen extends StatefulWidget {
   final VoidCallback? onDataRestored;
   final VoidCallback? onOpenStats;
 
+  /// Manajer unduhan audio yang dibagi dengan halaman Quran; bila null layar
+  /// membuat instance sendiri (mis. rute Setelan mandiri).
+  final SurahDownloadManager? downloadManager;
+
   const SettingsScreen({
     super.key,
     this.db,
@@ -10993,6 +11360,7 @@ class SettingsScreen extends StatefulWidget {
     this.onSettingsChanged,
     this.onDataRestored,
     this.onOpenStats,
+    this.downloadManager,
   });
 
   @override
@@ -11015,17 +11383,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// ketukan terakhir.
   Future<void> _saveQueue = Future<void>.value();
 
+  late final SurahDownloadManager _downloads;
+  late final bool _ownsDownloads;
+
   @override
   void initState() {
     super.initState();
     widget.settingsListenable?.addListener(_onExternalSettingsChanged);
+    _ownsDownloads = widget.downloadManager == null;
+    _downloads = widget.downloadManager ?? SurahDownloadManager();
+    _downloads.addListener(_onDownloadsChanged);
+    unawaited(_downloads.loadIndex());
     _future = _loadSettings();
     _deviceTierFuture = _loadDeviceTier();
+  }
+
+  void _onDownloadsChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
   void dispose() {
     widget.settingsListenable?.removeListener(_onExternalSettingsChanged);
+    _downloads.removeListener(_onDownloadsChanged);
+    if (_ownsDownloads) {
+      _downloads.dispose();
+    }
     super.dispose();
   }
 
@@ -11146,6 +11531,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         break;
       case 'smoothCenterScroll':
         next = before.copyWith(smoothCenterScroll: value as bool);
+        break;
+      case 'hideArabicFontControls':
+        next = before.copyWith(hideArabicFontControls: value as bool);
+        break;
+      case 'hideSecondaryShortcuts':
+        next = before.copyWith(hideSecondaryShortcuts: value as bool);
+        break;
+      case 'calmMushafMode':
+        next = before.copyWith(calmMushafMode: value as bool);
         break;
       case 'arabicFontSize':
         next = before.copyWith(arabicFontSize: (value as num).toDouble());
@@ -11490,6 +11884,248 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildReadingVisibilitySection(SettingsModel settings) {
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          SwitchListTile(
+            key: const ValueKey<String>('settings-hide-font-controls'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(
+              l10n.hideArabicFontControlsTitle,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: Text(
+              l10n.hideArabicFontControlsDesc,
+              style: const TextStyle(fontSize: 11.5),
+            ),
+            value: settings.hideArabicFontControls,
+            onChanged: (bool value) => _applySetting(
+              key: 'hideArabicFontControls',
+              value: value,
+              before: settings,
+            ),
+          ),
+          SwitchListTile(
+            key: const ValueKey<String>('settings-hide-secondary-shortcuts'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(
+              l10n.hideSecondaryShortcutsTitle,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: Text(
+              l10n.hideSecondaryShortcutsDesc,
+              style: const TextStyle(fontSize: 11.5),
+            ),
+            value: settings.hideSecondaryShortcuts,
+            onChanged: (bool value) => _applySetting(
+              key: 'hideSecondaryShortcuts',
+              value: value,
+              before: settings,
+            ),
+          ),
+          SwitchListTile(
+            key: const ValueKey<String>('settings-calm-mushaf'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(
+              l10n.calmMushafTitle,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: Text(
+              l10n.calmMushafDesc,
+              style: const TextStyle(fontSize: 11.5),
+            ),
+            value: settings.calmMushafMode,
+            onChanged: (bool value) => _applySetting(
+              key: 'calmMushafMode',
+              value: value,
+              before: settings,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDownloadsSection() {
+    final QFlowL10n l10n = QFlowL10n.of(context);
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final List<SurahDownloadSummary> summaries = _downloads.summaries();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(
+                Icons.download_for_offline_outlined,
+                size: 18,
+                color: scheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.audioOfflineTitle,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            l10n.audioOfflineDesc,
+            style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 6),
+          if (!_downloads.isSupported)
+            Text(
+              l10n.audioOfflineUnsupported,
+              key: const ValueKey<String>('settings-downloads-unsupported'),
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            )
+          else if (summaries.isEmpty)
+            Text(
+              l10n.audioOfflineEmpty,
+              key: const ValueKey<String>('settings-downloads-empty'),
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            )
+          else
+            for (final QariProfile profile in QariProfiles.official)
+              ..._buildQariDownloads(profile, summaries, l10n, scheme),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildQariDownloads(
+    QariProfile profile,
+    List<SurahDownloadSummary> summaries,
+    QFlowL10n l10n,
+    ColorScheme scheme,
+  ) {
+    final List<SurahDownloadSummary> mine = summaries
+        .where((SurahDownloadSummary s) => s.qariId == profile.id)
+        .toList(growable: false);
+    if (mine.isEmpty) {
+      return const <Widget>[];
+    }
+    int bytes = 0;
+    for (final SurahDownloadSummary summary in mine) {
+      bytes += summary.bytes;
+    }
+    return <Widget>[
+      const SizedBox(height: 4),
+      Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              profile.name,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Text(
+            _formatBytes(bytes),
+            style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+          ),
+          IconButton(
+            key: ValueKey<String>('settings-download-delete-all-${profile.id}'),
+            tooltip: l10n.audioOfflineDeleteAll,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+            onPressed: () => _deleteQariDownloads(profile, l10n),
+          ),
+        ],
+      ),
+      for (final SurahDownloadSummary summary in mine)
+        ListTile(
+          key: ValueKey<String>(
+            'settings-download-surah-${summary.qariId}-${summary.surahNumber}',
+          ),
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.audiotrack_outlined, size: 18),
+          title: Text(
+            'QS. ${summary.surahNumber}',
+            style: const TextStyle(fontSize: 12.5),
+          ),
+          subtitle: Text(
+            l10n.audioOfflineSummary(
+              summary.ayahCount,
+              _formatBytes(summary.bytes),
+            ),
+            style: const TextStyle(fontSize: 11),
+          ),
+          trailing: IconButton(
+            key: ValueKey<String>(
+              'settings-download-delete-${summary.qariId}-${summary.surahNumber}',
+            ),
+            tooltip: l10n.audioOfflineDelete,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.delete_outline, size: 18),
+            onPressed: () => unawaited(
+              _downloads.deleteSurah(summary.qariId, summary.surahNumber),
+            ),
+          ),
+        ),
+    ];
+  }
+
+  Future<void> _deleteQariDownloads(QariProfile profile, QFlowL10n l10n) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        content: Text(l10n.audioOfflineDeleteAllConfirm),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.downloadCancel),
+          ),
+          FilledButton(
+            key: const ValueKey<String>('settings-download-delete-all-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.audioOfflineDeleteAll),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await _downloads.deleteQari(profile.id);
+    }
+  }
+
+  static String _formatBytes(int bytes) {
+    if (bytes < 1024) {
+      return '$bytes B';
+    }
+    final double kb = bytes / 1024;
+    if (kb < 1024) {
+      return '${kb.toStringAsFixed(0)} KB';
+    }
+    return '${(kb / 1024).toStringAsFixed(1)} MB';
   }
 
   Widget _buildTajwidLawsSection(SettingsModel settings) {
@@ -11939,6 +12575,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const Divider(),
               _SectionHeader(l10n.settingsModel6Header),
               _buildQariSection(settings),
+              _buildReadingVisibilitySection(settings),
+              _buildDownloadsSection(),
               _buildTajwidLawsSection(settings),
               _buildCanvasThemeSection(settings),
               const Divider(),
@@ -24373,13 +25011,13 @@ class Model6PageTransitions {
 ===== END FILE: lib/presentation/theme/qflow_theme.dart =====
 
 ==============================================================================
-===== FILE: lib/presentation/widgets/main_scaffold.dart (775 baris) =====
+===== FILE: lib/presentation/widgets/main_scaffold.dart (771 baris) =====
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../../data/audio/surah_download_manager.dart';
 import '../../data/repositories/quran_memorization_store.dart';
 import '../../data/repositories/settings_repository_impl.dart';
 import '../../data/repositories/study_repository_impl.dart';
@@ -24461,6 +25099,10 @@ class _MainScaffoldState extends State<MainScaffold>
       ValueNotifier<StudyRouteRequest?>(null);
   final ValueNotifier<MushafTarget?> _mushafTarget =
       ValueNotifier<MushafTarget?>(null);
+
+  /// Satu indeks unduhan audio dibagi ke tab Quran & Setelan agar hapus/unduh
+  /// langsung tercermin tanpa memindai disk berulang kali.
+  final SurahDownloadManager _downloads = SurahDownloadManager();
   int _currentTabIndex = homeIndex;
   int? _previousTabIndex;
   int _slideDirection = 1;
@@ -24478,6 +25120,7 @@ class _MainScaffoldState extends State<MainScaffold>
             }
           });
     unawaited(_loadInitialSettings());
+    unawaited(_downloads.loadIndex());
   }
 
   Future<void> _loadInitialSettings() async {
@@ -24505,6 +25148,7 @@ class _MainScaffoldState extends State<MainScaffold>
     _restoreRevision.dispose();
     _studyFlowRequest.dispose();
     _mushafTarget.dispose();
+    _downloads.dispose();
     _tabController.dispose();
     for (final ScrollController controller in _tabScrollControllers) {
       controller.dispose();
@@ -24664,6 +25308,7 @@ class _MainScaffoldState extends State<MainScaffold>
           embedded: true,
           settingsListenable: _settingsListenable,
           targetListenable: _mushafTarget,
+          downloadManager: _downloads,
           onZenChanged: (bool zen) {
             if (mounted && _zen != zen) {
               setState(() => _zen = zen);
@@ -24688,6 +25333,7 @@ class _MainScaffoldState extends State<MainScaffold>
       case settingsIndex:
         return SettingsScreen(
           db: widget.db,
+          downloadManager: _downloads,
           settingsListenable: _settingsListenable,
           onSettingsChanged: _handleSettingsChanged,
           onOpenStats: () => _selectTab(statsIndex),
@@ -24727,28 +25373,149 @@ class _MainScaffoldState extends State<MainScaffold>
           child: Builder(
             builder: (BuildContext scopedContext) {
               final QFlowL10n l10n = QFlowL10n.of(scopedContext);
-              return Scaffold(
-                appBar: _zen ? null : _buildAppBar(l10n),
-                body: _TabTransitionStack(
-                  controller: _tabController,
-                  currentIndex: _currentTabIndex,
-                  previousIndex: _previousTabIndex,
-                  direction: _slideDirection,
-                  children: _buildLayers(),
+              // Adaptif: rail ramping di tablet/laptop (>=600 dp), bottom bar
+              // di layar sempit. Arah RTL/LTR diwarisi scaffolding Material.
+              final bool wide = MediaQuery.sizeOf(scopedContext).width >= 600;
+              // `ar` membaca kanan→kiri; seluruh chrome (rail/bottom bar dan
+              // konten tab) mengikuti arah ini.
+              final TextDirection direction = l10n.isArabic
+                  ? TextDirection.rtl
+                  : TextDirection.ltr;
+              final Widget tabs = _TabTransitionStack(
+                controller: _tabController,
+                currentIndex: _currentTabIndex,
+                previousIndex: _previousTabIndex,
+                direction: _slideDirection,
+                children: _buildLayers(),
+              );
+              final List<(IconData, IconData, String, String)> navItems =
+                  _navItems(l10n);
+              // Statistik/Setelan dibuka dari header, bukan destinasi navigasi;
+              // BottomNavigationBar mewajibkan indeks 0..3, jadi jatuhkan ke tab
+              // pertama saat layar header sedang tampil.
+              final int navSelectedIndex = _currentTabIndex < navItems.length
+                  ? _currentTabIndex
+                  : 0;
+              if (!_zen && wide) {
+                return Directionality(
+                  textDirection: direction,
+                  child: Scaffold(
+                    appBar: _buildAppBar(l10n),
+                    body: Row(
+                      children: <Widget>[
+                        KeyedSubtree(
+                          key: const ValueKey<String>('main-nav-capsule'),
+                          child: NavigationRail(
+                            key: const ValueKey<String>('main-nav-rail'),
+                            // Statistik/Setelan dibuka dari header, bukan
+                            // destinasi rail; jangan kirim indeks di luar 0..3.
+                            selectedIndex: _currentTabIndex < navItems.length
+                                ? _currentTabIndex
+                                : null,
+                            labelType: NavigationRailLabelType.all,
+                            onDestinationSelected: _selectTab,
+                            destinations: <NavigationRailDestination>[
+                              for (final (IconData, IconData, String, String)
+                                  item
+                                  in navItems)
+                                NavigationRailDestination(
+                                  icon: KeyedSubtree(
+                                    key: ValueKey<String>(
+                                      'main-nav-${item.$4}',
+                                    ),
+                                    child: Icon(item.$1),
+                                  ),
+                                  selectedIcon: KeyedSubtree(
+                                    key: ValueKey<String>(
+                                      'main-nav-selected-${item.$4}',
+                                    ),
+                                    // Kunci dasar tetap tersedia di ikon aktif
+                                    // agar tes lintas lebar konsisten dengan
+                                    // BottomNavigationBar.
+                                    child: KeyedSubtree(
+                                      key: ValueKey<String>(
+                                        'main-nav-${item.$4}',
+                                      ),
+                                      child: Icon(item.$2),
+                                    ),
+                                  ),
+                                  label: Text(item.$3),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const VerticalDivider(width: 1),
+                        Expanded(child: tabs),
+                      ],
+                    ),
+                  ),
+                );
+              }
+              return Directionality(
+                textDirection: direction,
+                child: Scaffold(
+                  appBar: _zen ? null : _buildAppBar(l10n),
+                  body: tabs,
+                  bottomNavigationBar: _zen
+                      ? null
+                      : KeyedSubtree(
+                          key: const ValueKey<String>('main-nav-capsule'),
+                          child: BottomNavigationBar(
+                            key: const ValueKey<String>('main-nav-bottom'),
+                            type: BottomNavigationBarType.fixed,
+                            currentIndex: navSelectedIndex,
+                            onTap: _selectTab,
+                            items: <BottomNavigationBarItem>[
+                              for (final (IconData, IconData, String, String)
+                                  item
+                                  in navItems)
+                                BottomNavigationBarItem(
+                                  icon: KeyedSubtree(
+                                    key: ValueKey<String>(
+                                      'main-nav-${item.$4}',
+                                    ),
+                                    child: Icon(item.$1),
+                                  ),
+                                  activeIcon: KeyedSubtree(
+                                    key: ValueKey<String>(
+                                      'main-nav-selected-${item.$4}',
+                                    ),
+                                    // Ikon aktif tetap membawa kunci dasar agar
+                                    // tap berbasis kunci lama tidak gagal saat
+                                    // tab tersebut sedang dipilih.
+                                    child: KeyedSubtree(
+                                      key: ValueKey<String>(
+                                        'main-nav-${item.$4}',
+                                      ),
+                                      child: Icon(item.$2),
+                                    ),
+                                  ),
+                                  label: item.$3,
+                                ),
+                            ],
+                          ),
+                        ),
                 ),
-                bottomNavigationBar: _zen
-                    ? null
-                    : _FloatingGlassNavCapsule(
-                        currentIndex: _currentTabIndex,
-                        l10n: l10n,
-                        onTap: _selectTab,
-                      ),
               );
             },
           ),
         );
       },
     );
+  }
+
+  List<(IconData, IconData, String, String)> _navItems(QFlowL10n l10n) {
+    return <(IconData, IconData, String, String)>[
+      (Icons.home_outlined, Icons.home, l10n.navHome, 'home'),
+      (Icons.menu_book_outlined, Icons.menu_book, l10n.navQuran, 'quran'),
+      (Icons.school_outlined, Icons.school, l10n.navPractice, 'study'),
+      (
+        Icons.auto_awesome_outlined,
+        Icons.auto_awesome,
+        l10n.navReview,
+        'review',
+      ),
+    ];
   }
 
   PreferredSizeWidget _buildAppBar(QFlowL10n l10n) {
@@ -24803,7 +25570,9 @@ class _MainScaffoldState extends State<MainScaffold>
         ),
       ),
       actions: <Widget>[
-        if (compactActions)
+        if (!(_settingsListenable.value.hideArabicFontControls ||
+                _settingsListenable.value.calmMushafMode) &&
+            compactActions)
           SizedBox.square(
             dimension: _headerActionSize,
             child: PopupMenuButton<String>(
@@ -24829,7 +25598,8 @@ class _MainScaffoldState extends State<MainScaffold>
               ),
             ),
           )
-        else ...<Widget>[
+        else if (!(_settingsListenable.value.hideArabicFontControls ||
+            _settingsListenable.value.calmMushafMode)) ...<Widget>[
           _HeaderActionButton(
             key: const ValueKey<String>('main-ayn-minus'),
             tooltip: l10n.shrinkArabicTooltip,
@@ -24936,142 +25706,6 @@ class _HeaderActionButton extends StatelessWidget {
 }
 
 /// Kapsul navigasi kaca mengambang 5 tab (Model 6).
-class _FloatingGlassNavCapsule extends StatelessWidget {
-  final int currentIndex;
-  final QFlowL10n l10n;
-  final ValueChanged<int> onTap;
-
-  const _FloatingGlassNavCapsule({
-    required this.currentIndex,
-    required this.l10n,
-    required this.onTap,
-  });
-
-  List<(IconData, IconData, String)> get _destinations =>
-      <(IconData, IconData, String)>[
-        (Icons.home_outlined, Icons.home, l10n.navHome),
-        (Icons.menu_book_outlined, Icons.menu_book, l10n.navQuran),
-        (Icons.school_outlined, Icons.school, l10n.navPractice),
-        (Icons.auto_awesome_outlined, Icons.auto_awesome, l10n.navReview),
-      ];
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Container(
-            key: const ValueKey<String>('main-nav-capsule'),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
-            decoration: BoxDecoration(
-              color: scheme.surface.withValues(alpha: 0.86),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: scheme.outlineVariant),
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Row(
-              children: <Widget>[
-                for (int index = 0; index < _destinations.length; index++)
-                  Expanded(
-                    child: _NavItem(
-                      key: ValueKey<String>('main-nav-${_keyFor(index)}'),
-                      icon: _destinations[index].$1,
-                      activeIcon: _destinations[index].$2,
-                      label: _destinations[index].$3,
-                      active: currentIndex == index,
-                      onTap: () => onTap(index),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  static String _keyFor(int index) {
-    switch (index) {
-      case 0:
-        return 'home';
-      case 1:
-        return 'quran';
-      case 2:
-        return 'study';
-      default:
-        return 'review';
-    }
-  }
-}
-
-class _NavItem extends StatelessWidget {
-  final IconData icon;
-  final IconData activeIcon;
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  const _NavItem({
-    super.key,
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Color color = active ? scheme.primary : scheme.onSurfaceVariant;
-    return Semantics(
-      button: true,
-      selected: active,
-      label: label,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(active ? activeIcon : icon, size: 20, color: color),
-              const SizedBox(height: 2),
-              SizedBox(
-                height: 14,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                      color: color,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Fade + slide 200 ms antar tab.
 ///
 /// Semua tab yang sudah dikunjungi tetap berada di tree (state tidak hilang),

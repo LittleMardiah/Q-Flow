@@ -309,8 +309,18 @@ TD-QF-025 | Repo belum menyertakan berkas murottal Qari berlisensi. Jalur
           khusus; audio hanya diputar bila berkas benar-benar ada.
           Dampak: pada instalasi bersih tombol menampilkan “Audio Belum Ada”;
           fitur murottal belum dapat dipakai sampai berkas berlisensi diisi.
-          Status : PARTIAL (2026-11-22) — kode/loader/playback/validasi
-          selesai; aset audio nyata dan uji perangkat T3 masih terbuka.
+          Status : PARTIAL (2026-12-09) — kode/loader/playback/validasi dan
+          unduhan surah on-demand selesai; aset audio berlisensi bawaan tetap
+          0 dan uji perangkat T3 masih terbuka.
+          Catatan 2026-12-09 (Putaran 88): QariAudioService kini memeriksa
+          berkas unduhan lokal per Qari+ayat lebih dulu
+          (hasLocalAudioFor) sebelum aset/CDN. SurahDownloadManager memindai
+          <documents>/qari_audio/<qariId>/<surah>_<ayah>.<ext> sekali saat
+          startup, mengunduh per ayat dengan progres/batal, dan mendukung
+          hapus per surah/Qari dari Setelan. Web memakai jalur streaming
+          (FileSurahDownloadStore.supported == false). Ini menambah jalur
+          offline nyata, tetapi repo tetap tidak menyertakan audio berlisensi
+          bawaan, sehingga status belum berubah menjadi FIXED.
           Catatan 2026-11-21: lib/data/audio/ menyediakan QariAudioCatalog
           (manifest `surah:ayah`, path traversal ditolak), QariLocalAudioStore
           (cek cache + salin aset ke qari_audio/<qariId>/<surah>_<ayah>.<ext>),
@@ -437,15 +447,19 @@ TD-QF-028 | Korpus Study masih sampel terkurasi (Juz 1: Al-Fatihah dan
           leksikal besar); Tajwid memakai katalog anotasi bertahap pada
           korpus penuh (lihat TD-QF-029).
 
-TD-QF-029 | Markup tajwid korpus penuh mencakup 6.219 ayat unik (99,73%)
+TD-QF-029 | Markup tajwid korpus penuh mencakup 6.220 ayat unik (99,74%)
           dari 114 surah pada 30 juz dan 12 hukum. Kolom
           quran_ayahs.tajwid_markup masih kosong; overlay memakai katalog
-          runtime. Sisa 17 ayat tanpa pola berkonfidensi tinggi tampil
+          runtime. Sisa 16 ayat tanpa pola berkonfidensi tinggi tampil
           bersih tanpa warna.
           Dampak: toggle Tajwid pada ayat di luar katalog tetap menampilkan
           teks bersih tanpa warna; aplikasi tidak mengklaim anotasi seluruh
           6.236 ayat.
-          Status : PARTIAL (2026-11-24).
+          Status : PARTIAL (2026-12-09).
+          Catatan audit 2026-12-09: angka aktual katalog & test adalah 6.220
+          ayat unik (99,74% dari 6.236), 16 ayat tampil bersih. Tidak ada
+          perubahan korpus pada Putaran 88; angka pada deskripsi di atas yang
+          menyebut 6.219/99,73%/17 ayat adalah catatan lama dan tidak dipakai.
           Catatan: lib/data/corpus/tajwid_catalog.dart menyimpan markup per id
           kanonik surah:ayah. Setiap markup divalidasi merekonstruksi teks
           Arab aktif persis sebelum dipakai; markup invalid/bergeser otomatis
@@ -470,7 +484,7 @@ TD-QF-029 | Markup tajwid korpus penuh mencakup 6.219 ayat unik (99,73%)
           (36:54-87:10), batch audit 18 ayat (12 mad fatha + alef
           superscript, 6 izhar halqi, 1 ikhfa syafawi), lalu batch jembatan
           tanwin-alif 4 ayat, lalu batch audit akhir 1 ayat (qalqalah kubra
-          84:18) sehingga total 6.219 ayat / 114 surah; setiap markup
+          84:18) sehingga total 6.220 ayat / 114 surah; setiap markup
           direkonstruksi ke teks Arab aktif dan markup yang tidak cocok
           diabaikan. Ayat tanpa hukum yang didukung katalog tetap bersih;
           108:2 kini beranotasi Izhar Halqi dan 88:22 Ikhfa Syafawi.
@@ -3091,3 +3105,58 @@ TD-QF-087 | UI/UX craft & anti-slop polish pass: radius konsentris, ketenangan
           berkas audio offline berlisensi di disk); TD-QF-029 tetap PARTIAL
           (6.220/6.236 ayat, 99,74%, 16 ayat bersih). Tidak ada commit/push.
           Status : CLOSED (2026-12-08) untuk cakupan kode + test otomatis.
+
+TD-QF-088 | Unduhan audio surah on-demand per Qari, manajemen penyimpanan,
+          kontrol Mushaf progresif (sembunyikan A-/A+, pintasan sekunder,
+          Mode Tenang), dan UX adaptif HP/tablet/laptop (Putaran 88,
+          2026-12-09).
+          1) `lib/data/audio/surah_download_manager.dart` (baru):
+             `DownloadedAyahFile`, `SurahDownloadSummary`, antarmuka
+             `SurahDownloadStore`, `FileSurahDownloadStore` (pindai/simpan/
+             hapus `<documents>/qari_audio/<qariId>/<surah>_<ayah>.<ext>`,
+             `rootProvider` untuk test, guard Web `supported == false`),
+             `SurahDownloadTask` (progres 0..1, batal, selesai), dan
+             `SurahDownloadManager` (`loadIndex` sekali saat startup,
+             `isSurahDownloaded`, `localPathFor`, `summaries`, `totalBytes`,
+             `downloadSurah` bertahap, `deleteSurah`/`deleteQari`).
+          2) `lib/data/audio/qari_audio_service.dart`:
+             `hasLocalAudioFor({qariId, verse})` — false di Web dan aman
+             terhadap error; pemutaran memprioritaskan berkas lokal sebelum
+             aset/CDN.
+          3) `lib/presentation/pages/quran_mushaf_page.dart`: sheet
+             `mushaf-offline-choice` (Unduh Surah `mushaf-download-surah` /
+             Putar Online `mushaf-play-online`) hanya saat status audio idle
+             dan surah belum lokal; dialog progres `mushaf-download-progress`
+             + batal `mushaf-download-cancel`; pemutaran otomatis ayat target
+             setelah unduhan selesai tanpa dialog tambahan; penyembunyian
+             kontrol mengikuti preferensi; kolom baca maksimum 680 dp
+             (`mushaf-reading-column`).
+          4) `lib/presentation/pages/settings_screen.dart`: sakelar
+             `settings-hide-font-controls`, `settings-hide-secondary-shortcuts`,
+             `settings-calm-mushaf`; daftar unduhan per Qari dengan estimasi
+             ukuran dan hapus per surah/Qari
+             (`settings-download-surah-*`, `settings-download-delete-*`,
+             `settings-download-delete-all-*`, `settings-downloads-empty`).
+          5) `lib/presentation/widgets/main_scaffold.dart`: satu
+             `SurahDownloadManager` dibagi ke Mushaf & Setelan;
+             `BottomNavigationBar` (<600 dp) dan `NavigationRail` (>=600 dp)
+             dengan `Directionality` mengikuti `ar`/RTL; A-/A+ di header
+             disembunyikan bila preferensi aktif; kunci `main-nav-*` tetap
+             tersedia pada ikon aktif maupun tidak aktif.
+          6) `settings_model.dart`, `settings_repository_impl.dart`,
+             `database_init.dart`, `migrations/V001_initial_schema.sql`: tiga
+             kolom preferensi baru beserta default, reset, dan validasi.
+          Test baru (26): 8 unit `surah_download_manager_test.dart`, 3 unit
+          `file_surah_download_store_test.dart`, 6 widget
+          `quran_putaran88_offline_controls_test.dart`, 3 widget
+          `settings_offline_mushaf_test.dart`, 4 widget
+          `adaptive_navigation_test.dart`, 2 E2E
+          `putaran88_offline_adaptive_e2e_test.dart`.
+          Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+          Batasan jujur: Web hanya diuji lewat jalur kode/streaming (Chrome
+          tidak tersedia); direktori unduhan nyata di perangkat fisik dan
+          pengujian browser manual belum dijalankan. TD-QF-005 tetap OPEN —
+          GATE RELEASE; TD-QF-025 tetap PARTIAL (jalur unduhan on-demand ada,
+          aset audio berlisensi bawaan tetap 0); TD-QF-029 tetap PARTIAL
+          (6.220/6.236 ayat, 99,74%, 16 ayat bersih). Tidak ada commit/push.
+          Status : CLOSED (2026-12-09) untuk cakupan kode + test otomatis.

@@ -480,6 +480,28 @@ class QariAudioService extends ChangeNotifier {
     }
   }
 
+  /// `true` bila ayat ini sudah tersedia sebagai berkas lokal (unduhan surah
+  /// atau cache aset), sehingga pemutaran tidak memerlukan jaringan/dialog.
+  Future<bool> hasLocalAudioFor({
+    required String qariId,
+    required QuranVerse verse,
+  }) async {
+    if (kIsWeb) {
+      return false;
+    }
+    try {
+      final String? path = await _localStore.findExisting(
+        qariId: qariId,
+        surahNumber: verse.surahNumber,
+        surahName: verse.surah,
+        ayah: verse.ayah,
+      );
+      return path != null && path.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static bool _isStreamPath(String path) =>
       path.startsWith('http://') || path.startsWith('https://');
 

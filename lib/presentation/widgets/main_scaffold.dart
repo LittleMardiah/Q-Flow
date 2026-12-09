@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../../data/audio/surah_download_manager.dart';
 import '../../data/repositories/quran_memorization_store.dart';
 import '../../data/repositories/settings_repository_impl.dart';
 import '../../data/repositories/study_repository_impl.dart';
@@ -85,6 +85,10 @@ class _MainScaffoldState extends State<MainScaffold>
       ValueNotifier<StudyRouteRequest?>(null);
   final ValueNotifier<MushafTarget?> _mushafTarget =
       ValueNotifier<MushafTarget?>(null);
+
+  /// Satu indeks unduhan audio dibagi ke tab Quran & Setelan agar hapus/unduh
+  /// langsung tercermin tanpa memindai disk berulang kali.
+  final SurahDownloadManager _downloads = SurahDownloadManager();
   int _currentTabIndex = homeIndex;
   int? _previousTabIndex;
   int _slideDirection = 1;
@@ -102,6 +106,7 @@ class _MainScaffoldState extends State<MainScaffold>
             }
           });
     unawaited(_loadInitialSettings());
+    unawaited(_downloads.loadIndex());
   }
 
   Future<void> _loadInitialSettings() async {
@@ -129,6 +134,7 @@ class _MainScaffoldState extends State<MainScaffold>
     _restoreRevision.dispose();
     _studyFlowRequest.dispose();
     _mushafTarget.dispose();
+    _downloads.dispose();
     _tabController.dispose();
     for (final ScrollController controller in _tabScrollControllers) {
       controller.dispose();
@@ -288,6 +294,7 @@ class _MainScaffoldState extends State<MainScaffold>
           embedded: true,
           settingsListenable: _settingsListenable,
           targetListenable: _mushafTarget,
+          downloadManager: _downloads,
           onZenChanged: (bool zen) {
             if (mounted && _zen != zen) {
               setState(() => _zen = zen);
@@ -312,6 +319,7 @@ class _MainScaffoldState extends State<MainScaffold>
       case settingsIndex:
         return SettingsScreen(
           db: widget.db,
+          downloadManager: _downloads,
           settingsListenable: _settingsListenable,
           onSettingsChanged: _handleSettingsChanged,
           onOpenStats: () => _selectTab(statsIndex),
@@ -351,28 +359,149 @@ class _MainScaffoldState extends State<MainScaffold>
           child: Builder(
             builder: (BuildContext scopedContext) {
               final QFlowL10n l10n = QFlowL10n.of(scopedContext);
-              return Scaffold(
-                appBar: _zen ? null : _buildAppBar(l10n),
-                body: _TabTransitionStack(
-                  controller: _tabController,
-                  currentIndex: _currentTabIndex,
-                  previousIndex: _previousTabIndex,
-                  direction: _slideDirection,
-                  children: _buildLayers(),
+              // Adaptif: rail ramping di tablet/laptop (>=600 dp), bottom bar
+              // di layar sempit. Arah RTL/LTR diwarisi scaffolding Material.
+              final bool wide = MediaQuery.sizeOf(scopedContext).width >= 600;
+              // `ar` membaca kanan→kiri; seluruh chrome (rail/bottom bar dan
+              // konten tab) mengikuti arah ini.
+              final TextDirection direction = l10n.isArabic
+                  ? TextDirection.rtl
+                  : TextDirection.ltr;
+              final Widget tabs = _TabTransitionStack(
+                controller: _tabController,
+                currentIndex: _currentTabIndex,
+                previousIndex: _previousTabIndex,
+                direction: _slideDirection,
+                children: _buildLayers(),
+              );
+              final List<(IconData, IconData, String, String)> navItems =
+                  _navItems(l10n);
+              // Statistik/Setelan dibuka dari header, bukan destinasi navigasi;
+              // BottomNavigationBar mewajibkan indeks 0..3, jadi jatuhkan ke tab
+              // pertama saat layar header sedang tampil.
+              final int navSelectedIndex = _currentTabIndex < navItems.length
+                  ? _currentTabIndex
+                  : 0;
+              if (!_zen && wide) {
+                return Directionality(
+                  textDirection: direction,
+                  child: Scaffold(
+                    appBar: _buildAppBar(l10n),
+                    body: Row(
+                      children: <Widget>[
+                        KeyedSubtree(
+                          key: const ValueKey<String>('main-nav-capsule'),
+                          child: NavigationRail(
+                            key: const ValueKey<String>('main-nav-rail'),
+                            // Statistik/Setelan dibuka dari header, bukan
+                            // destinasi rail; jangan kirim indeks di luar 0..3.
+                            selectedIndex: _currentTabIndex < navItems.length
+                                ? _currentTabIndex
+                                : null,
+                            labelType: NavigationRailLabelType.all,
+                            onDestinationSelected: _selectTab,
+                            destinations: <NavigationRailDestination>[
+                              for (final (IconData, IconData, String, String)
+                                  item
+                                  in navItems)
+                                NavigationRailDestination(
+                                  icon: KeyedSubtree(
+                                    key: ValueKey<String>(
+                                      'main-nav-${item.$4}',
+                                    ),
+                                    child: Icon(item.$1),
+                                  ),
+                                  selectedIcon: KeyedSubtree(
+                                    key: ValueKey<String>(
+                                      'main-nav-selected-${item.$4}',
+                                    ),
+                                    // Kunci dasar tetap tersedia di ikon aktif
+                                    // agar tes lintas lebar konsisten dengan
+                                    // BottomNavigationBar.
+                                    child: KeyedSubtree(
+                                      key: ValueKey<String>(
+                                        'main-nav-${item.$4}',
+                                      ),
+                                      child: Icon(item.$2),
+                                    ),
+                                  ),
+                                  label: Text(item.$3),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const VerticalDivider(width: 1),
+                        Expanded(child: tabs),
+                      ],
+                    ),
+                  ),
+                );
+              }
+              return Directionality(
+                textDirection: direction,
+                child: Scaffold(
+                  appBar: _zen ? null : _buildAppBar(l10n),
+                  body: tabs,
+                  bottomNavigationBar: _zen
+                      ? null
+                      : KeyedSubtree(
+                          key: const ValueKey<String>('main-nav-capsule'),
+                          child: BottomNavigationBar(
+                            key: const ValueKey<String>('main-nav-bottom'),
+                            type: BottomNavigationBarType.fixed,
+                            currentIndex: navSelectedIndex,
+                            onTap: _selectTab,
+                            items: <BottomNavigationBarItem>[
+                              for (final (IconData, IconData, String, String)
+                                  item
+                                  in navItems)
+                                BottomNavigationBarItem(
+                                  icon: KeyedSubtree(
+                                    key: ValueKey<String>(
+                                      'main-nav-${item.$4}',
+                                    ),
+                                    child: Icon(item.$1),
+                                  ),
+                                  activeIcon: KeyedSubtree(
+                                    key: ValueKey<String>(
+                                      'main-nav-selected-${item.$4}',
+                                    ),
+                                    // Ikon aktif tetap membawa kunci dasar agar
+                                    // tap berbasis kunci lama tidak gagal saat
+                                    // tab tersebut sedang dipilih.
+                                    child: KeyedSubtree(
+                                      key: ValueKey<String>(
+                                        'main-nav-${item.$4}',
+                                      ),
+                                      child: Icon(item.$2),
+                                    ),
+                                  ),
+                                  label: item.$3,
+                                ),
+                            ],
+                          ),
+                        ),
                 ),
-                bottomNavigationBar: _zen
-                    ? null
-                    : _FloatingGlassNavCapsule(
-                        currentIndex: _currentTabIndex,
-                        l10n: l10n,
-                        onTap: _selectTab,
-                      ),
               );
             },
           ),
         );
       },
     );
+  }
+
+  List<(IconData, IconData, String, String)> _navItems(QFlowL10n l10n) {
+    return <(IconData, IconData, String, String)>[
+      (Icons.home_outlined, Icons.home, l10n.navHome, 'home'),
+      (Icons.menu_book_outlined, Icons.menu_book, l10n.navQuran, 'quran'),
+      (Icons.school_outlined, Icons.school, l10n.navPractice, 'study'),
+      (
+        Icons.auto_awesome_outlined,
+        Icons.auto_awesome,
+        l10n.navReview,
+        'review',
+      ),
+    ];
   }
 
   PreferredSizeWidget _buildAppBar(QFlowL10n l10n) {
@@ -427,7 +556,9 @@ class _MainScaffoldState extends State<MainScaffold>
         ),
       ),
       actions: <Widget>[
-        if (compactActions)
+        if (!(_settingsListenable.value.hideArabicFontControls ||
+                _settingsListenable.value.calmMushafMode) &&
+            compactActions)
           SizedBox.square(
             dimension: _headerActionSize,
             child: PopupMenuButton<String>(
@@ -453,7 +584,8 @@ class _MainScaffoldState extends State<MainScaffold>
               ),
             ),
           )
-        else ...<Widget>[
+        else if (!(_settingsListenable.value.hideArabicFontControls ||
+            _settingsListenable.value.calmMushafMode)) ...<Widget>[
           _HeaderActionButton(
             key: const ValueKey<String>('main-ayn-minus'),
             tooltip: l10n.shrinkArabicTooltip,
@@ -560,142 +692,6 @@ class _HeaderActionButton extends StatelessWidget {
 }
 
 /// Kapsul navigasi kaca mengambang 5 tab (Model 6).
-class _FloatingGlassNavCapsule extends StatelessWidget {
-  final int currentIndex;
-  final QFlowL10n l10n;
-  final ValueChanged<int> onTap;
-
-  const _FloatingGlassNavCapsule({
-    required this.currentIndex,
-    required this.l10n,
-    required this.onTap,
-  });
-
-  List<(IconData, IconData, String)> get _destinations =>
-      <(IconData, IconData, String)>[
-        (Icons.home_outlined, Icons.home, l10n.navHome),
-        (Icons.menu_book_outlined, Icons.menu_book, l10n.navQuran),
-        (Icons.school_outlined, Icons.school, l10n.navPractice),
-        (Icons.auto_awesome_outlined, Icons.auto_awesome, l10n.navReview),
-      ];
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Container(
-            key: const ValueKey<String>('main-nav-capsule'),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
-            decoration: BoxDecoration(
-              color: scheme.surface.withValues(alpha: 0.86),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: scheme.outlineVariant),
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Row(
-              children: <Widget>[
-                for (int index = 0; index < _destinations.length; index++)
-                  Expanded(
-                    child: _NavItem(
-                      key: ValueKey<String>('main-nav-${_keyFor(index)}'),
-                      icon: _destinations[index].$1,
-                      activeIcon: _destinations[index].$2,
-                      label: _destinations[index].$3,
-                      active: currentIndex == index,
-                      onTap: () => onTap(index),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  static String _keyFor(int index) {
-    switch (index) {
-      case 0:
-        return 'home';
-      case 1:
-        return 'quran';
-      case 2:
-        return 'study';
-      default:
-        return 'review';
-    }
-  }
-}
-
-class _NavItem extends StatelessWidget {
-  final IconData icon;
-  final IconData activeIcon;
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  const _NavItem({
-    super.key,
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Color color = active ? scheme.primary : scheme.onSurfaceVariant;
-    return Semantics(
-      button: true,
-      selected: active,
-      label: label,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(active ? activeIcon : icon, size: 20, color: color),
-              const SizedBox(height: 2),
-              SizedBox(
-                height: 14,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                      color: color,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Fade + slide 200 ms antar tab.
 ///
 /// Semua tab yang sudah dikunjungi tetap berada di tree (state tidak hilang),

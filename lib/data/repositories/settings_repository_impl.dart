@@ -156,6 +156,18 @@ class SettingsRepositoryImpl {
         table = 'settings';
         column = 'smooth_center_scroll';
         break;
+      case 'hideArabicFontControls':
+        table = 'settings';
+        column = 'hide_arabic_font_controls';
+        break;
+      case 'hideSecondaryShortcuts':
+        table = 'settings';
+        column = 'hide_secondary_shortcuts';
+        break;
+      case 'calmMushafMode':
+        table = 'settings';
+        column = 'calm_mushaf_mode';
+        break;
       case 'arabicFontSize':
         table = 'settings';
         column = 'arabic_font_size';
@@ -215,6 +227,13 @@ class SettingsRepositoryImpl {
         'autoplay_qari_audio': SettingsModel.defaultAudioAutoplay ? 1 : 0,
         'show_translation': SettingsModel.defaultShowTranslation ? 1 : 0,
         'smooth_center_scroll': SettingsModel.defaultSmoothCenterScroll ? 1 : 0,
+        'hide_arabic_font_controls': SettingsModel.defaultHideArabicFontControls
+            ? 1
+            : 0,
+        'hide_secondary_shortcuts': SettingsModel.defaultHideSecondaryShortcuts
+            ? 1
+            : 0,
+        'calm_mushaf_mode': SettingsModel.defaultCalmMushafMode ? 1 : 0,
         'arabic_font_size': SettingsModel.defaultArabicFontSize,
         'translation_font_size': SettingsModel.defaultTranslationFontSize,
         'qari_id': SettingsModel.defaultQariId,
@@ -299,6 +318,9 @@ class SettingsRepositoryImpl {
     const Map<String, String> columns = <String, String>{
       'show_translation': 'INTEGER NOT NULL DEFAULT 1',
       'smooth_center_scroll': 'INTEGER NOT NULL DEFAULT 1',
+      'hide_arabic_font_controls': 'INTEGER NOT NULL DEFAULT 0',
+      'hide_secondary_shortcuts': 'INTEGER NOT NULL DEFAULT 0',
+      'calm_mushaf_mode': 'INTEGER NOT NULL DEFAULT 0',
       'arabic_font_size': 'REAL NOT NULL DEFAULT 28',
       'translation_font_size': 'REAL NOT NULL DEFAULT 14',
       // Model 6: Qari utama, tema kanvas, dan 10 sakelar hukum Tajwid.
@@ -413,6 +435,12 @@ class SettingsRepositoryImpl {
       case 'showTranslation':
         return (value as bool) ? 1 : 0;
       case 'smoothCenterScroll':
+        return (value as bool) ? 1 : 0;
+      case 'hideArabicFontControls':
+        return (value as bool) ? 1 : 0;
+      case 'hideSecondaryShortcuts':
+        return (value as bool) ? 1 : 0;
+      case 'calmMushafMode':
         return (value as bool) ? 1 : 0;
       case 'arabicFontSize':
         final double size = (value as num).toDouble();

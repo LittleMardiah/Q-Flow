@@ -747,6 +747,123 @@ class QFlowL10n {
       t('Halus aktif', 'Smooth on', 'التمرير السلس مفعّل');
   String get smoothCenterScrollOff =>
       t('Lompat langsung', 'Instant jump', 'انتقال فوري');
+
+  // ─── Progressive Disclosure Mushaf (Putaran 88) ──────────────────────
+  String get hideArabicFontControlsTitle => t(
+    'Sembunyikan Kontrol Ukuran Teks Arab',
+    'Hide Arabic Text Size Controls',
+    'إخفاء أدوات حجم النص العربي',
+  );
+  String get hideArabicFontControlsDesc => t(
+    'Tombol A− / A+ disembunyikan dari bar baca. Ukuran tetap dapat diatur '
+        'dari Setelan ini.',
+    'The A− / A+ buttons are hidden from the reading bar. Size can still be '
+        'adjusted here in Settings.',
+    'تُخفى أزرار A− / A+ من شريط القراءة. يمكن ضبط الحجم من الإعدادات هنا.',
+  );
+  String get hideSecondaryShortcutsTitle => t(
+    'Sembunyikan Pintasan Sekunder',
+    'Hide Secondary Shortcuts',
+    'إخفاء الاختصارات الثانوية',
+  );
+  String get hideSecondaryShortcutsDesc => t(
+    'Menyembunyikan tombol Bookmark cepat dan pil Ringkasan Sesi di halaman '
+        'Quran agar bar baca lebih lapang.',
+    'Hides the quick Bookmark button and Session Summary pill on the Quran '
+        'page for a cleaner reading bar.',
+    'يخفي زر العلامة السريع وشريحة ملخص الجلسة في صفحة القرآن لشريط قراءة '
+        'أكثر اتساعًا.',
+  );
+  String get calmMushafTitle =>
+      t('Mode Tenang Mushaf', 'Calm Mushaf Mode', 'وضع المصحف الهادئ');
+  String get calmMushafDesc => t(
+    'Preset: sembunyikan kontrol ukuran teks, pintasan sekunder, dan pil '
+        'tambahan. Fokus pada ayat dan pemutar.',
+    'Preset: hide text-size controls, secondary shortcuts, and extra pills. '
+        'Focus on the verse and the player.',
+    'إعداد مسبق: أخفِ أدوات حجم النص والاختصارات الثانوية والشرائح الإضافية. '
+        'ركّز على الآية والمشغّل.',
+  );
+
+  // ─── Unduhan Audio Surah ─────────────────────────────────────────────
+  String get audioOfflineHeader =>
+      t('AUDIO OFFLINE', 'OFFLINE AUDIO', 'الصوت دون اتصال');
+  String get audioOfflineTitle => t(
+    'Unduhan Audio per Surah',
+    'Surah Audio Downloads',
+    'تنزيلات صوت السور',
+  );
+  String get audioOfflineDesc => t(
+    'Surah yang diunduh diputar dari berkas lokal tanpa internet.',
+    'Downloaded surahs play from local files without internet.',
+    'السور المنزّلة تُشغَّل من ملفات محلية دون إنترنت.',
+  );
+  String get audioOfflineEmpty => t(
+    'Belum ada surah yang diunduh.',
+    'No surahs downloaded yet.',
+    'لم تُنزَّل أي سورة بعد.',
+  );
+  String get audioOfflineUnsupported => t(
+    'Unduhan berkas tidak tersedia di browser. Pemutaran tetap lewat '
+        'streaming.',
+    'File downloads are unavailable in the browser. Playback still uses '
+        'streaming.',
+    'تنزيل الملفات غير متاح في المتصفح. يبقى التشغيل عبر البث.',
+  );
+  String audioOfflineSummary(int ayahs, String size) =>
+      t('$ayahs ayat · $size', '$ayahs verses · $size', '$ayahs آية · $size');
+  String get audioOfflineDelete => t('Hapus', 'Delete', 'حذف');
+  String get audioOfflineDeleteAll =>
+      t('Hapus semua', 'Delete all', 'حذف الكل');
+  String get audioOfflineDeleteAllConfirm => t(
+    'Hapus seluruh unduhan audio Qari ini?',
+    'Delete all audio downloads for this Qari?',
+    'هل تريد حذف كل تنزيلات هذا القارئ؟',
+  );
+
+  String get downloadSheetTitle => t(
+    'Audio surah belum terunduh',
+    'Surah audio not downloaded',
+    'صوت السورة غير منزّل',
+  );
+  String downloadSheetBody(String surah, String qari) => t(
+    'Unduh $surah dari $qari untuk memutar offline, atau putar online sekali '
+        'ini tanpa mengunduh seluruh surah.',
+    'Download $surah by $qari for offline playback, or stream it this once '
+        'without downloading the whole surah.',
+    'نزّل $surah بصوت $qari للتشغيل دون اتصال، أو شغّلها عبر البث هذه المرة '
+        'دون تنزيل السورة كاملة.',
+  );
+  String get downloadSurah =>
+      t('Unduh Surah', 'Download Surah', 'تنزيل السورة');
+  String get playOnline =>
+      t('Putar Online', 'Play Online', 'تشغيل عبر الإنترنت');
+  String get downloadCancel => t('Batal', 'Cancel', 'إلغاء');
+  String downloadProgressLabel(int done, int total) => t(
+    'Mengunduh $done/$total ayat…',
+    'Downloading $done/$total verses…',
+    'جارٍ تنزيل $done/$total آية…',
+  );
+  String get downloadCanceled => t(
+    'Unduhan dibatalkan. Ayat yang sudah selesai tetap tersimpan.',
+    'Download cancelled. Completed verses are kept.',
+    'أُلغي التنزيل. الآيات المكتملة محفوظة.',
+  );
+  String get downloadFailed => t(
+    'Unduhan gagal. Periksa koneksi lalu coba lagi.',
+    'Download failed. Check your connection and try again.',
+    'فشل التنزيل. تحقّق من الاتصال وحاول مجددًا.',
+  );
+  String get downloadComplete => t(
+    'Unduhan selesai. Memutar ayat…',
+    'Download complete. Playing the verse…',
+    'اكتمل التنزيل. جارٍ تشغيل الآية…',
+  );
+  String get downloadUnsupported => t(
+    'Unduhan tidak tersedia di browser. Gunakan Putar Online.',
+    'Downloads are unavailable in the browser. Use Play Online.',
+    'التنزيل غير متاح في المتصفح. استخدم التشغيل عبر الإنترنت.',
+  );
   String get tajwidLawsTitle => t(
     'Pengaturan 10 Hukum Tajwid',
     '10 Tajwid Laws Settings',

@@ -430,6 +430,9 @@ CREATE TABLE settings (
   show_phonetic_hints INTEGER DEFAULT 1,
   show_translation INTEGER DEFAULT 1,           -- tampilkan terjemahan ayat
   smooth_center_scroll INTEGER DEFAULT 1,       -- 1 = animasi halus ke ayat aktif
+  hide_arabic_font_controls INTEGER DEFAULT 0,  -- 1 = sembunyikan A-/A+ Mushaf
+  hide_secondary_shortcuts INTEGER DEFAULT 0,   -- 1 = sembunyikan pintasan sekunder
+  calm_mushaf_mode INTEGER DEFAULT 0,           -- 1 = preset tenang Mushaf
   arabic_font_size REAL DEFAULT 28,             -- px, 22..38
   translation_font_size REAL DEFAULT 14,        -- px, 12..20
 

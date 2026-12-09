@@ -13097,3 +13097,148 @@ LABOR   :
           ayat, 99,74%, 16 ayat bersih); TD-QF-005 tetap OPEN — GATE RELEASE
           (uji perangkat fisik/T3 dan browser manual belum dijalankan).
         - Tidak ada git commit / git push.
+
+PUTARAN 88 — UNDUHAN AUDIO SURAH ON-DEMAND, KONTROL MUSHAF PROGRESIF &
+UX ADAPTIF HP/TABLET/LAPTOP
+(2026-12-09, di atas commit 899cb27 pada origin/main)
+==============================================================================
+
+RINGKASAN
+------------------------------------------------------------------------------
+        Putaran 88 menambah jalur offline nyata tanpa membesarkan paket awal:
+        audio surah diunduh on-demand per Qari+Surah ke direktori dokumen,
+        diindeks sekali saat startup, dan diprioritaskan sebelum aset/CDN.
+        Mushaf kini menanyakan “Unduh Surah / Putar Online” hanya bila audio
+        belum lokal, menampilkan progres + batal, lalu memutar ayat target.
+        Tiga preferensi progressive disclosure (sembunyikan A-/A+, sembunyikan
+        pintasan sekunder, Mode Tenang) tersimpan persisten dan terlokalisasi
+        id/en/ar. Navigasi adaptif memakai BottomNavigationBar (<600 dp) atau
+        NavigationRail (>=600 dp) dengan RTL, dan kolom baca dibatasi 680 dp.
+        Tidak ada test eksisting yang dihapus, di-skip, atau dilemahkan.
+
+1. TASK 88.1 — UNDUHAN AUDIO SURAH ON-DEMAND PER QARI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/data/audio/surah_download_manager.dart` (baru):
+          * `DownloadedAyahFile` (qariId, surah, ayah, path, bytes) dan
+            `SurahDownloadSummary` (jumlah ayat, total byte, ayat tersedia).
+          * `SurahDownloadStore` + `FileSurahDownloadStore`: memindai
+            `<documents>/qari_audio/<qariId>/<surah>_<ayah>.<ext>` sekali,
+            menyimpan byte per ayat, menghapus per surah/Qari; `supported`
+            false di Web; `rootProvider` dapat diganti untuk test.
+          * `SurahDownloadTask`: progres 0..1, `cancel()`, `done`; pembatalan
+            menghentikan unduhan berikutnya tanpa menghapus berkas yang sudah
+            selesai.
+          * `SurahDownloadManager`: `loadIndex()` idempoten saat startup,
+            `isSurahDownloaded`, `localPathFor`, `summaries`, `totalBytes`,
+            `downloadSurah` bertahap/hemat memori, `deleteSurah`,
+            `deleteQari`.
+        - `lib/data/audio/qari_audio_service.dart`: `hasLocalAudioFor` dan
+          prioritas berkas unduhan lokal sebelum aset/multi-CDN; Web aman
+          (selalu false) sehingga tetap streaming.
+        - `lib/presentation/pages/quran_mushaf_page.dart`: injeksi
+          `downloadManager`; `_maybePromptOfflinePlayback` menampilkan sheet
+          `mushaf-offline-choice` (tombol `mushaf-download-surah` /
+          `mushaf-play-online`) hanya saat audio idle dan surah belum lokal;
+          `_SurahDownloadDialog` (`mushaf-download-progress`,
+          `mushaf-download-cancel`, guard `_closed`) lalu memutar ayat target;
+          `_toggleAudio(promptDownload)` agar auto-advance tidak memunculkan
+          prompt berulang; `mushaf-reading-column` (maks. 680 dp).
+        - `lib/presentation/pages/settings_screen.dart`: bagian unduhan per
+          Qari dengan estimasi ukuran, hapus per surah
+          (`settings-download-surah-*`, `settings-download-delete-*`), hapus
+          semua Qari (`settings-download-delete-all-*` + konfirmasi), dan
+          empty state `settings-downloads-empty`.
+        - `lib/presentation/widgets/main_scaffold.dart`: satu
+          `SurahDownloadManager` dibagi ke Mushaf dan Setelan, `loadIndex`
+          sekali saat startup.
+
+2. TASK 88.2 — KONTROL MUSHAF PROGRESIF / MODE TENANG
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/domain/entities/settings_model.dart`,
+          `lib/data/repositories/settings_repository_impl.dart`,
+          `lib/data/datasources/local/database_init.dart`, dan
+          `migrations/V001_initial_schema.sql`: tiga preferensi baru
+          `hide_arabic_font_controls`, `hide_secondary_shortcuts`,
+          `calm_mushaf_mode` (default false, reset, validasi boolean).
+        - `SettingsScreen`: tiga sakelar `settings-hide-font-controls`,
+          `settings-hide-secondary-shortcuts`, `settings-calm-mushaf`;
+          perubahan langsung disimpan dan diteruskan ke `MainScaffold`.
+        - `MainScaffold`: tombol A-/A+ di header disembunyikan bila
+          preferensi aktif (fungsinya tetap ada lewat Setelan).
+        - `QuranMushafPage`: `hideSecondaryShortcuts` menyembunyikan pil
+          Ringkasan Sesi + Bookmark; `calmMushafMode` menyembunyikan seluruh
+          baris pil kontrol tambahan sehingga hanya teks ayat dan pemutar
+          utama tersisa.
+        - `lib/presentation/l10n/qflow_l10n.dart`: seluruh label, dialog,
+          progres, dan pesan hapus dalam id/en/ar.
+
+3. TASK 88.3 — UX ADAPTIF MULTI-PERANGKAT
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `lib/presentation/widgets/main_scaffold.dart`: `_navItems` tunggal;
+          `BottomNavigationBar` untuk width <600 dp dan `NavigationRail`
+          ramping untuk >=600 dp; `Directionality` mengikuti `isArabic`
+          (RTL) / LTR; `selectedIndex` rail `null` saat Statistik/Setelan
+          terbuka dan `currentIndex` bottom bar dijepit ke 0..3; kunci
+          `main-nav-*` tetap tersedia pada ikon aktif maupun tidak aktif agar
+          hit-test lintas lebar konsisten; konflik `PrimaryScrollController`
+          dihindari karena tiap tab tetap memakai controller sendiri.
+        - `QuranMushafPage`: `ConstrainedBox(maxWidth: 680)` terpusat pada
+          `_buildFlow`, mini player tetap di dalam kolom proporsional.
+        - Desktop/mobile memakai direktori dokumen yang sama lewat
+          `path_provider`; Web memakai jalur streaming tanpa filesystem.
+
+4. TASK 88.4 — TEST BARU (26 TEST: UNIT, WIDGET, E2E)
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `test/domain/services/surah_download_manager_test.dart` (8):
+          indeks startup, putar lokal vs sheet Unduh/Putar Online, progres +
+          batal, hapus per surah/Qari, total ukuran.
+        - `test/domain/services/file_surah_download_store_test.dart` (3):
+          scan/save/delete direktori nyata dan guard nama berkas.
+        - `test/widget/quran_putaran88_offline_controls_test.dart` (6):
+          sheet offline, dialog progres/batal, pemutaran lokal, penyembunyian
+          A-/A+ dan pintasan sekunder, Mode Tenang, kolom baca 680.
+        - `test/widget/settings_offline_mushaf_test.dart` (3): sakelar
+          persisten, daftar unduhan + ukuran, hapus per surah/semua.
+        - `test/widget/adaptive_navigation_test.dart` (4): bottom bar <600,
+          rail >=600, RTL `ar`, dan tidak ada konflik scroll controller.
+        - `test/integration/putaran88_offline_adaptive_e2e_test.dart` (2):
+          alur offline end-to-end dan layout adaptif RTL/LTR.
+        - Tidak ada test lama yang dihapus, di-skip, atau dilemahkan.
+
+5. VERIFIKASI
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `dart format --output=none --set-exit-if-changed .`: exit 0
+          (426 file, 0 berubah).
+        - `flutter analyze --no-pub`: exit 0, “No issues found!”.
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari terdaftar,
+          2 resmi: Mishary Rashid Alafasy & Maher Al Muaiqly, 0 berkas audio
+          offline di disk).
+        - `flutter test --no-pub --concurrency=2`: 1.246/1.248 lulus, 0 skip;
+          2 kegagalan flaky, bukan regresi Putaran 88:
+          (a) `test/integration/app_flow_e2e_test.dart` — “General search opens
+          Tajwid and Vocabulary decks” (`Bad state: No element` pada
+          `scrollUntilVisible`); dengan `main_scaffold.dart` versi HEAD (stash
+          sementara) file yang sama juga gagal 2 test, jadi ini flaky lama.
+          (b) `test/integration/vocabulary_category_retry_e2e_test.dart` —
+          “category recap retry stores a focused vocabulary quiz”; lulus
+          (`All tests passed!`) saat dijalankan ulang sendiri.
+          Tidak ada asersi yang dilemahkan atau test yang di-skip.
+        - `docs/UI_UX_SNAPSHOT.txt`: 30/30 blok verbatim, 26.847 baris kode,
+          27.734 baris total, header Audit Putaran 88.
+        - Status TD jujur: TD-QF-088 CLOSED (kode + test otomatis);
+          TD-QF-025 tetap PARTIAL (jalur unduhan on-demand ada, aset audio
+          berlisensi bawaan tetap 0); TD-QF-029 tetap PARTIAL (6.220/6.236
+          ayat, 99,74%, 16 ayat bersih); TD-QF-005 tetap OPEN — GATE RELEASE
+          (uji perangkat fisik/T3 dan browser manual belum dijalankan; Chrome
+          tidak tersedia).
+        - Tidak ada git commit / git push.

@@ -10,6 +10,9 @@ import 'tajwid_law_config.dart';
 ///   - audioRecordingBitrate -> users.recording_bitrate_kbps  (ada, di tabel users)
 ///   - audioWaveformDisplay  -> users.waveform_display_enabled (ada, di tabel users)
 ///   - smoothCenterScroll    -> settings.smooth_center_scroll   (ada)
+///   - hideArabicFontControls -> settings.hide_arabic_font_controls (ada)
+///   - hideSecondaryShortcuts -> settings.hide_secondary_shortcuts  (ada)
+///   - calmMushafMode        -> settings.calm_mushaf_mode        (ada)
 ///   - fsrsMaxStability      -> TIDAK ada kolom di V001; nilai default dijaga
 ///                              di model (belum dipersist), ditandai TD-QF-014.
 class SettingsModel {
@@ -22,6 +25,9 @@ class SettingsModel {
   static const bool defaultAudioWaveformDisplay = true;
   static const bool defaultShowTranslation = true;
   static const bool defaultSmoothCenterScroll = true;
+  static const bool defaultHideArabicFontControls = false;
+  static const bool defaultHideSecondaryShortcuts = false;
+  static const bool defaultCalmMushafMode = false;
   static const double defaultArabicFontSize = 28.0;
   static const double defaultTranslationFontSize = 14.0;
   static const double defaultArabicFontSizeMin = 24.0;
@@ -41,6 +47,15 @@ class SettingsModel {
   /// Perpindahan halus ke ayat aktif (Center Focus). Saat dimatikan, daftar
   /// langsung melompat ke posisi tengah dan lebih hemat untuk HP low-range.
   final bool smoothCenterScroll;
+
+  /// Progressive disclosure Mushaf: sembunyikan tombol ukuran teks Arab.
+  final bool hideArabicFontControls;
+
+  /// Sembunyikan pintasan sekunder bar atas (bookmark cepat & ringkasan sesi).
+  final bool hideSecondaryShortcuts;
+
+  /// Preset tenang: sembunyikan kontrol tambahan, sisakan teks & pemutar.
+  final bool calmMushafMode;
   final double arabicFontSize;
   final double translationFontSize;
   final double arabicFontSizeRangeMin;
@@ -59,6 +74,9 @@ class SettingsModel {
     this.audioWaveformDisplay = defaultAudioWaveformDisplay,
     this.showTranslation = defaultShowTranslation,
     this.smoothCenterScroll = defaultSmoothCenterScroll,
+    this.hideArabicFontControls = defaultHideArabicFontControls,
+    this.hideSecondaryShortcuts = defaultHideSecondaryShortcuts,
+    this.calmMushafMode = defaultCalmMushafMode,
     this.arabicFontSize = defaultArabicFontSize,
     this.translationFontSize = defaultTranslationFontSize,
     this.arabicFontSizeRangeMin = defaultArabicFontSizeMin,
@@ -89,6 +107,9 @@ class SettingsModel {
     bool? audioWaveformDisplay,
     bool? showTranslation,
     bool? smoothCenterScroll,
+    bool? hideArabicFontControls,
+    bool? hideSecondaryShortcuts,
+    bool? calmMushafMode,
     double? arabicFontSize,
     double? translationFontSize,
     double? arabicFontSizeRangeMin,
@@ -108,6 +129,11 @@ class SettingsModel {
       audioWaveformDisplay: audioWaveformDisplay ?? this.audioWaveformDisplay,
       showTranslation: showTranslation ?? this.showTranslation,
       smoothCenterScroll: smoothCenterScroll ?? this.smoothCenterScroll,
+      hideArabicFontControls:
+          hideArabicFontControls ?? this.hideArabicFontControls,
+      hideSecondaryShortcuts:
+          hideSecondaryShortcuts ?? this.hideSecondaryShortcuts,
+      calmMushafMode: calmMushafMode ?? this.calmMushafMode,
       arabicFontSize: arabicFontSize ?? this.arabicFontSize,
       translationFontSize: translationFontSize ?? this.translationFontSize,
       arabicFontSizeRangeMin:
@@ -180,6 +206,18 @@ class SettingsModel {
         'smooth_center_scroll',
         'smoothCenterScroll',
       ], defaultSmoothCenterScroll),
+      hideArabicFontControls: _readBool(map, const <String>[
+        'hide_arabic_font_controls',
+        'hideArabicFontControls',
+      ], defaultHideArabicFontControls),
+      hideSecondaryShortcuts: _readBool(map, const <String>[
+        'hide_secondary_shortcuts',
+        'hideSecondaryShortcuts',
+      ], defaultHideSecondaryShortcuts),
+      calmMushafMode: _readBool(map, const <String>[
+        'calm_mushaf_mode',
+        'calmMushafMode',
+      ], defaultCalmMushafMode),
       arabicFontSize: _readDouble(
         map,
         const <String>['arabic_font_size', 'arabicFontSize'],
@@ -316,6 +354,9 @@ class SettingsModel {
       'audioWaveformDisplay': audioWaveformDisplay,
       'showTranslation': showTranslation,
       'smoothCenterScroll': smoothCenterScroll,
+      'hideArabicFontControls': hideArabicFontControls,
+      'hideSecondaryShortcuts': hideSecondaryShortcuts,
+      'calmMushafMode': calmMushafMode,
       'arabicFontSize': arabicFontSize,
       'translationFontSize': translationFontSize,
       'arabicFontSizeMin': arabicFontSizeRangeMin,

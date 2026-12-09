@@ -272,6 +272,9 @@ class DatabaseInit {
     const Map<String, String> columns = <String, String>{
       'show_translation': 'INTEGER NOT NULL DEFAULT 1',
       'smooth_center_scroll': 'INTEGER NOT NULL DEFAULT 1',
+      'hide_arabic_font_controls': 'INTEGER NOT NULL DEFAULT 0',
+      'hide_secondary_shortcuts': 'INTEGER NOT NULL DEFAULT 0',
+      'calm_mushaf_mode': 'INTEGER NOT NULL DEFAULT 0',
       'arabic_font_size': 'REAL NOT NULL DEFAULT 28',
       'translation_font_size': 'REAL NOT NULL DEFAULT 14',
     };
