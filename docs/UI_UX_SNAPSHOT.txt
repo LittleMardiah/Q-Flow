@@ -3,9 +3,13 @@ Q-FLOW — UI/UX SOURCE SNAPSHOT (VERBATIM)
 ==============================================================================
 Tujuan   : bahan review desain UI/UX dalam satu file utuh.
 Sumber   : lib/main.dart + seluruh file .dart di lib/presentation/.
-Audit    : 2026-12-09 (Putaran 88 — Unduhan Audio Surah per Qari, Kontrol
-           Mushaf Progresif & UX Adaptif HP/Tablet/Laptop)
-           — 30/30 blok verbatim; blok `quran_mushaf_page.dart`,
+Audit    : 2026-12-10 (Putaran 89 — Audit Korpus 6.236 Ayat, Backup
+           Round-trip Posisi/Bookmark, dan Progres Harian)
+           — 30/30 blok verbatim TIDAK berubah: Putaran 89 hanya menyentuh
+           `lib/data/repositories/backup_repository_impl.dart` dan test, tanpa
+           perubahan file presentasi. Header ini diperbarui agar tanggal audit
+           jujur; isi blok tetap hasil Putaran 88.
+           Riwayat Putaran 88 — blok `quran_mushaf_page.dart`,
            `settings_screen.dart`, `main_scaffold.dart`, dan `qflow_l10n.dart`
            diperbarui:
            * `lib/data/audio/surah_download_manager.dart` (di luar cakupan

@@ -16,6 +16,8 @@ class BackupRestoreResult {
   final int memoryMarks;
   final int verseNotes;
   final int focusVerses;
+  final int lastPositions;
+  final int bookmarks;
   final DateTime restoredAt;
 
   const BackupRestoreResult({
@@ -28,6 +30,8 @@ class BackupRestoreResult {
     this.memoryMarks = 0,
     this.verseNotes = 0,
     this.focusVerses = 0,
+    this.lastPositions = 0,
+    this.bookmarks = 0,
   });
 }
 
@@ -66,6 +70,8 @@ class BackupRepositoryImpl {
     'quran_memorization',
     'quran_verse_notes',
     'quran_focus_verses',
+    'quran_last_positions',
+    'quran_verse_bookmarks',
   ];
 
   final Database _db;
@@ -142,6 +148,8 @@ class BackupRepositoryImpl {
     final bool replaceMemory = data.containsKey('quran_memorization');
     final bool replaceNotes = data.containsKey('quran_verse_notes');
     final bool replaceFocus = data.containsKey('quran_focus_verses');
+    final bool replacePositions = data.containsKey('quran_last_positions');
+    final bool replaceBookmarks = data.containsKey('quran_verse_bookmarks');
 
     final List<Map<String, dynamic>> users = _rows(data, 'users');
     final List<Map<String, dynamic>> settings = _rows(data, 'settings');
@@ -165,9 +173,23 @@ class BackupRepositoryImpl {
       data,
       'quran_focus_verses',
     );
+    final List<Map<String, dynamic>> lastPositions = _rows(
+      data,
+      'quran_last_positions',
+    );
+    final List<Map<String, dynamic>> bookmarks = _rows(
+      data,
+      'quran_verse_bookmarks',
+    );
 
     _validateRows(users, settings, decks, cards, reviews, sessions, studyDecks);
-    _validateMemoryRows(memoryMarks, verseNotes, focusVerses);
+    _validateMemoryRows(
+      memoryMarks,
+      verseNotes,
+      focusVerses,
+      lastPositions,
+      bookmarks,
+    );
     final List<Map<String, dynamic>> orderedSessions = _chronologicalSessions(
       sessions,
     );
@@ -188,6 +210,8 @@ class BackupRepositoryImpl {
         if (replaceMemory) 'quran_memorization',
         if (replaceNotes) 'quran_verse_notes',
         if (replaceFocus) 'quran_focus_verses',
+        if (replacePositions) 'quran_last_positions',
+        if (replaceBookmarks) 'quran_verse_bookmarks',
       ]) {
         await txn.delete(table);
       }
@@ -211,6 +235,12 @@ class BackupRepositoryImpl {
       if (replaceFocus) {
         await _insertAll(txn, 'quran_focus_verses', focusVerses);
       }
+      if (replacePositions) {
+        await _insertAll(txn, 'quran_last_positions', lastPositions);
+      }
+      if (replaceBookmarks) {
+        await _insertAll(txn, 'quran_verse_bookmarks', bookmarks);
+      }
     });
 
     return BackupRestoreResult(
@@ -222,6 +252,8 @@ class BackupRepositoryImpl {
       memoryMarks: memoryMarks.length,
       verseNotes: verseNotes.length,
       focusVerses: focusVerses.length,
+      lastPositions: lastPositions.length,
+      bookmarks: bookmarks.length,
       restoredAt: now,
     );
   }
@@ -544,6 +576,8 @@ class BackupRepositoryImpl {
     List<Map<String, dynamic>> marks,
     List<Map<String, dynamic>> notes,
     List<Map<String, dynamic>> focusVerses,
+    List<Map<String, dynamic>> lastPositions,
+    List<Map<String, dynamic>> bookmarks,
   ) {
     _requireUniqueIds(marks, 'verse_id', 'quran_memorization');
     for (final Map<String, dynamic> row in marks) {
@@ -602,6 +636,52 @@ class BackupRepositoryImpl {
       if (_asInt(row['updated_at_unix']) == null) {
         throw const BackupValidationException(
           'Waktu penanda ayat penting tidak valid.',
+        );
+      }
+    }
+
+    _requireUniqueIds(lastPositions, 'scope', 'quran_last_positions');
+    for (final Map<String, dynamic> row in lastPositions) {
+      _requireString(row, 'scope', 'quran_last_positions');
+      _requireString(row, 'verse_id', 'quran_last_positions');
+      final Object? rawLabel = row['label'];
+      if (rawLabel is! String) {
+        throw const BackupValidationException(
+          'Label posisi terakhir baca harus berupa teks.',
+        );
+      }
+      final String scope = row['scope'] as String;
+      final String verseId = row['verse_id'] as String;
+      final String label = rawLabel;
+      if (scope.trim().isEmpty ||
+          scope.trim().length > StudyRepositoryImpl.maxContentKeyLength ||
+          verseId.trim().isEmpty ||
+          verseId.trim().length > StudyRepositoryImpl.maxContentKeyLength ||
+          label.length > QuranMemorizationStore.maxPositionLabelLength) {
+        throw const BackupValidationException(
+          'Posisi terakhir baca tidak valid.',
+        );
+      }
+      if (_asInt(row['updated_at_unix']) == null) {
+        throw const BackupValidationException(
+          'Waktu posisi terakhir baca tidak valid.',
+        );
+      }
+    }
+
+    _requireUniqueIds(bookmarks, 'verse_id', 'quran_verse_bookmarks');
+    for (final Map<String, dynamic> row in bookmarks) {
+      _requireString(row, 'verse_id', 'quran_verse_bookmarks');
+      final String verseId = row['verse_id'] as String;
+      if (verseId.trim().isEmpty ||
+          verseId.trim().length > StudyRepositoryImpl.maxContentKeyLength) {
+        throw const BackupValidationException(
+          'Id ayat penanda bacaan tidak valid.',
+        );
+      }
+      if (_asInt(row['updated_at_unix']) == null) {
+        throw const BackupValidationException(
+          'Waktu penanda bacaan tidak valid.',
         );
       }
     }

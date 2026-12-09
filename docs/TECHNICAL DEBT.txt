@@ -2,17 +2,16 @@
 TECHNICAL DEBT REGISTER - Q-FLOW
 ==============================================================================
 Format  : ID | Deskripsi | Dampak | Status | Catatan
-Update  : 2026-12-04 (Putaran 74 — Bundling Font Arab Amiri Nyata di
-          assets/fonts & pubspec.yaml, Perampingan Navigasi Utama 4 Tab
-          Home/Quran/Latihan/Review + Integrasi Kosakata ke Latihan, dan
-          Lokalisasi Hub Latihan ID/EN)
+Update  : 2026-12-10 (Putaran 89 — Audit korpus 6.236 ayat, perbaikan
+          round-trip backup posisi terakhir baca + bookmark, dan verifikasi
+          progres harian)
 Prinsip : satu nomor = satu isu. Snapshot validasi per fase tidak lagi
           diduplikasi di file ini; riwayat eksekusi ada di docs/LOGBOOK.txt.
 Status  : FIXED | CLOSED | RESOLVED | RESOLVED-WORKAROUND | ACCEPTED |
           OPEN | PARTIAL | DEFERRED | RETIRED
 ------------------------------------------------------------------------------
 
-RINGKASAN STATUS KANONIK (per 2026-12-04, Putaran 74)
+RINGKASAN STATUS KANONIK (per 2026-12-10, Putaran 89)
 ------------------------------------------------------------------------------
   001 FIXED              002 OPEN (workaround SoC)
   003 FIXED              004 OPEN (3 qari pre-seed)
@@ -32,7 +31,8 @@ RINGKASAN STATUS KANONIK (per 2026-12-04, Putaran 74)
   026 OPEN (normalisasi Arab)
   027 OPEN (i18n UI)
   028 RESOLVED (2026-11-21, korpus penuh)
-  029 PARTIAL (6.220/6.236 ayat, 12 hukum)
+  029 PARTIAL (6.220/6.236 anotasi Tajwid; korpus 6.236/6.236 ayat)
+  089 CLOSED (backup posisi terakhir baca + bookmark)
   030 CLOSED (hafalan + catatan + fokus lokal)  031 CLOSED (200 akar kata)
   032 CLOSED (statistik total/retensi all-time; chart 500 berlabel)
   040 CLOSED (lompat catatan berikutnya + rekap per akar)
@@ -455,11 +455,20 @@ TD-QF-029 | Markup tajwid korpus penuh mencakup 6.220 ayat unik (99,74%)
           Dampak: toggle Tajwid pada ayat di luar katalog tetap menampilkan
           teks bersih tanpa warna; aplikasi tidak mengklaim anotasi seluruh
           6.236 ayat.
-          Status : PARTIAL (2026-12-09).
-          Catatan audit 2026-12-09: angka aktual katalog & test adalah 6.220
-          ayat unik (99,74% dari 6.236), 16 ayat tampil bersih. Tidak ada
-          perubahan korpus pada Putaran 88; angka pada deskripsi di atas yang
-          menyebut 6.219/99,73%/17 ayat adalah catatan lama dan tidak dipakai.
+          Status : PARTIAL (2026-12-10).
+          Catatan audit 2026-12-10: angka aktual katalog & test tetap 6.220
+          ayat unik (99,74% dari 6.236), 16 ayat tampil bersih. Audit korpus
+          memastikan 16 ayat tersebut SUDAH ADA lengkap di
+          assets/quran/quran_id.json (teks Arab, terjemahan, nomor surah/ayat,
+          dan Juz valid) serta tersaji 6.236/6.236 ayat pada 114 surah. Yang
+          belum ada hanyalah anotasi Tajwid karena pola yang tersisa adalah
+          Mad Wajib Muttasil (77:9, 80:30, 88:18), Mad Layyin (55:17),
+          Mad Iwad (18:85), huruf muqatta'ah (20:1), dan ayat tanpa hukum
+          katalog (74:3, 74:7, 74:19, 75:8, 75:9, 77:11, 84:3, 88:20, 89:3,
+          90:13). Memaksakan salah satu dari 12 hukum akan menjadi false
+          positive, jadi status PARTIAL dipertahankan. Test baru
+          `corpus_canonical_completeness_test.dart` mengunci 6.236 ayat dan
+          jumlah kanonik per surah 1..114.
           Catatan: lib/data/corpus/tajwid_catalog.dart menyimpan markup per id
           kanonik surah:ayah. Setiap markup divalidasi merekonstruksi teks
           Arab aktif persis sebelum dipakai; markup invalid/bergeser otomatis
@@ -3160,3 +3169,26 @@ TD-QF-088 | Unduhan audio surah on-demand per Qari, manajemen penyimpanan,
           aset audio berlisensi bawaan tetap 0); TD-QF-029 tetap PARTIAL
           (6.220/6.236 ayat, 99,74%, 16 ayat bersih). Tidak ada commit/push.
           Status : CLOSED (2026-12-09) untuk cakupan kode + test otomatis.
+
+TD-QF-089 | Backup & Restore format 2 tidak menyertakan posisi terakhir baca
+          (`quran_last_positions`) dan penanda ayat (`quran_verse_bookmarks`)
+          (Putaran 89, 2026-12-10).
+          Dampak: setelah restore, tombol "Lanjutkan" kembali ke posisi lama
+          dan bookmark pengguna hilang, padahal preferensi, hafalan/SR, dan
+          catatan sudah ikut backup.
+          Perbaikan: kedua tabel ditambahkan ke `optionalLists`
+          `BackupRepositoryImpl`, diekspor otomatis, divalidasi sebelum
+          transaksi (scope/verse_id wajib, label <=120 karakter, timestamp
+          integer, id unik), lalu diganti secara atomik hanya bila kunci
+          tersebut ada di file. Backup lama tanpa kunci ini tetap tidak
+          menghapus data lokal. `BackupRestoreResult` menambah
+          `lastPositions` dan `bookmarks`.
+          Test baru: `backup_roundtrip_positions_bookmarks_test.dart`
+          (round-trip preferensi + hafalan + catatan + fokus + bookmark +
+          posisi + jadwal kartu; JSON rusak pada kedua tabel ditolak tanpa
+          menghapus data). Tidak ada test lama yang dihapus/di-skip.
+          Status : CLOSED (2026-12-10) untuk cakupan kode + test otomatis.
+          Catatan: TD-QF-005 tetap OPEN (uji perangkat/browser manual belum
+          dijalankan); TD-QF-025 tetap PARTIAL (0 aset audio offline
+          berlisensi); TD-QF-029 tetap PARTIAL (6.220/6.236 anotasi Tajwid;
+          korpus sendiri sudah 6.236/6.236 ayat).

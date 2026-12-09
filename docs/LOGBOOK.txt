@@ -13242,3 +13242,114 @@ LABOR   :
           (uji perangkat fisik/T3 dan browser manual belum dijalankan; Chrome
           tidak tersedia).
         - Tidak ada git commit / git push.
+
+
+==============================================================================
+PUTARAN 89 — AUDIT KORPUS 6.236 AYAT, BACKUP ROUND-TRIP POSISI/BOOKMARK & PROGRES HARIAN (2026-12-10)
+==============================================================================
+Baseline: Putaran 88 (72e87d1, 1.246/1.248 lulus; 2 flaky lama)
+Status  : SELESAI [x]
+
+1. TASK 89.1 — AUDIT 16 AYAT `TD-QF-029`
+STATUS: SELESAI [x] — TIDAK DITUTUP, ALASAN DIBAWAH
+
+LABOR   :
+        - Audit korpus membuktikan `assets/quran/quran_id.json` SUDAH berisi
+          114 surah / 6.236 ayat (juga 30 juz). Skrip verifikasi menghitung
+          total 6.236 dan setiap surah cocok dengan
+          `QuranCorpusRepository.expectedAyahCounts`; tidak ada ayat dengan
+          teks Arab/terjemahan kosong atau Juz di luar 1..30.
+        - 16 ayat yang disebut "sisa" pada `TD-QF-029` bukan ayat hilang,
+          melainkan ayat yang belum punya anotasi markup Tajwid:
+          18:85, 20:1, 55:17, 74:3, 74:7, 74:19, 75:8, 75:9, 77:9, 77:11,
+          80:30, 84:3, 88:18, 88:20, 89:3, 90:13.
+        - Semua ayat tersebut sudah lengkap teks Arab Uthmani, terjemahan,
+          nomor surah/ayat, dan Juz. Yang tidak ada adalah pola dari 12 hukum
+          katalog: 3 Mad Wajib Muttasil (77:9, 80:30, 88:18), Mad Layyin
+          (55:17), Mad Iwad (18:85), huruf muqatta'ah (20:1), dan 10 ayat
+          tanpa hukum katalog (74:3, 74:7, 74:19, 75:8, 75:9, 77:11, 84:3,
+          88:20, 89:3, 90:13).
+        - Memaksakan salah satu dari 12 hukum pada ayat-ayat itu akan menjadi
+          false positive dan melanggar prinsip katalog yang memvalidasi
+          rekonstruksi teks + konfidensi tinggi. Karena itu `TD-QF-029`
+          DIPERTAHANKAN PARTIAL (6.220/6.236 anotasi); klaim "6.220 ayat
+          hilang" pada brief tidak benar dan tidak dieksekusi.
+        - Test baru `test/domain/usecases/corpus_canonical_completeness_test.dart`
+          (3 test): total tepat 6.236/114 surah, setiap surah 1..114 memiliki
+          jumlah kanonik + ayat 1..N berurutan, serta seluruh ayat punya teks
+          Arab, terjemahan, dan Juz valid. Tidak ada perubahan pada korpus.
+
+2. TASK 89.2 — AUDIT & PERBAIKAN BACKUP / RESTORE
+STATUS: SELESAI [x] — ADA SATU CELAH NYATA YANG DIPERBAIKI
+
+LABOR   :
+        - File/fungsi eksisting yang diaudit:
+          * `lib/presentation/pages/settings_screen.dart` → `_openBackupRestore()`
+            membuka `BackupRestoreScreen`; `settingsBackupTitle/Subtitle` dan
+            `_openImportExport()` (fitur ekspor deck terpisah) tetap dipakai.
+          * `lib/presentation/pages/backup_restore_screen.dart` →
+            `_export()`, `_pickAndRestore()` (batas 8 MB, UTF-8, konfirmasi,
+            transaksi), `_show()`.
+          * `lib/data/repositories/backup_repository_impl.dart` →
+            `exportBackupJson()`, `restoreFromJson()`, `_decodeAndValidate()`,
+            `_validateTableShape()`, `_validateRows()`, `_validateMemoryRows()`.
+          * `lib/data/repositories/import_export_repository_impl.dart` (ekspor
+            deck JSON/CSV) — tidak diubah, sudah berfungsi terpisah.
+        - Celah yang ditemukan: format 2 sudah memuat preferensi (`settings`),
+          hafalan/SR (`quran_memorization`, kartu + `reviews`), catatan
+          (`quran_verse_notes`), fokus (`quran_focus_verses`), tetapi BELUM
+          memuat `quran_last_positions` (posisi terakhir baca) dan
+          `quran_verse_bookmarks` (bookmark). Setelah restore, tombol
+          "Lanjutkan" dan bookmark pengguna hilang.
+        - Perbaikan pada implementasi yang sudah ada (tanpa UI baru):
+          kedua tabel masuk `optionalLists`, ekspor otomatis, validasi
+          scope/verse_id/label(<=120)/timestamp/unik, penggantian atomik hanya
+          bila kunci ada di file (backup lama tetap tidak menghapus data lokal),
+          serta `BackupRestoreResult.lastPositions/bookmarks`.
+        - Test baru
+          `test/domain/usecases/backup_roundtrip_positions_bookmarks_test.dart`
+          (2 test): round-trip preferensi + hafalan + catatan + fokus +
+          bookmark + posisi + jadwal kartu; dan JSON rusak pada kedua tabel
+          ditolak tanpa menghapus data lama (termasuk JSON non-JSON).
+
+3. TASK 89.3 — AUDIT TARGET / PROGRES HARIAN
+STATUS: SELESAI [x] — TIDAK ADA KODE PRODUKSI YANG DIUBAH
+
+LABOR   :
+        - Tidak ada setting "target harian" terpisah di HomeScreen,
+          StudyScreen, maupun tabel settings. Progres harian eksisting
+          direpresentasikan oleh:
+          * `StudyRepositoryImpl.recordSession()` + `getStats()`:
+            `totalSessions`, distribusi skor, dan `activeDays`
+            (`COUNT(DISTINCT substr(created_at,1,10))`).
+          * `StatisticsRepositoryImpl.getDailyStreak()`: streak hari ini /
+            terpanjang dari `reviews.review_date`, aman terhadap tanggal rusak
+            dan tanggal masa depan.
+          * HomeScreen `_TodayHero` menampilkan sesi + hari aktif; Stats
+            menampilkan streak.
+        - Keduanya berfungsi normal. Tidak ada elemen/UI baru ditambahkan dan
+          tidak ada bagian yang perlu disambungkan ulang.
+        - Test baru `test/domain/usecases/daily_progress_test.dart` (2 test):
+          sesi hari yang sama menambah total tetapi tidak menggandakan
+          `activeDays`; streak berlanjut jika kemarin review, reset ke 0 bila
+          hari terlewat, dan rekor terpanjang tetap tersimpan.
+
+4. VERIFIKASI AKHIR
+STATUS: SELESAI [x]
+
+LABOR   :
+        - `dart format --output=none --set-exit-if-changed .`: exit 0
+          (429 file, 0 berubah).
+        - `flutter analyze --no-pub`: exit 0, “No issues found!”.
+        - `dart run tool/validate_qari_audio.dart`: exit 0 (7 Qari, 2 resmi,
+          0 berkas audio offline berlisensi).
+        - `flutter test --no-pub --concurrency=2`: 1.255/1.255 lulus, 0 skip.
+        - `docs/UI_UX_SNAPSHOT.txt`: header audit diperbarui; 30/30 blok
+          presentasi verbatim tidak berubah karena tidak ada file presentasi
+          yang disentuh.
+        - Status TD jujur: TD-QF-005 tetap OPEN (uji perangkat fisik/browser
+          manual belum dijalankan, Chrome tidak tersedia); TD-QF-025 tetap
+          PARTIAL (0 aset audio offline berlisensi); TD-QF-029 tetap PARTIAL
+          (6.220/6.236 anotasi Tajwid, 16 ayat bersih; korpus sendiri
+          6.236/6.236 ayat); TD-QF-089 CLOSED (backup posisi + bookmark).
+        - Tidak ada git commit / git push.
